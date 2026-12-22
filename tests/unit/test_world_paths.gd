@@ -90,12 +90,30 @@ func _length(path: PackedVector3Array) -> float:
 	return sum
 
 
-## Navigation is not among the things the game waits for.
+## Navigation is not among the things the game waits for: first the cells must be baked,
+## then the map takes them in by a thread of its own.
 func _settle() -> void:
+	var nav := world.navigation
+	var at := walker.global_position
 	var until := Time.get_ticks_msec() + 30000
-	while world.streamer.pending() > 0 and Time.get_ticks_msec() < until:
+	var missing := true
+	while missing and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
-	await wait_physics(6)
+		missing = false
+		for dz in range(-2, 3):
+			for dx in range(-2, 3):
+				var key := int((at.z + dz * 128.0 + WorldData.HALF) / 128.0) * 64 + int((at.x + dx * 128.0 + WorldData.HALF) / 128.0)
+				if nav.wants(key) and ViewLayer.gap(at, nav.corner(key), nav.cell) < 135.0 and not nav.has_cell(key):
+					missing = true
+	var map := world.get_world_3d().navigation_map
+	var calm := Time.get_ticks_msec()
+	var last := -1
+	while Time.get_ticks_msec() < until and Time.get_ticks_msec() - calm < 700:
+		await get_tree().process_frame
+		var now := NavigationServer3D.map_get_iteration_id(map)
+		if now != last:
+			last = now
+			calm = Time.get_ticks_msec()
 
 
 func _runs_near(at: Vector3, radius: float) -> PackedFloat32Array:

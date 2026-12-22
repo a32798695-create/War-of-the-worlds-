@@ -53,7 +53,7 @@ def plot(rec, setback, gap, depth, fence, zone, drive=0.0, tidy=1.0):
                  "board": ["picket", "picket", "hedge_low", "none"], "moor": ["wall_stone", "wall_stone", "none"], "farm": ["wall_stone"]}[zone]
         k = str(r.choice(kinds))
         side = 1 if door[0] < 0 else -1
-        gates = [(door[0] - 0.62, door[0] + 0.62)]
+        gates = [(door[0] - 0.85, door[0] + 0.85)]
         if drive and hw > 5.4:
             dc = side * (hw - 1.75)
             gates.append((dc - 1.5, dc + 1.5))

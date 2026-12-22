@@ -7,8 +7,8 @@ from scipy.ndimage import label
 from common import log
 
 CELL = 0.25
-AGENT = 0.62
-GATE = 1.3
+AGENT = 0.70
+GATE = 1.7
 # Fence kinds that stop a person: half thickness (as SOLID_RUNS in body_layer.gd).
 SOLID = {"panel": 0.06, "wall_stone": 0.24, "wall_low": 0.14, "wall_brick": 0.15, "hedge": 0.42, "hedge_low": 0.28, "hedge_field": 0.55, "railing": 0.10, "chain": 0.06, "mesh_fence": 0.05, "wall_field": 0.28, "guardrail": 0.12}
 
