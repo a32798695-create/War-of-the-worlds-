@@ -11,7 +11,7 @@ import numpy as np
 
 import harrow_spec as H
 from meshkit import (CERAMIC, COPPER, IRON, RUBBER, STEEL, TAU, Rx, Ry, Rz, T, circle, fillet_path, frame, gear,
-                     offset, round_poly, spline, unit)
+                     offset, rect, round_poly, spline, unit)
 
 MF = T(H.HIP_R, H.HIP_Y, 0) @ Rz(H.REST_FEMUR)   # x along the femur, y up
 MS = T(*H.KNEE, 0) @ Rz(H.REST_SHIN)             # x along the shin (down), y outward
@@ -142,6 +142,52 @@ def loom(k, path, n, r, spread, sag=0.0, weights=None, seed=0):
             k.tube(np.array(off), r * (0.85 + 0.35 * rng.random()), 5 if r > 0.055 else 4, caps=False, tile=0.5)
 
 
+def hatch(k, w, h):
+    """Access door in the plane z = 0: frame, hinges, hand wheel. LOD0 only."""
+    if k.d:
+        return
+    p = round_poly(rect(w, h), 0.1, 3)
+    k.plate(p, -0.05, 0.045, 0.012, sup=0, back=False)
+    k.plate(offset(p, -0.075), -0.05, 0.02, 0.01, [offset(p, -0.012)], sup=0, back=False)
+    for s in (1, -1):
+        k.cyl((-w / 2 - 0.02, s * h * 0.3 - 0.07, 0.05), (-w / 2 - 0.02, s * h * 0.3 + 0.07, 0.05), 0.028, 0.0, 6)
+        k.box(0.2, 0.05, 0.02, 0.0, -w / 2 + 0.08, s * h * 0.3, 0.055)
+    a = np.linspace(0, TAU, 11)
+    k.tube(np.stack([0.11 * np.cos(a), 0.11 * np.sin(a), 0 * a + 0.16], 1), 0.013, 4, caps=False)
+    k.cyl((0, 0, 0.04), (0, 0, 0.17), 0.018, 0.0, 5)
+    for i in range(3):
+        k.tube([(0, 0, 0.16), (0.11 * math.cos(TAU * i / 3), 0.11 * math.sin(TAU * i / 3), 0.16)], 0.009, 4, caps=False)
+
+
+def cage(k, x0, x1, half=0.4, depth=0.86):
+    """Safety hoops around the shin ladder, which runs down the -Z flank."""
+    if k.d:
+        return
+    t = np.linspace(-0.12, 1.12, 7) * math.pi
+    y, z = -half * np.cos(t), -0.78 - depth * np.maximum(np.sin(t), 0)
+    for x in np.linspace(x0, x1, max(2, int((x1 - x0) / 1.05))):
+        k.tube(np.stack([0 * t + x, y, z], 1), 0.02, 4, caps=False)
+    for i in (2, 3, 4):
+        k.tube([(x0, y[i], z[i]), (x1, y[i], z[i])], 0.014, 4, caps=False)
+
+
+def landing(k, x):
+    """Grated platform beside the ladder, level when the machine stands."""
+    if k.d:
+        return
+    with k.at(T(x, 0.0, -1.0), Rz(-H.REST_SHIN)):
+        x0, x1, z0, z1 = -0.6, 0.6, -1.25, 0.25
+        for z in (z0, z1):
+            k.box(x1 - x0, 0.1, 0.06, 0.0, 0, 0, z)
+        for xx in (x0, x1):
+            k.box(0.06, 0.1, z1 - z0, 0.0, xx, 0, (z0 + z1) / 2)
+        for xx in np.linspace(x0 + 0.1, x1 - 0.1, 9):
+            k.box(0.018, 0.04, z1 - z0, 0.0, xx, 0.02, (z0 + z1) / 2)
+        k.handrail([(x0, 0.05, z1), (x0, 0.05, z0), (x1, 0.05, z0), (x1, 0.05, z1)], posts=0.75)
+        for xx in (x0 + 0.1, x1 - 0.1):
+            k.tube([(xx, 0, z0 + 0.15), (xx * 0.5, -1.0, z1 + 0.1)], 0.03, 5, caps=False)
+
+
 # --- segments ------------------------------------------------------------------
 def coxa(k):
     y = H.HIP_Y
@@ -205,7 +251,7 @@ def femur(k):
                 # Bolts along both flanges.
                 for e in (top, bot):
                     for a, b in zip(e[1:], e[2:]):
-                        n = int((b[0] - a[0]) / 0.85)
+                        n = int((b[0] - a[0]) / 1.05)
                         sg = 1 if e is top else -1
                         for zf in (s * 0.8, s * 1.21):
                             k.bolt_row((a[0], a[1], zf), (b[0] - 0.3, np.interp(b[0] - 0.3, e[:, 0], e[:, 1]), zf), n, (0, sg, 0), 0.05)
@@ -445,6 +491,18 @@ def shin(k):
         if k.d == 0:
             k.rungs((2.4, 0.1, -0.98), (14.4, 0.05, -0.82), (0, 0, -1), 0.42, 0.2, 0.34, across=(0, 1, 0))
             k.rungs((17.0, -0.1, -0.86), (35.0, -0.1, -0.74), (0, -0.2, -1), 0.42, 0.24, 0.34, across=(0, 1, -0.2))
+            cage(k, 2.6, 13.4)
+            cage(k, 17.2, 25.2)
+            cage(k, 26.6, 33.8)
+            for x in (15.6, 26.0, 34.7):
+                landing(k, x)
+            with k.at(T(9.0, 0.0, 0.97), Rz(math.pi / 2)):
+                hatch(k, 0.55, 0.8)
+            # Slack leads down the opposite flank, tied at every second band.
+            for x0, x1, sag in ((3.0, 9.5, 0.5), (9.5, 15.6, 0.42), (18.6, 25.0, 0.45), (25.0, 31.4, 0.5)):
+                f = np.linspace(0, 1, 9)
+                with k.use(mat=RUBBER):
+                    k.tube(np.stack([x0 + (x1 - x0) * f, -0.25 - sag * 4 * f * (1 - f), 0 * f + (1.12 if x1 < 16 else 0.95)], 1), 0.034, 5, caps=False)
         # Shock strut: polished tube between the column flange and the collar.
         with k.at(AZ):
             k.lathe([(0.66, 35.0), (0.98, 35.1), (0.98, 35.5), (0.82, 35.6), (0.82, 36.3), (0.92, 36.36), (0.92, 36.7), (0.62, 36.75)], 0.03)

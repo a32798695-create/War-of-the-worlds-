@@ -25,15 +25,29 @@ def pinion_at(i):
     return polar(H.RING_R + H.PINION_R, BAY_YAW[i], H.RING_Y)
 
 
-def pipe_base(i):
-    r, a, _, _ = H.PIPES[i]
-    return polar(r, math.radians(a), H.CHEST_Y)
+def pipe_frame(i):
+    """Frame of a crown stack: +X outward, +Z up along its leaning axis."""
+    r, a, _, _, lean = H.PIPES[i]
+    a = math.radians(a)
+    return T(*polar(r, a, H.CHEST_Y)) @ Ry(a) @ Rz(-math.radians(lean)) @ UP
+
+
+# Relative radius along two of the stacks: a widening trumpet and a belly.
+FLARE = {1: ((0.12, 0.72, 0.9), (0.60, 0.97, 1.0)), 4: ((0.2, 0.52, 0.85), (0.80, 1.10, 1.0))}
+
+
+def stack_radius(i, z):
+    bore, ln = H.PIPES[i][2:4]
+    return bore * float(np.interp(z / ln, *FLARE.get(i, ((0, 1), (1, 1)))))
+
+
+def stack_point(i, z, x=0.0, y=0.0):
+    return (pipe_frame(i) @ np.array((x, y, z, 1.0)))[:3]
 
 
 def cap_hinge(i):
-    _, a, bore, ln = H.PIPES[i]
-    b = pipe_base(i)
-    return b + (0, ln + 0.06, 0) + polar(bore * 1.32, math.radians(a), 0)
+    bore, ln = H.PIPES[i][2:4]
+    return stack_point(i, ln + 0.06, bore * 1.32)
 
 
 def joints():
@@ -75,6 +89,7 @@ def carriage(k):
             with k.at(Ry(yaw)):
                 bay(k, y0, i)
         lamp_rail(k)
+        slack(k, y0)
         # Ring main: pipes and a hose tray around the inside of the carriage.
         for r, y, rad, mat in ((5.55, -0.62, 0.1, COPPER), (5.5, -0.95, 0.075, COPPER), (5.56, -1.28, 0.12, IRON)):
             with k.use(mat=mat):
@@ -172,6 +187,30 @@ def bay(k, y0, index):
                 k.tube([p + q, p + q + (0, -2.7, 0)], 0.03, 5)
 
 
+def slack(k, y0):
+    """Drooping cables from hip to machinery bay, and idle tackle under it."""
+    if k.d > 1:
+        return
+    rng = np.random.default_rng(17)
+    f = np.linspace(0, 1, 13)[:, None]
+    for yaw in H.LEG_YAW:
+        for s in (1, -1):
+            a, b = polar(8.3, yaw + s * 0.2, y0 - 2.0), polar(8.62, yaw + s * (math.pi / 3 - 0.09), y0 - 1.25)
+            with k.use(mat=RUBBER):
+                for sag, r in ((1.7, 0.055), (2.25, 0.036), (1.25, 0.036), (1.45, 0.028)):
+                    sag *= 0.85 + 0.3 * rng.random()
+                    p = a * (1 - f) + b * f - sag * 4 * f * (1 - f) * (0, 1, 0)
+                    k.tube(p + rng.normal(0, 0.06, 3) * np.sin(f * math.pi), r, 5, caps=False)
+    for yaw in BAY_YAW:
+        for da, r, ln in ((-0.33, 7.85, 3.6 + rng.random()), (0.12, 7.9, 1.7 + rng.random())):
+            p = polar(r, yaw + da, y0 - 2.0)
+            k.tube([p, p - (0, ln, 0)], 0.032, 4, caps=False)
+            with k.at(T(*(p - (0, ln, 0)))):
+                k.box(0.2, 0.36, 0.14, 0.0)
+                t = np.linspace(-0.6, 3.6, 8)
+                k.tube(np.stack([0.11 * np.sin(t), -0.3 + 0.11 * np.cos(t), 0 * t], 1), 0.024, 4, caps=False)
+
+
 def lamp_rail(k):
     y = H.LAMP_RAIL_Y
     with k.at(T(0, y, 0), UP):
@@ -230,7 +269,7 @@ def arm(k):
             c = np.mean(q, axis=0)
             holes.append(round_poly(np.array([c + (v - c) * 0.62 for v in q]), 0.14, 2))
     for s in (1, -1):
-        k.plate(p, *sorted((s * 0.24, s * 0.36)), 0.02, holes, sup=0)
+        k.plate(p, *sorted((s * 0.24, s * 0.36)), 0.0, holes, sup=0)
     k.plate(p, -0.44, 0.44, 0.025, [offset(p, 0.11)], sup=0)
     if k.d == 0:
         for h in holes:
@@ -262,15 +301,25 @@ def hub(k):
         k.lathe([(0, 34.55), (1.25, 34.55), (1.5, 34.75), (1.5, 35.0), (1.36, 35.08), (1.36, 35.95), (1.62, 36.05), (1.62, 36.3), (1.2, 36.36), (0, 36.36)], 0.035)
         k.bolt_circle(36.3, 1.5, 20, 0.055)
         k.bolt_circle(34.55, 1.12, 16, 0.05, up=-1)
-        # Wind chest under the pipes.
-        k.lathe([(0, 36.36), (1.7, 36.4), (2.95, 36.75), (2.95, 37.28), (3.12, 37.31), (3.12, 37.5), (0, 37.5)], 0.03, facets=8, start=TAU / 16)
-        k.lathe([(1.3, 36.4), (3.05, 36.62), (3.05, 36.75), (2.95, 36.75)], 0.0, facets=8, start=TAU / 16)
+        # Wind chest: a bolted eight-sided pressure box, as wide as a room.
+        k.lathe([(0, 36.36), (1.7, 36.4), (3.6, 36.6), (4.02, 36.6), (4.02, 36.74), (3.84, 36.8), (3.84, 37.2), (4.02, 37.26), (4.2, 37.28), (4.2, 37.5), (0, 37.5)], 0.03, facets=8, start=TAU / 16)
+        k.lathe([(1.3, 36.4), (3.5, 36.52), (3.5, 36.6), (1.3, 36.6)], 0.0, facets=8, start=TAU / 16)
     if k.d == 0:
+        side = 3.84 * math.cos(TAU / 16)
         for i in range(8):
-            with k.at(Ry(TAU * i / 8), T(2.73, 37.0, 0)):
-                with k.at(Ry(math.pi / 2)):
-                    k.plate(rect(1.7, 0.42), 0.0, 0.045, 0.015, sup=0)
-                    k.bolts([(x, yy, 0.045) for x in (-0.75, 0.75) for yy in (-0.14, 0.14)], (0, 0, 1), 0.035)
+            with k.at(Ry(TAU * i / 8), T(side, 37.0, 0), Ry(math.pi / 2)):
+                k.plate(rect(2.35, 0.34), 0.0, 0.045, 0.015, sup=0)
+                k.bolts([(x, yy, 0.045) for x in (-1.05, -0.35, 0.35, 1.05) for yy in (-0.12, 0.12)], (0, 0, 1), 0.035)
+            c0, c1 = (polar(4.1, TAU * (i + q) / 8 + TAU / 16, 37.5) for q in (0, 1))
+            k.handrail([c0, c1], posts=1.5)
+            k.bolt_row(c0 * (1.0, 0, 1.0) + (0, 37.27, 0), c1 * (1.0, 0, 1.0) + (0, 37.27, 0), 9, (0, -1, 0), 0.05)
+        # Valve gear on the lid between the stacks.
+        for az, r in ((46, 1.75), (101, 2.1), (158, 2.2), (217, 1.85), (276, 2.2), (338, 3.0)):
+            with k.at(T(*polar(r, math.radians(az), 37.5)), Ry(math.radians(az)), UP):
+                k.lathe([(0, 0), (0.24, 0), (0.24, 0.06), (0.13, 0.1), (0.13, 0.5), (0.2, 0.56), (0.2, 0.62), (0, 0.62)], 0.0, seg=8)
+                a = np.linspace(0, TAU, 11)
+                k.tube(np.stack([0.24 * np.cos(a), 0.24 * np.sin(a), 0 * a + 0.8], 1), 0.018, 4, caps=False)
+                k.cyl((0, 0, 0.6), (0, 0, 0.82), 0.022, 0.0, 5)
     # Hangers for the gimbal.
     for s in (1, -1):
         p = round_poly([(-0.75, 34.75), (-0.5, 33.05), (-0.25, 32.86), (0.25, 32.86), (0.5, 33.05), (0.75, 34.75)], 0.18, 3)
@@ -297,55 +346,80 @@ def gimbal(k):
                         k.cyl((s * 0.92, 0, 0), (s * 1.6, 0, 0), 0.2)
 
 
+def stack(k, i):
+    """One chimney of the crown, in its own frame."""
+    r, _, bore, ln, _ = H.PIPES[i]
+    rad = lambda z: stack_radius(i, z)
+    foot = 0.55 + 0.7 * bore
+    neck = ln - 0.5 - 0.6 * bore
+    rf, rn = rad(foot), rad(neck)
+    k.lathe([(0.0, 0), (rf * 0.5, 0), (rf * 0.5, 0.1), (rf * 0.44, 0.18), (rf, foot)], 0.0)
+    k.lathe([(rad(z), z) for z in np.linspace(foot, neck, 9 if i in FLARE else 5)], 0.0)
+    k.lathe([(rn, neck), (bore * 1.1, neck + 0.04), (bore * 1.1, ln - 0.42), (bore, ln - 0.38)], 0.0)
+    k.lathe([(bore, ln - 0.38), (bore, ln - 0.1), (bore * 1.16, ln), (bore * 1.1, ln + 0.02), (bore * 0.92, ln - 0.08), (bore * 0.9, ln - 1.4), (0, ln - 1.45)], 0.0)
+    with k.use(mat=IRON, soot=0.4):
+        k.lathe([(0, 0), (rf * 0.98 + 0.1, 0), (rf * 0.98 + 0.1, 0.12), (rf * 0.55, 0.17)], 0.0)
+        k.bolt_circle(0.12, rf * 0.84 + 0.04, max(6, int(rf * 14)), 0.045)
+        n = max(2, int(ln / 2.1))
+        for j in range(n):  # bands, each with a bolted clamp ear
+            z = foot + (neck - foot) * j / (n - 1)
+            q = rad(z)
+            k.lathe([(q, z - 0.09), (q + 0.07, z - 0.09), (q + 0.07, z + 0.09), (q, z + 0.09)], 0.0)
+            if k.d == 0:
+                with k.at(Rz(2.2 + 1.3 * j)):
+                    k.box(0.2, 0.16, 0.2, 0.0, q + 0.13, 0, z)
+                    k.bolts([(q + 0.15, 0.08, z)], (0, 1, 0), 0.045)
+        if i in (0, 3):  # finned section where the hot gas cools
+            for z in np.arange(ln * 0.6, ln * 0.6 + 1.7, 0.21):
+                k.lathe([(bore, z - 0.03), (bore * 1.24, z - 0.02), (bore * 1.24, z + 0.02), (bore, z + 0.03)], 0.0)
+        if k.d == 0 and i in (0, 1, 3, 5):  # climbing irons on the lee side
+            z0, z1 = foot + 0.2, neck - 0.1
+            k.rungs((-rad(z0) if r else 0.0, 0 if r else rad(z0), z0), (-rad(z1) if r else 0.0, 0 if r else rad(z1), z1), (-1, 0, 0) if r else (0, 1, 0), 0.36, 0.17, 0.36, across=(0, 1, 0) if r else (1, 0, 0))
+    # Mouth: flat upper lip, dark slot and ears, facing outward.
+    zm = foot + 0.36
+    with k.at(np.eye(4) if r > 0 else Rz(1.9), T(rad(zm), 0, 0)):
+        w, s = rad(zm) * 1.15, 0.5 + 0.5 * bore
+        with k.use(mat=IRON, soot=1.0):
+            k.box(0.09, w, 0.42 * s, 0.0, -0.01, 0, zm)
+        lip = np.array([(-0.05, -w / 2), (0.03, -w / 2), (0.03, w / 2), (-0.05, w / 2)])
+        with k.at(T(0.05, 0, zm + 0.22 * s), Ry(-0.2)):
+            k.plate(lip, 0.0, 0.95 * s, 0.008, sup=0)
+        with k.at(T(0.04, 0, zm - 0.22 * s), Ry(0.25)):
+            k.plate(lip, -0.55 * s, 0.0, 0.008, sup=0)
+        for q in (1, -1):
+            k.box(0.3 * s, 0.04, 0.72 * s, 0.0, 0.08, q * w * 0.54, zm + 0.02)
+
+
 def crown(k):
-    with k.use(bone="ring", mat=COPPER, soot=0.45):
-        for i, (r, a, bore, ln) in enumerate(H.PIPES):
-            b = pipe_base(i)
-            with k.at(T(*b), UP):
-                # Foot, body and tuning collar.
-                k.lathe([(0.0, 0), (bore * 0.42, 0), (bore * 0.42, 0.08), (bore * 0.36, 0.14), (bore, 1.15)], 0.0)
-                k.lathe([(bore, 1.15), (bore, 3.0), (bore, ln - 1.15)], 0.0)
-                k.lathe([(bore, ln - 1.15), (bore * 1.1, ln - 1.12), (bore * 1.1, ln - 0.42), (bore, ln - 0.38)], 0.0)
-                k.lathe([(bore, ln - 0.38), (bore, ln - 0.1), (bore * 1.16, ln), (bore * 1.1, ln + 0.02), (bore * 0.92, ln - 0.08), (bore * 0.9, ln - 1.4), (0, ln - 1.45)], 0.0)
-                with k.use(mat=IRON, soot=0.35):
-                    k.lathe([(0, 0), (bore * 0.8, 0), (bore * 0.8, 0.09), (bore * 0.4, 0.13)], 0.0)
-                    k.bolt_circle(0.09, bore * 0.66, 8, 0.035)
-                    for z in (1.12, ln * 0.5 + 0.7):
-                        k.lathe([(bore, z - 0.09), (bore * 1.1, z - 0.09), (bore * 1.1, z + 0.09), (bore, z + 0.09)], 0.012)
-                # Mouth: flat upper lip, dark slot and ears, facing outward.
-                with k.at(Rz(math.radians(a) if r > 0 else 1.9), T(bore, 0, 0)):
-                    w = bore * 1.15
-                    with k.use(mat=IRON, soot=1.0):
-                        k.box(0.09, w, 0.42, 0.0, -0.01, 0, 1.52)
-                    with k.at(T(0.05, 0, 1.74), Ry(-0.2)):
-                        k.plate(np.array([(-0.05, -w / 2), (0.03, -w / 2), (0.03, w / 2), (-0.05, w / 2)]), 0.0, 0.95, 0.008, sup=0)
-                    with k.at(T(0.04, 0, 1.3), Ry(0.25)):
-                        k.plate(np.array([(-0.05, -w / 2), (0.03, -w / 2), (0.03, w / 2), (-0.05, w / 2)]), -0.55, 0.0, 0.008, sup=0)
-                    for s in (1, -1):
-                        k.box(0.3, 0.04, 0.72, 0.0, 0.08, s * w * 0.54, 1.54)
+    with k.use(bone="ring", mat=COPPER, soot=0.5):
+        for i, (r, a, bore, ln, lean) in enumerate(H.PIPES):
+            with k.at(pipe_frame(i)):
+                stack(k, i)
             # Damper cap on a hinge, shut at rest.
-            h = cap_hinge(i)
-            with k.use(bone="cap_%d" % i, mat=IRON, soot=0.7), k.at(T(*h), Ry(math.radians(a)), UP):
+            with k.use(bone="cap_%d" % i, mat=IRON, soot=0.7), k.at(T(*cap_hinge(i)), Ry(math.radians(a)), Rz(-math.radians(lean)), UP):
                 with k.at(T(-bore * 1.32, 0, 0)):
                     k.lathe([(0, 0.0), (bore * 1.14, 0.0), (bore * 1.14, 0.05), (bore * 0.5, 0.13), (0, 0.15)], 0.0)
                     k.box(bore * 1.5, 0.08, 0.09, 0.0, bore * 0.6, 0, 0.12)
                 k.box(0.34, 0.16, 0.16, 0.02, 0.2, 0, 0.05)
                 with k.at(Rx(math.pi / 2)):
                     k.lathe([(0, -0.16), (0.055, -0.16), (0.055, 0.16), (0, 0.16)], 0.0)
-        # Hoops and ties that hold the stack together.
-        with k.use(mat=IRON, soot=0.5):
-            for y, rr in ((41.4, 2.72), (43.9, 2.72)):
-                for i in range(1, 7):
-                    r, a, bore, ln = H.PIPES[i]
-                    if H.CHEST_Y + ln < y + 0.5:
+        # Tie bars between neighbours and to the tall middle stack, plus guys.
+        with k.use(mat=IRON, soot=0.55):
+            for y, ids in ((40.7, (1, 2, 3, 4, 5, 6)), (42.4, (1, 3, 4, 5)), (45.2, (3, 5))):
+                at = {}
+                for i in ids:
+                    z = (y - H.CHEST_Y) / math.cos(math.radians(H.PIPES[i][4]))
+                    if z > H.PIPES[i][3] - 0.2:
                         continue
-                    p = polar(r, math.radians(a), y)
-                    k.cyl(p, (0, y, 0), 0.055, 0.0, 6)
-                    with k.at(T(p[0], y, p[2]), UP):
-                        k.lathe([(bore, -0.1), (bore * 1.14, -0.1), (bore * 1.14, 0.1), (bore, 0.1)], 0.012)
-                a = np.linspace(0, TAU, 33)
-                if k.d < 2 and y < 43:
-                    k.tube(np.stack([rr * np.cos(a), np.full(33, y), -rr * np.sin(a)], 1), 0.05, 6, caps=False)
+                    at[i] = stack_point(i, z)
+                    k.cyl(at[i], (0, y + 0.35, 0), 0.05, 0.0, 6)
+                ring_ids = list(at)
+                if len(ring_ids) > 2 and k.d < 3:
+                    for i, j in zip(ring_ids, ring_ids[1:] + ring_ids[:1]):
+                        k.cyl(at[i], at[j], 0.045, 0.0, 5)
+            if k.d < 2:
+                for az in (46, 158, 276):
+                    k.tube([(0, 48.6, 0), polar(4.05, math.radians(az), 37.6)], 0.022, 4, caps=False)
 
 
 def pinions(k):

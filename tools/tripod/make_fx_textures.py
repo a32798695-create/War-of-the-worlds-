@@ -26,10 +26,10 @@ def band(rng, lo, hi):
     """Smooth 3D noise with wavelengths from 1/hi to 1/lo of the frame, unit variance."""
     fy, fx, fz = np.meshgrid(np.fft.fftfreq(N) * N, np.fft.fftfreq(N) * N, np.fft.rfftfreq(D) * D * (N / D), indexing="ij")
     f = np.sqrt(fx * fx + fy * fy + fz * fz)
-    amp = np.where((f >= lo) & (f <= hi), f ** -1.5, 0).astype(np.float32)
+    amp = np.where((f >= lo) & (f <= hi), np.maximum(f, 0.5) ** -1.5, 0).astype(np.float32)
     del fx, fy, fz, f
     ph = rng.random(amp.shape, np.float32) * 2 * np.pi
-    v = np.fft.irfftn(amp * np.exp(1j * ph).astype(np.complex64), s=(N, N, D)).astype(np.float32)
+    v = np.fft.irfftn(amp * np.exp(1j * ph).astype(np.complex64), s=(N, N, D), axes=(0, 1, 2)).astype(np.float32)
     return v / v.std()
 
 
@@ -38,12 +38,13 @@ def puff(seed, stretch, dense):
     y, x, z = np.meshgrid(np.linspace(1, -1, N, dtype=np.float32), np.linspace(-1, 1, N, dtype=np.float32), np.linspace(-1, 1, D, dtype=np.float32), indexing="ij")
     big = band(rng, 1.2, 3.2)
     r = np.sqrt((x * stretch) ** 2 + (y / stretch * 1.02) ** 2 + z ** 2) * 1.34 + big * 0.085
-    # Billows: ridges of inverted absolute noise make rounded cauliflower heads.
-    bil = 1.0 - np.abs(band(rng, 3.0, 8.0)) * 0.62
-    bil += (0.5 - np.abs(band(rng, 8.0, 22.0)) * 0.55) * 0.46
-    bil += (0.5 - np.abs(band(rng, 22.0, 70.0)) * 0.5) * 0.24
-    rho = np.clip((1.0 - r) * 2.1 + (bil - 0.72) * 0.78, 0, None)
-    rho = ss(0.02, 0.75, rho) * ss(1.0, 0.82, np.maximum(np.abs(x), np.abs(y)))
+    # Billows: absolute noise swells between sharp creases, like cauliflower.
+    bil = np.abs(band(rng, 2.6, 6.5)) * 0.58
+    bil += np.abs(band(rng, 6.5, 17.0)) * 0.27
+    bil += np.abs(band(rng, 17.0, 46.0)) * 0.13
+    bil += band(rng, 46.0, 120.0) * 0.035
+    rho = np.clip((1.0 - r) * 2.3 + (bil - 0.70) * 0.95, 0, None)
+    rho = ss(0.0, 0.62, rho) * ss(1.0, 0.82, np.maximum(np.abs(x), np.abs(y)))
     del bil, big, r
     k = dense / N * 2.0
     depth = lambda ax, rev: np.exp(-0.62 * k * (np.flip(np.cumsum(np.flip(rho, ax), ax), ax) if rev else np.cumsum(rho, ax)))

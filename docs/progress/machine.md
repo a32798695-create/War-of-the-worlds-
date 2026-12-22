@@ -13,9 +13,24 @@ Branch: `worktree-agent-a6b5032cc1c11c294` (based on 64a8efa).
 - Motion: compact `HarrowPose` simulated in physics ticks, blended per rendered frame, solved by `HarrowRig`.
   The emergence produces the same pose from progress, so handover is seamless.
 
+## Order of work (set by the lead)
+Art fixes -> effects -> EMERGENCE with ground and crater -> AI -> weapon -> sound. Commit after each step; send
+`main` one contact sheet path when the emergence runs from 0 to 1. Population is the inert default for now: test
+against an own fake provider.
+
+Art review, keep: silhouette, toothed yoke, pistons, trusses, foot. Fix:
+- [ ] 1 ground contact: walk rendered from eye height at ~120 m with terrain and houses, plus a planted foot close up
+- [ ] 2 every knee clearly above the yoke in all gaits, slopes, turns (measure, unit test)
+- [ ] 3 ceramic: dirty bone grey, tone and gloss per plate, crazing, chips to iron, soot from the crown down, rust
+      from the ribs, water streaks, soil low down; the bottom of the bell must not read like a ball
+- [ ] 4 slits: one continuous uneven furnace glow deep behind the bars, spilling onto the recess (no bright squares)
+- [ ] 5 crown: seven stacks spread out, very different heights and widths, a few tilted
+- [ ] 6 scale details on bell rim, yoke, shins: rungs, hatches, bolts, brackets, hanging cables
+Triangles: level 0 only for parts within ~60 m, shadows use a lower level; 1 M for three machines with shadows.
+
 ## State
-- [x] model v1, textures v1, hull shader v1
-- [ ] rig, locomotion, effects, weapon, AI, emergence, sound, tests
+- [x] model, textures, hull shader, rig, locomotion, footing, director (spawn only)
+- [ ] art fixes above, effects, emergence, AI, weapon, sound, unit tests, display scene
 
 ## Agreed with the world team
 - After world.prepare(): get_height/normal/water/surface/biome/get_blockers are safe from one WorkerThreadPool

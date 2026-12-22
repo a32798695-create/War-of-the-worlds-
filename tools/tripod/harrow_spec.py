@@ -24,13 +24,14 @@ RING_TEETH, PINION_TEETH = 96, 11
 RING_R, PINION_R = 7.04, 0.807
 LAMP_R, LAMP_RAIL_Y, LAMP_Y = 6.15, 28.75, 26.95
 LIP_Y, LIP_R = 16.75, 5.95    # shutter hinges
-KEEL_Y, KEEL_R = 11.2, 1.05
+KEEL_Y, KEEL_R = 10.7, 0.62
 EMITTER_Y = 14.4
 # (apothem, height) of the eight-sided hull, bottom to top
 HULL = [(6.25, 16.9), (6.05, 17.75), (5.0, 19.9), (4.3, 23.0), (3.9, 27.0), (3.5, 29.6), (2.75, 30.7), (1.7, 31.2)]
-# Crown pipes: radius on the chest, azimuth in degrees, bore radius, length
-PIPES = [(0.0, 0, 0.84, 10.6), (2.0, 20, 0.66, 8.3), (2.05, 80, 0.50, 6.1), (1.98, 134, 0.72, 9.2),
-         (2.06, 196, 0.56, 6.9), (2.0, 252, 0.62, 7.7), (2.06, 311, 0.44, 5.2)]
+# Crown stacks: radius on the chest, azimuth, bore radius, length, outward tilt
+# (angles in degrees). Deliberately uneven, like chimneys added over centuries.
+PIPES = [(0.0, 0, 0.80, 13.6, 0.0), (2.55, 18, 1.14, 8.0, 3.0), (2.95, 74, 0.40, 5.2, 10.0), (2.70, 128, 0.62, 11.3, 2.0),
+         (2.75, 188, 0.94, 5.9, 5.0), (2.80, 246, 0.50, 9.4, 6.0), (2.95, 306, 0.32, 3.7, 14.0)]
 CHEST_Y = 37.5            # top of the wind chest
 
 
