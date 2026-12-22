@@ -377,6 +377,11 @@ func apply_impact(position_: Vector3, radius: float, strength: float, kind: Stri
 		impacts.apply(position_, radius, strength, kind)
 
 
+## Drawn by tools/world/s11_map.py; in memory only once somebody has looked at it.
+func get_map_texture() -> Texture2D:
+	return load("res://textures/world/valley_map.webp")
+
+
 ## Everything that was knocked over, crushed or burnt, the marks on the ground and the fires
 ## that still burn; a few kilobytes at most. Craters come back with the events.
 func save_state() -> Dictionary:

@@ -17,9 +17,9 @@ const float WOOD_TALL[8] = { 15.1, 15.3, 11.5, 19.3, 18.1, 17.0, 16.7, 15.6 };
 uniform float ragged = 0.0;
 
 varying flat vec4 corner;
-varying flat vec3 fade;
+// x, y: fading in and out, z: share of the second picture, w: burnt.
+varying flat vec4 fade;
 varying flat vec3 tint;
-varying flat float char_;
 varying vec2 place;
 varying flat mat3 frame;
 
@@ -32,8 +32,7 @@ void vertex() {
 	vec3 eye = MAIN_CAM_INV_VIEW_MATRIX[3].xyz;
 	float d = distance(root, eye);
 	float seed = hash12(root.xz);
-	char_ = INSTANCE_CUSTOM.z;
-	fade = vec3(past(d, band.x, band.y), past(d + ragged * (seed - 0.5) * 0.7 * (band.w - band.z), band.z, band.w), 0.0);
+	fade = vec4(past(d, band.x, band.y), past(d + ragged * (seed - 0.5) * 0.7 * (band.w - band.z), band.z, band.w), 0.0, INSTANCE_CUSTOM.z);
 #ifdef SHADOW
 	vec3 to = INV_VIEW_MATRIX[2].xyz;
 #else
@@ -123,8 +122,8 @@ void fragment() {
 	vec4 n = textureGrad(tree_far_normal, uv, dx, dy);
 	vec3 nv = normalize((VIEW_MATRIX * vec4(frame * normalize(n.rgb * 2.0 - 1.0), 0.0)).xyz);
 	NORMAL = normalize(nv + VIEW * max(0.35 - dot(nv, VIEW), 0.0));
-	ALBEDO = mix(c.rgb * tint, vec3(0.022, 0.018, 0.015), char_) * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));
-	BACKLIGHT = c.rgb * tint * n.a * 0.45 * (1.0 - char_);
+	ALBEDO = mix(c.rgb * tint, vec3(0.022, 0.018, 0.015), fade.w) * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));
+	BACKLIGHT = c.rgb * tint * n.a * 0.45 * (1.0 - fade.w);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.10;
 #endif
