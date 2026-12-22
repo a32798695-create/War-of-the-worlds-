@@ -242,8 +242,9 @@ def supply_box():
         for x in (-0.22, 0.22):  # pressed ribs front and back
             body.append(block("rib", (0.030, 0.008, h * 0.82), (x, s * (d / 2 + 0.002), 0.02 + h / 2), paint, 0.003))
     body.append(block("stripe", (0.26, 0.004, 0.10), (0, -(d / 2 + 0.0012), 0.185), pale, 0.001))
-    for i, (x, z, sx, sz) in enumerate([(0, 0.185, 0.020, 0.074), (0, 0.185, 0.074, 0.020)]):
-        body.append(block(f"cross{i}", (sx, 0.004, sz), (x, -(d / 2 + 0.0036), z), paint, 0.0008))
+    # The county survey's mark: five strokes of a tremor.
+    for i, tall in enumerate((0.022, 0.048, 0.078, 0.040, 0.026)):
+        body.append(block(f"stroke{i}", (0.012, 0.004, tall), (-0.048 + i * 0.024, -(d / 2 + 0.0036), 0.185), paint, 0.0008))
     for x in (-0.15, 0.15):
         body.append(block("latch", (0.034, 0.012, 0.060), (x, -(d / 2 + 0.007), 0.300), steel(), 0.003))
     # Contents, seen when the lid is up.
@@ -257,8 +258,8 @@ def supply_box():
     for s in (-1, 1):
         lid += [block("rim", (0.010, d + 0.010, 0.050), (s * (w / 2), -(d / 2), 0.026), paint, 0.003), block("rim2", (w + 0.010, 0.010, 0.050), (0, -(d / 2) + s * (d / 2), 0.026), paint, 0.003)]
     lid.append(block("panel", (0.30, 0.20, 0.004), (0, -(d / 2), 0.0572), pale, 0.0012))
-    lid.append(block("mark1", (0.030, 0.130, 0.003), (0, -(d / 2), 0.0600), paint, 0.0006))
-    lid.append(block("mark2", (0.130, 0.030, 0.003), (0, -(d / 2), 0.0600), paint, 0.0006))
+    for i, tall in enumerate((0.036, 0.080, 0.132, 0.066, 0.044)):
+        lid.append(block(f"mark{i}", (0.020, tall, 0.003), (-0.080 + i * 0.040, -(d / 2), 0.0600), paint, 0.0006))
     o = finish(lid, "Lid", 0.5)
     o.location = (0, d / 2, 0.02 + h)
     export("supply_box")
@@ -294,7 +295,46 @@ def gauge():
     export("gauge")
 
 
+def barrier():
+    """Two trestles and a pair of boards with a beacon: the county's roadblock."""
+    reset()
+    ochre = material("board_ochre", (0.62, 0.30, 0.035), 0.55, 0, 0.45)
+    pale = material("board_white", (0.64, 0.62, 0.56), 0.6, 0, 0.45)
+    dark = material("board_text", (0.045, 0.050, 0.055), 0.7, 0, 0.2)
+    parts = []
+    for x in (-0.92, 0.92):
+        for s in (-1, 1):
+            foot, top = Vector((x, s * 0.34, 0.0)), Vector((x, s * 0.035, 1.12))
+            along = top - foot
+            o = block("leg", (0.040, 0.040, along.length), (0, 0, 0), steel(), 0.004)
+            o.rotation_euler = along.to_track_quat("Z", "Y").to_euler()
+            o.location = (foot + top) / 2
+            parts.append(o)
+            parts.append(block("shoe", (0.07, 0.10, 0.025), tuple(foot + Vector((0, 0, 0.012))), rubber(), 0.005))
+        parts.append(block("tie", (0.024, 0.42, 0.024), (x, 0, 0.36), steel(), 0.003))
+    for z in (0.98, 0.62):
+        width = 2.3 / 8
+        for i in range(8):
+            y = -0.075 if z > 0.8 else -0.165
+            parts.append(block("board", (width - 0.001, 0.022, 0.20), (-1.15 + width * (i + 0.5), y, z), ochre if (i + (z > 0.8)) % 2 else pale, 0.003))
+    # Direction plate: an arrow bending uphill, and the survey's strokes.
+    for x in (-0.42, 0.42):
+        parts.append(block("post", (0.030, 0.030, 0.98), (x, 0.0, 1.50), steel(), 0.003))
+    parts.append(block("plate", (1.10, 0.016, 0.56), (0, -0.026, 1.72), pale, 0.006))
+    parts.append(block("arrow", (0.52, 0.004, 0.060), (-0.05, -0.036, 1.66), dark, 0.001))
+    for s in (-1, 1):
+        parts.append(block("head", (0.22, 0.004, 0.060), (0.165, -0.036, 1.66 + s * 0.056), dark, 0.001, (0, s * 0.72, 0)))
+    for i, tall in enumerate((0.03, 0.06, 0.10, 0.05, 0.034)):
+        parts.append(block("stroke", (0.018, 0.004, tall), (-0.40 + i * 0.036, -0.036, 1.88), dark, 0.0008))
+    parts.append(block("lamp_box", (0.17, 0.13, 0.15), (0.92, 0, 1.21), rubber(), 0.012))
+    finish(parts, "Barrier", 0.45)
+    glass = lathe("Beacon", [(0.078, 1.285), (0.080, 1.300), (0.080, 1.385), (0.066, 1.425), (0.030, 1.445), (0.0001, 1.448)],
+                  material("beacon", (1.0, 0.42, 0.05), 0.25, 0, 0, (1.0, 0.45, 0.06), plain=True), 24, "z", (0.92, 0, 0))
+    glass.name = glass.data.name = "Beacon"
+    export("barrier")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for make in (lamp, glasses, flare, supply_box, gauge):
+    for make in (lamp, glasses, flare, supply_box, gauge, barrier):
         make()

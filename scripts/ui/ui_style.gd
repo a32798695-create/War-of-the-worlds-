@@ -4,6 +4,8 @@ extends RefCounted
 ## builds. Nothing in the interface picks its own font, colour or timing.
 
 const THEME: Theme = preload("res://resources/ui/theme.tres")
+## Width in pixels of the dark edge around text that stands on the picture.
+const HALO := 7
 
 
 static func color(name: StringName, alpha := -1.0) -> Color:
@@ -94,11 +96,21 @@ static func draw_wash(on: Control, area: Rect2, tint: Color) -> void:
 
 ## Text with its middle on `y`.
 static func draw_text(on: Control, style: StringName, at: Vector2, content: String, tint: Color,
-		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, halo_share := 0.0) -> void:
 	var face := font(style)
 	var height := font_size(style)
-	var baseline := at.y + (face.get_ascent(height) - face.get_descent(height)) * 0.5
-	on.draw_string(face, Vector2(at.x, baseline), content, align, width, height, tint)
+	var baseline := Vector2(at.x, at.y + (face.get_ascent(height) - face.get_descent(height)) * 0.5)
+	if halo_share > 0.0:
+		on.draw_string_outline(face, baseline, content, align, width, height, HALO, color(&"ink", tint.a * halo_share))
+	on.draw_string(face, baseline, content, align, width, height, tint)
+
+
+## Give a label a soft dark edge, so that it reads on a bright sky without a
+## panel behind it.
+static func halo(label: Label, share := 0.42) -> Label:
+	label.add_theme_constant_override(&"outline_size", HALO)
+	label.add_theme_color_override(&"font_outline_color", color(&"ink", share))
+	return label
 
 
 static func text_width(style: StringName, content: String) -> float:

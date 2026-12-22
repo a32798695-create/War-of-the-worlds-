@@ -266,7 +266,7 @@ sky_mode = 1
 
 [node name="Heart" type="DirectionalLight3D" parent="Lighting"]
 visible = false
-light_specular = 0.25
+light_specular = 0.0
 light_angular_distance = 9.0
 shadow_enabled = true
 shadow_bias = 0.06

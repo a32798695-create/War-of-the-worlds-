@@ -140,15 +140,42 @@ func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -
 	if entry.muffled and not Game.world.has_line_of_sight(Game.get_focus_position(), position):
 		voice.volume_db -= 5.0
 		voice.attenuation_filter_cutoff_hz = minf(entry.distance_cutoff_hz, 1400.0)
-	_caption(entry.caption)
+	_caption(entry, position)
 	return voice
 
 
-func _caption(text: String) -> void:
-	if text.is_empty() or _clock - _captioned.get(text, -INF) < CAPTION_GAP:
+func _caption(entry: SoundEntry, position: Vector3) -> void:
+	var text := entry.caption
+	if text.is_empty() or not Settings.get_value(&"gameplay", &"captions") or _clock - _captioned.get(text, -INF) < CAPTION_GAP:
 		return
 	_captioned[text] = _clock
+	# Where a machine is matters more than what it does.
+	if entry.bus == &"Machines" and text.ends_with("]"):
+		text = text.left(-1) + _whence(position) + "]"
 	Events.caption.emit(text, 2.8)
+
+
+## ", behind you, far away"
+func _whence(position: Vector3) -> String:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return ""
+	var to := camera.to_local(position)
+	var away := to.length()
+	var words := ""
+	if away > 15.0:
+		var angle := rad_to_deg(atan2(to.x, -to.z))
+		if absf(angle) < 45.0:
+			words = ", ahead"
+		elif absf(angle) > 135.0:
+			words = ", behind you"
+		else:
+			words = ", to the right" if angle > 0.0 else ", to the left"
+	if away > 900.0:
+		words += ", far away"
+	elif away < 130.0:
+		words += ", close"
+	return words
 
 
 ## Nothing from one session may ring on into the next.

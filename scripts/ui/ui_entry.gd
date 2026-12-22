@@ -19,6 +19,8 @@ extends Button
 		detail = value
 		_measure()
 @export var style: StringName = &"entry"
+## Dark letters, for the page that stands on white light.
+@export var on_light := false
 
 var _lit := 0.0
 var _press := 0.0
@@ -69,10 +71,12 @@ func _draw() -> void:
 	var ease_ := 1.0 - pow(1.0 - _lit, 3.0)
 	var accent := UiStyle.color(&"accent")
 	if ease_ > 0.0:
-		UiStyle.draw_wash(self, Rect2(0, 0, size.x * 0.85, size.y), Color(accent, 0.17 * ease_ + 0.3 * _press))
+		UiStyle.draw_wash(self, Rect2(0, 0, size.x * 0.85, size.y), Color(accent, (0.34 if on_light else 0.17) * ease_ + 0.3 * _press))
 		var tall := size.y * ease_
 		draw_rect(Rect2(0, (size.y - tall) * 0.5, 4, tall), accent)
 	var tint := UiStyle.color(&"dim").lerp(UiStyle.color(&"paper"), ease_)
+	if on_light:
+		tint = UiStyle.color(&"ink", 0.55 + 0.45 * ease_)
 	if disabled:
 		tint = UiStyle.color(&"faint")
 	var x := 22.0 + 12.0 * ease_

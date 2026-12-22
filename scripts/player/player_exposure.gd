@@ -39,6 +39,11 @@ func expose(amount: float, source: Node3D) -> void:
 	_quiet = 0.0
 
 
+## Where the light comes from, or Vector3.INF when nothing is burning.
+func get_source() -> Vector3:
+	return _by.global_position if ratio > 0.0 and _quiet < 1.0 and is_instance_valid(_by) else Vector3.INF
+
+
 ## Start again from the last safe place.
 func recover() -> void:
 	is_taken = false

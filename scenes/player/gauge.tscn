@@ -1,0 +1,31 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/story/story_gauge.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/models/gauge.glb" id="2"]
+
+[sub_resource type="CylinderShape3D" id="shape"]
+height = 1.7
+radius = 0.12
+
+[node name="Gauge" type="Node3D" node_paths=PackedStringArray("lamp")]
+script = ExtResource("1")
+lamp = NodePath("Lamp")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Lamp" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.082, 1.05, 0.26)
+light_color = Color(1, 0.62, 0.25, 1)
+light_energy = 1.4
+distance_fade_enabled = true
+distance_fade_begin = 90.0
+distance_fade_length = 30.0
+omni_range = 3.0
+
+[node name="Body" type="StaticBody3D" parent="."]
+collision_layer = 130
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+shape = SubResource("shape")
