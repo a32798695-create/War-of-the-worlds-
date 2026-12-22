@@ -1,0 +1,65 @@
+class_name WorldStateMap
+extends RefCounted
+## What the shaders must know about single objects and map cells, in two small textures:
+## the finish of every object, whether it burns, whether it is drawn on its own right now,
+## and which 64 m cells StructureLayer has in place (the horizon tiles hide those).
+
+const SIDE := 128
+
+var _objects := PackedByteArray()
+var _cells := PackedByteArray()
+var _object_texture: ImageTexture
+var _cell_texture: ImageTexture
+var _objects_dirty := false
+var _cells_dirty := false
+
+
+## Worker thread.
+func load_all(data: WorldData) -> void:
+	var look: PackedByteArray = data.tables["object_look"]
+	_objects.resize(SIDE * SIDE * 4)
+	_cells.resize(SIDE * SIDE)
+	for i in look.size() / 5:
+		var o := i * 5
+		_objects[i * 4] = (look[o] & 15) | mini(look[o + 1], 7) << 4
+		_objects[i * 4 + 1] = (look[o + 2] & 7) | (look[o + 3] % 12) << 3
+		_objects[i * 4 + 2] = look[o + 4]
+
+
+func publish(materials: WorldMaterials) -> void:
+	_object_texture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBA8, _objects))
+	_cell_texture = ImageTexture.create_from_image(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, _cells))
+	materials.broadcast(&"object_state", _object_texture)
+	materials.broadcast(&"cell_state", _cell_texture)
+
+
+## The merged copy of an object disappears while a single one stands in for it.
+func set_alone(row: int, alone: bool) -> void:
+	_objects[row * 4 + 3] = (_objects[row * 4 + 3] & 254) | int(alone)
+	_objects_dirty = true
+
+
+func set_burnt(row: int, amount: float) -> void:
+	_objects[row * 4 + 3] = (_objects[row * 4 + 3] & 1) | int(clampf(amount, 0.0, 1.0) * 127.0) << 1
+	_objects_dirty = true
+
+
+## It no longer stands where the ready-made tiles have it.
+func set_moved(row: int) -> void:
+	_objects[row * 4 + 1] = _objects[row * 4 + 1] | 128
+	_objects_dirty = true
+
+
+func set_cell(key: int, in_place: bool) -> void:
+	_cells[key] = 255 if in_place else 0
+	_cells_dirty = true
+
+
+## Once per frame: at most two small uploads.
+func flush() -> void:
+	if _objects_dirty:
+		_object_texture.update(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_RGBA8, _objects))
+		_objects_dirty = false
+	if _cells_dirty:
+		_cell_texture.update(Image.create_from_data(SIDE, SIDE, false, Image.FORMAT_R8, _cells))
+		_cells_dirty = false

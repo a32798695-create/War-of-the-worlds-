@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cp0e13o5x2l7v"
+path="res://.godot/imported/land.webp-ff8eed76f476a54d26abcc74f3974cd0.image"
+
+[deps]
+
+source_file="res://resources/world/land.webp"
+dest_files=["res://.godot/imported/land.webp-ff8eed76f476a54d26abcc74f3974cd0.image"]
+
+[params]
+
