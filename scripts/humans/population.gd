@@ -66,6 +66,10 @@ func prepare() -> void:
 	add_child(drawing)
 	drawing.setup(cast, crowd, looks, tuning)
 	Events.settings_changed.connect(_on_settings_changed)
+	Events.emergence_strike.connect(_on_strike)
+	Events.ground_impact.connect(_on_impact)
+	Events.machine_horn.connect(_on_horn)
+	Events.machine_weapon_fired.connect(_on_weapon_fired)
 	_ready_to_run = true
 	_changed = true
 
@@ -247,7 +251,7 @@ func capture_along(from: Vector3, to: Vector3, radius: float) -> int:
 		var f := clampf((at - from).dot(line) / length, 0.0, 1.0)
 		var near := from + line * f
 		if Vector2(at.x - near.x, at.z - near.z).length() <= radius and absf(at.y - near.y) < radius + 2.0:
-			_take_out(i)
+			take_out(i)
 			taken += 1
 	if taken > 0:
 		captured += taken
@@ -278,18 +282,46 @@ func set_focus(_node: Node3D) -> void:
 
 
 func _on_left_valley(i: int, site: SiteInfo) -> void:
-	_take_out(i)
+	take_out(i)
 	evacuated += 1
 	_changed = true
 	Events.civilians_evacuated.emit(1, site)
 
 
 ## Somebody is no longer in the valley.
-func _take_out(i: int) -> void:
+func take_out(i: int) -> void:
 	crowd.mode[i] = CrowdState.Mode.GONE
 	crowd.sleep(i)
 	crowd.leave_map(i)
 	avatars.drop(i)
+
+
+func save_state() -> Dictionary:
+	return CrowdMemory.write(self) if _ready_to_run else {}
+
+
+func load_state(state: Dictionary) -> void:
+	if _ready_to_run and not state.is_empty():
+		CrowdMemory.read(self, state)
+		_changed = true
+
+
+# -- what the world does to them ------------------------------------------------------------
+
+func _on_strike(_event: EmergenceEvent, _index: int, _total: int, at: Vector3) -> void:
+	crowd.alarm(at, 130.0, 0.65)
+
+
+func _on_impact(at: Vector3, radius: float, strength: float) -> void:
+	crowd.alarm(at, maxf(radius * 2.5, 40.0), clampf(0.35 + strength * 0.5, 0.0, 1.0))
+
+
+func _on_horn(_machine: Node3D, at: Vector3) -> void:
+	crowd.alarm(at, 650.0, 0.6)
+
+
+func _on_weapon_fired(_machine: Node3D, _origin: Vector3, target: Vector3) -> void:
+	crowd.alarm(target, 150.0, 1.0)
 
 
 func _on_settings_changed(section: StringName) -> void:

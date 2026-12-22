@@ -79,6 +79,20 @@ func settle(i: int) -> void:
 	make_plan(i)
 
 
+## Put somebody in the open at a place, whatever they were doing.
+func put_down(i: int, at: Vector3, yaw: float) -> void:
+	if mode[i] == Mode.INSIDE:
+		inside_count -= 1
+	_release_spot(i)
+	place(i, at, yaw)
+	mode[i] = Mode.STAND
+	node[i] = -1
+	var clip := clip_idle[i % clip_idle.size()]
+	play(i, clip, 1.0 / clip_seconds[clip])
+	record[i * REC + BLEND] = now - 1.0
+	wake_in(i, rng.randf_range(0.1, 3.0))
+
+
 func decide(i: int) -> void:
 	match mode[i]:
 		Mode.INSIDE:
@@ -203,6 +217,13 @@ func _stroll_on(i: int) -> void:
 		var pick := next[rng.randi() % next.size()]
 		if pick == before[i] and next.size() > 1:
 			pick = next[(next.find(pick) + 1) % next.size()]
+		# Far out a stroll turns back towards the middle of the place.
+		var info := places[home[i]].info
+		var limit := info.radius * info.radius * 0.5
+		if points[pick].distance_squared_to(info.center) > limit:
+			for other in next:
+				if points[other].distance_squared_to(info.center) < points[pick].distance_squared_to(info.center) and rng.randf() < 0.8:
+					pick = other
 		before[i] = at
 		node[i] = pick
 	walk_to(i, from, points[node[i]], true)

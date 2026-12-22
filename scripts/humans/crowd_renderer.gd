@@ -19,6 +19,7 @@ var _layers: Array[MultiMeshInstance3D] = []
 var _shadows: MultiMeshInstance3D
 var _wait := 0.0
 var _scale := 1.0
+var _with_shadows := true
 
 
 func setup(cast: CivCast, sim: CrowdFear, looks: CrowdLooks, numbers: CrowdTuning) -> void:
@@ -70,7 +71,7 @@ func apply_settings() -> void:
 	_shadows.multimesh.instance_count = 0
 	_shadows.multimesh.instance_count = limits[0] + limits[1]
 	_shadows.multimesh.visible_instance_count = 0
-	_shadows.visible = int(Settings.gfx(&"shadows")) > 0
+	_with_shadows = int(Settings.gfx(&"shadows")) > 0
 	_wait = 0.0
 
 
@@ -151,7 +152,7 @@ func _sort(camera: Camera3D) -> void:
 			continue
 		var k := i * FLOATS
 		var row := record.slice(k, k + FLOATS)
-		if d < tuning.shadow_until and shadow_count < shadow_room:
+		if _with_shadows and d < tuning.shadow_until and shadow_count < shadow_room:
 			shadow_buffer.append_array(row)
 			shadow_count += 1
 		var dx := record[k] - eye.x
@@ -167,15 +168,16 @@ func _sort(camera: Camera3D) -> void:
 		elif far_count < far_room:
 			far_buffer.append_array(row)
 			far_count += 1
-	_send(_layers[0], near_buffer, near_count, eye)
-	_send(_layers[1], middle_buffer, middle_count, eye)
-	_send(_layers[2], far_buffer, far_count, eye)
-	_send(_shadows, shadow_buffer, shadow_count, eye)
+	_send(_layers[0], near_buffer, near_count)
+	_send(_layers[1], middle_buffer, middle_count)
+	_send(_layers[2], far_buffer, far_count)
+	_send(_shadows, shadow_buffer, shadow_count)
 	drawn = near_count + middle_count + far_count
 
 
-func _send(node: MultiMeshInstance3D, buffer: PackedFloat32Array, count: int, _eye: Vector3) -> void:
+func _send(node: MultiMeshInstance3D, buffer: PackedFloat32Array, count: int) -> void:
 	node.multimesh.visible_instance_count = count
+	node.visible = count > 0
 	if count == 0:
 		return
 	buffer.resize(node.multimesh.instance_count * FLOATS)

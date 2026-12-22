@@ -36,6 +36,9 @@ var man := PackedByteArray()
 var palette: ImageTexture
 var traits: ImageTexture
 
+var _colors: Image
+var _numbers: Image
+
 
 func setup(cast: CivCast, places: Array[CrowdPlace], home: PackedInt32Array, rng: RandomNumberGenerator) -> void:
 	var count := home.size()
@@ -47,26 +50,38 @@ func setup(cast: CivCast, places: Array[CrowdPlace], home: PackedInt32Array, rng
 	man.resize(count)
 	var bodies := [PackedInt32Array(), cast.fits(1, cast.body_fits), cast.fits(2, cast.body_fits)]
 	var heads := [PackedInt32Array(), cast.fits(1, cast.head_fits), cast.fits(2, cast.head_fits)]
-	var colors := Image.create_empty(ZONES, count, false, Image.FORMAT_RGBA8)
-	var numbers := Image.create_empty(1, count, false, Image.FORMAT_RGBAH)
+	_colors = Image.create_empty(ZONES, count, false, Image.FORMAT_RGBA8)
+	_numbers = Image.create_empty(1, count, false, Image.FORMAT_RGBAH)
 	for i in count:
 		var sex := 1 + (rng.randi() & 1)
 		var industrial := places[home[i]].info.kind == SettlementInfo.Kind.INDUSTRIAL
 		man[i] = 1 if sex == 2 else 0
-		body[i] = _pick_body(cast, bodies[sex], "works" if industrial else "", rng)
+		var outfit := _pick_body(cast, bodies[sex], "works" if industrial else "", rng)
 		# Neighbours in the list never share a face.
 		var list: PackedInt32Array = heads[sex]
-		head[i] = list[rng.randi() % list.size()]
-		if i > 0 and head[i] == head[i - 1]:
-			head[i] = list[(list.find(head[i]) + 1) % list.size()]
-		age[i] = cast.head_ages[head[i]] + rng.randf_range(-6.0, 6.0)
-		height[i] = (1.035 if sex == 2 else 0.965) * rng.randfn(1.0, 0.032)
-		height[i] = clampf(height[i], 0.88, 1.13)
-		width[i] = clampf(height[i] * rng.randfn(1.0, 0.045), 0.88, 1.16)
-		_paint(cast, i, colors, rng)
-		numbers.set_pixel(0, i, Color(body[i], cast.body_names.size() + head[i], height[i], width[i]))
-	palette = ImageTexture.create_from_image(colors)
-	traits = ImageTexture.create_from_image(numbers)
+		var face := list[rng.randi() % list.size()]
+		if i > 0 and face == head[i - 1]:
+			face = list[(list.find(face) + 1) % list.size()]
+		dress(cast, i, outfit, face, rng)
+	palette = ImageTexture.create_from_image(_colors)
+	traits = ImageTexture.create_from_image(_numbers)
+
+
+## Give a person an outfit and a head; size, age and colours are drawn anew.
+func dress(cast: CivCast, i: int, outfit: int, face: int, rng: RandomNumberGenerator) -> void:
+	body[i] = outfit
+	head[i] = face
+	age[i] = cast.head_ages[face] + rng.randf_range(-6.0, 6.0)
+	height[i] = clampf((1.035 if cast.head_fits[face] == 2 else 0.965) * rng.randfn(1.0, 0.032), 0.88, 1.13)
+	width[i] = clampf(height[i] * rng.randfn(1.0, 0.045), 0.88, 1.16)
+	_paint(cast, i, _colors, rng)
+	_numbers.set_pixel(0, i, Color(outfit, cast.body_names.size() + face, height[i], width[i]))
+
+
+## Show what dress() changed after the start.
+func commit() -> void:
+	palette.update(_colors)
+	traits.update(_numbers)
 
 
 func _pick_body(cast: CivCast, list: PackedInt32Array, work: String, rng: RandomNumberGenerator) -> int:

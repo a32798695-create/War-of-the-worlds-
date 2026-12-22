@@ -162,7 +162,9 @@ func _make_library() -> AnimationLibrary:
 			animation.track_set_interpolation_type(track, Animation.INTERPOLATION_LINEAR)
 			for f in frames + (1 if loops else 0):
 				var k := (f % frames) * bones.size() * 4 + b * 4
-				animation.rotation_track_insert_key(track, length * f / frames, Quaternion(quats[k], quats[k + 1], quats[k + 2], quats[k + 3]).normalized())
+				# The animation tree blends by logarithm: both signs of a turn are the same turn, but only one is short.
+				var turn := Quaternion(quats[k], quats[k + 1], quats[k + 2], quats[k + 3]).normalized()
+				animation.rotation_track_insert_key(track, length * f / frames, turn if turn.w >= 0.0 else -turn)
 		var move := animation.add_track(Animation.TYPE_POSITION_3D)
 		animation.track_set_path(move, NodePath("Skeleton3D:" + bones[0]))
 		for f in frames + (1 if loops else 0):

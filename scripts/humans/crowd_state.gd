@@ -63,6 +63,9 @@ var _tick := 0
 func setup(people: int, clips: PackedVector4Array) -> void:
 	count = people
 	record.resize(people * REC)
+	for i in people:
+		record[i * REC + WHO] = i
+		record[i * REC + SPAN] = 0.1
 	mode.resize(people)
 	for list: PackedInt32Array in [home, cell_of, cell_next, cell_prev, _slot_next, _slot_prev, _slot_of]:
 		list.resize(people)

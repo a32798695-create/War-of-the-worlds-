@@ -18,6 +18,8 @@ CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Frames of a closed cycle; standing clips have STAND_RATE frames per second.
 CYCLE_FRAMES, STAND_RATE = 32, 20.0
 SPINE = ("spine_01", "spine_02", "spine_03")
+# Direction of our upper arms in rest, filled by build().
+ARMS = {}
 
 
 class Clip:
@@ -65,6 +67,32 @@ def _above(name):
     return out
 
 
+def settle_arms(take, elbow=1.0, out=7.0):
+    """The capture suit held the arms, the right one most of all, far from the body: bring them back to where arms hang
+    by a constant turn at the shoulder. elbow < 1 opens elbows that stay bent for no reason."""
+    chest = take.turns[:, B["spine_03"]]
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        upper, fore, hand = (B[n + side] for n in ("upperarm_", "lowerarm_", "hand_"))
+        if elbow < 1.0:
+            rel = np.einsum("tji,tjk->tik", take.turns[:, upper], take.turns[:, fore])
+            wrist = np.einsum("tji,tjk->tik", take.turns[:, fore], take.turns[:, hand])
+            take.turns[:, fore] = take.turns[:, upper] @ rotvec_to_matrix(mocap.matrix_to_rotvec(rel) * elbow)
+            take.turns[:, hand] = take.turns[:, fore] @ wrist
+        along = ARMS[side]
+        way = np.einsum("tji,tjk,k->ti", chest, take.turns[:, upper], along)
+        spread = np.degrees(np.median(np.arctan2(way[:, 0] * sign, np.maximum(-way[:, 1], 0.2))))
+        turn = rotvec_to_matrix(np.array([0, 0, 1.0]) * np.radians(np.clip(out - spread, -34.0, 6.0)) * sign)
+        for k in (upper, fore, hand):
+            take.turns[:, k] = chest @ turn @ np.einsum("tji,tjk->tik", chest, take.turns[:, k])
+    return take
+
+
+def level_gaze(take, down=4.0):
+    """Over the whole clip people look a little down on average, not at their shoes."""
+    pitch = np.degrees(np.mean(np.arcsin(np.clip(take.turns[:, B["head"], 1, 2], -1, 1))))
+    return lean(take, np.clip(pitch + down, -30.0, 30.0), ("neck_01", "head"))
+
+
 def tweak(take, how):
     if how == "stoop":
         lean(take, 12.0)
@@ -76,6 +104,7 @@ def tweak(take, how):
 def cycle(rig, retarget, name, source, shortest, longest, how):
     take = motion.face_forward(motion.Take(*retarget(*mocap.load(source))), True)
     motion.level_heads(take)
+    settle_arms(take)
     tweak(take, how)
     stretch = motion.true_pace(rig, take)
     a, b, cost = motion.find_cycle(rig, take, shortest, longest)
@@ -116,6 +145,8 @@ def stand(rig, retarget, name, source, first, seconds, blend, kind, how):
     if kind == "loop":
         take = motion.crossfade(take, count)
     take = motion.face_forward(take, False)
+    settle_arms(take, 0.6 if name.startswith("idle") else 1.0)
+    level_gaze(take)
     tweak(take, how)
     take, _ = motion.plant(rig, take, kind == "loop", speed=0.25)
     frames = int(round(seconds * STAND_RATE))
@@ -153,6 +184,9 @@ def build():
     source = Source()
     rig = Rig(source)
     retarget = mocap.Retarget(rig)
+    for side in "lr":
+        along = rig.heads[B["lowerarm_" + side]] - rig.heads[B["upperarm_" + side]]
+        ARMS[side] = along / np.linalg.norm(along)
     clips = [cycle(rig, retarget, *c) for c in CYCLES] + [stand(rig, retarget, *s) for s in STANDS]
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "wb") as handle:

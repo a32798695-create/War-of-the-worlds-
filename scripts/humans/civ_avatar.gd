@@ -54,6 +54,7 @@ func setup(cast: CivCast, skin: Skin, body_material: Material, hair_material: Ma
 	for part: MeshInstance3D in [_shade_body, _shade_head]:
 		part.material_override = null
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_look.add_to_group(&"civ_look")
 	_skeleton.add_child(_look)
 	_make_tree()
 	visible = false
@@ -90,6 +91,7 @@ func show_person(i: int, looks: CrowdLooks, crowd: CrowdFear) -> void:
 	_set_meshes(looks)
 	for part: MeshInstance3D in [_body, _head, _hair]:
 		part.set_instance_shader_parameter(&"civ_person", float(i))
+	_body.set_instance_shader_parameter(&"civ_face", Vector4(0.0, 0.0, 0.0, 0.45))
 	visible = true
 	_shape.disabled = false
 
