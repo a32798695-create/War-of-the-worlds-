@@ -1,40 +1,67 @@
 # Progress: atmosphere, audio, interface, player
 
 ## State
-- Sky, clouds, weather, storm, lightning, rain, dust, mist, lens overlay: working.
-- Sound: 273 files, 84 ids, all levels, seams and ends checked with `tools/audio/review.py`.
+- Sky, clouds, weather, storm, lightning, rain, dust, mist, lens overlay: working on
+  the phone renderer, looked at on the stage and in the valley.
+- Touch: stick, look, action button, tools, pinch, map and pause, first lessons,
+  left-handed layout, safe area, app pauses, back gesture. Tested with real
+  `InputEventScreenTouch` and `InputEventScreenDrag` events.
+- Interface at phone size: main menu, chapters, settings, controls picture, test
+  report, credits, question, loading, HUD, map, pause, capture, results, photo mode,
+  debug overlay. Works by finger, keys and pad.
+- Continue: `save_state` / `load_state` on player, story and weather.
+- Sound: 288 files, 87 ids; peaks, seams and ends checked with
+  `tools/audio/review.py`. The bank `tripod.tres` belongs to the machine team.
 - Player: movement, stairs, water, view, exposure, tools, reach: working and tested.
-- Interface: main menu, chapters, settings, credits, loading, HUD, map, pause,
-  capture, results, photo mode, debug overlay: working and tested by keys and pad.
 - Story director: gauges, radio, goals, supplies, ways out, both endings. Works
   with a population of zero.
-- 54 unit tests in `tests/unit/test_atmosphere_*.gd`.
+- Unit tests: `tests/unit/test_atmosphere_*.gd`, on the bases `atmosphere_case.gd`
+  and `finger_case.gd`.
 
-## Decisions
+## Decisions: sky and light
 - **Clouds are drawn into a dome picture, not in the sky passes.** `SkyDome` ray
   marches a few tiles of an octahedral picture per frame (`texture_blit` shader on
   a `DrawableTexture2D`), and the sky blends the two newest pictures with motion
   correction. Cost per frame is constant and does not depend on resolution, and
-  reflections reuse the same picture. The half/quarter resolution sky passes would
-  have redrawn every cloud every frame.
+  reflections reuse the same picture. The colour picture has 16 bits per channel;
+  the second one holds the square roots of flash light and distance in 8 bits.
 - **Everything about the event is a function of its progress** (`WeatherStorm`),
-  so skipping and fast-forward give the same picture as waiting. The story reads
-  the same phase and progress. `WeatherStorm.stage()` holds one moment without an
-  event; the main menu uses it.
+  so skipping, fast-forward and Continue give the same picture as waiting.
+  `WeatherStorm.stage()` holds one moment without an event; the main menu uses it.
+- **Light is exposed before the picture is written.** The phone renderer stores at
+  most 2.0, so `CameraAttributes.exposure_multiplier` follows the light. Unshaded
+  shaders that make their own light divide by `EXPOSURE`.
 - **Fill light.** `Environment.ambient_light_energy` only scales a flat colour, not
-  light taken from the sky, so `WeatherLighting` mixes the two itself.
-- **The storm's heart light has no specular.** It stands for a whole cloud; as a
-  point-like light it made roofs glare.
+  light taken from the sky, so `WeatherLighting` mixes the two itself. A storm is
+  lit by soft light from everywhere and has almost no shadows.
+- **One key light.** `Lighting/Key` is the only `DirectionalLight3D`; it changes from
+  sun to moon to the storm's glow. Lights are never added or removed: a new number
+  of lights compiles every shader again, which stops a phone.
+- **`diffuse_lambert` instead of `diffuse_burley`** in our lit shaders: cheaper, and
+  the general program that draws until the special one is ready loses the key light
+  with Burley.
+- **Screen and depth are read only in `*_high.gdshader`** (HIGH and ULTRA). The plain
+  versions fade by height, distance and view angle.
+- **Bolts and pools read the ground** from the world's height map
+  (`terrain_heightmap`, two bytes per height), so they end where the ground is.
 - **The power fails with the 26th strike.** `night_factor` (lamps and windows on)
   falls to 0 and stays there; before that it follows night and storm gloom.
+
+## Decisions: player, story, interface
 - **What the player knows is not the truth.** Compass and map show machines where
-  they were last seen or heard (`UiKnowledge`), and forget them after 150 s.
+  they were last seen or heard (`UiKnowledge`), and forget them after 150 s. The
+  player owns it, so Continue brings it back.
 - **The map does not stop the world**, and the beam makes the player put it away.
   Pause, settings and photo mode do stop it. Capture and results do not, because
   the session goes on without the player.
 - Capture is not the end: the player may go on from the last safe place, or stop.
 - A loading overlay is added to the root window before the session starts, so no
   extra autoload is needed.
+- **Fingers are tracked by index** in `UiTouch`; everything becomes the usual
+  actions. Mouse events that come from touch are ignored.
+- **Menu background below 0.4 M triangles**: the field is a fan in front of the
+  camera, far grass is a clump of 18 triangles. `UiMenuMachine` stands the true
+  model in the field until `scenes/tripod/harrow_display.tscn` exists.
 
 ## Interfaces for others
 - Things to use: put a node in group `interactable` with `get_prompt() -> String`,
@@ -42,6 +69,16 @@
 - The story is the node in group `story` with `title`, `detail`, `get_goals()`.
 - Sites read by the story: `player_start`, `emergence`, `evacuation`, `supply`.
   Without `supply` sites, boxes are placed near each settlement and way out.
+- `tests/harness/playthrough.gd` reads `StoryDirector.goal/gauges/exits/centre()/
+  record` and `PlayerBody.view/stamina/winded`: change both sides together.
+
+## Things learned
+- glTF export from Blender 5 writes white into the first colour set; use
+  `export_vertex_color="ACTIVE", export_all_vertex_colors=False`.
+- A lambda of a `RefCounted` connected to an autoload keeps the object alive.
+- Setting a texture parameter every frame rebuilds the material.
+- `use_half_res_pass`: `HALF_RES_COLOR` has two alpha bits and carries the exposure
+  once more.
 
 ## Rebuild
 - `tools/audio/build_all.sh` makes every sound and the banks.
