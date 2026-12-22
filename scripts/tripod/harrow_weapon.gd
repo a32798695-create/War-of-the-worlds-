@@ -22,7 +22,7 @@ var phase := Phase.READY
 var time := 0.0
 ## Where the ray should go. Keep it current while firing.
 var target := Vector3.INF
-## Where it lands now.
+## Where it lands now: on the ground, or on a wall in its way.
 var impact := Vector3.ZERO
 var power := 0.0
 ## People taken by the current burst.
@@ -33,9 +33,13 @@ var _config: HarrowConfig
 var _ray: MachineRay
 var _rng := RandomNumberGenerator.new()
 var _before := Vector3.ZERO
+## Where it would land if no building stood in the way.
+var _spot := Vector3.ZERO
 var _speed := Vector2.ZERO
 var _swept_from := Vector3.ZERO
 var _sweep_due := 0.0
+## How far along its way the ray gets, 1 all the way to the ground.
+var _wall_share := 1.0
 var _burn_due := 0.0
 var _burnt_at := Vector3.INF
 var _sound_due := 0.0
@@ -78,6 +82,7 @@ func charge(at: Vector3) -> void:
 	taken = 0
 	_enter(Phase.CHARGE)
 	Events.machine_weapon_charging.emit(_machine, _config.charge_seconds)
+	Sfx.play_3d(&"machine_shutters", _machine.rig.emitter_tip)
 	Sfx.play_3d(&"beam_charge", _machine.rig.emitter_tip)
 
 
@@ -158,17 +163,20 @@ func _first_impact() -> Vector3:
 
 
 func _break_out() -> void:
-	impact = _first_impact()
+	_spot = _first_impact()
+	impact = _first_wall(_machine.rig.emitter_tip, _spot)
 	_before = impact
 	_swept_from = impact
 	_speed = Vector2.ZERO
-	_sweep_due = 0.1
+	_sweep_due = 0.0
 	_burn_due = 0.0
 	_sound_due = 0.0
 	_enter(Phase.FIRE)
 	Events.machine_weapon_fired.emit(_machine, _machine.rig.emitter_tip, impact)
 	Events.camera_shake.emit(impact, 0.5, 110.0, 0.6)
-	_loop = Sfx.attach(&"beam_loop", _ray)
+	_loop = Sfx.attach(&"beam_loop", _machine)
+	if _loop:
+		_loop.top_level = true
 
 
 func _go_out() -> void:
@@ -179,6 +187,7 @@ func _go_out() -> void:
 		_loop.queue_free()
 		_loop = null
 	Sfx.play_3d(&"beam_stop", impact)
+	Sfx.play_3d(&"machine_shutters", _machine.rig.emitter_tip, -4.0, 0.92)
 	Events.machine_weapon_stopped.emit(_machine)
 	for i in 3:
 		var way := Vector3(_rng.randfn(), 0.4, _rng.randfn()).normalized()
@@ -188,21 +197,22 @@ func _go_out() -> void:
 func _burn(dt: float) -> void:
 	power = smoothstep(0.0, 0.3, time) * smoothstep(0.0, 0.4, _config.fire_seconds - time)
 	_before = impact
-	var gap := Vector2(target.x - impact.x, target.z - impact.z)
-	var limit := minf(CRAWL, _config.beam_rate * _machine.global_position.distance_to(impact) + 3.0)
+	var gap := Vector2(target.x - _spot.x, target.z - _spot.z)
+	var limit := minf(CRAWL, _config.beam_rate * _machine.global_position.distance_to(_spot) + 3.0)
 	_speed = _speed.move_toward(gap.limit_length(1.0) * minf(limit, gap.length() * 2.2 + 1.0), CRAWL_GAIN * dt)
-	var at := Vector3(impact.x + _speed.x * dt, 0.0, impact.z + _speed.y * dt)
-	at.y = Game.world.get_height(at.x, at.z)
-	impact = at
-	_expose_player(dt)
+	_spot += Vector3(_speed.x, 0.0, _speed.y) * dt
+	_spot.y = Game.world.get_height(_spot.x, _spot.z)
 	_sweep_due -= dt
 	if _sweep_due <= 0.0:
 		_sweep_due += 0.12
-		impact = _first_wall(_machine.rig.emitter_tip, impact)
+		var reach := _first_wall(_machine.rig.emitter_tip, _spot)
+		_wall_share = 1.0 if reach == _spot else _machine.rig.emitter_tip.distance_to(reach) / maxf(_machine.rig.emitter_tip.distance_to(_spot), 1.0)
 		if Game.population:
-			taken += Game.population.capture_along(_swept_from, impact, _config.beam_radius)
-		_swept_from = impact
+			taken += Game.population.capture_along(_swept_from, reach, _config.beam_radius)
+		_swept_from = reach
 		_scatter()
+	impact = _machine.rig.emitter_tip.lerp(_spot, _wall_share) if _wall_share < 1.0 else _spot
+	_expose_player(dt)
 	_burn_due -= dt
 	if _burn_due <= 0.0 and power > 0.5 and (_burnt_at == Vector3.INF or _burnt_at.distance_to(impact) > 1.3):
 		_burn_due = 0.16
@@ -270,4 +280,7 @@ func show(delta: float) -> void:
 	if phase != Phase.FIRE:
 		return
 	var t := Engine.get_physics_interpolation_fraction()
+	if _loop:
+		# The roar comes from the stretch of the ray that is closest to the listener.
+		_loop.global_position = Geometry3D.get_closest_point_to_segment(Game.get_focus_position(), _machine.rig.emitter_tip, impact)
 	_ray.shine(_machine.rig.emitter_tip, _before.lerp(impact, t), power, _machine.fx, delta)

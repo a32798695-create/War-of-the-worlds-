@@ -40,6 +40,7 @@ var _due := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _seconds := -INF
 var _tone := Color(0.17, 0.12, 0.08)
 var _rumble: AudioStreamPlayer3D
+var _rumble_volume := 0.0
 var _final_ground := false
 var _done := false
 
@@ -153,6 +154,8 @@ func show_moment(t: float, delta: float) -> void:
 			_next += 1
 	_show_machine(t, delta, entered)
 	_show_light(t)
+	_let_rumble(t)
+	_threaten(t, delta)
 	while _next < _plan.size() and _plan[_next].x <= t:
 		_beat(_plan[_next].y as int as Beat, int(_plan[_next].z), t - _plan[_next].x, _plan[_next].x)
 		_next += 1
@@ -189,6 +192,35 @@ func _show_light(t: float) -> void:
 	if _light.visible:
 		# The air over the opening is full of it.
 		fx.show_glow(ground.site + Vector3.UP * 2.0, 27.0, Color(0.20, 0.36, 0.62) * (0.42 * power), 0.0)
+
+
+## The long rumble that carries the whole rise, louder the more the ground works.
+func _let_rumble(t: float) -> void:
+	var loud := smoothstep(-172.0, -60.0, t) * 0.22 * (1.0 - smoothstep(-13.0, -5.0, t))
+	if t >= 0.0:
+		loud = smoothstep(0.0, 9.0, t) * lerpf(0.55, 1.0, clampf(rise.tremble(t), 0.0, 1.0)) * (1.0 - smoothstep(104.0, 119.0, t))
+	if loud < 0.01:
+		if _rumble:
+			_rumble.queue_free()
+			_rumble = null
+		return
+	if _rumble == null:
+		_rumble = Sfx.attach(&"ground_rumble", self)
+		if _rumble == null:
+			return
+		_rumble_volume = _rumble.volume_db
+	_rumble.volume_db = _rumble_volume + linear_to_db(loud)
+
+
+## Nobody walks through the opening ground unharmed: whoever stays in the pit is
+## taken, but has time to run from the first heave on.
+func _threaten(t: float, delta: float) -> void:
+	var player := Game.player
+	if player == null or t < 12.0 or t > 112.0 or not player.has_method(&"expose"):
+		return
+	var off := player.global_position - ground.site
+	if Vector2(off.x, off.z).length() < MachineGround.RADIUS - 3.0 and off.y < 6.0:
+		player.call(&"expose", 0.42 * delta, machine)
 
 
 ## Shaking of the ground in metres.

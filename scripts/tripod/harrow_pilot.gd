@@ -34,6 +34,8 @@ var _corner := 0
 var _ticket := 0
 var _best := INF
 var _patience := 0.0
+var _clear_due := 0.0
+var _clear := Vector2.ZERO
 var _escape := 0.0
 var _escape_way := Vector2.ZERO
 
@@ -126,7 +128,11 @@ func advance(dt: float) -> void:
 	# Slower round sharp corners.
 	if walk.velocity.length_squared() > 4.0:
 		pace *= lerpf(0.45, 1.0, clampf(walk.velocity.normalized().dot(way) + 0.45, 0.0, 1.0))
-	walk.desired = (way + _keep_clear() + _keep_apart()).normalized() * pace
+	_clear_due -= dt
+	if _clear_due <= 0.0:
+		_clear_due = 0.25
+		_clear = _keep_clear()
+	walk.desired = (way + _clear + _keep_apart()).normalized() * pace
 	_watch(left, dt)
 
 

@@ -40,7 +40,7 @@ func shine(from: Vector3, to: Vector3, power: float, fx: MachineFx, delta: float
 	var flicker := 0.85 + 0.15 * sin(_clock * 47.0) * sin(_clock * 31.0)
 	_light.global_position = to + (from - to).normalized() * 3.5
 	_light.light_energy = light_energy * power * flicker
-	fx.show_glow(to + (from - to).normalized() * 1.2, 9.0 * flicker, Color(0.30, 0.55, 1.0) * (1.3 * power), 0.5)
+	fx.show_glow(to + (from - to).normalized() * 1.2, 7.5 * flicker, Color(0.28, 0.52, 1.0) * (0.95 * power), 0.5)
 	fx.show_glow(to, 16.0, Color(0.16, 0.36, 0.95) * (0.55 * power), 0.4, 1.0)
 	fx.show_glow(from, 5.5 * flicker, Color(0.32, 0.58, 1.0) * (1.2 * power), 0.6)
 

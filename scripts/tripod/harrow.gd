@@ -27,6 +27,7 @@ var walk: HarrowLocomotion
 var lamps: HarrowLamps
 var breath: HarrowBreath
 var brain: HarrowBrain
+var voice: HarrowVoice
 ## Set to false to steer the walk by hand, as tests and pictures do.
 var thinking := true
 var tier := Tier.NEAR
@@ -56,6 +57,7 @@ func _ready() -> void:
 	var ray := RAY.instantiate() as MachineRay
 	add_child(ray)
 	brain = HarrowBrain.new(self, nav, ray)
+	voice = HarrowVoice.new(self)
 	_tick = seed_value
 
 
@@ -133,6 +135,7 @@ func _process(delta: float) -> void:
 func show_effects(delta: float) -> void:
 	lamps.show(rig, fx, self, Game.get_focus_position(), real_lamps)
 	brain.weapon.show(delta)
+	voice.advance(delta)
 	breath.advance(delta, rig, fx, global_position.y, tier)
 	if tier != Tier.FAR or _frame % 6 == 0:
 		breath.light(model, lamps)
@@ -158,6 +161,7 @@ func land(foot: Transform3D, strength: float) -> void:
 	var at := foot.origin - foot.basis.y * rig.ankle_height
 	var world := Game.world
 	fx.footfall(at, strength, world.get_surface(at.x, at.z), world.get_water_depth(at.x, at.z), tier == Tier.NEAR)
+	voice.step(at, strength)
 	Events.machine_footfall.emit(self, at, strength)
 	Events.ground_impact.emit(at, 5.5, strength)
 	Events.camera_shake.emit(at, strength, 170.0, 0.8)
