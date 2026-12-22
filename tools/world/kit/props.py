@@ -1,6 +1,7 @@
 """Street furniture, farm and works clutter, masts."""
 from design_places import FINGER_SIGNS, STREET_SIGNS
 from industry import *
+from leisure import LEISURE
 
 Z_ = np.array([0, 0, 1.0])
 
@@ -574,6 +575,6 @@ ALL = dict(bin_wheeled=bin_wheeled, gate_small=gate_small, lamp_street=lamp_stre
            water_trough=water_trough, gate_field=gate_field, muck_heap=muck_heap, coal_heap=coal_heap, gravel_heap=gravel_heap, scrap_heap=scrap_heap, beam_stack=beam_stack, pipe_stack=pipe_stack, cable_drums=cable_drums, log_pile=log_pile,
            post_box=post_box, hay_feeder=hay_feeder, plough_tool=plough_tool, platform=platform, lychgate=lychgate, pole_wood=pole_wood, pylon=pylon)
 ALL.update(LEISURE)
-OPTIONS = dict(bandstand=dict(errors=(0.035, 0.12)), pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
+OPTIONS = dict(bandstand=dict(errors=(0.035, 0.12)), allotment_a=dict(errors=(0.03, 0.10)), allotment_b=dict(errors=(0.03, 0.10)), allotment_c=dict(errors=(0.03, 0.10)), pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
 ALL.update({f"sign_street_{i}": lambda k, i=i: sign_street(k, i) for i in range(len(STREET_SIGNS))})
 ALL.update({f"sign_arm_{p * 3 + l}": lambda k, p=p, l=l: sign_arm(k, p, l) for p in range(len(FINGER_SIGNS)) for l in range(3)})

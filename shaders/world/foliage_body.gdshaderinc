@@ -51,7 +51,7 @@ void vertex() {
 #ifdef TREE
 	// Autumn: some trees have shed more than others.
 	float cell = mod(code - 100.0, 16.0);
-	float keep = cell == 7.0 || cell == 8.0 || cell == 11.0 ? 1.0 : 0.72 + 0.40 * fract(seed.x * 5.3);
+	float keep = cell == 7.0 || cell == 8.0 || cell == 11.0 ? 1.0 : 0.82 + 0.30 * fract(seed.x * 5.3);
 	keep *= 1.0 - 0.75 * seed.y;
 	if (COLOR.a > 0.5 && COLOR.g > keep) {
 		w = root;

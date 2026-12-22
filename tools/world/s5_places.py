@@ -9,6 +9,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 import catalogue as cat
 import design_places as dp
+import s5_greens as greens
 from common import *
 from places_lib import *
 from s4_land import (GARDEN, GREEN, MEADOW, PLOUGH, QUARRY, ROUGH, WHEAT, YARD, X, Z)
@@ -965,6 +966,7 @@ def paint():
     land[works] = YARD
     gd = np.hypot(X, Z - 600)
     land[(gd < 62) & (S.paved > 0.0)] = GREEN
+    greens.mow(land, GARDEN, MEADOW)
     f = PolylineField(30.0)
     for i, d in enumerate(S.drives):
         f.add(d["p"], i, d["half"])
@@ -1017,6 +1019,7 @@ def main():
     furniture()
     power()
     railway()
+    greens.dress(S)
     S.h = level_pads()
     S.land = paint()
     save("s5_height", S.h)
@@ -1028,7 +1031,7 @@ def main():
         by.setdefault(b["place"] or "-", []).append(b["type"])
     log({k: len(v) for k, v in by.items() if len(v) > 9}, "total", len(S.buildings))
     log("props", len(S.props), "trees", len(S.trees), "fences", len(S.fences), "patches", len(S.patches), "plots", len(S.plots), "lines", len(S.lines), "drives", len(S.drives))
-    pickle.dump(dict(buildings=S.buildings, props=S.props, trees=S.trees, fences=S.fences, patches=S.patches, plots=S.plots, lines=S.lines, drives=S.drives, farms=spots, pads=S.pads),
+    pickle.dump(dict(buildings=S.buildings, props=S.props, trees=S.trees, fences=S.fences, patches=S.patches, plots=S.plots, lines=S.lines, drives=S.drives, farms=spots, pads=S.pads, paths=S.paths),
                 open(cache_path("s5_places.pkl"), "wb"))
 
 
