@@ -43,6 +43,9 @@ func _ready() -> void:
 	# The rig turns every part itself and wants a skeleton that is never turned.
 	top_level = true
 	global_transform = Transform3D(Basis.IDENTITY, _middle)
+	# Beams and smoke are written in world places.
+	fx.top_level = true
+	fx.global_transform = Transform3D.IDENTITY
 	model.setup()
 	_rig = HarrowRig.new(model.skeleton)
 	_lamps = HarrowLamps.new(config, SEED)
