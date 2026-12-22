@@ -25,65 +25,33 @@ vec2 turn(vec2 p, float c, float s) {
 	return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
 }
 
-Ground ground_fetch(int id, vec2 uv, vec2 dx, vec2 dy) {
-	vec4 a = textureGrad(ground_albedo, vec3(uv, float(id)), dx, dy);
-	vec4 n = textureGrad(ground_normal, vec3(uv, float(id)), dx, dy);
-	Ground g;
-	g.albedo = a.rgb;
-	g.height = a.a;
-	g.slope = n.ag * 2.0 - 1.0;
-	g.roughness = n.r;
-	g.ao = n.b;
-	return g;
-}
-
 bool is_row_crop(int id) {
 	return id == 7 || id == 8 || id == 14;
 }
 
-// One layer on the ground plane. `spin` is the direction of crop rows, `vary` breaks up
-// the tiling by sliding between two offsets chosen from slow noise.
-Ground ground_layer(int id, vec2 xz, vec2 dx, vec2 dy, float spin, float vary, bool rich) {
+// Colour and height of one layer; uv in metres.
+vec4 ground_colour(int id, vec2 uv, vec2 dx, vec2 dy) {
 	float k = 1.0 / LAYER_TILE[id];
-	if (is_row_crop(id)) {
-		float c = cos(spin);
-		float s = sin(spin);
-		Ground g = ground_fetch(id, turn(xz, c, s) * k, turn(dx, c, s) * k, turn(dy, c, s) * k);
-		g.slope = turn(g.slope, c, -s);
-		return g;
-	}
-	if (!rich) {
-		return ground_fetch(id, xz * k, dx * k, dy * k);
-	}
-	float v = vary * 8.0;
-	float i = floor(v);
-	float f = v - i;
-	vec2 oa = sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5;
-	vec2 ob = sin(vec2(3.0, 7.0) * (i + 2.0)) * 0.5;
-	Ground a = ground_fetch(id, xz * k + oa, dx * k, dy * k);
-	Ground b = ground_fetch(id, xz * k + ob, dx * k, dy * k);
-	float w = smoothstep(0.25, 0.75, f + 0.35 * (b.height - a.height));
-	a.albedo = mix(a.albedo, b.albedo, w);
-	a.height = mix(a.height, b.height, w);
-	a.slope = mix(a.slope, b.slope, w);
-	a.roughness = mix(a.roughness, b.roughness, w);
-	a.ao = mix(a.ao, b.ao, w);
-	return a;
+	return textureGrad(ground_albedo, vec3(uv * k, float(id)), dx * k, dy * k);
 }
 
-// Rock on steep faces, projected along the two horizontal axes.
-Ground ground_cliff(int id, vec3 p, vec3 dpx, vec3 dpy, vec3 n) {
+// Roughness, slope along +u, slope along +v, occlusion.
+vec4 ground_relief(int id, vec2 uv, vec2 dx, vec2 dy) {
 	float k = 1.0 / LAYER_TILE[id];
-	vec2 w = pow(abs(n.xz), vec2(4.0));
-	w /= w.x + w.y;
-	Ground a = ground_fetch(id, vec2(p.z, -p.y) * k, vec2(dpx.z, -dpx.y) * k, vec2(dpy.z, -dpy.y) * k);
-	Ground b = ground_fetch(id, vec2(p.x, -p.y) * k, vec2(dpx.x, -dpx.y) * k, vec2(dpy.x, -dpy.y) * k);
+	vec4 n = textureGrad(ground_normal, vec3(uv * k, float(id)), dx * k, dy * k);
+	return vec4(n.r, n.a * 2.0 - 1.0, n.g * 2.0 - 1.0, n.b);
+}
+
+// Everything about one layer on the ground plane, two reads.
+Ground ground_layer(int id, vec2 xz, vec2 dx, vec2 dy) {
+	vec4 c = ground_colour(id, xz, dx, dy);
+	vec4 r = ground_relief(id, xz, dx, dy);
 	Ground g;
-	g.albedo = a.albedo * w.x + b.albedo * w.y;
-	g.height = a.height * w.x + b.height * w.y;
-	g.slope = a.slope * w.x + b.slope * w.y;
-	g.roughness = a.roughness * w.x + b.roughness * w.y;
-	g.ao = a.ao * w.x + b.ao * w.y;
+	g.albedo = c.rgb;
+	g.height = c.a;
+	g.slope = r.yz;
+	g.roughness = r.x;
+	g.ao = r.w;
 	return g;
 }
 

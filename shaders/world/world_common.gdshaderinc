@@ -2,7 +2,8 @@
 #ifndef WORLD_COMMON
 #define WORLD_COMMON
 
-global uniform sampler2D terrain_heightmap : filter_linear, repeat_disable;
+// 16-bit heights, low byte in red, high byte in green. Read with height_texel() only.
+global uniform sampler2D terrain_heightmap : filter_nearest, repeat_disable;
 // x: half extent, y: lowest height, z: height range, w: metres per sample.
 global uniform vec4 terrain_params;
 global uniform vec3 focus_position;
@@ -81,33 +82,59 @@ bool in_hole(vec2 xz) {
 		|| (ground_hole_d.z > 0.0 && distance(xz, ground_hole_d.xy) < ground_hole_d.z);
 }
 
-vec2 terrain_uv(vec2 xz) {
-	return (xz + terrain_params.x) / (terrain_params.x * 2.0) + 0.5 / float(textureSize(terrain_heightmap, 0).x);
+// Every 16 m, smoothed, with the water filled in: what the coarse levels are made of.
+uniform sampler2D far_height : filter_nearest, repeat_disable;
+// The finest ground (2 m cells) is drawn up to this distance from the focus; each further
+// level reaches twice as far with cells twice as big.
+uniform float ground_base = 64.0;
+
+float height_of(vec2 bytes) {
+	return (bytes.r + bytes.g * 256.0) * (255.0 / 65535.0) * terrain_params.z + terrain_params.y;
 }
 
-// Height of the undisturbed ground, smooth between samples.
-float terrain_smooth(vec2 xz) {
-	return textureLod(terrain_heightmap, terrain_uv(xz), 0.0).r * terrain_params.z + terrain_params.y;
+float height_texel(ivec2 i) {
+	return height_of(texelFetch(terrain_heightmap, clamp(i, ivec2(0), ivec2(4095)), 0).rg);
 }
 
-// Height on the exact triangle the terrain mesh and the collision use.
-float terrain_exact(vec2 xz) {
-	vec2 g = (xz + terrain_params.x) / terrain_params.w;
+// Height on the triangles of one level of the ground. Level 0 is what the collision uses.
+float level_height(vec2 xz, int level) {
+	vec2 g = (xz + terrain_params.x) / (terrain_params.w * float(1 << level));
 	vec2 b = floor(g);
 	vec2 f = g - b;
 	ivec2 i = ivec2(b);
-	ivec2 top = textureSize(terrain_heightmap, 0) - 1;
-	float a = texelFetch(terrain_heightmap, clamp(i, ivec2(0), top), 0).r;
-	float d = texelFetch(terrain_heightmap, clamp(i + ivec2(1), ivec2(0), top), 0).r;
-	float h;
-	if (f.x > f.y) {
-		float e = texelFetch(terrain_heightmap, clamp(i + ivec2(1, 0), ivec2(0), top), 0).r;
-		h = a + (e - a) * f.x + (d - e) * f.y;
+	bool right = f.x > f.y;
+	ivec2 o = right ? ivec2(1, 0) : ivec2(0, 1);
+	float a;
+	float d;
+	float e;
+	if (level < 3) {
+		a = height_texel(i << level);
+		d = height_texel((i + 1) << level);
+		e = height_texel((i + o) << level);
 	} else {
-		float e = texelFetch(terrain_heightmap, clamp(i + ivec2(0, 1), ivec2(0), top), 0).r;
-		h = a + (e - a) * f.y + (d - e) * f.x;
+		int s = level - 3;
+		ivec2 top = ivec2(511);
+		a = height_of(texelFetch(far_height, clamp(i << s, ivec2(0), top), 0).rg);
+		d = height_of(texelFetch(far_height, clamp((i + 1) << s, ivec2(0), top), 0).rg);
+		e = height_of(texelFetch(far_height, clamp((i + o) << s, ivec2(0), top), 0).rg);
 	}
-	return h * terrain_params.z + terrain_params.y;
+	return right ? a + (e - a) * f.x + (d - e) * f.y : a + (e - a) * f.y + (d - e) * f.x;
+}
+
+// Undisturbed ground, exact.
+float terrain_exact(vec2 xz) {
+	return level_height(xz, 0);
+}
+
+// Undisturbed ground as TerrainRenderer draws it at this distance from the focus. A pure
+// function of the place, so patches meet without cracks and roads, fences and hedges lie
+// on the same surface.
+float terrain_shown(vec2 xz) {
+	float r = distance(xz, focus_position.xz) / ground_base;
+	int level = r < 1.0 ? 0 : min(int(floor(log2(r))) + 1, 7);
+	float next = clamp((r / float(1 << level) - 0.70) / 0.24, 0.0, 1.0);
+	float h = level_height(xz, level);
+	return next > 0.0 ? mix(h, level_height(xz, level + 1), next) : h;
 }
 
 vec2 impact_at(vec2 xz) {
@@ -122,7 +149,7 @@ vec2 impact_at(vec2 xz) {
 }
 
 float ground_height(vec2 xz) {
-	return terrain_smooth(xz) + (scar_count > 0 ? scar_height(xz) : 0.0);
+	return terrain_shown(xz) + (scar_count > 0 ? scar_height(xz) : 0.0);
 }
 
 // Wind at a point: a steady lean plus gusts that travel with the wind. About 0..1.6.

@@ -165,12 +165,59 @@ def crown_colours():
     lin = np.where(a[..., :3] <= 0.04045, a[..., :3] / 12.92, ((a[..., :3] + 0.055) / 1.055) ** 2.4)
     out, wide = np.zeros((len(TREES), 3), np.float32) + (0.05, 0.06, 0.02), np.full(len(TREES), 1.2, np.float32)
     for k, name in enumerate(info["kinds"]):
-        r, q = k // 2 * 256, (k % 2) * 1024
-        c, w = lin[r:r + 190, q:q + 1024], a[r:r + 190, q:q + 1024, 3]
+        size = info["cell"]
+        r, q = k // 2 * size, (k % 2) * size * 4
+        c, w = lin[r:r + size * 3 // 4, q:q + size * 4], a[r:r + size * 3 // 4, q:q + size * 4, 3]
         i = TREES.index(name)
         out[i] = (c * w[..., None]).sum((0, 1)) / w.sum()
         wide[i] = info["sizes"][k][0] * 0.42
     return out, wide
+
+
+# Which picture of a stretch of wood (bake.py, WOODS) suits which trees.
+WOODS = [["oak_wood", "beech_wood", "oak", "birch"], ["beech_wood", "maple", "oak_wood", "ash"], ["birch", "birch", "oak_wood", "sapling"],
+         ["spruce_wood", "spruce_wood", "spruce", "spruce_wood"], ["spruce", "pine", "spruce_wood", "larch"], ["pine", "pine", "spruce_wood", "birch"],
+         ["oak_wood", "spruce_wood", "beech_wood", "birch"], ["maple", "spruce", "oak_wood", "larch"]]
+ALIKE = {"beech": "beech_wood", "oak": "oak_wood", "conifer_small": "spruce", "hawthorn": "birch", "dead": "oak_wood", "willow": "ash", "lime": "ash"}
+
+
+def wood_cards(A, rng, tile=32.0, least=6):
+    """Beyond a few hundred metres a wood is drawn as one picture per 32 m square. Returns
+    which trees belong to such a square, and the squares themselves in order of 256 m tiles."""
+    kind, size = A[:, 2].astype(int), A[:, 3]
+    tall = np.array([INFO_TALL.get(TREES[k], 0.0) for k in range(len(TREES))], np.float32)[kind] * size
+    n = int(2 * HALF / tile)
+    cell = ((A[:, 1] + HALF) // tile).astype(int) * n + ((A[:, 0] + HALF) // tile).astype(int)
+    big = tall > 5.0
+    count = np.bincount(cell[big], minlength=n * n)
+    member = big & (count[cell] >= least)
+    at_ = np.flatnonzero(count >= least)
+    m = len(at_)
+    index = np.full(n * n, -1)
+    index[at_] = np.arange(m)
+    i = index[cell[member]]
+    P, h = A[member, :2], tall[member]
+    c = count[at_]
+    mean = np.stack([np.bincount(i, P[:, k], m) for k in (0, 1)], 1) / c[:, None]
+    low, high_ = np.full((m, 2), 1e9), np.full((m, 2), -1e9)
+    for k in (0, 1):
+        np.minimum.at(low[:, k], i, P[:, k])
+        np.maximum.at(high_[:, k], i, P[:, k])
+    wide = np.clip((high_ - low).max(1) + 9.0, 14.0, 46.0)
+    height = np.bincount(i, h, m) / c
+    score = np.zeros((m, len(WOODS)))
+    names = [ALIKE.get(TREES[k], TREES[k]) for k in range(len(TREES))]
+    for g, members in enumerate(WOODS):
+        worth = np.array([members.count(names[k]) / 4.0 if names[k] in members else 0.0 for k in range(len(TREES))])
+        score[:, g] = np.bincount(i, worth[kind[member]], m) / c
+    picture = np.argmax(score + rng.uniform(0, 0.12, score.shape), 1)
+    tile_of = ((mean[:, 1] + HALF) // 256).astype(int) * 32 + ((mean[:, 0] + HALF) // 256).astype(int)
+    order = np.argsort(tile_of, kind="stable")
+    q = np.round((mean[order] + HALF) * 8).astype(np.uint32)
+    log("wood squares", m, "trees in them", int(member.sum()), "single", int((~member).sum()), "pictures", np.bincount(picture, minlength=8).tolist())
+    look = np.stack([picture[order], np.round(wide[order] * 4), np.round(np.clip(height[order], 5, 25) * 10)], 1)
+    return member, dict(wood_place=(q[:, 0] | (q[:, 1] << 16)).astype(np.uint32).view(np.int32), wood_look=np.clip(look, 0, 255).astype(np.uint8),
+                        wood_start=np.searchsorted(tile_of[order], np.arange(1025)).astype(np.int32))
 
 
 def main():
@@ -194,10 +241,15 @@ def main():
     cell = ((A[:, 1] + HALF) // CELL_M).astype(int) * side + ((A[:, 0] + HALF) // CELL_M).astype(int)
     A, cell = A[np.argsort(cell, kind="stable")], np.sort(cell, kind="stable")
     start = np.searchsorted(cell, np.arange(side * side + 1)).astype(np.int32)
+    member, woods_ = wood_cards(A, rng)
+    # Single trees first in every cell; the rest are also part of a wood seen from afar.
+    order = np.lexsort((member, cell))
+    A, member = A[order], member[order]
+    split = np.array([start[c] + np.searchsorted(member[start[c]:start[c + 1]], True) for c in range(side * side)], np.int32)
     q = np.round((A[:, :2] + HALF) * 8).astype(np.uint32)
     place = (q[:, 0] | (q[:, 1] << 16)).astype(np.uint32).view(np.int32)
     look = np.stack([A[:, 2], np.clip(np.round(A[:, 3] * 160), 20, 255)], 1).astype(np.uint8)
-    write_pack(cache_path("trees_table.pack"), dict(place=place, look=look, start=start), dict(kinds=TREES, cell=CELL_M, target="res://resources/world/valley_trees.res"), level=12)
+    write_pack(cache_path("trees_table.pack"), dict(place=place, look=look, start=start, split=split, **woods_), dict(kinds=TREES, cell=CELL_M, target="res://resources/world/valley_trees.res"), level=12)
     count = np.bincount(A[:, 2].astype(int), minlength=len(TREES))
     log("trees", len(A), {TREES[i]: int(c) for i, c in enumerate(count) if c})
     log("fullest cell", int(np.diff(start).max()))
@@ -224,6 +276,48 @@ def main():
     q = os.path.join(ROOT, "textures/world/valley_far.webp")
     Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(q, quality=84, method=5)
     log("valley_far.webp", round(os.path.getsize(q) / 1e6, 2), "MB")
+    relief(h, water, A, wide[kind] * A[:, 3], np.array([INFO_TALL.get(TREES[k], 9.0) for k in range(len(TREES))], np.float32)[kind] * A[:, 3])
+
+
+# Rough heights for the relief of woods seen from afar.
+INFO_TALL = {"oak": 14, "beech": 17, "maple": 12, "birch": 14, "ash": 17, "lime": 16, "poplar": 21, "willow": 10, "pine": 19, "spruce": 20, "larch": 18, "oak_wood": 17, "beech_wood": 20, "spruce_wood": 21,
+             "hawthorn": 5, "apple": 4, "yew": 8, "conifer_small": 5, "ornamental": 6}
+
+
+@njit(cache=True)
+def _domes(field, x, z, r, tall, half, cell):
+    n = field.shape[0]
+    for t in range(len(x)):
+        cx, cz = (x[t] + half) / cell, (z[t] + half) / cell
+        k = r[t] / cell
+        for zz in range(max(int(cz - k), 0), min(int(cz + k) + 2, n)):
+            for xx in range(max(int(cx - k), 0), min(int(cx + k) + 2, n)):
+                d = ((xx - cx) ** 2 + (zz - cz) ** 2) / (k * k + 0.3)
+                if d < 1.0:
+                    field[zz, xx] = max(field[zz, xx], tall[t] * (0.62 + 0.38 * np.sqrt(1.0 - d)))
+
+
+def relief(h, water, A, wide, tall):
+    """2048 px, 4 m: r open water, g normal toward +z, b light in hollows and between crowns,
+    a normal toward +x. Woods count with their crowns."""
+    crowns = np.zeros(h.shape, np.float32)
+    _domes(crowns, A[:, 0], A[:, 1], wide.astype(np.float32), tall.astype(np.float32), HALF, CELL)
+    wet = np.where(water > -1000, water - h, -1) > 0.02
+    top = np.where(wet, water, h) + crowns * 0.55
+    half = lambda v: v.reshape(2048, 2, 2048, 2).mean((1, 3))
+    # Sample points of the map lie on even cells; average around them.
+    even = lambda v: gaussian_filter(v, 0.9)[::2, ::2]
+    t = even(top)
+    gz, gx = np.gradient(t, 4.0)
+    l = 1 / np.sqrt(1 + gx * gx + gz * gz)
+    c = even(crowns)
+    hollow = np.clip(1.0 - 0.055 * np.maximum(gaussian_filter(t, 3.0) - t, 0), 0.35, 1.0)
+    land = even(h)
+    valley = np.clip(1.0 - 0.012 * np.maximum(gaussian_filter(land, 14.0) - land, 0), 0.6, 1.0)
+    out = np.dstack([even(wet.astype(np.float32)), -gz * l * 0.5 + 0.5, hollow * valley, -gx * l * 0.5 + 0.5])
+    q = os.path.join(ROOT, "textures/world/valley_relief.webp")
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(q, quality=88, method=4, exact=True)
+    log("valley_relief.webp", round(os.path.getsize(q) / 1e6, 2), "MB, crowned", round(float((c > 1).mean()), 3))
 
 
 if __name__ == "__main__":

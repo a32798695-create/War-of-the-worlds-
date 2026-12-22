@@ -25,12 +25,15 @@ var structures: StructureLayer
 var bodies: BodyLayer
 var navigation: NavLayer
 var trees: TreeLayer
-var far_trees: FarTreeLayer
+var far_trees: FarWoods
+var hedges: HedgeLayer
 var undergrowth: ScatterLayer
 var rocks: ScatterLayer
 var crops: CropLayer
 var rules: VegRules
 var grass: GrassField
+## Keeps everything that is drawn in sets in step with the camera.
+var viewer := WorldViewer.new()
 var far_town: WorldFarTown
 var impacts: WorldImpacts
 ## Where the picture is taken from. The focus is what the scenery is loaded around.
@@ -61,6 +64,7 @@ func prepare() -> void:
 	await _in_worker(func() -> void:
 		materials.load_all(data)
 		ground_meshes.load_all())
+	data.release_images()
 	Events.loading_progress.emit(0.45, "Raising the towns")
 	await _in_worker(func() -> void:
 		kit.load_all(data)
@@ -80,17 +84,15 @@ func prepare() -> void:
 	await _in_worker(structures.builder.load_all.bind(self))
 	Events.loading_progress.emit(0.85, "Lighting the lamps")
 	state_map.publish(materials)
-	_assemble()
+	await _assemble()
 	Events.world_ready.emit()
 
 
 func _assemble() -> void:
-	terrain = TerrainRenderer.new()
-	terrain.name = "Terrain"
-	add_child(terrain)
-	terrain.setup(materials.terrain, _bounds(), Settings.gfx(&"view_distance"))
+	terrain = TerrainRenderer.new(self)
+	viewer.add_layer(terrain)
 	add_child(ground_meshes)
-	ground_meshes.build(materials, data)
+	ground_meshes.build(self)
 	add_child(spans)
 	spans.build(self)
 	add_child(far_town)
@@ -108,7 +110,7 @@ func _assemble() -> void:
 	streamer.add_layer(bodies)
 	streamer.add_layer(structures)
 	streamer.add_layer(navigation)
-	_assemble_plants()
+	await _assemble_plants()
 	impacts = WorldImpacts.new()
 	impacts.name = "Impacts"
 	add_child(impacts)
@@ -116,52 +118,40 @@ func _assemble() -> void:
 	Events.settings_changed.connect(_on_settings_changed)
 	_apply_settings()
 	_ready_to_stream = true
-	terrain.follow(Vector3(0, 0, 600), true)
 
 
 func _assemble_plants() -> void:
 	trees = TreeLayer.new(self)
-	far_trees = FarTreeLayer.new(self)
+	hedges = HedgeLayer.new(self)
 	crops = CropLayer.new(self)
 	rules = VegRules.new(self)
-	undergrowth = ScatterLayer.new(self)
-	undergrowth.cell = 32.0
-	undergrowth.reach = 78.0
-	undergrowth.slack = 16.0
+	undergrowth = ScatterLayer.new()
+	undergrowth.cell = 16.0
+	undergrowth.slack = 10.0
 	undergrowth.priority = 1.8
-	undergrowth.material = materials.plant
+	undergrowth.fade = WorldMaterials.PLANT_FADE
 	undergrowth.rule = rules.plant
 	undergrowth.sizes = VegRules.SIZES
-	undergrowth.models = _models([VegForest.PLANTS, VegForest.TREES], VegRules.PLANTS)
-	rocks = ScatterLayer.new(self)
-	rocks.cell = 128.0
-	rocks.reach = 420.0
+	undergrowth.setup(self, [VegForest.PLANTS, VegForest.TREES], VegRules.PLANTS, materials.plant, materials.plant_mid)
+	rocks = ScatterLayer.new()
+	rocks.cell = 64.0
 	rocks.priority = 2.2
 	rocks.spacing = 6.0
 	rocks.sink = 0.10
-	rocks.casts = true
-	rocks.material = materials.boulder
+	rocks.fade = WorldMaterials.ROCK_FADE
 	rocks.rule = rules.rock
 	rocks.sizes = VegRules.ROCK_SIZES
-	rocks.models = _models(["res://models/world/veg/rocks.res"], VegRules.ROCKS)
-	for layer: WorldLayer in [trees, far_trees, crops, undergrowth, rocks]:
+	rocks.setup(self, [VegForest.ROCKS], VegRules.ROCKS, materials.boulder, materials.boulder_mid)
+	for layer: ViewLayer in [trees, hedges, crops, undergrowth, rocks]:
 		streamer.add_layer(layer)
-	grass = GrassField.new()
-	grass.name = "Grass"
-	add_child(grass)
-	grass.setup(self)
-
-
-func _models(libraries: Array[String], wanted: Array[String]) -> Array[ArrayMesh]:
-	var out: Array[ArrayMesh] = []
-	for name_ in wanted:
-		var mesh: ArrayMesh = null
-		for path in libraries:
-			if mesh == null:
-				mesh = (load(path) as WorldMeshLibrary).mesh(StringName(name_))
-		assert(mesh != null, "no model for " + name_)
-		out.append(mesh)
-	return out
+		viewer.add_layer(layer)
+	far_trees = FarWoods.new(self)
+	grass = GrassField.new(self)
+	viewer.add_layer(far_trees)
+	viewer.add_layer(grass)
+	await _in_worker(func() -> void:
+		far_trees.load_all()
+		crops.load_all())
 
 
 ## Runs heavy loading beside the main loop so the loading screen keeps moving.
@@ -175,14 +165,6 @@ func _in_worker(work: Callable) -> void:
 func _publish_heights() -> void:
 	RenderingServer.global_shader_parameter_set(&"terrain_params", Vector4(WorldData.HALF, WorldData.LOW, WorldData.SPAN, WorldData.CELL))
 	RenderingServer.global_shader_parameter_set(&"terrain_heightmap", ImageTexture.create_from_image(data.height_image))
-
-
-## Lowest and highest ground of every terrain patch, finest level first.
-func _bounds() -> Array[PackedFloat32Array]:
-	var levels: Array[PackedFloat32Array] = []
-	for i in int(data.tables["levels"]):
-		levels.append(data.tables["bounds_%d" % i])
-	return levels
 
 
 func _measure_runs() -> void:
@@ -224,22 +206,20 @@ func _process(delta: float) -> void:
 	var at := _focus.global_position
 	var camera := get_viewport().get_camera_3d()
 	eye = camera.global_position if camera != null else at
-	RenderingServer.global_shader_parameter_set(&"focus_position", at)
-	terrain.follow(at)
-	scars.follow(at)
+	# Every level of detail goes by the camera.
+	RenderingServer.global_shader_parameter_set(&"focus_position", eye)
+	scars.follow(eye)
 	streamer.follow(at, delta)
-	grass.follow(at)
 	lamps.follow(at, delta)
 	impacts.follow(at, delta)
+	ground_meshes.follow(eye)
 	far_town.follow(eye)
+	viewer.follow(camera, eye, delta)
 	state_map.flush()
 
 
 func set_focus(node: Node3D) -> void:
 	_focus = node
-	if _ready_to_stream and node != null:
-		RenderingServer.global_shader_parameter_set(&"focus_position", node.global_position)
-		terrain.follow(node.global_position, true)
 
 
 func is_ready_at(at: Vector3, radius := 100.0) -> bool:
@@ -263,32 +243,32 @@ func _on_settings_changed(section: StringName) -> void:
 
 
 func _apply_settings() -> void:
-	var view := float(Settings.gfx(&"view_distance"))
-	terrain.set_view_distance(view)
 	levels = WorldLevels.current()
+	materials.apply_levels(levels)
 	far_town.wide_from = levels.tile_split
-	var lush := float(Settings.gfx(&"vegetation"))
-	var swap := roundf(130.0 * clampf(0.45 + 0.55 * view, 0.62, 1.25))
-	if not is_equal_approx(swap, trees.swap):
-		trees.set_swap(swap)
-		streamer.reload(trees)
-	var horizon := 1280.0 * clampf(view, 0.6, 1.25)
-	far_trees.reach = horizon + 30.0
-	materials.broadcast(&"swap_distance", swap)
-	materials.broadcast(&"far_start", horizon - 200.0)
-	materials.broadcast(&"far_end", horizon)
-	materials.terrain.set_shader_parameter(&"canopy_start", horizon - 330.0)
-	materials.terrain.set_shader_parameter(&"canopy_end", horizon - 20.0)
-	undergrowth.amount = clampf(0.35 + 0.65 * lush, 0.0, 1.0)
-	undergrowth.reach = 78.0 * clampf(lush, 0.6, 1.15)
-	materials.plant.set_shader_parameter(&"plant_reach", undergrowth.reach + 4.0)
-	grass.apply_settings()
-	for layer in streamer.layers:
+	ground_meshes.reset()
+	if not is_equal_approx(undergrowth.amount, levels.plant_share):
+		undergrowth.amount = levels.plant_share
+		streamer.reload(undergrowth)
+	undergrowth.near = levels.plant_near
+	undergrowth.far = levels.plant
+	undergrowth.reach = levels.plant + 8.0
+	rocks.near = levels.rock_near
+	rocks.far = levels.rock
+	rocks.reach = levels.rock + 8.0
+	for layer in streamer.layers + viewer.layers:
 		layer.apply_settings()
+	for layer in viewer.layers:
+		layer.dirty = true
+	viewer.reset()
 
 
 func _exit_tree() -> void:
 	_ready_to_stream = false
+	viewer.stop()
+	for layer: ViewLayer in [terrain, far_trees, grass]:
+		if layer != null:
+			layer.release()
 
 
 ## Lowest and highest ground in a square cell that starts at a corner.

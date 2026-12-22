@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://fywajqhxa41o"
+path="res://.godot/imported/ground_ids.webp-f7d819dc833c7fcde92a1fc56b477cdb.image"
+
+[deps]
+
+source_file="res://resources/world/ground_ids.webp"
+dest_files=["res://.godot/imported/ground_ids.webp-f7d819dc833c7fcde92a1fc56b477cdb.image"]
+
+[params]
+

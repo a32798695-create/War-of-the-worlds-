@@ -135,6 +135,12 @@ class Plant:
         q = lambda v: np.clip(np.round(v * 255), 0, 255).astype(np.uint8)
         return surface(P, idx[0], N, UV, np.stack([code, phase], 1), np.stack([q(ao), q(rnd), q(sway), q(leaf)], 1), list(zip(edges, idx[1:])))
 
+    def single(self, lod):
+        """One level as a mesh of its own."""
+        P, N, UV, code, phase, ao, rnd, sway, leaf, T = self.level(lod)
+        q = lambda v: np.clip(np.round(v * 255), 0, 255).astype(np.uint8)
+        return surface(P, T[:, [0, 2, 1]], N, UV, np.stack([code, phase], 1), np.stack([q(ao), q(rnd), q(sway), q(leaf)], 1))
+
     def triangles(self):
         return [sum(len(p[9]) for p in parts) for parts in self.parts]
 
