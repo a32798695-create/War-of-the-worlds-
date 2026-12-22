@@ -143,9 +143,12 @@ def leaf_outline(kind, count=40):
         r = 0.5 / np.sqrt(np.cos(a) ** 2 + (np.sin(a) / 0.60) ** 2)
         r *= 1 + 0.17 * np.cos(9 * a) * (0.4 + 0.6 * np.abs(np.sin(a)))
     elif kind == "maple":
-        k = np.abs(np.cos(2.5 * a))
-        r = 0.50 * (0.42 + 0.62 * (1 - k) ** 0.9) * (1 + 0.10 * np.cos(a)) * (1 + 0.07 * np.cos(15 * a))
-        r = 0.5 * (0.46 + 0.56 * np.maximum(np.cos(5 * a), 0) ** 0.7) * (0.92 + 0.14 * np.cos(a)) + 0.02 * np.cos(17 * a)
+        # Five broad pointed lobes with toothed edges.
+        r = np.full(count, 0.23)
+        for at, reach, width in ((0.0, 0.52, 0.62), (0.98, 0.48, 0.58), (-0.98, 0.48, 0.58), (1.98, 0.36, 0.55), (-1.98, 0.36, 0.55)):
+            q = np.abs(np.angle(np.exp(1j * (a - at)))) / width
+            r = np.maximum(r, 0.23 + (reach - 0.23) * np.clip(1 - q, 0, 1) ** 0.75)
+        r = r * (1 + 0.06 * np.cos(17 * a))
     elif kind == "clover":
         r = 0.5 * (0.35 + 0.65 * np.abs(np.cos(1.5 * a)) ** 0.5)
     else:
@@ -190,7 +193,7 @@ def icosphere(level):
     return _ico[level]
 
 
-def stones(base, z, radius, flat, rng, level=2, rough=0.35, first_id=0, angular=0.5, sink=0.35):
+def stones(base, z, radius, flat, rng, level=2, rough=0.35, first_id=0, angular=0.5, sink=0.35, stretch=None, turn=np.pi, cuts=7):
     """Lumpy stones and clods. `angular` pushes them towards broken facets."""
     V, F = icosphere(level)
     n, m = len(base), len(V)
@@ -199,7 +202,7 @@ def stones(base, z, radius, flat, rng, level=2, rough=0.35, first_id=0, angular=
     for i in range(n):
         r = np.ones(m)
         # Chop with random planes, then add bumps.
-        for _ in range(7):
+        for _ in range(cuts):
             d = rng.normal(size=3)
             d /= np.linalg.norm(d)
             k = V @ d
@@ -209,7 +212,9 @@ def stones(base, z, radius, flat, rng, level=2, rough=0.35, first_id=0, angular=
         for w in q:
             r = r + rough * 0.12 * np.sin(V @ w + rng.uniform(0, 6))
         sc = np.array([rng.uniform(0.75, 1.25), rng.uniform(0.75, 1.25), flat[i]])
-        a = rng.uniform(0, 2 * np.pi)
+        if stretch is not None:
+            sc[:2] *= stretch
+        a = rng.uniform(-turn, turn)
         R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
         v = (V * r[:, None] * sc) @ R.T
         fn = np.cross(v[F[:, 1]] - v[F[:, 0]], v[F[:, 2]] - v[F[:, 0]])
@@ -278,6 +283,8 @@ def tile_noise(px, cells, octaves, gain, seed):
                         h = ((ix + i) % k) * 374761393 + ((iy + j) % k) * 668265263 + (seed + o * 101) * 1274126177
                         h = h & 0xFFFFFFFF
                         h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+                        h = ((h ^ (h >> 15)) * 2246822519) & 0xFFFFFFFF
+                        h = ((h ^ (h >> 13)) * 3266489917) & 0xFFFFFFFF
                         h = (h ^ (h >> 16)) & 0xFFFFFFFF
                         a = h * (6.283185307179586 / 4294967296.0)
                         w = (u if i else 1 - u) * (v if j else 1 - v)
@@ -308,8 +315,10 @@ def tile_worley(px, cells, seed, jitter=0.9):
                     h = (cx * 374761393 + cy * 668265263 + seed * 1274126177) & 0xFFFFFFFF
                     h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
                     h = (h ^ (h >> 16)) & 0xFFFFFFFF
-                    h2 = (h * 2246822519 + 77) & 0xFFFFFFFF
-                    h2 = (h2 ^ (h2 >> 13)) & 0xFFFFFFFF
+                    h2 = (cx * 1103515245 + cy * 2654435761 + (seed + 911) * 3266489917) & 0xFFFFFFFF
+                    h2 = ((h2 ^ (h2 >> 15)) * 2246822519) & 0xFFFFFFFF
+                    h2 = ((h2 ^ (h2 >> 13)) * 3266489917) & 0xFFFFFFFF
+                    h2 = (h2 ^ (h2 >> 16)) & 0xFFFFFFFF
                     px_ = ix + i + 0.5 + jitter * (h / 4294967296.0 - 0.5)
                     py_ = iy + j + 0.5 + jitter * (h2 / 4294967296.0 - 0.5)
                     d = (px_ - x) ** 2 + (py_ - y) ** 2

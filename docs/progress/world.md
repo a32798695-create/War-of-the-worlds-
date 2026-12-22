@@ -8,8 +8,8 @@ Owner: World team. Code: `scripts/world/`, `shaders/world/`, `tools/world/`.
 | `s1_terrain.py` | land forms from designed ridges and anchors, stream-power incision, droplets, cliffs |
 | `s2_water.py` | river, streams, ponds, Lake Isley, quarry, marsh; water levels that only fall |
 | `s3_roads.py` | road and rail network, heights, cuttings, embankments, bridges |
-| `s5_land.py` | woods, fields, moor, marsh, hedges, walls |
-| `s4_places.py` | plots, buildings, yards, props, doors, walk graphs, sites |
+| `s4_land.py` | woods, fields, moor, marsh, hedges, walls |
+| `s5_places.py` | plots, buildings, yards, props, doors, walk graphs, sites |
 | `s6_export.py` | compact files in `resources/world/` |
 
 Hand-written design data: `design.py` (water, relief), `design_roads.py`, `design_places.py`.

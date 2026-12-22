@@ -1,4 +1,4 @@
-"""Stage 5: what covers the land. Woods, fields, moor, marsh, verges, and the
+"""Stage 4: what covers the land. Woods, fields, moor, marsh, verges, and the
 hedges, walls and fences between fields. Output: land class, field and distance
 rasters at 2 m plus boundary polylines."""
 import pickle
@@ -84,7 +84,7 @@ def woods(h, slope, wild, plain, wet_dist):
     mid = grid_noise(1 / 130, 3, seed=1205)
     edge = grid_noise(1 / 700, 3, seed=1206)
     flank = smoothstep(-1500, -2350, Z + 900 * edge) * smoothstep(372, 300, h + 40 * big) * 0.52
-    kind = np.where(flank - 0.1 > best, 2, kind)
+    kind = np.where((flank > 0.05) & (flank - 0.1 > best), 2, kind)
     best = np.where(flank > 0.05, np.maximum(best, flank - 0.1 + 0.2 * smoothstep(0.75, 0.35, slope) - 0.16), best)
     hang = smoothstep(0.13, 0.26, gaussian_filter(slope, 6)) * (1 - wild) * 0.55 - 0.18
     kind = np.where(hang > best, 1, kind)
@@ -369,18 +369,18 @@ def main():
     land[(river_d < 3.0 + 2.5 * n) & (land != ROCK) & (marsh < 0.4) & (h < 200)] = SAND
     gd = np.hypot(X, Z - 600)
     land[(gd < 62) & (paved.dist > 0.0)] = GREEN
-    save("s5_land", land)
-    save("s5_field", lab.astype(np.int32))
-    save("s5_forest", np.clip(m * 2.2, 0, 1).astype(np.float32) * forest)
-    save("s5_paved", paved.dist)
-    save("s5_soft", soft.dist)
-    save("s5_rail", rail.dist)
-    save("s5_wet", wet_dist)
-    save("s5_town", town)
-    save("s5_slope", slope)
+    save("s4_land", land)
+    save("s4_field", lab.astype(np.int32))
+    save("s4_forest", np.clip(m * 2.2, 0, 1).astype(np.float32) * forest)
+    save("s4_paved", paved.dist)
+    save("s4_soft", soft.dist)
+    save("s4_rail", rail.dist)
+    save("s4_wet", wet_dist)
+    save("s4_town", town)
+    save("s4_slope", slope)
     b = boundaries(lab)
     log("boundaries:", len(b), "km", round(sum(arclength(q)[-1] for *_, q in b) / 1000, 1))
-    pickle.dump(dict(type=ftype, row=frow, info=finfo, borders=b), open(cache_path("s5_fields.pkl"), "wb"))
+    pickle.dump(dict(type=ftype, row=frow, info=finfo, borders=b), open(cache_path("s4_fields.pkl"), "wb"))
 
 
 PALETTE = np.array([(118, 142, 70), (196, 172, 100), (112, 84, 62), (104, 150, 76), (150, 140, 60), (168, 172, 92), (128, 134, 76), (120, 104, 44),
@@ -389,16 +389,16 @@ PALETTE = np.array([(118, 142, 70), (196, 172, 100), (112, 84, 62), (104, 150, 7
 
 if __name__ == "__main__":
     main()
-    land = load("s5_land")
+    land = load("s4_land")
     h = load("s3_height")
     w = load("s3_water")
     sh = hillshade(h, CELL, ve=1.6)
     img = PALETTE[land] * (0.45 + 0.8 * sh[..., None])
-    img[load("s5_paved") < 0] = (0.35, 0.35, 0.36)
-    img[load("s5_soft") < 0] = (0.72, 0.64, 0.5)
-    img[load("s5_rail") < 0] = (0.2, 0.18, 0.17)
+    img[load("s4_paved") < 0] = (0.35, 0.35, 0.36)
+    img[load("s4_soft") < 0] = (0.72, 0.64, 0.5)
+    img[load("s4_rail") < 0] = (0.2, 0.18, 0.17)
     img[w > h] = (0.2, 0.36, 0.5)
-    b = pickle.load(open(cache_path("s5_fields.pkl"), "rb"))["borders"]
+    b = pickle.load(open(cache_path("s4_fields.pkl"), "rb"))["borders"]
     from PIL import Image, ImageDraw
     im = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8))
     dr = ImageDraw.Draw(im)
