@@ -36,6 +36,9 @@ const MOMENTS: Dictionary[StringName, Dictionary] = {
 @export var machine_spot: Marker3D
 ## Everything that has to be set down on the field.
 @export var grounded: Array[Node3D] = []
+## Weathered wood and stone. Rough as they are, the engine would still mirror the
+## bright horizon along their edges.
+@export var dull: Array[Node3D] = []
 @export var tuft_model: PackedScene
 ## Height and growth of the field, baked together with the model.
 @export var field_map: Image
@@ -57,6 +60,13 @@ func _ready() -> void:
 	atmosphere.clock_scale = 0.0
 	for node: Node3D in grounded:
 		node.position.y += height_at(node.position.x, node.position.z)
+	for node: Node3D in dull:
+		for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (part as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var material := mesh.surface_get_material(i) as StandardMaterial3D
+				if material:
+					material.metallic_specular = 0.1
 	place_machine(DISPLAY if ResourceLoader.exists(DISPLAY) else MACHINE)
 	_plant()
 	_begin(MOMENTS[&""], 0.0)

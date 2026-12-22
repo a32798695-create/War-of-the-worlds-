@@ -9,6 +9,11 @@ extends Node3D
 const SEED := 5
 ## Smoke that is already in the air when the menu opens, in seconds.
 const SMOKE_BEFORE := 9.0
+## Puffs a second, and how thick they are. Many thin ones hang together as a plume
+## in the wind of the storm.
+const SMOKE_RATE := 11.0
+const SMOKE_THICK := 0.34
+const STACKS: Array[StringName] = [&"cap_0", &"cap_1", &"cap_2", &"cap_3", &"cap_4", &"cap_5", &"cap_6"]
 ## Seconds between two looks at the level of detail.
 const LOOK_EVERY := 0.5
 
@@ -29,6 +34,7 @@ var _middle := Vector3.ZERO
 var _yaw := 0.0
 var _clock := 0.0
 var _next_look := 0.0
+var _next_puff := 0.0
 
 
 func _ready() -> void:
@@ -47,11 +53,10 @@ func _ready() -> void:
 	_lamps.light_now()
 	_stand()
 	_rig.apply(_pose, model.skeleton.global_position)
-	var step := 0.12
-	var age := SMOKE_BEFORE
-	while age > 0.0:
-		_breath.advance(step, _rig, fx, _middle.y, Harrow.Tier.MIDDLE, age)
-		age -= step
+	# The plume is drawn here; the breath only keeps the fire flickering.
+	_breath.smoke = 0.0
+	for i in roundi(SMOKE_BEFORE * SMOKE_RATE):
+		_puff(i / SMOKE_RATE)
 
 
 func _process(delta: float) -> void:
@@ -64,6 +69,10 @@ func _process(delta: float) -> void:
 	_rig.apply(_pose, model.skeleton.global_position)
 	_breath.advance(delta, _rig, fx, _middle.y, Harrow.Tier.MIDDLE)
 	_breath.light(model, _lamps)
+	_next_puff -= delta * SMOKE_RATE
+	if _next_puff <= 0.0:
+		_next_puff += 1.0
+		_puff(0.0)
 	_shine()
 	_next_look -= delta
 	if _next_look <= 0.0:
@@ -89,6 +98,12 @@ func _stand() -> void:
 	_pose.yoke = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, _yaw), middle + Vector3.UP * _rig.rest_height)
 	_pose.swing = Vector2(sin(_clock * 0.31 - 0.6), cos(_clock * 0.23 + 0.1)) * 0.028
 	_pose.ring = sin(_clock * 0.113) * 0.42 + sin(_clock * 0.047 + 2.0) * 0.2
+
+
+## One puff that left its stack some seconds ago.
+func _puff(age: float) -> void:
+	var stack := _rig.bone_transform(STACKS.pick_random())
+	fx.puff(fx.crown_smoke, stack.origin, stack.basis.y * randf_range(3.0, 5.0), _middle.y, randf_range(1.1, 1.8), age, SMOKE_THICK)
 
 
 ## Beams, the glare of the glass and the patch each lamp lays on the field.
