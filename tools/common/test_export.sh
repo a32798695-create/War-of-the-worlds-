@@ -29,6 +29,7 @@ try() {
     timeout "${T:-200}" "$game" --rendering-method mobile --audio-driver Dummy --resolution 800x360 --position 0,0 \
     --fixed-fps 10 --quit-after "$frames" -- --touch --quality=0 $chapter >"$log" 2>&1
   code=$?
+keep_crash "$log" "$code"
   # Stopping in the middle of a game leaves things in use; that is no fault.
   sed -i '/resources still in use at exit/d' "$log"
   errors="$(grep -cE 'SCRIPT ERROR|SHADER ERROR|^ERROR|Parse Error' "$log")"

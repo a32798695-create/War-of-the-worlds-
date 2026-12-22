@@ -1,23 +1,19 @@
 class_name ScatterLayer
-extends WorldLayer
-## Undergrowth that needs no table: a rule looks at the land around each jittered grid point
-## and decides whether a fern, a reed clump, heather or a boulder grows there. The result
-## depends only on the place, so a cell always comes back the same.
-
-class Payload:
-	var kinds := PackedInt32Array()
-	var buffers: Array[PackedFloat32Array] = []
-	var box := AABB()
+extends ViewLayer
+## Undergrowth and rocks that need no table: a rule looks at the land around each jittered
+## grid point and decides whether a fern, a reed clump, heather or a boulder grows there. The
+## result depends only on the place, so a cell always comes back the same.
+##
+## Every model has a finer level up to `near` and a coarser one up to `far`; the shader sorts
+## out which of the two a single plant shows.
 
 class Cell:
-	var meshes: Array[RID] = []
-	var items: Array[RID] = []
+	extends RefCounted
+	var kinds := PackedInt32Array()
+	var rows: Array[PackedFloat32Array] = []
+	var box := AABB()
 
 var world: ValleyWorld
-var models: Array[ArrayMesh] = []
-var material: ShaderMaterial
-var casts := false
-var cells: Dictionary[int, Cell] = {}
 ## func(x, z, roll, roll2) -> int: index of the model, or -1.
 var rule := Callable()
 ## Size range per model.
@@ -26,13 +22,29 @@ var spacing := 1.6
 var sink := 0.03
 ## Share of the plants that is kept (graphics setting "vegetation").
 var amount := 1.0
+var near := 16.0
+var far := 44.0
+## Overlap of the two levels.
+var fade := 3.0
 
-var _scenario := RID()
+## Model * 2 + level.
+var _lists: Array[WorldDrawList] = []
+var _crushed: Array[Vector3] = []
+var _lock := Mutex.new()
 
 
-func _init(p_world: ValleyWorld) -> void:
+## Two levels per model, "name:0" and "name:1" in one of the libraries.
+func setup(p_world: ValleyWorld, libraries: Array[String], names: Array[String], fine: ShaderMaterial, coarse: ShaderMaterial) -> void:
 	world = p_world
-	_scenario = world.get_world_3d().scenario
+	var scenario := world.get_world_3d().scenario
+	for name in names:
+		for level in 2:
+			var mesh: ArrayMesh = null
+			for path in libraries:
+				if mesh == null:
+					mesh = (load(path) as WorldMeshLibrary).mesh(StringName("%s:%d" % [name, level + (1 if path == VegForest.TREES else 0)]))
+			assert(mesh != null, "no model for " + name)
+			_lists.append(WorldDrawList.new(scenario, mesh, fine if level == 0 else coarse))
 
 
 static func roll(x: int, z: int, salt: int) -> float:
@@ -42,13 +54,18 @@ static func roll(x: int, z: int, salt: int) -> float:
 
 
 func build(key: int) -> Variant:
-	var out := Payload.new()
+	var out := Cell.new()
 	var at := corner(key)
 	var n := int(cell / spacing)
 	var slot: Dictionary[int, int] = {}
 	var low := INF
 	var high := -INF
 	var ground := world.ground
+	_lock.lock()
+	var flat := _crushed.duplicate()
+	_lock.unlock()
+	var middle := Vector2(at.x + cell * 0.5, at.y + cell * 0.5)
+	flat = flat.filter(func(c: Vector3) -> bool: return Vector2(c.x, c.y).distance_to(middle) < c.z + cell * 0.72)
 	for r in n:
 		for c in n:
 			var ix := int(at.x / spacing) + c
@@ -66,56 +83,59 @@ func build(key: int) -> Variant:
 			if not slot.has(kind):
 				slot[kind] = out.kinds.size()
 				out.kinds.append(kind)
-				out.buffers.append(PackedFloat32Array())
+				out.rows.append(PackedFloat32Array())
+			var crushed := 0.0
+			for c_ in flat:
+				if Vector2(c_.x - x, c_.y - z).length() < c_.z:
+					crushed = 1.0
 			var s := lerpf(sizes[kind].x, sizes[kind].y, roll(ix, iz, 5))
 			var a := roll(ix, iz, 6) * TAU
 			var co := cos(a) * s
 			var si := sin(a) * s
-			out.buffers[slot[kind]].append_array(PackedFloat32Array([co, 0, si, x, 0, s, 0, y - sink * s, -si, 0, co, z, roll(ix, iz, 7), 0, 0, 0]))
+			out.rows[slot[kind]].append_array(PackedFloat32Array([co, 0, si, x, 0, s, 0, y - sink * s, -si, 0, co, z, roll(ix, iz, 7), 0, crushed, 0]))
 	if not out.kinds.is_empty():
 		out.box = AABB(Vector3(at.x - 2.0, low - 1.0, at.y - 2.0), Vector3(cell + 4.0, high - low + 5.0, cell + 4.0))
 	return out
 
 
-func commit(key: int, payload: Variant, _until: int) -> bool:
-	var p := payload as Payload
-	var c := Cell.new()
-	cells[key] = c
-	for i in p.kinds.size():
-		var mm := RenderingServer.multimesh_create()
-		RenderingServer.multimesh_set_mesh(mm, models[p.kinds[i]].get_rid())
-		RenderingServer.multimesh_allocate_data(mm, p.buffers[i].size() / 16, RenderingServer.MULTIMESH_TRANSFORM_3D, false, true)
-		RenderingServer.multimesh_set_buffer(mm, p.buffers[i])
-		RenderingServer.multimesh_set_custom_aabb(mm, p.box)
-		var rid := RenderingServer.instance_create2(mm, _scenario)
-		RenderingServer.instance_set_layer_mask(rid, 1 << 1)
-		RenderingServer.instance_set_custom_aabb(rid, p.box)
-		RenderingServer.instance_geometry_set_material_override(rid, material.get_rid())
-		RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_ON if casts else RenderingServer.SHADOW_CASTING_SETTING_OFF)
-		c.meshes.append(mm)
-		c.items.append(rid)
-	return true
+func gather_view(view: WorldView) -> void:
+	var sets: Array[PackedFloat32Array] = []
+	sets.resize(_lists.size())
+	var slip := WorldViewer.VIEW_STEP + 1.0
+	for key in snapshot:
+		var c := snapshot[key] as Cell
+		if c.kinds.is_empty():
+			continue
+		var at := corner(key)
+		var closest := gap(view.eye, at, cell)
+		if closest > far + slip or not view.sees(c.box.get_center(), c.box.size.length() * 0.5):
+			continue
+		var farthest := Vector2(absf(at.x + cell * 0.5 - view.eye.x) + cell * 0.5, absf(at.y + cell * 0.5 - view.eye.z) + cell * 0.5).length()
+		for i in c.kinds.size():
+			if closest < near + slip:
+				sets[c.kinds[i] * 2].append_array(c.rows[i])
+			if farthest > near - fade - slip:
+				sets[c.kinds[i] * 2 + 1].append_array(c.rows[i])
+	var wide := far + cell * 1.5
+	var box := AABB(view.eye - Vector3(wide, 90.0, wide), Vector3(wide * 2.0, 140.0, wide * 2.0))
+	for i in sets.size():
+		_lists[i].put(sets[i], box)
 
 
-func drop(key: int) -> void:
-	var c: Cell = cells.get(key)
-	if c == null:
-		return
-	cells.erase(key)
-	for rid in c.items + c.meshes:
-		RenderingServer.free_rid(rid)
-
-
-## Presses plants flat around a point.
+## Presses plants flat around a point, for good.
 func crush(position: Vector3, radius: float) -> void:
+	_lock.lock()
+	_crushed.append(Vector3(position.x, position.z, radius))
+	if _crushed.size() > 400:
+		_crushed.remove_at(0)
+	_lock.unlock()
 	for cz in range(int((position.z - radius + WorldData.HALF) / cell), int((position.z + radius + WorldData.HALF) / cell) + 1):
 		for cx in range(int((position.x - radius + WorldData.HALF) / cell), int((position.x + radius + WorldData.HALF) / cell) + 1):
-			var c: Cell = cells.get(cz * side() + cx)
-			if c == null:
-				continue
-			for mm in c.meshes:
-				for i in RenderingServer.multimesh_get_instance_count(mm):
-					var at := RenderingServer.multimesh_instance_get_transform(mm, i).origin
-					if Vector2(at.x - position.x, at.z - position.z).length() < radius:
-						var q := RenderingServer.multimesh_instance_get_custom_data(mm, i)
-						RenderingServer.multimesh_instance_set_custom_data(mm, i, Color(q.r, 1.0, 0, 0))
+			renew(cz * side() + cx)
+
+
+func release() -> void:
+	super.release()
+	for list in _lists:
+		list.free_all()
+	_lists.clear()

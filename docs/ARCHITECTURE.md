@@ -268,6 +268,12 @@ built as usual, `session_ready` is emitted, and then, in this order:
    The world therefore saves no craters;
 3. `population.load_state`, `machines.load_state`, player, story.
 
+### The test report
+`Game.report.text()` says on which device the game runs, how smooth each part of the
+story was and which errors came up; `Game.report.ended_badly` is true after a run that
+died. It works in packages only. Nobody but the player sends it anywhere: the settings
+have a page that shows it with a button to copy it.
+
 ### Settings
 React to `Events.settings_changed(&"graphics")` and `Settings.gfx(key)`: `vegetation`,
 `crowd`, `particles`, `view_distance` (multipliers), `shadows`, `clouds` (0..3), `glow` (bool).

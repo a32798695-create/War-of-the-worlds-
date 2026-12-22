@@ -57,17 +57,36 @@ def paving(entry):
         v, i = entry["patch"]
         n = len(v)
         push(np.column_stack([v[:, 0], np.full(n, 0.0), v[:, 1]]), up(n), v[:, 2:4], np.column_stack([PATCH0 + v[:, 4], v[:, 5]]), np.column_stack([np.full(n, 255), v[:, 6] * 255, np.zeros(n), np.full(n, 255)]), i)
-    return meshpack.surface(np.vstack(P), np.concatenate(I), np.vstack(N_), np.vstack(U), np.vstack(U2), np.clip(np.vstack(C), 0, 255).astype(np.uint8))
+    return np.vstack(P), np.concatenate(I), np.vstack(N_), np.vstack(U), np.vstack(U2), np.clip(np.vstack(C), 0, 255).astype(np.uint8)
+
+
+def quarters(key, parts):
+    """Cuts a 128 m chunk into 64 m tiles; triangles never cross a line of the height grid."""
+    p, i, n, u, u2, c = parts
+    tri = i.reshape(-1, 3)
+    mid = p[tri].mean(1)
+    for q in range(4):
+        qx, qz = q % 2, q // 2
+        own = ((mid[:, 0] >= 64) == bool(qx)) & ((mid[:, 2] >= 64) == bool(qz))
+        if not own.any():
+            continue
+        used, idx = np.unique(tri[own], return_inverse=True)
+        tile = (key // 64 * 2 + qz) * 128 + key % 64 * 2 + qx
+        yield tile, [meshpack.surface(p[used] - (64.0 * qx, 0, 64.0 * qz), idx.reshape(-1), n[used], u[used], u2[used], c[used])]
 
 
 def main():
     chunks = pickle.load(open(cache_path("s7_meshes.pkl"), "rb"))
-    meshpack.write("roads", {int(k): [paving(e)] for k, e in chunks.items()}, "res://models/world/ground/roads.res")
+    tiles = {t: s for k, e in chunks.items() for t, s in quarters(int(k), paving(e))}
+    print(len(tiles), "road tiles, fullest", max(s[0]["idx"].size // 3 for s in tiles.values()), "triangles")
+    meshpack.write("roads", tiles, "res://models/world/ground/roads.res")
     water = pickle.load(open(cache_path("s7_water.pkl"), "rb"))
     out = {}
     for k, (v, i) in water.items():
         n = len(v)
-        out[int(k)] = [meshpack.surface(v[:, :3], i, np.tile([0.0, 1.0, 0.0], (n, 1)), v[:, 3:5], None, np.column_stack([v[:, 5] * 255, np.zeros((n, 2)), np.full(n, 255)]).astype(np.uint8))]
+        # Colour: rapids, square root of the depth in 8 m, skyline north and east. UV2: south, west.
+        c = np.column_stack([v[:, 5], np.sqrt(np.clip(v[:, 6] / 8.0, 0, 1)), v[:, 7], v[:, 8]])
+        out[int(k)] = [meshpack.surface(v[:, :3], i, np.tile([0.0, 1.0, 0.0], (n, 1)), v[:, 3:5], v[:, 9:11], (np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8))]
     meshpack.write("water", out, "res://models/world/ground/water.res")
     print(meshpack.run_pack("tables", "tables"))
 

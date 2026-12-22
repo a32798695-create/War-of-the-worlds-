@@ -4,7 +4,7 @@ extends Node
 ## something rises out of the ground. Everything is written to WorldDamage, so it is still
 ## there when the place is streamed out and in again.
 
-const TALL: Array[String] = ["lamp_street", "lamp_old", "sign_street", "sign_road", "sign_arm", "sign_bus", "signal_post", "flagpole"]
+const TALL: Array[String] = ["lamp_street", "lamp_old", "sign_street", "sign_road", "sign_arm", "sign_bus", "pole_wood"]
 const VEHICLES: Array[String] = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat"]
 ## Fence kinds of stone: broken down but not flattened.
 const STONE: Array[String] = ["wall_stone", "wall_low", "wall_brick", "wall_field"]
@@ -44,8 +44,7 @@ func follow(focus: Vector3, delta: float) -> void:
 # --- The four kinds ----------------------------------------------------------------------------------
 
 func _foot(position: Vector3, radius: float, strength: float) -> void:
-	if not _wet(position):
-		world.scars.stamp(position, radius, 0.0, clampf(strength, 0.0, 1.0))
+	_mark(position, radius, 0.0, clampf(strength, 0.0, 1.0))
 	_fell(position, radius + 0.9, 0.0)
 	_crush_runs(position, radius + 0.4)
 	_topple(position, radius + 0.7, false)
@@ -54,8 +53,8 @@ func _foot(position: Vector3, radius: float, strength: float) -> void:
 
 func _beam(position: Vector3, radius: float, strength: float) -> void:
 	var low := position.y < world.get_height(position.x, position.z) + 3.0
-	if low and not _wet(position):
-		world.scars.stamp(position, radius, clampf(0.35 + 0.65 * strength, 0.0, 1.0), 0.0)
+	if low:
+		_mark(position, radius, clampf(0.35 + 0.65 * strength, 0.0, 1.0), 0.0)
 	for i in world.forest.near(position.x, position.z, radius + 1.2):
 		_scorch(i)
 	_crush_runs(position, radius)
@@ -67,8 +66,7 @@ func _beam(position: Vector3, radius: float, strength: float) -> void:
 
 
 func _strike(position: Vector3, radius: float, strength: float) -> void:
-	if not _wet(position):
-		world.scars.stamp(position, radius, strength, 0.25 * strength)
+	_mark(position, radius, clampf(strength, 0.0, 1.0), clampf(0.25 * strength, 0.0, 1.0))
 	for i in world.forest.near(position.x, position.z, radius * 0.7 + 0.5):
 		_scorch(i)
 	var building := _building_at(position, 0.6)
@@ -78,7 +76,7 @@ func _strike(position: Vector3, radius: float, strength: float) -> void:
 
 
 func _emergence(position: Vector3, radius: float) -> void:
-	world.scars.stamp(position, radius * 1.45, 0.9, 0.0)
+	_mark(position, radius * 1.45, 0.9, 0.0)
 	_fell(position, radius * 1.3, 0.25)
 	_crush_runs(position, radius * 1.2)
 	_topple(position, radius * 1.2, true)
@@ -98,6 +96,7 @@ func _fell(position: Vector3, radius: float, burn: float) -> void:
 		push = push.normalized() if push.length() > 0.05 else Vector2.from_angle(_rng.randf() * TAU)
 		var state := Vector3(push.x, maxf(hurt.y, burn), push.y)
 		world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.trees[i] = state)
+		world.memory.note_tree(i, state)
 		world.trees.fell(i, Vector3(push.x, 0, push.y))
 		world.far_trees.change(i, true, state.y)
 		world.bodies.renew(key)
@@ -110,6 +109,7 @@ func _scorch(i: int) -> void:
 		return
 	hurt.y = 1.0
 	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.trees[i] = hurt)
+	world.memory.note_tree(i, hurt)
 	world.trees.scorch(i)
 	world.far_trees.change(i, false, 1.0)
 	if _rng.randf() < 0.4 and Vector2(hurt.x, hurt.z) == Vector2.ZERO:
@@ -143,6 +143,7 @@ func _crush_runs(position: Vector3, radius: float) -> void:
 			var off := Vector2(dx - cos(rows[o + 3]) * u, dz + sin(rows[o + 3]) * u).length()
 			if off < radius:
 				hit[i] = 0.72 if STONE.has(world.kit.run_names[int(rows[o])]) else 1.0
+				world.memory.note_fence(i, hit[i])
 		if hit.is_empty():
 			continue
 		world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.crushed.merge(hit, true))
@@ -167,15 +168,18 @@ func _topple(position: Vector3, radius: float, thrown: bool) -> void:
 			var wide := 1.6 if VEHICLES.has(name) else 0.2
 			if off.length() > radius + wide or known.has(i):
 				continue
-			var place := _transform(xform, o)
+			var place := transform_at(xform, o)
 			var to := _thrown(place, off, radius) if thrown else _knocked(name, place, off, radius)
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.toppled[i] = to)
+			world.memory.note_moved(i, to)
 			if name.begins_with("lamp"):
 				world.lamps.knock_out(place.origin)
+			elif name == WorldSpans.POLE:
+				world.spans.pull_down(place, to, 0.8)
 			world.structures.move(i, place, to, 1.1 if thrown else (0.9 if TALL.has(name) else 0.18), 2.2 if thrown else 0.0)
 
 
-static func _transform(xform: PackedFloat32Array, o: int) -> Transform3D:
+static func transform_at(xform: PackedFloat32Array, o: int) -> Transform3D:
 	return Transform3D(Vector3(xform[o], xform[o + 4], xform[o + 8]), Vector3(xform[o + 1], xform[o + 5], xform[o + 9]), Vector3(xform[o + 2], xform[o + 6], xform[o + 10]), Vector3(xform[o + 3], xform[o + 7], xform[o + 11]))
 
 
@@ -235,14 +239,15 @@ func _burn_building(row: int, amount: float) -> void:
 	var t := world.data.tables
 	var xform: PackedFloat32Array = t["object_xform"]
 	var size: PackedFloat32Array = t["kind_size"]
-	var place := _transform(xform, row * 12)
-	var key := int((place.origin.z + WorldData.HALF) / 128.0) * 64 + int((place.origin.x + WorldData.HALF) / 128.0)
+	var place := transform_at(xform, row * 12)
+	var key := key_at(place.origin.x, place.origin.z)
 	var before: float = world.damage.cell(key).burnt.get(row, 0.0)
 	var now := minf(before + amount, 1.0)
 	if is_equal_approx(before, now):
 		return
 	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[row] = now)
 	world.state_map.set_burnt(row, now)
+	world.memory.note_burnt(row, now)
 	if now >= 0.3:
 		var k := (t["object_kind"] as PackedInt32Array)[row] * 4
 		var spread := Vector3(minf(size[k], 16.0) * 0.32, 1.2, minf(size[k + 1], 16.0) * 0.32)
@@ -267,11 +272,21 @@ func _burn_objects(position: Vector3, radius: float) -> void:
 				continue
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[i] = 1.0)
 			world.state_map.set_burnt(i, 1.0)
+			world.memory.note_burnt(i, 1.0)
 			if world.kit.names[kind].begins_with("lamp"):
 				world.lamps.knock_out(Vector3(xform[o + 3], 0, xform[o + 11]))
 			if vehicle:
 				fires.add(Vector3(xform[o + 3], xform[o + 7] + 0.9, xform[o + 11]), Vector3(0.9, 0.5, 0.9), 45.0, 120.0)
 
 
-func _wet(position: Vector3) -> bool:
-	return world.get_water_depth(position.x, position.z) > 0.35
+## Burns and footprints; water keeps none.
+func _mark(position: Vector3, radius: float, burn: float, press: float) -> void:
+	if world.get_water_depth(position.x, position.z) > 0.35:
+		return
+	world.scars.stamp(position, radius, burn, press)
+	world.memory.note_mark(position, radius, burn, press)
+
+
+## Cell of the 128 m tables and of WorldDamage at a point.
+static func key_at(x: float, z: float) -> int:
+	return clampi(int((z + WorldData.HALF) / 128.0), 0, 63) * 64 + clampi(int((x + WorldData.HALF) / 128.0), 0, 63)

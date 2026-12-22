@@ -9,9 +9,7 @@ const MAX_SLOTS := 12
 ## two higher presets may do that, with shaders named *_high.gdshader.
 const COPIES: Array[String] = ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]
 ## Shaders that do not follow this yet. The list may only get shorter.
-const NOT_YET: Array[String] = [
-	"res://shaders/world/water.gdshader", "res://shaders/world/smoke.gdshader",
-]
+const NOT_YET: Array[String] = []
 
 var _include := RegEx.create_from_string("#include\\s+\"([^\"]+)\"")
 var _comment := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
