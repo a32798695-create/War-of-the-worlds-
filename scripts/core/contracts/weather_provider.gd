@@ -57,3 +57,14 @@ func set_storm_center(_position: Vector3) -> void:
 
 func set_focus(_node: Node3D) -> void:
 	pass
+
+
+## What has to survive when the phone closes the game. Override both to add more.
+func save_state() -> Dictionary:
+	return {"hour": get_time_of_day(), "weather": get_weather()}
+
+
+func load_state(state: Dictionary) -> void:
+	if state.has("hour"):
+		set_time_of_day(state.hour)
+		set_weather(state.weather, 0.0)

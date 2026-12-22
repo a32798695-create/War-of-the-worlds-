@@ -250,6 +250,19 @@ The system can take the screen away at any moment: pause on
 `NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`. The back gesture
 (`NOTIFICATION_WM_GO_BACK_REQUEST`) does what Escape does and never quits a running game.
 
+A paused app may be closed without another word, so the session is stored when the app goes
+to the back, at every new phase and every 20 seconds, and the menu offers to continue it
+(`Game.has_saved_session()`, `Game.continue_session()`). Every provider, the player and the
+story node have `save_state() -> Dictionary` and `load_state(Dictionary)`: plain values only,
+a few kilobytes, under 1 ms, no nodes and no resources. When continuing, the session is
+built as usual, `session_ready` is emitted, and then, in this order:
+1. `world.load_state`, `weather.load_state`;
+2. every event so far goes to its saved phase and second through the usual signals. A
+   finished one goes straight to `COMPLETE`: whoever opens the ground and raises the machine
+   must then leave the same crater and the same standing machine as if it had been watched.
+   The world therefore saves no craters;
+3. `population.load_state`, `machines.load_state`, player, story.
+
 ### Settings
 React to `Events.settings_changed(&"graphics")` and `Settings.gfx(key)`: `vegetation`,
 `crowd`, `particles`, `view_distance` (multipliers), `shadows`, `clouds` (0..3), `glow` (bool).
@@ -278,6 +291,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
+| `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |
 | `tools/common/heavy.sh <cmd>` | Queue a CPU/RAM-heavy command. **Use for Blender, baking, erosion, encoding.** The scripts above already do. |
 
 The engine source of this exact version, with the full class reference, is in

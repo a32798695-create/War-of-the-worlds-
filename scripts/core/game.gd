@@ -29,6 +29,10 @@ var outcome: StringName = &""
 var stats: Dictionary = {}
 ## Keeps the frame rate steady by changing the 3D resolution.
 var governor := FrameGovernor.new()
+## The saved session that the next one continues, or empty.
+var resume_state: Dictionary = {}
+## Sessions started by a player are saved while they run; tests and tools are not.
+var keeps_session := false
 
 var _defaults: Array[Node] = []
 
@@ -75,6 +79,22 @@ func is_in_session() -> bool:
 
 
 func start_session(from_chapter: StringName = &"prologue") -> void:
+	resume_state = {}
+	_open_session(from_chapter)
+
+
+func has_saved_session() -> bool:
+	return SavedSession.exists()
+
+
+## Go on where the last session was interrupted.
+func continue_session() -> void:
+	resume_state = SavedSession.read()
+	_open_session(StringName(resume_state.get("chapter", "prologue")))
+
+
+func _open_session(from_chapter: StringName) -> void:
+	keeps_session = true
 	chapter = from_chapter
 	outcome = &""
 	stats = {}
@@ -87,11 +107,16 @@ func end_session(result: StringName) -> void:
 	if phase == Phase.ENDED:
 		return
 	outcome = result
+	if keeps_session:
+		SavedSession.clear()
 	set_phase(Phase.ENDED)
 	Events.session_ending.emit()
 
 
 func return_to_menu() -> void:
+	if session is GameSession:
+		(session as GameSession).keep()
+	keeps_session = false
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	Emergence.reset()
