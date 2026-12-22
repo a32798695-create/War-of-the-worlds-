@@ -1,0 +1,200 @@
+[gd_scene load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/machine_fx.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/tripod/machine_puff_style.gd" id="2"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_puff.gdshader" id="3"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_chunk.gdshader" id="4"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_spark.gdshader" id="5"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_glow.gdshader" id="6"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_cone.gdshader" id="7"]
+[ext_resource type="Texture2D" path="res://textures/tripod/machine_puffs.webp" id="8"]
+[ext_resource type="ArrayMesh" path="res://models/tripod/stone.obj" id="9"]
+[ext_resource type="ArrayMesh" path="res://models/tripod/beam_cone.obj" id="10"]
+
+[sub_resource type="ShaderMaterial" id="puff_material"]
+resource_local_to_scene = true
+render_priority = 1
+shader = ExtResource("3")
+shader_parameter/puffs = ExtResource("8")
+
+[sub_resource type="ShaderMaterial" id="chunk_material"]
+resource_local_to_scene = true
+shader = ExtResource("4")
+
+[sub_resource type="ShaderMaterial" id="spark_material"]
+resource_local_to_scene = true
+render_priority = 3
+shader = ExtResource("5")
+
+[sub_resource type="ShaderMaterial" id="glow_material"]
+resource_local_to_scene = true
+render_priority = 2
+shader = ExtResource("6")
+
+[sub_resource type="ShaderMaterial" id="beam_material"]
+resource_local_to_scene = true
+render_priority = 2
+shader = ExtResource("7")
+
+[sub_resource type="QuadMesh" id="unit_quad"]
+
+[sub_resource type="QuadMesh" id="wide_quad"]
+size = Vector2(2, 2)
+
+[sub_resource type="MultiMesh" id="puffs"]
+resource_local_to_scene = true
+transform_format = 1
+use_colors = true
+use_custom_data = true
+mesh = SubResource("unit_quad")
+
+[sub_resource type="MultiMesh" id="chunks"]
+resource_local_to_scene = true
+transform_format = 1
+use_colors = true
+use_custom_data = true
+mesh = ExtResource("9")
+
+[sub_resource type="MultiMesh" id="sparks"]
+resource_local_to_scene = true
+transform_format = 1
+use_colors = true
+use_custom_data = true
+mesh = SubResource("unit_quad")
+
+[sub_resource type="MultiMesh" id="glows"]
+resource_local_to_scene = true
+transform_format = 1
+use_colors = true
+use_custom_data = true
+mesh = SubResource("wide_quad")
+
+[sub_resource type="MultiMesh" id="beams"]
+resource_local_to_scene = true
+transform_format = 1
+use_colors = true
+use_custom_data = true
+mesh = ExtResource("10")
+
+[sub_resource type="Resource" id="dust"]
+script = ExtResource("2")
+tint = Color(0.42, 0.35, 0.26, 1)
+opacity = 0.62
+size = Vector2(1.6, 7.5)
+life = Vector2(2.6, 4.6)
+drag = 1.7
+rise = 0.25
+wind = 0.55
+spread = 0.9
+
+[sub_resource type="Resource" id="mud"]
+script = ExtResource("2")
+tint = Color(0.2, 0.165, 0.125, 1)
+opacity = 0.7
+size = Vector2(1, 4)
+life = Vector2(1.1, 2)
+drag = 1.9
+rise = -0.8
+wind = 0.3
+spread = 0.9
+
+[sub_resource type="Resource" id="spray"]
+script = ExtResource("2")
+tint = Color(0.66, 0.71, 0.73, 1)
+opacity = 0.62
+size = Vector2(1.1, 4.6)
+life = Vector2(1, 1.9)
+drag = 1.5
+rise = -2.6
+wind = 0.5
+spread = 1.1
+
+[sub_resource type="Resource" id="steam"]
+script = ExtResource("2")
+tint = Color(0.7, 0.72, 0.73, 1)
+opacity = 0.42
+size = Vector2(0.35, 3.4)
+life = Vector2(0.9, 1.7)
+drag = 3.1
+rise = 1.6
+wind = 0.8
+spread = 0.7
+
+[sub_resource type="Resource" id="crown_smoke"]
+script = ExtResource("2")
+tint = Color(0.42, 0.1, 0.07, 1)
+opacity = 0.8
+size = Vector2(3.4, 21)
+life = Vector2(9, 14)
+drag = 0.8
+rise = 2.1
+wind = 0.7
+spread = 0.7
+glow = 0.18
+
+[sub_resource type="Resource" id="burnt"]
+script = ExtResource("2")
+tint = Color(0.085, 0.08, 0.078, 1)
+opacity = 0.72
+size = Vector2(1.2, 9)
+life = Vector2(4, 7)
+drag = 0.9
+rise = 1.9
+wind = 0.8
+spread = 0.7
+
+[sub_resource type="Resource" id="pit_dust"]
+script = ExtResource("2")
+tint = Color(0.3, 0.255, 0.2, 1)
+opacity = 0.75
+size = Vector2(5, 24)
+life = Vector2(9, 14)
+drag = 0.55
+rise = 1.1
+wind = 0.5
+spread = 1.4
+
+[node name="MachineFx" type="Node3D"]
+script = ExtResource("1")
+dust = SubResource("dust")
+mud = SubResource("mud")
+spray = SubResource("spray")
+steam = SubResource("steam")
+crown_smoke = SubResource("crown_smoke")
+burnt = SubResource("burnt")
+pit_dust = SubResource("pit_dust")
+
+[node name="Puffs" type="MultiMeshInstance3D" parent="."]
+physics_interpolation_mode = 2
+material_override = SubResource("puff_material")
+cast_shadow = 0
+custom_aabb = AABB(-6000, -400, -6000, 12000, 1400, 12000)
+multimesh = SubResource("puffs")
+
+[node name="Chunks" type="MultiMeshInstance3D" parent="."]
+physics_interpolation_mode = 2
+material_override = SubResource("chunk_material")
+cast_shadow = 0
+custom_aabb = AABB(-6000, -400, -6000, 12000, 1400, 12000)
+multimesh = SubResource("chunks")
+
+[node name="Sparks" type="MultiMeshInstance3D" parent="."]
+physics_interpolation_mode = 2
+material_override = SubResource("spark_material")
+cast_shadow = 0
+custom_aabb = AABB(-6000, -400, -6000, 12000, 1400, 12000)
+multimesh = SubResource("sparks")
+
+[node name="Glows" type="MultiMeshInstance3D" parent="."]
+physics_interpolation_mode = 2
+material_override = SubResource("glow_material")
+cast_shadow = 0
+custom_aabb = AABB(-6000, -400, -6000, 12000, 1400, 12000)
+multimesh = SubResource("glows")
+
+[node name="Beams" type="MultiMeshInstance3D" parent="."]
+physics_interpolation_mode = 2
+material_override = SubResource("beam_material")
+cast_shadow = 0
+custom_aabb = AABB(-6000, -400, -6000, 12000, 1400, 12000)
+multimesh = SubResource("beams")

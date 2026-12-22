@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://shaders/tripod/harrow_hull.gdshader" id="1"]
+[ext_resource type="Texture2DArray" path="res://textures/tripod/harrow_layers_color.webp" id="2"]
+[ext_resource type="Texture2DArray" path="res://textures/tripod/harrow_layers_detail.png" id="3"]
+[ext_resource type="Texture2D" path="res://textures/tripod/machine_noise.png" id="4"]
+[ext_resource type="Texture2DArray" path="res://textures/tripod/harrow_bake.png" id="5"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/bake_map = ExtResource("5")
+shader_parameter/layer_color = ExtResource("2")
+shader_parameter/layer_detail = ExtResource("3")
+shader_parameter/noise_map = ExtResource("4")
