@@ -44,15 +44,34 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 		&"toggle_crouch": true, &"toggle_sprint": false,
 	},
 	&"gameplay": {
-		&"camera_shake": 1.0, &"head_bob": 0.8, &"captions": true, &"reduce_flashes": false,
+		&"camera_shake": 1.0, &"head_bob": 0.8, &"captions": true, &"caption_size": 1, &"reduce_flashes": false,
+		&"crosshair": true,
 	},
+	# Action name to {"desk": text, "pad": text}; empty while nothing was rebound.
+	&"bindings": {},
 }
+
+## Lowest and highest accepted value. A damaged or hand-edited file can hold
+## anything, and several of these are used as list positions. Volumes are 0..1.
+const LIMITS: Dictionary[StringName, Vector2] = {
+	&"quality": Vector2(0, 4), &"window_mode": Vector2(0, 2), &"fps_limit": Vector2(0, 360),
+	&"fov": Vector2(60, 105), &"brightness": Vector2(0.6, 1.6), &"render_scale": Vector2(0.5, 1.5),
+	&"upscaler": Vector2(0, 2), &"aa": Vector2(0, 3), &"shadows": Vector2(0, 3), &"volumetrics": Vector2(0, 3),
+	&"clouds": Vector2(0, 3), &"view_distance": Vector2(0.4, 1.6), &"vegetation": Vector2(0.0, 1.5),
+	&"crowd": Vector2(0.2, 1.0), &"particles": Vector2(0.2, 1.0),
+	&"mouse_sensitivity": Vector2(0.02, 1.0), &"stick_sensitivity": Vector2(0.5, 6.0),
+	&"camera_shake": Vector2(0, 1), &"head_bob": Vector2(0, 1), &"caption_size": Vector2(0, 2),
+}
+
+## Where the settings live. Tests point it somewhere else.
+var path := PATH
 
 var _values: Dictionary[StringName, Dictionary] = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	PlayerControls.setup()
 	load_settings()
 	apply_all.call_deferred()
 
@@ -67,6 +86,7 @@ func gfx(key: StringName) -> Variant:
 
 
 func set_value(section: StringName, key: StringName, value: Variant) -> void:
+	value = _limited(section, key, value)
 	if _values[section].get(key) == value:
 		return
 	_values[section][key] = value
@@ -94,17 +114,21 @@ func load_settings() -> void:
 		_values[section] = DEFAULTS[section].duplicate(true)
 	_values[&"graphics"].merge(PRESETS[Quality.HIGH], true)
 	var file := ConfigFile.new()
-	if file.load(PATH) != OK:
+	if not FileAccess.file_exists(path) or file.load(path) != OK:
 		return
 	for section: StringName in DEFAULTS:
 		if not file.has_section(section):
 			continue
-		for key: String in file.get_section_keys(section):
-			var known: Dictionary = _values[section]
-			var value: Variant = file.get_value(section, key)
+		var known: Dictionary = _values[section]
+		for text: String in file.get_section_keys(section):
+			var key := StringName(text)
+			var value: Variant = file.get_value(section, text)
+			if section == &"bindings":
+				if PlayerControls.actions().has(key) and value is Dictionary:
+					known[key] = value
 			# Ignore keys from other versions and values of the wrong type.
-			if known.has(StringName(key)) and typeof(value) == typeof(known[StringName(key)]):
-				known[StringName(key)] = value
+			elif known.has(key) and typeof(value) == typeof(known[key]):
+				known[key] = _limited(section, key, value)
 
 
 func save_settings() -> void:
@@ -112,7 +136,14 @@ func save_settings() -> void:
 	for section: StringName in _values:
 		for key: StringName in _values[section]:
 			file.set_value(section, key, _values[section][key])
-	file.save(PATH)
+	if file.save(path) != OK:
+		push_warning("Settings could not be saved to %s." % path)
+
+
+## Moves an action to another key or button and applies it at once.
+func rebind(action: StringName, event: InputEvent) -> void:
+	_values[&"bindings"] = PlayerControls.rebind(_values[&"bindings"], action, event)
+	apply(&"bindings")
 
 
 func apply_all() -> void:
@@ -126,7 +157,18 @@ func apply(section: StringName) -> void:
 			_apply_graphics()
 		&"audio":
 			_apply_audio()
+		&"bindings":
+			PlayerControls.apply(_values[&"bindings"])
 	Events.settings_changed.emit(section)
+
+
+static func _limited(section: StringName, key: StringName, value: Variant) -> Variant:
+	var limit: Vector2 = Vector2(0, 1) if section == &"audio" else LIMITS.get(key, Vector2.INF)
+	if limit == Vector2.INF or not (value is int or value is float):
+		return value
+	if value is float:
+		return clampf(value, limit.x, limit.y) if is_finite(value) else limit.x
+	return clampi(value, int(limit.x), int(limit.y))
 
 
 func _apply_graphics() -> void:

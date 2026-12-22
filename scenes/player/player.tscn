@@ -1,0 +1,98 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_body.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/player/player_view.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/player/player_tools.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/player/player_exposure.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/player/player_feet.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/player/player_hands.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/player/player_reach.gd" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/player/models/lamp.glb" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/player/models/glasses.glb" id="9"]
+[ext_resource type="Texture2D" path="res://textures/effects/lamp_beam.png" id="10"]
+
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.32
+height = 1.78
+
+[node name="Player" type="CharacterBody3D" node_paths=PackedStringArray("shape", "view", "tools", "exposure", "feet", "hands", "reach") groups=["player"]]
+collision_layer = 4
+collision_mask = 275
+floor_max_angle = 0.8203047
+floor_snap_length = 0.35
+script = ExtResource("1")
+shape = NodePath("Shape")
+view = NodePath("View")
+tools = NodePath("Tools")
+exposure = NodePath("Exposure")
+feet = NodePath("Feet")
+hands = NodePath("Hands")
+reach = NodePath("Reach")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
+shape = SubResource("shape")
+
+[node name="Feet" type="Node" parent="." node_paths=PackedStringArray("body")]
+script = ExtResource("5")
+body = NodePath("..")
+
+[node name="Exposure" type="Node" parent="." node_paths=PackedStringArray("body")]
+script = ExtResource("4")
+body = NodePath("..")
+
+[node name="View" type="Node3D" parent="." node_paths=PackedStringArray("body", "camera")]
+script = ExtResource("2")
+body = NodePath("..")
+camera = NodePath("Camera")
+
+[node name="Camera" type="Camera3D" parent="View"]
+current = true
+fov = 75.0
+near = 0.06
+far = 9000.0
+
+[node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("body", "view", "lamp")]
+script = ExtResource("3")
+body = NodePath("..")
+view = NodePath("../View")
+lamp = NodePath("Lamp")
+
+[node name="Lamp" type="SpotLight3D" parent="Tools"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.2, -0.45)
+visible = false
+light_color = Color(1, 0.9, 0.74, 1)
+light_energy = 17.0
+light_projector = ExtResource("10")
+light_volumetric_fog_energy = 1.6
+shadow_enabled = true
+shadow_bias = 0.03
+shadow_normal_bias = 1.2
+shadow_blur = 1.4
+spot_range = 52.0
+spot_attenuation = 1.1
+spot_angle = 27.0
+spot_angle_attenuation = 0.7
+
+[node name="Hands" type="Node3D" parent="." node_paths=PackedStringArray("body", "view", "tools", "lamp_grip", "glasses_grip")]
+script = ExtResource("6")
+body = NodePath("..")
+view = NodePath("../View")
+tools = NodePath("../Tools")
+lamp_grip = NodePath("LampGrip")
+glasses_grip = NodePath("GlassesGrip")
+
+[node name="LampGrip" type="Node3D" parent="Hands"]
+visible = false
+
+[node name="Model" parent="Hands/LampGrip" instance=ExtResource("8")]
+
+[node name="GlassesGrip" type="Node3D" parent="Hands"]
+visible = false
+
+[node name="Model" parent="Hands/GlassesGrip" instance=ExtResource("9")]
+
+[node name="Reach" type="Node" parent="." node_paths=PackedStringArray("body", "view")]
+script = ExtResource("7")
+body = NodePath("..")
+view = NodePath("../View")

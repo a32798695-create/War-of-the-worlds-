@@ -1,0 +1,134 @@
+[gd_scene load_steps=24 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/ui_main_menu.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/ui_backdrop.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/environment/atmosphere.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/field.glb" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/roadside.glb" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/house.glb" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/tree_a.glb" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/tree_b.glb" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/tuft.glb" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/player/models/gauge.glb" id="10"]
+[ext_resource type="Shader" path="res://scenes/ui/materials/field.gdshader" id="11"]
+[ext_resource type="Shader" path="res://scenes/ui/materials/tuft.gdshader" id="12"]
+[ext_resource type="Shader" path="res://scenes/ui/materials/spray.gdshader" id="13"]
+[ext_resource type="Texture2D" path="res://textures/ui/field_relief.png" id="14"]
+[ext_resource type="Texture2D" path="res://textures/ui/field_tone.png" id="15"]
+[ext_resource type="Image" path="res://textures/ui/field_map.png" id="16"]
+[ext_resource type="Texture2D" path="res://textures/sky/cloud_map.png" id="17"]
+[ext_resource type="Texture2D" path="res://scenes/ui/models/tree_a_spray.png" id="18"]
+
+[sub_resource type="ShaderMaterial" id="field"]
+shader = ExtResource("11")
+shader_parameter/relief = ExtResource("14")
+shader_parameter/tone = ExtResource("15")
+
+[sub_resource type="ShaderMaterial" id="tuft"]
+shader = ExtResource("12")
+shader_parameter/gusts = ExtResource("17")
+
+[sub_resource type="ShaderMaterial" id="spray"]
+shader = ExtResource("13")
+shader_parameter/leaves = ExtResource("18")
+
+[sub_resource type="Gradient" id="shade_colors"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(0.035, 0.047, 0.055, 0.78, 0.035, 0.047, 0.055, 0.46, 0.035, 0.047, 0.055, 0)
+
+[sub_resource type="GradientTexture2D" id="shade"]
+gradient = SubResource("shade_colors")
+width = 512
+height = 8
+
+[node name="MainMenu" type="Node" node_paths=PackedStringArray("backdrop", "layer")]
+script = ExtResource("1")
+backdrop = NodePath("Backdrop")
+layer = NodePath("Layer")
+
+[node name="Backdrop" type="Node3D" parent="." node_paths=PackedStringArray("atmosphere", "camera", "tufts", "machine_spot", "grounded")]
+script = ExtResource("2")
+atmosphere = NodePath("Atmosphere")
+camera = NodePath("Camera")
+tufts = NodePath("Tufts")
+machine_spot = NodePath("MachineSpot")
+grounded = [NodePath("House"), NodePath("TreeNear"), NodePath("TreeHouse"), NodePath("TreeBarn"), NodePath("TreeLeft"), NodePath("TreeFar"), NodePath("Gauge")]
+tuft_model = ExtResource("9")
+field_map = ExtResource("16")
+
+[node name="Atmosphere" parent="Backdrop" instance=ExtResource("3")]
+
+[node name="FieldModel" parent="Backdrop" instance=ExtResource("4")]
+
+[node name="Field" parent="Backdrop/FieldModel" index="0"]
+material_override = SubResource("field")
+
+[node name="Roadside" parent="Backdrop" instance=ExtResource("5")]
+
+[node name="House" parent="Backdrop" instance=ExtResource("6")]
+transform = Transform3D(0.94, 0, -0.342, 0, 1, 0, 0.342, 0, 0.94, 19, -0.35, -74)
+
+[node name="TreeNear" parent="Backdrop" instance=ExtResource("7")]
+transform = Transform3D(1.05, 0, 0, 0, 1.05, 0, 0, 0, 1.05, 22, 0, -31)
+
+[node name="Leaves" parent="Backdrop/TreeNear" index="0"]
+material_override = SubResource("spray")
+
+[node name="TreeHouse" parent="Backdrop" instance=ExtResource("7")]
+transform = Transform3D(-0.72, 0, 0.62, 0, 0.95, 0, -0.62, 0, -0.72, 7, 0, -83)
+
+[node name="Leaves" parent="Backdrop/TreeHouse" index="0"]
+material_override = SubResource("spray")
+
+[node name="TreeBarn" parent="Backdrop" instance=ExtResource("8")]
+transform = Transform3D(0.3, 0, 0.95, 0, 1.1, 0, -0.95, 0, 0.3, 53, 0, -78)
+
+[node name="Leaves" parent="Backdrop/TreeBarn" index="0"]
+material_override = SubResource("spray")
+
+[node name="TreeLeft" parent="Backdrop" instance=ExtResource("8")]
+transform = Transform3D(1.2, 0, 0, 0, 1.2, 0, 0, 0, 1.2, -24, 0, -66)
+
+[node name="Leaves" parent="Backdrop/TreeLeft" index="0"]
+material_override = SubResource("spray")
+
+[node name="TreeFar" parent="Backdrop" instance=ExtResource("7")]
+transform = Transform3D(0.5, 0, 0.8, 0, 0.9, 0, -0.8, 0, 0.5, -41, 0, -112)
+
+[node name="Leaves" parent="Backdrop/TreeFar" index="0"]
+material_override = SubResource("spray")
+
+[node name="Gauge" parent="Backdrop" instance=ExtResource("10")]
+transform = Transform3D(0.86, 0, 0.5, 0, 1, 0, -0.5, 0, 0.86, 2.05, 0, -4.1)
+
+[node name="Tufts" type="MultiMeshInstance3D" parent="Backdrop"]
+material_override = SubResource("tuft")
+cast_shadow = 0
+
+[node name="MachineSpot" type="Marker3D" parent="Backdrop"]
+transform = Transform3D(0.9, 0, 0.43, 0, 1, 0, -0.43, 0, 0.9, 44, 0, -122)
+
+[node name="Camera" type="Camera3D" parent="Backdrop"]
+transform = Transform3D(0.99255, -0.0128, -0.1212, 0, 0.99448, -0.1049, 0.1219, 0.1041, 0.98707, 0, 1.75, 0)
+fov = 46.0
+near = 0.08
+far = 9000.0
+
+[node name="Layer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Shade" type="TextureRect" parent="Layer"]
+anchors_preset = 9
+anchor_right = 0.62
+anchor_bottom = 1.0
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("shade")
+expand_mode = 1
+
+[editable path="Backdrop/FieldModel"]
+[editable path="Backdrop/TreeNear"]
+[editable path="Backdrop/TreeHouse"]
+[editable path="Backdrop/TreeBarn"]
+[editable path="Backdrop/TreeLeft"]
+[editable path="Backdrop/TreeFar"]

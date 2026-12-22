@@ -20,5 +20,7 @@ extends Resource
 @export_range(1, 32) var max_voices := 6
 ## Kept when the pool is full. Higher wins.
 @export_range(0, 10) var priority := 5
+## Dull and quieten the sound when terrain or buildings stand in between.
+@export var muffled := false
 ## Closed caption shown when captions are on, e.g. "[metal groans]".
 @export var caption := ""
