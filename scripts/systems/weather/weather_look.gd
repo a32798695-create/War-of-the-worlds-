@@ -22,8 +22,6 @@ extends Resource
 @export_range(40.0, 40000.0, 10.0, "suffix:m") var land_visibility := 7000.0
 ## Mist lying in low ground, 0..1.
 @export_range(0.0, 1.0, 0.01) var mist := 0.05
-## Density of the volumetric fog close to the player.
-@export_range(0.0, 0.2, 0.0001) var near_fog := 0.0008
 
 @export_group("Light")
 ## Direct sun or moon that gets through the cloud, 0..1.
@@ -48,7 +46,7 @@ extends Resource
 
 const FIELDS: Array[StringName] = [
 	&"coverage", &"cloud_type", &"cloud_base", &"cloud_thickness", &"cloud_density", &"cirrus",
-	&"haze", &"cloud_visibility", &"land_visibility", &"mist", &"near_fog",
+	&"haze", &"cloud_visibility", &"land_visibility", &"mist",
 	&"sunlight", &"sky_gain", &"ambient", &"exposure", &"saturation", &"contrast", &"tint",
 	&"wind", &"gusts", &"rain", &"leaves", &"dust",
 ]

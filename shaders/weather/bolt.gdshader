@@ -43,11 +43,12 @@ void vertex() {
 }
 
 void fragment() {
-	// Before the return stroke the leader feels its way down in bright steps.
-	float reached = step(channel.z, leader);
-	float tip = exp(-max(leader - channel.z, 0.0) * 26.0);
+	// Before the return stroke the leader feels its way down in steps: a dim thread
+	// with a glowing end. It must never be taken for a bolt that stops in the air.
+	float behind = leader - channel.z;
+	float tip = exp(-max(behind, 0.0) * 30.0) * smoothstep(0.0, 0.012, behind);
 	float stepped = 0.35 + 0.65 * step(0.45, hash(floor(UV.y / 24.0) + floor(leader * 60.0)));
-	float faint = reached * (0.05 + 1.1 * tip) * stepped * step(leader, 0.9999);
+	float faint = step(0.0, behind) * (0.045 + 0.34 * tip) * stepped * step(leader, 0.9999);
 	float strength = current * channel.y * (0.86 + 0.14 * hash(floor(UV.y / 9.0) + floor(TIME * 60.0)));
 	float d = abs(UV.x);
 	float wide = max(core_pixels, LEAST_CORE);
@@ -57,9 +58,9 @@ void fragment() {
 	float core = exp(-across * across);
 	float halo = pow(1.0 - d, 3.0);
 	vec3 hot = (core_color * core * 22.0 + halo_color * halo * 1.5) * strength;
-	hot += (core_color * core * 4.0 + halo_color * halo * 0.16) * faint * channel.y;
+	hot += (core_color * core * 2.6 + halo_color * halo * 0.5) * faint * channel.y;
 	// Beads of the channel cool last.
 	float bead = 0.5 + 0.5 * hash(floor(UV.y / 14.0));
 	hot += mix(cool_color, core_color, ember) * core * ember * ember * 5.0 * bead * channel.y;
-	ALBEDO = hot * thin * soften;
+	ALBEDO = hot * thin * soften / EXPOSURE;
 }

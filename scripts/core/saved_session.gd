@@ -13,10 +13,19 @@ static func exists() -> bool:
 	return not read().is_empty()
 
 
+static func write(state: Dictionary) -> Error:
+	return store(path, state)
+
+
+## The stored state, or an empty dictionary when there is none that can be used.
+static func read() -> Dictionary:
+	return fetch(path)
+
+
 ## Write next to the old file and swap, so that being closed in the middle leaves
 ## the old one intact.
-static func write(state: Dictionary) -> Error:
-	var fresh := path + ".new"
+static func store(at: String, state: Dictionary) -> Error:
+	var fresh := at + ".new"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
@@ -25,14 +34,13 @@ static func write(state: Dictionary) -> Error:
 	file.close()
 	if failed != OK:
 		return failed
-	return DirAccess.rename_absolute(fresh, path)
+	return DirAccess.rename_absolute(fresh, at)
 
 
-## The stored state, or an empty dictionary when there is none that can be used.
-static func read() -> Dictionary:
-	if not FileAccess.file_exists(path):
+static func fetch(at: String) -> Dictionary:
+	if not FileAccess.file_exists(at):
 		return {}
-	var file := FileAccess.open(path, FileAccess.READ)
+	var file := FileAccess.open(at, FileAccess.READ)
 	if file == null or file.get_length() < 8:
 		return {}
 	# The first four bytes say how long the value is; do not trust a damaged file.

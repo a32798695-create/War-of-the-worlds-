@@ -10,6 +10,11 @@ extends RefCounted
 ## Kinks are fractal: each halving of a segment moves its middle by this share.
 const ROUGHNESS := 0.17
 const FINEST := 5.5
+## The channel comes down over the spot it hits from about this height, so that
+## the foot shows above roofs and hedges instead of creeping in from the side.
+const PLUMB := 130.0
+## Nothing but the foot comes closer to the ground than this.
+const CLEARANCE := 3.0
 
 var arrays: Array = []
 ## Main channel from cloud to ground, for lights, sound and the afterimage.
@@ -18,6 +23,7 @@ var top := Vector3.ZERO
 var target := Vector3.ZERO
 var power := 1.0
 
+var _relief: WeatherRelief
 var _rng := RandomNumberGenerator.new()
 var _vertices := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -26,9 +32,11 @@ var _custom := PackedFloat32Array()
 var _indices := PackedInt32Array()
 
 
-static func build(seed_value: int, from: Vector3, to: Vector3, strength: float) -> WeatherBolt:
+## `relief` keeps the bolt above sloping land; without it the land is level.
+static func build(seed_value: int, from: Vector3, to: Vector3, strength: float, relief: WeatherRelief = null) -> WeatherBolt:
 	var bolt := WeatherBolt.new()
 	bolt._rng.seed = seed_value
+	bolt._relief = relief
 	bolt.top = from
 	bolt.target = to
 	bolt.power = strength
@@ -37,20 +45,28 @@ static func build(seed_value: int, from: Vector3, to: Vector3, strength: float) 
 
 
 func _make() -> void:
-	channel = _path(top, target, ROUGHNESS)
+	var gate := target + Vector3(_rng.randf_range(-0.2, 0.2), 1.0, _rng.randf_range(-0.2, 0.2)) * PLUMB
+	channel = _path(top, gate, ROUGHNESS)
+	var foot := _path(gate, target, ROUGHNESS * 0.8)
+	foot.remove_at(0)
+	channel.append_array(foot)
+	_keep_above_ground(channel)
 	var length := top.distance_to(target)
 	_ribbon(channel, 1.15 * power, 0.85, 1.0, 0.0, 1.0, true)
 	# Branches leave the channel on the way down and die out in the air.
 	var count := int(lerpf(9.0, 20.0, clampf(power - 0.6, 0.0, 1.0)) * _rng.randf_range(0.8, 1.2))
 	for i in count:
 		var at := pow(_rng.randf(), 0.8) * 0.88
-		_branch(channel, at, length * _rng.randf_range(0.10, 0.42) * (1.0 - at * 0.55), 0.62 * power, 0.42, 0)
-	# The strongest ones touch down in several places at once.
+		_branch(channel, at, length * _rng.randf_range(0.10, 0.42) * (1.0 - at * 0.55), 0.62 * power, 0.42, 0, 0.0, 1.0)
+	# The strongest ones fray at the foot. It still is one hit in one place.
 	if power > 1.15:
 		for i in _rng.randi_range(1, 3):
-			var start := _rng.randf_range(0.72, 0.92)
-			var foot := target + Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)).normalized() * _rng.randf_range(6.0, 26.0)
-			var path := _path(_at(channel, start), foot, ROUGHNESS)
+			var start := _rng.randf_range(0.84, 0.95)
+			var aside := Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(3.0, 11.0)
+			var toe := Vector3(target.x + aside.x, 0.0, target.z + aside.y)
+			toe.y = _ground(toe)
+			var path := _path(_at(channel, start), toe, ROUGHNESS)
+			_keep_above_ground(path)
 			_ribbon(path, 0.6 * power, 0.5, 0.8, start, 1.0, false)
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _vertices
@@ -60,7 +76,9 @@ func _make() -> void:
 	arrays[Mesh.ARRAY_INDEX] = _indices
 
 
-func _branch(parent: PackedVector3Array, at: float, length: float, width: float, brightness: float, depth: int) -> void:
+## The leader reaches the ends of `parent` at `from_time` and `to_time`; a branch
+## grows on from the moment it passes, so nothing ever hangs in the air alone.
+func _branch(parent: PackedVector3Array, at: float, length: float, width: float, brightness: float, depth: int, from_time: float, to_time: float) -> void:
 	var start := _at(parent, at)
 	var ahead := (_at(parent, minf(at + 0.05, 1.0)) - start).normalized()
 	if ahead.length_squared() < 0.5 or length < 12.0:
@@ -69,13 +87,27 @@ func _branch(parent: PackedVector3Array, at: float, length: float, width: float,
 	var direction := ahead.rotated(axis, _rng.randf_range(0.35, 1.05))
 	direction.y = minf(direction.y, _rng.randf_range(-0.35, 0.12))
 	var end := start + direction.normalized() * length
-	end.y = maxf(end.y, target.y + 14.0)
+	end.y = maxf(end.y, _ground(end) + 14.0)
 	var path := _path(start, end, ROUGHNESS * 1.15)
-	var drop := (top.y - start.y) / maxf(top.y - target.y, 1.0)
-	_ribbon(path, width, 0.12, brightness, drop, minf(drop + length / maxf(top.y - target.y, 1.0), 1.0), false)
+	_keep_above_ground(path)
+	var passed := lerpf(from_time, to_time, at)
+	var done := minf(passed + length / top.distance_to(target), 1.0)
+	_ribbon(path, width, 0.12, brightness, passed, done, false)
 	if depth < 2:
 		for i in _rng.randi_range(0, 3 - depth):
-			_branch(path, _rng.randf_range(0.15, 0.8), length * _rng.randf_range(0.2, 0.5), width * 0.6, brightness * 0.6, depth + 1)
+			_branch(path, _rng.randf_range(0.15, 0.8), length * _rng.randf_range(0.2, 0.5), width * 0.6, brightness * 0.6, depth + 1, passed, done)
+
+
+func _ground(at: Vector3) -> float:
+	return _relief.height(at.x, at.z) if _relief else target.y
+
+
+## Kinks near the end would otherwise dip into a slope and leave a gap.
+func _keep_above_ground(path: PackedVector3Array) -> void:
+	for i in path.size() - 1:
+		var at := path[i]
+		at.y = maxf(at.y, _ground(at) + CLEARANCE)
+		path[i] = at
 
 
 func _path(from: Vector3, to: Vector3, roughness: float) -> PackedVector3Array:

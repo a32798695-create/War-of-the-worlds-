@@ -268,6 +268,7 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	_sky.set_shader_parameter(&"flash", lightning.flash)
 	_sky.set_shader_parameter(&"flash_in_core", _flash_in_core())
 	_sky.set_shader_parameter(&"ground_color", _v(l.ambient_low) * 0.6)
+	_sky.set_shader_parameter(&"exposure", l.exposure)
 
 
 ## Ambient light and reflections normally follow the sky over several frames.
@@ -327,6 +328,7 @@ func _apply_quality() -> void:
 	_shown = null
 	lighting.apply_settings()
 	air.apply_settings()
+	mist.apply_settings()
 
 
 func _on_settings_changed(section: StringName) -> void:

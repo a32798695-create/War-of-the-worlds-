@@ -16,6 +16,9 @@ var age := 0.0
 var strokes := PackedVector2Array()
 var gentle := false
 var length := 1.2
+## Length of the picture being drawn. A stroke is over in less time than a slow
+## screen shows one picture, so each holds its full light for that long.
+var frame := 0.0
 
 
 static func create(p_bolt: WeatherBolt, p_power: float, seed_value: int, p_gentle: bool) -> WeatherStrike:
@@ -46,7 +49,7 @@ func current() -> float:
 	var total := 0.10 * exp(-age / 0.22)
 	for stroke: Vector2 in strokes:
 		if age >= stroke.x:
-			total += stroke.y * exp(-(age - stroke.x) / STROKE_DECAY)
+			total += stroke.y * exp(-maxf(age - stroke.x - frame, 0.0) / STROKE_DECAY)
 	return total * power
 
 
@@ -57,7 +60,7 @@ func light() -> float:
 	var total := 0.035 * exp(-age / 0.34)
 	for stroke: Vector2 in strokes:
 		if age >= stroke.x:
-			total += stroke.y * exp(-(age - stroke.x) / LIGHT_DECAY)
+			total += stroke.y * exp(-maxf(age - stroke.x - frame, 0.0) / LIGHT_DECAY)
 	return total * power
 
 

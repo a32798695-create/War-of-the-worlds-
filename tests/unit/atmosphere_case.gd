@@ -13,6 +13,8 @@ func start(chapter: StringName) -> void:
 	Game.chapter = chapter
 	Game.outcome = &""
 	Game.stats = {}
+	# Stairs, ponds and distances in these tests are those of the test ground.
+	Game.on_test_ground = true
 	session = (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
 	add_child(session)
 	if not session.is_ready:
@@ -32,6 +34,7 @@ func stop() -> void:
 		await get_tree().process_frame
 	session = null
 	player = null
+	Game.on_test_ground = false
 	Game.set_phase(Game.Phase.MENU)
 	Game.chapter = &"prologue"
 	Game.outcome = &""

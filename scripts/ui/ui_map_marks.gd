@@ -36,12 +36,12 @@ func _draw() -> void:
 			_draw_note(site)
 	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
 		way_out(self, at(site.position), 1.0)
-		UiStyle.draw_text(self, &"label", at(site.position) + Vector2(20, 0), site.name, UiStyle.color(&"accent"))
+		UiStyle.draw_text(self, &"label", at(site.position) + Vector2(30, 0), site.name, UiStyle.color(&"accent"))
 	for gauge: Node in get_tree().get_nodes_in_group(&"gauge"):
 		reading(self, at((gauge as Node3D).global_position), 1.0, bool(gauge.call(&"is_done")))
 	for event: EmergenceEvent in Emergence.active:
 		if event.strikes_done > 0 or event.phase == EmergenceEvent.Phase.COMPLETE:
-			pit(self, at(event.position()), maxf(event.site.radius / metres_per_pixel, 11.0))
+			pit(self, at(event.position()), maxf(event.site.radius / metres_per_pixel, 17.0))
 	if knowledge:
 		for machine: Node3D in knowledge.machines:
 			_draw_machine(machine)
@@ -60,7 +60,7 @@ func _draw_place(place: SettlementInfo) -> void:
 	if style == &"small" and metres_per_pixel > 3.2:
 		draw_circle(here, 2.5, Color(paper, 0.6))
 		return
-	UiStyle.draw_text(self, style, here + Vector2(-200, 0), place.name, Color(paper, 0.92 if style != &"small" else 0.7), HORIZONTAL_ALIGNMENT_CENTER, 400.0)
+	UiStyle.draw_text(self, style, here + Vector2(-300, 0), place.name, Color(paper, 0.92 if style != &"small" else 0.7), HORIZONTAL_ALIGNMENT_CENTER, 600.0)
 
 
 func _draw_note(site: SiteInfo) -> void:
@@ -68,8 +68,8 @@ func _draw_note(site: SiteInfo) -> void:
 		return
 	var here := at(site.position)
 	var tint := UiStyle.color(&"paper", 0.55)
-	draw_rect(Rect2(here - Vector2(3, 3), Vector2(6, 6)), tint, site.kind == &"shelter", 1.0 if site.kind != &"shelter" else -1.0)
-	UiStyle.draw_text(self, &"small", here + Vector2(10, 0), site.name, tint)
+	draw_rect(Rect2(here - Vector2(5, 5), Vector2(10, 10)), tint, site.kind == &"shelter", 2.0 if site.kind != &"shelter" else -1.0)
+	UiStyle.draw_text(self, &"small", here + Vector2(16, 0), site.name, tint)
 
 
 func _draw_machine(machine: Node3D) -> void:
@@ -80,7 +80,7 @@ func _draw_machine(machine: Node3D) -> void:
 	if sighting.age > 6.0:
 		# It could have walked this far since.
 		draw_arc(here, 16.0 + sighting.age * 4.0 / metres_per_pixel, 0.0, TAU, 48, UiStyle.color(&"cold", 0.10 + 0.25 * known), 1.0, true)
-		UiStyle.draw_text(self, &"small", here + Vector2(20, 0), "%d s ago" % int(sighting.age), UiStyle.color(&"cold", 0.3 + 0.5 * known))
+		UiStyle.draw_text(self, &"small", here + Vector2(30, 0), "%d s ago" % int(sighting.age), UiStyle.color(&"cold", 0.3 + 0.5 * known))
 
 
 # --- Signs, shared with the legend ----------------------------------------------
@@ -88,23 +88,23 @@ func _draw_machine(machine: Node3D) -> void:
 static func you(on: Control, here: Vector2, yaw: float) -> void:
 	var out := Vector2(-sin(yaw), -cos(yaw))
 	var side := out.orthogonal()
-	var shape := PackedVector2Array([here + out * 15.0, here - out * 9.0 + side * 9.0, here - out * 4.0, here - out * 9.0 - side * 9.0])
+	var shape := PackedVector2Array([here + out * 24.0, here - out * 15.0 + side * 15.0, here - out * 7.0, here - out * 15.0 - side * 15.0])
 	on.draw_colored_polygon(shape, UiStyle.color(&"paper"))
 	shape.append(shape[0])
-	on.draw_polyline(shape, UiStyle.color(&"ink"), 1.6, true)
+	on.draw_polyline(shape, UiStyle.color(&"ink"), 2.6, true)
 
 
 static func way_out(on: Control, here: Vector2, alpha: float) -> void:
 	var tint := UiStyle.color(&"accent", alpha)
-	on.draw_arc(here, 11.0, 0.0, TAU, 32, tint, 2.4, true)
-	on.draw_circle(here, 4.0, tint, true, -1.0, true)
+	on.draw_arc(here, 17.0, 0.0, TAU, 32, tint, 4.0, true)
+	on.draw_circle(here, 6.5, tint, true, -1.0, true)
 
 
 static func foot(on: Control, here: Vector2, alpha: float) -> void:
 	var tint := UiStyle.color(&"cold", alpha)
 	for i in 3:
 		var out := Vector2.from_angle(-PI * 0.5 + i * TAU / 3.0)
-		on.draw_line(here + out * 3.0, here + out * 14.0, tint, 3.0, true)
+		on.draw_line(here + out * 5.0, here + out * 22.0, tint, 5.0, true)
 
 
 static func pit(on: Control, here: Vector2, radius: float) -> void:
@@ -118,26 +118,27 @@ static func pit(on: Control, here: Vector2, radius: float) -> void:
 
 static func reading(on: Control, here: Vector2, alpha: float, done: bool) -> void:
 	var tint := UiStyle.color(&"accent" if not done else &"paper", alpha * (1.0 if not done else 0.6))
-	on.draw_line(here + Vector2(0, 8), here + Vector2(0, -12), tint, 2.0, true)
-	on.draw_polyline(PackedVector2Array([here + Vector2(-9, -4), here + Vector2(-4, -4), here + Vector2(-2, -10), here + Vector2(2, 3), here + Vector2(4, -4), here + Vector2(9, -4)]), tint, 2.0, true)
+	on.draw_line(here + Vector2(0, 14), here + Vector2(0, -20), tint, 3.0, true)
+	on.draw_polyline(PackedVector2Array([here + Vector2(-15, -6), here + Vector2(-7, -6), here + Vector2(-3, -16), here + Vector2(3, 5), here + Vector2(7, -6), here + Vector2(15, -6)]), tint, 3.0, true)
 
 
 ## The key to the signs.
 class Legend:
 	extends Control
 	const ROWS: Array[String] = ["You", "Way out of the valley", "Machine, last seen or heard", "Tremor gauge", "Where the lightning struck"]
+	const HIGH := 52.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(420, ROWS.size() * 36.0)
+		custom_minimum_size = Vector2(600, ROWS.size() * HIGH)
 
 	func _draw() -> void:
 		for i in ROWS.size():
-			var here := Vector2(18, i * 36.0 + 18.0)
+			var here := Vector2(24, i * HIGH + HIGH * 0.5)
 			match i:
 				0: UiMapMarks.you(self, here + Vector2(0, 2), 0.0)
 				1: UiMapMarks.way_out(self, here, 1.0)
 				2: UiMapMarks.foot(self, here + Vector2(0, 2), 1.0)
 				3: UiMapMarks.reading(self, here + Vector2(0, 2), 1.0, false)
-				4: UiMapMarks.pit(self, here, 11.0)
-			UiStyle.draw_text(self, &"small", here + Vector2(32, 0), ROWS[i], UiStyle.color(&"dim"))
+				4: UiMapMarks.pit(self, here, 17.0)
+			UiStyle.draw_text(self, &"small", here + Vector2(44, 0), ROWS[i], UiStyle.color(&"paper", 0.85))

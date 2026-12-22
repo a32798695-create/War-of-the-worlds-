@@ -183,6 +183,7 @@ says when it is over; `perf.sh` does the same for scripts.
 | Triangles | 550 k | 310 k | 110 k | 90 k | 40 k |
 | Video memory | 450 MB | 220 MB | 55 MB | 60 MB | 60 MB |
 | Script, measured here by `perf.sh` | 4 ms | 1.0 | 0.6 | 1.4 | 0.7 |
+| Ordinary memory, by `perf.sh` | 480 MB | 250 MB | 30 MB | 40 MB | 160 MB with the engine |
 
 | Whole frame | LOW 540 lines, 30 fps | MEDIUM | HIGH 900 lines, 60 fps | ULTRA tablets, computers |
 |---|---|---|---|---|
@@ -233,6 +234,10 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   anything that can fill the screen. Vertex work is cheap in comparison: move what varies
   slowly there. Mark what need not be exact `mediump` or `lowp`.
 - No `discard` on solid things; foliage only.
+- At most 12 slots from the vertex to the pixel stage. Every `varying` takes a whole one,
+  however small, and a matrix one per column: pack small values into one `vec4`.
+- Only shaders named `*_high.gdshader` read the picture or its depth, and only HIGH and
+  ULTRA use them. `test_core_shaders.gd` checks this and the slots.
 - Skinning is paid per vertex and per pass. Few bones, few vertices, low shadow levels.
 
 ### Touch
@@ -263,6 +268,13 @@ built as usual, `session_ready` is emitted, and then, in this order:
    The world therefore saves no craters;
 3. `population.load_state`, `machines.load_state`, player, story.
 
+### The test report
+`Game.report.text()` says on which device the game runs, how smooth each part of the
+story was and which errors came up; `Game.report.ended_badly` is true after a run that
+died. It works in packages only. Nobody but the player sends it anywhere. After such a
+run `LastRunPage` shows it before the menu is loaded, so that it can be copied even when
+the menu is what fails; the settings show it at any time.
+
 ### Settings
 React to `Events.settings_changed(&"graphics")` and `Settings.gfx(key)`: `vegetation`,
 `crowd`, `particles`, `view_distance` (multipliers), `shadows`, `clouds` (0..3), `glow` (bool).
@@ -289,6 +301,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/check.sh` | Load every script, shader, scene, resource. Must be clean. |
 | `tools/common/test.sh [filter]` | Headless unit tests, 60 Hz fixed step. |
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
+| `tools/common/playthrough.sh` | An automatic player plays the story from the first gauge to the road out with real inputs and names every place where it got stuck. |
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |

@@ -53,7 +53,7 @@ func test_main_menu_pages() -> void:
 	check(entries.size() >= 5, "Play, Settings, Controls, Credits, Exit")
 	for node: Node in entries:
 		var entry := node as UiEntry
-		if entry.caption.contains("Exit") or entry.caption.contains("Quit"):
+		if entry.caption.contains("Exit") or not entry.is_visible_in_tree():
 			continue
 		entry.grab_focus()
 		await tap(&"ui_accept")
@@ -70,6 +70,30 @@ func test_main_menu_pages() -> void:
 	await _settle()
 
 
+func _key(code: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = code
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+
+
+func _copy_report(page: UiReport) -> void:
+	var words := (page.get(&"_words") as Label).text
+	check(words.length() > 40 and words == Game.report.text(), "the report says something: %s" % words.left(60))
+	var button := page.get(&"_copy") as UiEntry
+	check_eq(_focus(), button, "the button to copy has the focus")
+	await tap(&"ui_accept")
+	check_eq(button.caption, "Copied", "it says that it worked")
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		check_eq(DisplayServer.clipboard_get(), words, "the clipboard holds the report")
+	for i in 150:
+		await get_tree().process_frame
+	check_eq(button.caption, "Copy", "and offers it again")
+
+
 func test_settings_pages_change_and_keep_focus() -> void:
 	await start(&"free_roam")
 	var stack := hud().stack
@@ -78,10 +102,20 @@ func test_settings_pages_change_and_keep_focus() -> void:
 	var settings := (hud().get(&"_pause") as UiPause).settings
 	stack.push(settings)
 	await _settle()
-	for tab in 4:
-		await _walk(settings, "settings page %d" % tab, 30)
-		await tap(&"interact")
+	for id: StringName in UiSettings.PAGES.slice(0, -1):
+		check_eq(settings.get(&"_page"), id, "the page turned")
+		await _walk(settings, "settings page %s" % id, 30)
+		await _key(KEY_E)
 		await _settle()
+	# After the last one comes the report, which lies on top of the settings.
+	var report := stack.top() as UiReport
+	check(report != null, "the report opens above the settings")
+	if report:
+		await _copy_report(report)
+		await tap(&"ui_cancel")
+		await _settle()
+	check_eq(stack.top(), settings, "and leads back to them")
+	check_eq(settings.get(&"_page"), &"gameplay", "to the page before it")
 	var before := float(Settings.gfx(&"fov"))
 	Settings.set_value(&"graphics", &"fov", before + 5.0)
 	check_near(Settings.gfx(&"fov"), before + 5.0, 0.01, "a value changes at once")

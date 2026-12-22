@@ -11,11 +11,11 @@ const SLOTS := 5
 ## The leader is visible for this long before contact.
 const LEADER_SECONDS := 0.20
 const PREPARE_AHEAD := 3
+const FLASH_COLOR := Color(0.45, 0.62, 1.0)
 
 signal struck(bolt: WeatherBolt, position: Vector3, power: float, distance: float)
 
-@export var flash_light: DirectionalLight3D
-@export var ground_light: OmniLight3D
+@export var lighting: WeatherLighting
 @export var impact: WeatherImpact
 
 ## Bolts drawn since the scene started. Tests compare this with the strikes.
@@ -28,6 +28,8 @@ var _strikes: Array[WeatherStrike] = []
 var _next_slot := 0
 ## Bolts being built or waiting, by "event:index".
 var _jobs: Dictionary[String, BoltJob] = {}
+## The land around each site that is being struck, by event id.
+var _land: Dictionary[int, WeatherRelief] = {}
 var _leader: MeshInstance3D
 var _rng := RandomNumberGenerator.new()
 
@@ -36,8 +38,8 @@ class BoltJob:
 	var task := -1
 	var bolt: WeatherBolt
 
-	func run(seed_value: int, from: Vector3, to: Vector3, power: float) -> void:
-		bolt = WeatherBolt.build(seed_value, from, to, power)
+	func run(seed_value: int, from: Vector3, to: Vector3, power: float, relief: WeatherRelief) -> void:
+		bolt = WeatherBolt.build(seed_value, from, to, power, relief)
 
 
 func _ready() -> void:
@@ -79,7 +81,7 @@ static func power_of(index: int, total: int) -> float:
 ## Fire one bolt now.
 func strike(position: Vector3, power: float, bolt: WeatherBolt = null) -> void:
 	if bolt == null:
-		bolt = WeatherBolt.build(_rng.randi(), _cloud_point(position, _rng), position, power)
+		bolt = WeatherBolt.build(_rng.randi(), _cloud_point(position, _rng), position, power, WeatherRelief.around(position))
 	bolts_fired += 1
 	var gentle: bool = Settings.get_value(&"gameplay", &"reduce_flashes")
 	var i := _next_slot
@@ -106,6 +108,7 @@ func _process(delta: float) -> void:
 			_strikes[i] = null
 			_slots[i].visible = false
 			continue
+		strike_now.frame = minf(delta, 0.05)
 		var material := _slots[i].material_override as ShaderMaterial
 		material.set_shader_parameter(&"leader", 1.0)
 		material.set_shader_parameter(&"current", strike_now.current())
@@ -122,17 +125,11 @@ func _process(delta: float) -> void:
 func _light(at: Vector3, strength: float) -> void:
 	flash = Vector4(at.x, at.y, at.z, strength)
 	RenderingServer.global_shader_parameter_set(&"lightning_flash", Vector4(at.x, at.y, at.z, clampf(strength, 0.0, 1.0)))
-	var on := strength > 0.004
-	flash_light.visible = on
-	ground_light.visible = on
-	if not on:
+	if strength <= 0.004:
 		return
 	var away := at - Game.get_focus_position()
 	var distance := maxf(away.length(), 1.0)
-	flash_light.light_energy = 2.3 * strength / (1.0 + 0.45 * strength) / (1.0 + pow(distance / 900.0, 2.0))
-	flash_light.basis = Basis.looking_at(-away / distance, Vector3.UP if absf(away.y / distance) < 0.98 else Vector3.RIGHT)
-	ground_light.global_position = Vector3(at.x, lerpf(ground_light.global_position.y, at.y, 0.5), at.z)
-	ground_light.light_energy = 15.0 * strength
+	lighting.flash(away / distance, FLASH_COLOR * (2.3 * strength / (1.0 + 0.45 * strength) / (1.0 + pow(distance / 900.0, 2.0))))
 
 
 func _on_emergence_strike(event: EmergenceEvent, index: int, total: int, position: Vector3) -> void:
@@ -158,14 +155,18 @@ func _prepare() -> void:
 			var key := "%d:%d" % [event.id, index]
 			if _jobs.has(key):
 				continue
+			if not _land.has(event.id):
+				_land[event.id] = WeatherRelief.around(event.position())
 			var rng := RandomNumberGenerator.new()
 			rng.seed = event.profile.random_seed * 1000 + index
 			var job := BoltJob.new()
 			_jobs[key] = job
-			job.task = WorkerThreadPool.add_task(job.run.bind(rng.randi(), _cloud_point(event.position(), rng), event.position(), power_of(index, EmergenceProfile.STRIKE_COUNT)))
+			job.task = WorkerThreadPool.add_task(job.run.bind(rng.randi(), _cloud_point(event.position(), rng), event.position(),
+				power_of(index, EmergenceProfile.STRIKE_COUNT), _land[event.id]))
 
 
 func _forget(event_id: int) -> void:
+	_land.erase(event_id)
 	for key: String in _jobs.keys():
 		if key.begins_with("%d:" % event_id):
 			WorkerThreadPool.wait_for_task_completion(_jobs[key].task)

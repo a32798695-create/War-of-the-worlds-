@@ -9,7 +9,7 @@ var value := 0.0
 ## Turns the value into words, e.g. 0.85 into "85 %".
 var wording: Callable = func(v: float) -> String: return "%d %%" % roundi(v * 100.0)
 
-const TRACK := 288.0
+const TRACK := 440.0
 
 
 static func make(caption_: String, hint_: String, from: float, to: float, by: float, start: float, on_change: Callable, words := Callable()) -> UiSlider:
@@ -40,6 +40,10 @@ func _accept() -> void:
 	pass
 
 
+func _slides() -> bool:
+	return true
+
+
 func _point(x: float, _pressed: bool) -> void:
 	_move_to(lerpf(minimum, maximum, clampf(x / TRACK, 0.0, 1.0)))
 
@@ -57,13 +61,13 @@ func _draw_value(area: Rect2, tint: Color) -> void:
 	var middle := area.get_center().y
 	var left := area.position.x
 	var share := inverse_lerp(minimum, maximum, value)
-	draw_line(Vector2(left, middle), Vector2(left + TRACK, middle), UiStyle.color(&"faint"), 2.0)
+	draw_line(Vector2(left, middle), Vector2(left + TRACK, middle), UiStyle.color(&"faint"), 3.0)
 	# Graduated like a levelling staff.
 	for i in 11:
 		var x := left + TRACK * i / 10.0
-		var tall := 7.0 if i % 5 == 0 else 4.0
-		draw_line(Vector2(x, middle - tall), Vector2(x, middle + tall), UiStyle.color(&"faint", 0.5), UiStyle.hair(self))
-	var accent := UiStyle.color(&"accent", 0.6 + 0.4 * _lit)
-	draw_line(Vector2(left, middle), Vector2(left + TRACK * share, middle), accent, 4.0)
-	draw_rect(Rect2(left + TRACK * share - 4.0, middle - 13.0, 8.0, 26.0), UiStyle.color(&"paper") if _lit > 0.5 else accent)
+		var tall := 13.0 if i % 5 == 0 else 8.0
+		draw_line(Vector2(x, middle - tall), Vector2(x, middle + tall), UiStyle.color(&"faint", 0.5), UiStyle.hair(self) * 1.5)
+	var accent := UiStyle.color(&"accent", 0.7 + 0.3 * _lit)
+	draw_line(Vector2(left, middle), Vector2(left + TRACK * share, middle), accent, 6.0)
+	draw_rect(Rect2(left + TRACK * share - 9.0, middle - 26.0, 18.0, 52.0), UiStyle.color(&"paper") if _lit > 0.5 else accent)
 	UiStyle.draw_text(self, &"body", Vector2(left + TRACK, middle), wording.call(value), tint, HORIZONTAL_ALIGNMENT_RIGHT, area.end.x - left - TRACK)

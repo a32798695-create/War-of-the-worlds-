@@ -45,6 +45,8 @@ uniform float flash_in_core = 0.0;
 uniform vec3 ground_color = vec3(0.08, 0.08, 0.06);
 // Under closed cloud the air shows filtered sunlight, not the blue of the sky.
 uniform float air_grey = 0.0;
+// What the engine multiplies the sky with, see WeatherLighting.exposure.
+uniform float exposure = 1.0;
 
 const float SUN_RADIUS = 0.0062;
 const float MOON_RADIUS = 0.0135;
@@ -111,7 +113,7 @@ vec4 moon_disc(vec3 dir) {
 	vec4 map = textureLod(moon_map, uv, 0.0);
 	float slope = textureLod(moon_map, uv + vec2(0.0016, 0.0), 0.0).a - map.a;
 	float lit = smoothstep(-0.02, 0.30, dot(n, sun_direction) - slope * 1.6);
-	float edge = smoothstep(1.0, 0.94, sqrt(r2));
+	float edge = 1.0 - smoothstep(0.94, 1.0, sqrt(r2));
 	return vec4(map.rgb * (lit + 0.012), edge);
 }
 
@@ -184,7 +186,10 @@ void sky() {
 	sky_color = mix(sky_color, vec3(dot(sky_color, vec3(0.2126, 0.7152, 0.0722))), air_grey);
 	sky_color = rim_light(sky_color, up_dir);
 	vec3 color = sky_color;
-	float below = smoothstep(0.0, -0.10, dir.y);
+	float below = 1.0 - smoothstep(-0.10, 0.0, dir.y);
+	// Far clouds sink into the haze before the picture ends at the horizon: from a
+	// hill one looks past that edge, and its last ring would hang down as tall bars.
+	float above_haze = smoothstep(0.012, 0.055, dir.y);
 
 	if (!AT_CUBEMAP_PASS) {
 		if (stars_gain > 0.001) {
@@ -225,6 +230,8 @@ void sky() {
 		cloud = mix(AT_CUBEMAP_PASS ? textureLod(dome_a, uv_a, 0.0) : smooth_tap(dome_a, uv_a), cloud, dome_blend);
 		aux = mix(textureLod(aux_a, uv_a, 0.0), aux, dome_blend);
 	}
+	cloud = mix(vec4(0.0, 0.0, 0.0, 1.0), cloud, above_haze);
+	aux.rg *= above_haze;
 	if (nibble > 0.0) {
 		float body = 1.0 - cloud.a;
 		float kept = clamp((body - nibble) / (1.0 - nibble), 0.0, 1.0);
@@ -235,7 +242,7 @@ void sky() {
 		float away = acos(clamp(dot(dir, sun_direction), -1.0, 1.0)) / SUN_RADIUS;
 		if (away < 1.4) {
 			float rim = sqrt(max(1.0 - away * away, 0.0));
-			float disc = smoothstep(1.06, 0.97, away) * (0.42 + 0.58 * rim);
+			float disc = (1.0 - smoothstep(0.97, 1.06, away)) * (0.42 + 0.58 * rim);
 			color += sun_disc_light * disc * smoothstep(-0.004, 0.004, dir.y);
 		}
 	}
@@ -259,5 +266,10 @@ void sky() {
 
 	// Below the horizon the haze carries on, then the ground.
 	color = mix(color, color * 0.55 + ground_color, below);
+	if (AT_CUBEMAP_PASS) {
+		// The engine exposes this picture when it draws it and again when it lights
+		// the land with it.
+		color /= exposure;
+	}
 	COLOR = min(color, vec3(900.0));
 }

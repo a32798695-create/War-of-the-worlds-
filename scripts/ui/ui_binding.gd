@@ -90,7 +90,7 @@ func _draw_value(area: Rect2, tint: Color) -> void:
 	var half := area.size.x * 0.5
 	for i in 2:
 		var column := (PlayerControls.Device.DESK if i == 0 else PlayerControls.Device.PAD) as PlayerControls.Device
-		var box := Rect2(area.position.x + half * i + 5.0, 7.0, half - 10.0, size.y - 15.0)
+		var box := Rect2(area.position.x + half * i + 7.0, 26.0, half - 14.0, size.y - 53.0)
 		var chosen := column == device and _lit > 0.0
 		draw_rect(box, UiStyle.color(&"ink", 0.45))
 		draw_rect(box, UiStyle.color(&"accent", _lit) if chosen else UiStyle.color(&"line"), false, UiStyle.hair(self) * (1.6 if chosen else 1.0))

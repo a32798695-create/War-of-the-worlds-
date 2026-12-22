@@ -18,5 +18,5 @@ void vertex() {
 void fragment() {
 	float across = 1.0 - abs(UV.x * 2.0 - 1.0);
 	float along = 1.0 - UV.y;
-	ALBEDO = tone.rgb * across * along * along * 9.0 * tone.a;
+	ALBEDO = tone.rgb * across * along * along * 9.0 * tone.a / EXPOSURE;
 }

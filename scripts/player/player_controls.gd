@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A binding is a text such as "key:87", "mouse:2", "button:0" or "axis:5:+".
 
-enum Device { DESK, PAD }
+enum Device { DESK, PAD, TOUCH }
 
 ## Rebindable actions in menu order. An empty id starts a new group.
 const LIST: Array[Array] = [
@@ -123,6 +123,8 @@ static func current(action: StringName, device: Device) -> InputEvent:
 
 
 static func device_of(event: InputEvent) -> Device:
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		return Device.TOUCH
 	return Device.PAD if event is InputEventJoypadButton or event is InputEventJoypadMotion else Device.DESK
 
 

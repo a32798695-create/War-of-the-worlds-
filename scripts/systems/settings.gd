@@ -45,6 +45,9 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 	&"controls": {
 		&"mouse_sensitivity": 0.22, &"stick_sensitivity": 2.4, &"invert_y": false,
 		&"toggle_crouch": true, &"toggle_sprint": false,
+		&"touch_look": 1.0, &"touch_size": 1.0, &"touch_opacity": 0.85, &"left_handed": false, &"vibration": true,
+		# One bit for each first step that has been done; see UiLessons.
+		&"lessons": 0,
 	},
 	&"gameplay": {
 		&"camera_shake": 1.0, &"head_bob": 0.8, &"captions": true, &"caption_size": 1, &"reduce_flashes": false,
@@ -63,6 +66,8 @@ const LIMITS: Dictionary[StringName, Vector2] = {
 	&"clouds": Vector2(0, 3), &"view_distance": Vector2(0.4, 1.6), &"vegetation": Vector2(0.0, 1.5),
 	&"crowd": Vector2(0.2, 1.0), &"particles": Vector2(0.2, 1.0),
 	&"mouse_sensitivity": Vector2(0.02, 1.0), &"stick_sensitivity": Vector2(0.5, 6.0),
+	&"touch_look": Vector2(0.4, 2.5), &"touch_size": Vector2(0.8, 1.3), &"touch_opacity": Vector2(0.3, 1.0),
+	&"lessons": Vector2(0, 255),
 	&"camera_shake": Vector2(0, 1), &"head_bob": Vector2(0, 1), &"caption_size": Vector2(0, 2),
 }
 
@@ -86,6 +91,12 @@ func _ready() -> void:
 	apply_all.call_deferred()
 
 
+## A phone may end the app without a word once it is out of sight.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and is_node_ready():
+		save_settings()
+
+
 func get_value(section: StringName, key: StringName) -> Variant:
 	return _values[section].get(key)
 
@@ -93,6 +104,12 @@ func get_value(section: StringName, key: StringName) -> Variant:
 ## Graphics shortcut, e.g. Settings.gfx(&"vegetation").
 func gfx(key: StringName) -> Variant:
 	return _values[&"graphics"].get(key)
+
+
+## Shaders that read the finished picture or its depth (named *_high) are for the
+## two higher presets: a phone has to copy the whole picture for them.
+func may_read_picture() -> bool:
+	return int(gfx(&"clouds")) >= 2
 
 
 func set_value(section: StringName, key: StringName, value: Variant) -> void:

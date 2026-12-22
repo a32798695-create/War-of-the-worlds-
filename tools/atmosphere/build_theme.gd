@@ -21,7 +21,9 @@ const PALETTE: Dictionary[StringName, Color] = {
 	&"alert": Color("ea7a55"),
 }
 const SPACE: Dictionary[StringName, int] = {
-	&"xs": 4, &"s": 8, &"m": 16, &"l": 24, &"xl": 40, &"xxl": 72, &"edge": 72, &"row": 56, &"entry": 66,
+	&"xs": 4, &"s": 8, &"m": 16, &"l": 28, &"xl": 56, &"xxl": 84, &"edge": 64,
+	# The least height of anything that is pressed: 9 mm on a phone.
+	&"row": 150, &"entry": 150,
 }
 ## Milliseconds.
 const MOTION: Dictionary[StringName, int] = {
@@ -44,19 +46,21 @@ func _init() -> void:
 	var body: Font = load(FONTS + "barlow-latin-400-normal.woff2")
 	var strong: Font = load(FONTS + "barlow-latin-600-normal.woff2")
 	var reading: Font = load(FONTS + "b612-mono-latin-400-normal.woff2")
+	# In pixels of a picture 1080 high, made to be read on a phone at arm's length:
+	# nothing smaller than 36.
 	var type: Dictionary[StringName, Array] = {
-		&"title": [title, 156], &"heading": [heading, 66], &"subheading": [heading, 38], &"entry": [heading, 42],
-		&"label": [label, 24], &"body": [body, 27], &"strong": [strong, 27], &"small": [body, 23],
-		&"reading": [reading, 22], &"reading_big": [reading, 40],
+		&"title": [title, 164], &"heading": [heading, 84], &"subheading": [heading, 48], &"entry": [heading, 56],
+		&"label": [label, 36], &"body": [body, 40], &"strong": [strong, 40], &"small": [body, 36],
+		&"reading": [reading, 36], &"reading_big": [reading, 60], &"touch": [strong, 40],
 	}
 	for name: StringName in type:
 		theme.set_font(name, &"Type", type[name][0])
 		theme.set_font_size(name, &"Type", type[name][1])
 
 	theme.default_font = body
-	theme.default_font_size = 27
+	theme.default_font_size = 40
 	theme.set_color(&"font_color", &"Label", PAPER)
-	theme.set_constant(&"line_spacing", &"Label", 5)
+	theme.set_constant(&"line_spacing", &"Label", 4)
 	# Every kind of label the screens use is a variation, never an override.
 	for name: StringName in type:
 		var variation := StringName("Ui" + String(name).to_pascal_case())
@@ -68,7 +72,7 @@ func _init() -> void:
 	theme.set_stylebox(&"panel", &"PanelContainer", _panel(0.86))
 	theme.set_stylebox(&"panel", &"Panel", _panel(0.86))
 	theme.set_type_variation(&"UiPlate", &"PanelContainer")
-	theme.set_stylebox(&"panel", &"UiPlate", _panel(0.62, 14, 9))
+	theme.set_stylebox(&"panel", &"UiPlate", _panel(0.62, 20, 10))
 
 	theme.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
 	theme.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())
@@ -82,8 +86,8 @@ func _init() -> void:
 	theme.set_font(&"bold_font", &"RichTextLabel", strong)
 	theme.set_font(&"mono_font", &"RichTextLabel", reading)
 	for key: StringName in [&"normal_font_size", &"bold_font_size"]:
-		theme.set_font_size(key, &"RichTextLabel", 25)
-	theme.set_font_size(&"mono_font_size", &"RichTextLabel", 21)
+		theme.set_font_size(key, &"RichTextLabel", 38)
+	theme.set_font_size(&"mono_font_size", &"RichTextLabel", 36)
 	theme.set_color(&"default_color", &"RichTextLabel", PAPER)
 
 	# Plain buttons are drawn by UiEntry; the boxes are emptied so nothing of the
@@ -117,6 +121,6 @@ func _panel(alpha: float, side := 28, end := 22) -> StyleBoxFlat:
 func _bar(color: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
-	box.content_margin_left = 2
-	box.content_margin_right = 2
+	box.content_margin_left = 3
+	box.content_margin_right = 3
 	return box

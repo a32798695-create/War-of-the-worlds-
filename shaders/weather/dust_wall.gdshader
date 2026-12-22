@@ -34,5 +34,5 @@ void process() {
 	TRANSFORM[1] = vec4(0.0, size, 0.0, 0.0);
 	TRANSFORM[2] = vec4(0.0, 0.0, size, 0.0);
 	TRANSFORM[3] = vec4(p, 1.0);
-	COLOR.a = smoothstep(0.0, 0.18, rise) * smoothstep(1.0, 0.45, rise) * share;
+	COLOR.a = smoothstep(0.0, 0.18, rise) * (1.0 - smoothstep(0.45, 1.0, rise)) * share;
 }

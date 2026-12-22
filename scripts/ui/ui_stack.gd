@@ -74,7 +74,9 @@ func clear() -> void:
 
 func update_mouse() -> void:
 	var mode := idle_mouse
-	if not _open.is_empty():
+	if UiDevice.is_touch():
+		mode = Input.MOUSE_MODE_VISIBLE
+	elif not _open.is_empty():
 		mode = Input.MOUSE_MODE_HIDDEN if UiDevice.is_pad() else Input.MOUSE_MODE_VISIBLE
 	if Input.mouse_mode != mode:
 		Input.mouse_mode = mode
@@ -83,6 +85,10 @@ func update_mouse() -> void:
 func _changed() -> void:
 	update_mouse()
 	depth_changed.emit(_open.size())
+
+
+func _process(_delta: float) -> void:
+	UiSafe.refresh(get_viewport())
 
 
 func _input(event: InputEvent) -> void:

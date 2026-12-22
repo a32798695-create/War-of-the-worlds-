@@ -3,25 +3,28 @@ extends UiScreen
 ## Graphics, sound, controls and gameplay settings. Every change takes effect at
 ## once, so the scene behind the page is its own preview. Saved on leaving.
 
-const PAGES: Array[StringName] = [&"graphics", &"audio", &"controls", &"gameplay"]
-const PAGE_NAMES: Array[String] = ["Graphics", "Sound", "Controls", "Gameplay"]
+## The last one is a page of its own, wide enough for its columns.
+const PAGES: Array[StringName] = [&"graphics", &"audio", &"touch", &"controls", &"gameplay", &"report"]
+const PAGE_NAMES: Array[String] = ["Graphics", "Sound", "Touch", "Controls", "Gameplay", "Test report"]
 const LEVELS := [[0, "Low"], [1, "Medium"], [2, "High"], [3, "Ultra"]]
 
 ## The page to show when the screen opens.
 var start_page: StringName = &"graphics"
 
 var _page: StringName = &""
+## Section of the settings that the rows of this page belong to.
+var _section: StringName = &""
 var _tabs: Array[UiTab] = []
 var _list: VBoxContainer
-var _scroll: ScrollContainer
+var _scroll := UiScroll.new()
 var _hint: Label
-var _hints: UiHints
 ## Rows by setting key, to follow presets and resets.
 var _rows: Dictionary[StringName, UiRow] = {}
 var _listening: UiBinding
+var _report: UiReport
 
 
-## A page name in the bar at the top.
+## The name of a page at the left.
 class UiTab:
 	extends Button
 	var caption := ""
@@ -34,44 +37,43 @@ class UiTab:
 		caption = text_
 		accessibility_name = text_
 		flat = true
-		focus_mode = Control.FOCUS_ALL
-		custom_minimum_size = Vector2(UiStyle.text_width(&"subheading", text_) + 36.0, 58.0)
-		focus_entered.connect(queue_redraw)
-		focus_exited.connect(queue_redraw)
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(400, 146)
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)
 
 	func _draw() -> void:
-		var lit := chosen or is_hovered()
-		UiStyle.draw_text(self, &"subheading", Vector2(0, 27), caption, UiStyle.color(&"paper") if lit else UiStyle.color(&"faint"))
+		var lit := chosen or (is_hovered() and not UiDevice.is_touch())
 		if chosen:
-			draw_rect(Rect2(0, size.y - 5.0, size.x - 36.0, 4.0), UiStyle.color(&"accent"))
-		if has_focus():
-			draw_rect(Rect2(-12, 0, size.x - 12.0, size.y - 1.0), UiStyle.color(&"accent", 0.7), false, 1.5)
+			UiStyle.draw_wash(self, Rect2(0, 0, size.x, size.y), UiStyle.color(&"accent", 0.16))
+			draw_rect(Rect2(0, 0, 6, size.y), UiStyle.color(&"accent"))
+		UiStyle.draw_text(self, &"subheading", Vector2(30, size.y * 0.5), caption, UiStyle.color(&"paper") if lit else UiStyle.color(&"dim"))
 
 
 func _ready() -> void:
-	add_child(UiStyle.shade(0.80, 0.90))
+	add_child(UiStyle.shade(1.0, 0.90))
 	var frame := UiFrame.make()
 	add_child(frame)
-	var page := UiStyle.column(&"m")
-	page.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	page.custom_minimum_size.x = 1080.0
-	frame.add_child(page)
-	page.add_child(UiStyle.text("Settings", &"UiHeading"))
-	var bar := UiStyle.row(&"l")
+	var across := UiStyle.row(&"xl")
+	frame.add_child(across)
+	var side := UiStyle.column(&"xs")
+	side.custom_minimum_size.x = 430.0
+	across.add_child(side)
+	side.add_child(UiHeader.make("Settings", cancel))
+	var names := UiScroll.new()
+	side.add_child(names)
+	var tabs := UiStyle.column(&"xs")
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_child(tabs)
 	for i in PAGES.size():
 		var tab := UiTab.new(PAGE_NAMES[i])
 		tab.pressed.connect(show_page.bind(PAGES[i]))
-		tab.gui_input.connect(_on_tab_input)
 		_tabs.append(tab)
-		bar.add_child(tab)
-	page.add_child(bar)
-	_scroll = ScrollContainer.new()
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
-	page.add_child(_scroll)
+		tabs.add_child(tab)
+	var main := UiStyle.column(&"s")
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	across.add_child(main)
+	main.add_child(_scroll)
 	var inset := MarginContainer.new()
 	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inset.add_theme_constant_override(&"margin_right", 26)
@@ -81,10 +83,9 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inset.add_child(_list)
 	_hint = UiStyle.text("", &"UiSmall", true)
-	_hint.custom_minimum_size.y = 64.0
-	page.add_child(_hint)
-	_hints = UiHints.make([[&"adjust", "Change"], [&"page", "Page"], [&"ui_cancel", "Back"]])
-	page.add_child(_hints)
+	_hint.custom_minimum_size.y = 96.0
+	main.add_child(_hint)
+	main.add_child(UiHints.make([[&"adjust", "Change"], [&"page", "Page"], [&"ui_cancel", "Back"]]))
 	Events.settings_changed.connect(_on_settings_changed)
 
 
@@ -99,9 +100,9 @@ func _closed() -> void:
 
 func _first_focus() -> Control:
 	for row in _list.get_children():
-		if row is UiRow:
+		if row is Control and (row as Control).focus_mode == Control.FOCUS_ALL:
 			return row
-	return _tabs[0]
+	return null
 
 
 func cancel() -> void:
@@ -112,7 +113,13 @@ func cancel() -> void:
 func show_page(id: StringName) -> void:
 	if id == _page:
 		return
+	if id == &"report":
+		if _report == null:
+			_report = UiReport.new()
+		open_above(_report)
+		return
 	_page = id
+	_section = &"controls" if id == &"touch" else id
 	_rows.clear()
 	for child in _list.get_children():
 		_list.remove_child(child)
@@ -124,15 +131,18 @@ func show_page(id: StringName) -> void:
 			_fill_graphics()
 		&"audio":
 			_fill_audio()
+		&"touch":
+			_fill_touch()
 		&"controls":
 			_fill_controls()
 		&"gameplay":
 			_fill_gameplay()
 	_list.add_child(UiStyle.gap(18))
-	_list.add_child(UiEntry.make("Restore this page", _restore))
+	if not _rows.is_empty():
+		_list.add_child(UiEntry.make("Restore this page", _restore))
 	_scroll.scroll_vertical = 0
 	Sfx.play_ui(&"ui_slide")
-	if is_open:
+	if is_open and _first_focus():
 		_first_focus().grab_focus.call_deferred()
 
 
@@ -165,17 +175,12 @@ func _process(delta: float) -> void:
 		_hint.text = words
 
 
-func _on_tab_input(event: InputEvent) -> void:
-	for direction: int in [-1, 1]:
-		if event.is_action_pressed(&"ui_left" if direction < 0 else &"ui_right"):
-			get_viewport().set_input_as_handled()
-			var next := posmod(PAGES.find(_page) + direction, PAGES.size())
-			show_page(PAGES[next])
-			_tabs[next].grab_focus.call_deferred()
-
-
 func _restore() -> void:
-	Settings.reset_section(_page)
+	if _page == &"graphics":
+		Settings.reset_section(&"graphics")
+	else:
+		for key: StringName in _rows:
+			Settings.set_value(_section, key, Settings.DEFAULTS[_section][key])
 	if _page == &"controls":
 		Settings.reset_section(&"bindings")
 	Sfx.play_ui(&"ui_open")
@@ -190,7 +195,7 @@ func _on_settings_changed(section: StringName) -> void:
 		for row in _list.get_children():
 			if row is UiBinding:
 				(row as UiBinding).queue_redraw()
-	if section != _page:
+	if section != _section:
 		return
 	for key: StringName in _rows:
 		var row := _rows[key]
@@ -202,10 +207,14 @@ func _on_settings_changed(section: StringName) -> void:
 
 # --- Building rows ------------------------------------------------------------
 
+static func _percent(value: float) -> String:
+	return "%d %%" % roundi(value * 100.0)
+
+
 func _group(title: String) -> void:
 	_list.add_child(UiStyle.gap(18))
 	var label := UiStyle.text(title.to_upper(), &"UiLabel")
-	label.custom_minimum_size.y = 40.0
+	label.custom_minimum_size.y = 60.0
 	_list.add_child(label)
 
 
@@ -215,7 +224,7 @@ func _add(key: StringName, row: UiRow) -> void:
 
 
 func _choice(key: StringName, caption: String, hint: String, pairs: Array) -> void:
-	_add(key, UiChoice.make(caption, hint, pairs, Settings.get_value(_page, key), _change.bind(key)))
+	_add(key, UiChoice.make(caption, hint, pairs, Settings.get_value(_section, key), _change.bind(key)))
 
 
 func _toggle(key: StringName, caption: String, hint: String) -> void:
@@ -223,12 +232,12 @@ func _toggle(key: StringName, caption: String, hint: String) -> void:
 
 
 func _slide(key: StringName, caption: String, hint: String, step: float, words := Callable()) -> void:
-	var limit: Vector2 = Vector2(0, 1) if _page == &"audio" else Settings.LIMITS[key]
-	_add(key, UiSlider.make(caption, hint, limit.x, limit.y, step, float(Settings.get_value(_page, key)), _change.bind(key), words))
+	var limit: Vector2 = Vector2(0, 1) if _section == &"audio" else Settings.LIMITS[key]
+	_add(key, UiSlider.make(caption, hint, limit.x, limit.y, step, float(Settings.get_value(_section, key)), _change.bind(key), words))
 
 
 func _change(value: Variant, key: StringName) -> void:
-	Settings.set_value(_page, key, value)
+	Settings.set_value(_section, key, value)
 
 
 func _fill_graphics() -> void:
@@ -269,7 +278,19 @@ func _fill_audio() -> void:
 	_slide(&"interface", "Interface", "Menus and messages.", 0.05)
 
 
+func _fill_touch() -> void:
+	_slide(&"touch_look", "Look speed", "How far the view turns under your thumb. A quick swipe always turns further than a slow one.", 0.05, _percent)
+	_toggle(&"invert_y", "Invert up and down", "Pulling down looks up.")
+	_slide(&"touch_size", "Size of the controls", "Larger buttons for larger thumbs.", 0.05, _percent)
+	_slide(&"touch_opacity", "Strength of the controls", "How clearly the buttons stand on the picture. They step back by themselves when nobody touches them.", 0.05, _percent)
+	_choice(&"left_handed", "Hands", "Which thumb walks. The other one looks around.", [[false, "Walk left"], [true, "Walk right"]])
+	_toggle(&"vibration", "Vibration", "Short pulses for footfalls, strikes and the beam.")
+
+
 func _fill_controls() -> void:
+	if UiDevice.is_touch():
+		_list.add_child(UiTouchGuide.new())
+		return
 	_slide(&"mouse_sensitivity", "Mouse speed", "How far the view turns when the mouse moves.", 0.01, func(v: float) -> String: return "%.2f" % v)
 	_slide(&"stick_sensitivity", "Stick speed", "How fast the view turns with the right stick.", 0.1, func(v: float) -> String: return "%.1f" % v)
 	_toggle(&"invert_y", "Invert up and down", "Pushing forward looks down.")

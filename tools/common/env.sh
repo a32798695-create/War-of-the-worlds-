@@ -10,3 +10,11 @@ export LP_NUM_THREADS="${LP_NUM_THREADS:-4}"
 summarize_errors() {
   grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR|Parse Error|BROKEN|^FAIL|^        |^ +at: ' "$1" | sort | uniq -c | sort -rn | head -"${2:-40}"
 }
+# Keep the whole log of a run that crashed: keep_crash <log> <exit code>. A crash
+# that comes once in fifty starts cannot be found from its last eight lines.
+keep_crash() {
+  case "$2" in 132|133|134|135|136|138|139) ;; *) return 0 ;; esac
+  mkdir -p "$ROOT/build/crashes"
+  local kept="$ROOT/build/crashes/$(date +%Y%m%d-%H%M%S)-$$.log"
+  cp "$1" "$kept" && echo "CRASH: the engine died (exit $2). Whole log: $kept"
+}
