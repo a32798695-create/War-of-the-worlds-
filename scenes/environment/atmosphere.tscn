@@ -1,0 +1,434 @@
+[gd_scene load_steps=52 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/weather/atmosphere.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_lighting.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/systems/weather/sky_dome.gd" id="3"]
+[ext_resource type="Shader" path="res://shaders/weather/sky.gdshader" id="4"]
+[ext_resource type="Texture3D" path="res://textures/sky/sky_rayleigh.exr" id="5"]
+[ext_resource type="Texture3D" path="res://textures/sky/sky_mie.exr" id="6"]
+[ext_resource type="Texture2D" path="res://textures/sky/cirrus.png" id="7"]
+[ext_resource type="Texture2D" path="res://textures/sky/moon.png" id="8"]
+
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_lightning.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_impact.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_air.gd" id="11"]
+[ext_resource type="Shader" path="res://shaders/weather/rain_fall.gdshader" id="12"]
+[ext_resource type="Shader" path="res://shaders/weather/rain_drop.gdshader" id="13"]
+[ext_resource type="Shader" path="res://shaders/weather/rain_splash.gdshader" id="14"]
+[ext_resource type="Shader" path="res://shaders/weather/rain_sheet.gdshader" id="15"]
+[ext_resource type="Shader" path="res://shaders/weather/drift.gdshader" id="16"]
+[ext_resource type="Shader" path="res://shaders/weather/leaf.gdshader" id="17"]
+[ext_resource type="Shader" path="res://shaders/weather/dust_puff.gdshader" id="18"]
+[ext_resource type="Shader" path="res://shaders/weather/dust_wall.gdshader" id="19"]
+[ext_resource type="Texture2D" path="res://textures/effects/splash.png" id="20"]
+[ext_resource type="Texture2D" path="res://textures/effects/streaks.png" id="21"]
+[ext_resource type="Texture2D" path="res://textures/effects/leaves.png" id="22"]
+[ext_resource type="Texture2D" path="res://textures/effects/dust.png" id="23"]
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_lens.gd" id="24"]
+[ext_resource type="Shader" path="res://shaders/post/lens.gdshader" id="25"]
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_thunder.gd" id="26"]
+
+[sub_resource type="ShaderMaterial" id="sky_material"]
+shader = ExtResource("4")
+shader_parameter/sky_rayleigh = ExtResource("5")
+shader_parameter/sky_mie = ExtResource("6")
+shader_parameter/cirrus_map = ExtResource("7")
+shader_parameter/moon_map = ExtResource("8")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+process_mode = 2
+radiance_size = 2
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_agx_contrast = 1.2
+ssao_radius = 1.4
+ssao_intensity = 1.8
+ssao_power = 1.4
+ssao_detail = 0.4
+ssao_light_affect = 0.05
+ssil_radius = 6.0
+ssil_intensity = 0.8
+ssr_max_steps = 48
+ssr_fade_out = 3.0
+sdfgi_use_occlusion = true
+sdfgi_cascades = 5
+sdfgi_min_cell_size = 0.35
+sdfgi_y_scale = 1
+sdfgi_energy = 0.9
+glow_enabled = true
+glow_levels/1 = 0.0
+glow_levels/2 = 0.5
+glow_levels/3 = 0.7
+glow_levels/4 = 0.6
+glow_levels/5 = 0.35
+glow_levels/6 = 0.15
+glow_intensity = 0.35
+glow_strength = 1.0
+glow_bloom = 0.0
+glow_blend_mode = 1
+glow_hdr_threshold = 1.2
+glow_hdr_scale = 2.0
+glow_hdr_luminance_cap = 24.0
+fog_enabled = true
+fog_aerial_perspective = 1.0
+fog_sky_affect = 0.0
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.001
+volumetric_fog_anisotropy = 0.45
+volumetric_fog_length = 240.0
+volumetric_fog_detail_spread = 1.6
+volumetric_fog_ambient_inject = 0.4
+adjustment_enabled = true
+
+[sub_resource type="CameraAttributesPractical" id="attributes"]
+
+[sub_resource type="ShaderMaterial" id="lens_material"]
+shader = ExtResource("25")
+
+[sub_resource type="ShaderMaterial" id="drop_process"]
+shader = ExtResource("12")
+
+[sub_resource type="ShaderMaterial" id="drop_material"]
+shader = ExtResource("13")
+
+[sub_resource type="QuadMesh" id="drop_mesh"]
+size = Vector2(0.014, 0.62)
+
+[sub_resource type="ParticleProcessMaterial" id="splash_process"]
+gravity = Vector3(0, 0, 0)
+
+[sub_resource type="ShaderMaterial" id="splash_material"]
+shader = ExtResource("14")
+shader_parameter/splash = ExtResource("20")
+
+[sub_resource type="QuadMesh" id="splash_mesh"]
+size = Vector2(0.13, 0.13)
+
+[sub_resource type="CylinderMesh" id="sheet_mesh_a"]
+top_radius = 11.0
+bottom_radius = 11.0
+height = 44.0
+radial_segments = 40
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="sheet_a"]
+shader = ExtResource("15")
+shader_parameter/streaks = ExtResource("21")
+shader_parameter/mask = Vector3(1, 0.3, 0)
+shader_parameter/tiles = Vector2(13, 4.5)
+shader_parameter/opacity = 0.2
+
+[sub_resource type="CylinderMesh" id="sheet_mesh_b"]
+top_radius = 24.0
+bottom_radius = 24.0
+height = 52.0
+radial_segments = 40
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="sheet_b"]
+shader = ExtResource("15")
+shader_parameter/streaks = ExtResource("21")
+shader_parameter/mask = Vector3(0.1, 1, 0.2)
+shader_parameter/tiles = Vector2(18, 3.6)
+shader_parameter/opacity = 0.19
+
+[sub_resource type="CylinderMesh" id="sheet_mesh_c"]
+top_radius = 55.0
+bottom_radius = 55.0
+height = 80.0
+radial_segments = 40
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="ShaderMaterial" id="sheet_c"]
+shader = ExtResource("15")
+shader_parameter/streaks = ExtResource("21")
+shader_parameter/mask = Vector3(0, 0.25, 1)
+shader_parameter/tiles = Vector2(26, 3)
+shader_parameter/opacity = 0.2
+
+[sub_resource type="ShaderMaterial" id="leaf_process"]
+shader = ExtResource("16")
+shader_parameter/box = Vector3(26, 9, 26)
+shader_parameter/size_low = 0.05
+shader_parameter/size_high = 0.12
+shader_parameter/gravity = 1.7
+shader_parameter/drag = 1.8
+shader_parameter/lift = 0.75
+
+[sub_resource type="ShaderMaterial" id="leaf_material"]
+shader = ExtResource("17")
+shader_parameter/leaves = ExtResource("22")
+
+[sub_resource type="QuadMesh" id="leaf_mesh"]
+subdivide_width = 2
+subdivide_depth = 2
+
+[sub_resource type="ShaderMaterial" id="dust_process"]
+shader = ExtResource("16")
+shader_parameter/box = Vector3(46, 7, 46)
+shader_parameter/size_low = 5.0
+shader_parameter/size_high = 13.0
+shader_parameter/gravity = 0.05
+shader_parameter/drag = 0.9
+shader_parameter/lift = 0.1
+shader_parameter/swirl = 0.6
+shader_parameter/tumble = false
+
+[sub_resource type="ShaderMaterial" id="dust_material"]
+shader = ExtResource("18")
+shader_parameter/dust = ExtResource("23")
+shader_parameter/tint = Color(0.44, 0.38, 0.3, 1)
+shader_parameter/opacity = 0.16
+shader_parameter/softness = 3.0
+shader_parameter/near_fade = 5.0
+
+[sub_resource type="QuadMesh" id="dust_mesh"]
+
+[sub_resource type="ShaderMaterial" id="wall_process"]
+shader = ExtResource("19")
+
+[sub_resource type="ShaderMaterial" id="wall_material"]
+shader = ExtResource("18")
+shader_parameter/dust = ExtResource("23")
+shader_parameter/tint = Color(0.26, 0.22, 0.18, 1)
+shader_parameter/opacity = 0.62
+shader_parameter/softness = 20.0
+shader_parameter/near_fade = 30.0
+
+[sub_resource type="QuadMesh" id="wall_mesh"]
+
+[node name="Atmosphere" type="Node3D" node_paths=PackedStringArray("lighting", "dome", "lightning", "air", "thunder", "lens")]
+script = ExtResource("1")
+lighting = NodePath("Lighting")
+dome = NodePath("SkyDome")
+lightning = NodePath("Lightning")
+air = NodePath("Air")
+thunder = NodePath("Thunder")
+lens = NodePath("Lens")
+
+[node name="Lighting" type="Node3D" parent="." node_paths=PackedStringArray("sun", "moon", "heart", "holder")]
+script = ExtResource("2")
+sun = NodePath("Sun")
+moon = NodePath("Moon")
+heart = NodePath("Heart")
+holder = NodePath("WorldEnvironment")
+
+[node name="Sun" type="DirectionalLight3D" parent="Lighting"]
+light_volumetric_fog_energy = 0.35
+shadow_enabled = true
+shadow_bias = 0.04
+shadow_normal_bias = 1.4
+shadow_blur = 1.0
+directional_shadow_split_1 = 0.045
+directional_shadow_split_2 = 0.14
+directional_shadow_split_3 = 0.38
+directional_shadow_blend_splits = true
+directional_shadow_fade_start = 0.82
+directional_shadow_max_distance = 420.0
+light_angular_distance = 0.55
+sky_mode = 1
+
+[node name="Moon" type="DirectionalLight3D" parent="Lighting"]
+visible = false
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.6
+shadow_blur = 1.6
+directional_shadow_split_1 = 0.045
+directional_shadow_split_2 = 0.14
+directional_shadow_split_3 = 0.38
+directional_shadow_fade_start = 0.82
+directional_shadow_max_distance = 420.0
+sky_mode = 1
+
+[node name="Heart" type="DirectionalLight3D" parent="Lighting"]
+visible = false
+light_specular = 0.4
+light_angular_distance = 4.0
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 1.8
+shadow_blur = 3.0
+directional_shadow_split_1 = 0.045
+directional_shadow_split_2 = 0.14
+directional_shadow_split_3 = 0.38
+directional_shadow_fade_start = 0.82
+directional_shadow_max_distance = 420.0
+sky_mode = 1
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Lighting"]
+environment = SubResource("environment")
+camera_attributes = SubResource("attributes")
+
+[node name="SkyDome" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Lightning" type="Node3D" parent="." node_paths=PackedStringArray("flash_light", "ground_light", "impact")]
+script = ExtResource("9")
+flash_light = NodePath("FlashLight")
+ground_light = NodePath("GroundLight")
+impact = NodePath("Impact")
+
+[node name="FlashLight" type="DirectionalLight3D" parent="Lightning"]
+visible = false
+light_color = Color(0.82, 0.89, 1, 1)
+light_energy = 4.0
+light_specular = 0.7
+light_volumetric_fog_energy = 1.4
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.6
+shadow_blur = 0.8
+directional_shadow_split_1 = 0.05
+directional_shadow_split_2 = 0.16
+directional_shadow_split_3 = 0.42
+directional_shadow_max_distance = 420.0
+sky_mode = 1
+
+[node name="GroundLight" type="OmniLight3D" parent="Lightning"]
+visible = false
+light_color = Color(0.8, 0.88, 1, 1)
+light_energy = 20.0
+light_volumetric_fog_energy = 2.0
+omni_range = 420.0
+omni_attenuation = 1.3
+
+[node name="Impact" type="Node3D" parent="Lightning"]
+script = ExtResource("10")
+
+[node name="Air" type="Node3D" parent="." node_paths=PackedStringArray("drops", "splashes", "sheets", "leaves", "dust", "wall", "floor_map")]
+script = ExtResource("11")
+drops = NodePath("Drops")
+splashes = NodePath("Splashes")
+sheets = [NodePath("SheetNear"), NodePath("SheetMiddle"), NodePath("SheetFar")]
+leaves = NodePath("Leaves")
+dust = NodePath("Dust")
+wall = NodePath("DustWall")
+floor_map = NodePath("FloorMap")
+
+[node name="Drops" type="GPUParticles3D" parent="Air"]
+visible = false
+material_override = SubResource("drop_material")
+cast_shadow = 0
+layers = 16
+amount = 5200
+sub_emitter = NodePath("../Splashes")
+lifetime = 3600.0
+explosiveness = 1.0
+fixed_fps = 0
+interpolate = false
+collision_base_size = 0.02
+visibility_aabb = AABB(-20, -20, -20, 40, 40, 40)
+process_material = SubResource("drop_process")
+draw_pass_1 = SubResource("drop_mesh")
+
+[node name="Splashes" type="GPUParticles3D" parent="Air"]
+visible = false
+material_override = SubResource("splash_material")
+cast_shadow = 0
+layers = 16
+emitting = false
+amount = 900
+lifetime = 0.26
+visibility_aabb = AABB(-20, -20, -20, 40, 40, 40)
+process_material = SubResource("splash_process")
+draw_pass_1 = SubResource("splash_mesh")
+
+[node name="SheetNear" type="MeshInstance3D" parent="Air"]
+visible = false
+material_override = SubResource("sheet_a")
+cast_shadow = 0
+layers = 16
+mesh = SubResource("sheet_mesh_a")
+
+[node name="SheetMiddle" type="MeshInstance3D" parent="Air"]
+visible = false
+material_override = SubResource("sheet_b")
+cast_shadow = 0
+layers = 16
+mesh = SubResource("sheet_mesh_b")
+
+[node name="SheetFar" type="MeshInstance3D" parent="Air"]
+visible = false
+material_override = SubResource("sheet_c")
+cast_shadow = 0
+layers = 16
+mesh = SubResource("sheet_mesh_c")
+
+[node name="Leaves" type="GPUParticles3D" parent="Air"]
+visible = false
+material_override = SubResource("leaf_material")
+cast_shadow = 0
+layers = 16
+amount = 520
+lifetime = 3600.0
+explosiveness = 1.0
+fixed_fps = 0
+interpolate = false
+collision_base_size = 0.05
+visibility_aabb = AABB(-32, -16, -32, 64, 32, 64)
+process_material = SubResource("leaf_process")
+draw_pass_1 = SubResource("leaf_mesh")
+
+[node name="Dust" type="GPUParticles3D" parent="Air"]
+visible = false
+material_override = SubResource("dust_material")
+cast_shadow = 0
+layers = 16
+amount = 90
+lifetime = 3600.0
+explosiveness = 1.0
+fixed_fps = 0
+interpolate = false
+visibility_aabb = AABB(-60, -20, -60, 120, 40, 120)
+process_material = SubResource("dust_process")
+draw_pass_1 = SubResource("dust_mesh")
+
+[node name="DustWall" type="GPUParticles3D" parent="Air"]
+visible = false
+material_override = SubResource("wall_material")
+cast_shadow = 0
+layers = 16
+amount = 150
+lifetime = 3600.0
+explosiveness = 1.0
+fixed_fps = 0
+interpolate = false
+visibility_aabb = AABB(-420, -40, -420, 840, 260, 840)
+process_material = SubResource("wall_process")
+draw_pass_1 = SubResource("wall_mesh")
+
+[node name="FloorMap" type="GPUParticlesCollisionHeightField3D" parent="Air"]
+size = Vector3(56, 40, 56)
+resolution = 2
+heightfield_mask = 1
+
+[node name="Thunder" type="Node" parent="."]
+script = ExtResource("26")
+
+[node name="Lens" type="CanvasLayer" parent="." node_paths=PackedStringArray("rect")]
+layer = -1
+script = ExtResource("24")
+rect = NodePath("Rect")
+
+[node name="Rect" type="ColorRect" parent="Lens"]
+material = SubResource("lens_material")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)

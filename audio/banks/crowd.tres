@@ -1,0 +1,108 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/crowd/murmur.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/crowd/uneasy.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/crowd/panic.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/crowd/gasp_1.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/crowd/gasp_2.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/crowd/gasp_3.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/crowd/gasp_4.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/crowd/gasp_5.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/crowd/gasp_6.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_1.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_10.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_2.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_3.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_4.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_5.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_6.ogg" id="s16"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_7.ogg" id="s17"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_8.ogg" id="s18"]
+[ext_resource type="AudioStream" path="res://audio/crowd/shout_9.ogg" id="s19"]
+[ext_resource type="AudioStream" path="res://audio/crowd/dissolve_1.ogg" id="s20"]
+[ext_resource type="AudioStream" path="res://audio/crowd/dissolve_2.ogg" id="s21"]
+[ext_resource type="AudioStream" path="res://audio/crowd/dissolve_3.ogg" id="s22"]
+[ext_resource type="AudioStream" path="res://audio/crowd/dissolve_4.ogg" id="s23"]
+
+[sub_resource type="Resource" id="crowd_murmur"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1")])
+volume_db = 0.0
+bus = &"Crowd"
+unit_size = 16.0
+max_distance = 170.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 4200.0
+caption = "[people talking]"
+
+[sub_resource type="Resource" id="crowd_uneasy"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s2")])
+volume_db = 1.0
+bus = &"Crowd"
+unit_size = 22.0
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 4500.0
+caption = "[uneasy voices]"
+
+[sub_resource type="Resource" id="crowd_panic"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s3")])
+volume_db = 3.0
+bus = &"Crowd"
+unit_size = 34.0
+max_distance = 620.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+priority = 7
+caption = "[a crowd panicking]"
+
+[sub_resource type="Resource" id="civilian_gasp"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s4"), ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8"), ExtResource("s9")])
+volume_db = -4.0
+bus = &"Crowd"
+unit_size = 5.0
+max_distance = 45.0
+max_voices = 5
+priority = 4
+pitch_jitter = 0.09
+
+[sub_resource type="Resource" id="civilian_shout"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s10"), ExtResource("s11"), ExtResource("s12"), ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16"), ExtResource("s17"), ExtResource("s18"), ExtResource("s19")])
+volume_db = 0.0
+bus = &"Crowd"
+unit_size = 15.0
+max_distance = 300.0
+pitch_jitter = 0.1
+distance_cutoff_hz = 4500.0
+
+[sub_resource type="Resource" id="civilian_dissolve"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s20"), ExtResource("s21"), ExtResource("s22"), ExtResource("s23")])
+volume_db = 0.0
+bus = &"Crowd"
+unit_size = 15.0
+max_distance = 260.0
+max_voices = 5
+priority = 7
+pitch_jitter = 0.08
+distance_cutoff_hz = 9000.0
+caption = "[a rush of rising light]"
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"crowd_murmur": SubResource("crowd_murmur"),
+&"crowd_uneasy": SubResource("crowd_uneasy"),
+&"crowd_panic": SubResource("crowd_panic"),
+&"civilian_gasp": SubResource("civilian_gasp"),
+&"civilian_shout": SubResource("civilian_shout"),
+&"civilian_dissolve": SubResource("civilian_dissolve")
+})

@@ -1,0 +1,19 @@
+# Sources and licences: atmosphere, audio, interface, player
+
+Hollow Ground is an original work. Everything in this area was made for it, by
+the scripts in `tools/atmosphere/` and `tools/audio/`, except for the items below.
+
+| What | Source | Licence | Where it is used |
+|---|---|---|---|
+| Short foley recordings layered into synthesised sounds: `foley-fabric-slide`, `mechanical-switch-light`, `click-toggle-off-medium`, `foley-plastic-touch`, `props-zip`, `foley-paper-slide`, `foley-paper-touch`, `whoosh-fast-soft`, `click-latch-soft` | SFX Kit by Wyzowl 1.0.0, https://github.com/wyzowl/sfx-kit, commit 92780e7ab0cdfb557497a988089c47f46e8c7412 | CC0 1.0 | `audio/player/` and `audio/interface/`, through `tools/audio/make_foley.py` and `make_places.py` |
+
+- **Music.** Own composition for this game, written as note lists and rendered by
+  `tools/audio/make_score.py`. No sample library, no quotation of any theme.
+- **Voices.** Radio, shouts and crowds are formant synthesis of nonsense
+  syllables (`tools/audio/voice.py`). No recording of a person is used, and no
+  text is spoken.
+- **Clouds, sky, moon, dust, leaves.** Computed by `tools/atmosphere/bake_*.py`.
+  The sky tables follow published atmospheric scattering physics; no captured
+  sky, photograph or third-party texture is used.
+- **Lamp, field glasses, flare, supply box, tremor gauge.** Modelled for this
+  game by `tools/atmosphere/build_props.py`.
