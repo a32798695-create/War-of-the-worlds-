@@ -51,7 +51,7 @@ vec3 spin(vec3 p, vec3 axis, float angle) {
 // the hole never moves, so it always meets the terrain.
 float heave_height() {
 	float sag = -0.42 * smoothstep(-172.0, -40.0, now) * (1.0 - smoothstep(0.0, 5.0, now));
-	return sag + 2.5 * smoothstep(1.0, 16.0, now) - 1.6 * smoothstep(17.0, 34.0, now);
+	return sag + 4.4 * smoothstep(1.0, 16.0, now) - 2.8 * smoothstep(17.0, 36.0, now);
 }
 
 float heave(float r) {
@@ -169,6 +169,9 @@ void vertex() {
 		p += vec3(pivot.x, land_at(pivot) + bowl_at(r0) + more.x * 0.12 - 5.0 * (1.0 - smoothstep(0.35, 1.0, settle)), pivot.y);
 		gone = settle < 0.3;
 	}
+	if (kind > 1) {
+		col.b = 0.0;
+	}
 	v_top = NORMAL.y > 0.99 && kind != 5 && kind != 6 ? 1.0 : 0.0;
 	v_random = random;
 	v_color = col;
@@ -255,7 +258,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 light = v_glow * (albedo * 3.0 + 0.02);
 	// Broken edges smoulder, hottest where the crack is youngest.
-	light += EMBER * ember * v_color.b * smoothstep(0.52, 0.86, blot.g * 0.6 + blot.a * 0.6) * (top ? 0.5 : 1.1) * smoothstep(4.0, 0.0, depth) * smoothstep(30.0, 16.0, r);
+	light += EMBER * ember * v_color.b * smoothstep(0.62, 0.95, blot.g * 0.6 + blot.a * 0.6) * (top ? 0.12 : 0.45) * smoothstep(2.6, 0.0, depth) * smoothstep(26.0, 12.0, r);
 	light += EMBER * crack.y * 1.9 + EMBER * glass_heat;
 	EMISSION = min(dither(light, FRAGCOORD.xy), vec3(2.0));
 }

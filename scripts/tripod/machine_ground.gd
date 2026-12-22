@@ -13,7 +13,7 @@ extends Node3D
 ## The hole in the terrain, metres. The mesh is made for this size.
 const RADIUS := 24.0
 const DEPTH := 9.0
-const RIM := 1.4
+const RIM := 2.0
 ## The terrain crater grows in steps, because every one costs the world some work.
 const SHAPE_FROM := 14.0
 const SHAPE_UNTIL := 58.0

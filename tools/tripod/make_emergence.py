@@ -279,7 +279,7 @@ def ground(fine):
             k.piece(c, when, seed, FALL, rng.uniform(0.14, 0.34), rng.uniform(-0.7, 0.7), thick)
         else:
             up = rng.random() < 0.62
-            k.piece(c, 17.0 + rng.uniform(0, 22), seed, RIM, rng.uniform(0.16, 0.5) if up else -rng.uniform(0.12, 0.38), rng.uniform(0.1, 0.8) if up else -rng.uniform(0.1, 0.7), thick)
+            k.piece(c, 17.0 + rng.uniform(0, 22), seed, RIM, rng.uniform(0.26, 0.85) if up else -rng.uniform(0.15, 0.5), rng.uniform(0.3, 1.5) if up else -rng.uniform(0.1, 0.9), thick)
         slab(k, outline, thick, rng, fine)
     slabs = k.count
 

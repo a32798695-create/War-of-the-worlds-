@@ -13,7 +13,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, shado
 uniform sampler2D puffs : filter_linear_mipmap, repeat_disable;
 uniform float clock = 0.0;
 uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.05);
-uniform vec3 furnace : source_color = vec3(0.16, 0.48, 1.0);
+uniform vec3 furnace : source_color = vec3(0.42, 0.64, 0.90);
 
 varying flat vec4 tint;
 varying flat vec2 turn;

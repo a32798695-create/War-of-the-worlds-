@@ -338,10 +338,10 @@ func _emit(kind: Stream, age: float, when: float) -> void:
 		Stream.WISP:
 			fx.puff(fx.burnt, _spot(2.0, 24.0), Vector3.UP * 1.2, site.y - 1.0, 0.7, age, 0.45, 0.4)
 		Stream.JET:
-			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8, 0.8)
+			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8, 0.25)
 		Stream.COLUMN:
 			var at := site + _around() * 12.0 * sqrt(_rng.randf()) + Vector3.DOWN * 3.0
-			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -1.6 * MachineGround.light_below(when) * _rng.randf_range(0.4, 1.0))
+			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.75 * MachineGround.light_below(when) * _rng.randf_range(0.3, 1.0))
 		Stream.EMBER:
 			if age < 0.5:
 				fx.spark(_spot(1.0, 22.0), Vector3(_rng.randfn(), _rng.randf_range(4.0, 12.0), _rng.randfn()), 0.05, Color(1.0, 0.42, 0.10) * _rng.randf_range(0.6, 1.6), _rng.randf_range(1.2, 3.0), 2.0, 0.8)
