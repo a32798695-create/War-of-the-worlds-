@@ -188,7 +188,7 @@ func _run_on(i: int, at: Vector3) -> void:
 	var from := scare[i]
 	var hard := fear[i]
 	# A door close by is worth it when the machine is not on top of it.
-	if rng.randf() < 0.22 and (from == Vector3.INF or at.distance_squared_to(from) > 45.0 * 45.0) and _run_inside(i, at):
+	if rng.randf() < 0.12 and inside_count < int(count * tuning.hiding) and (from == Vector3.INF or at.distance_squared_to(from) > 45.0 * 45.0) and _run_inside(i, at):
 		return
 	var graph := places[home[i]].graph
 	if graph.points.is_empty():
@@ -308,9 +308,16 @@ func _calm_again(i: int) -> void:
 
 
 ## Behind a door: listen, and go on once nothing is heard any more.
-func _wait_inside(i: int, _at: Vector3, threat: Vector3) -> void:
+func _wait_inside(i: int, at: Vector3, threat: Vector3) -> void:
 	if threat != Vector3.INF and fear[i] > 0.35:
-		wake_in(i, rng.randf_range(12.0, 45.0))
+		var d := Vector2(at.x - threat.x, at.z - threat.z).length()
+		# The house shakes when it walks past: some cannot bear it. When it is farther off, some use the moment.
+		if d < 55.0 and rng.randf() < 0.3 or d > 130.0 and rng.randf() < 0.4:
+			_leave_house(i)
+			_release_spot(i)
+			_start_running(i, at)
+		else:
+			wake_in(i, rng.randf_range(5.0, 18.0))
 	elif gives_up(i):
 		if rng.randf() < 0.5:
 			_leave_house(i)

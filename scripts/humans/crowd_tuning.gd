@@ -30,3 +30,5 @@ extends Resource
 @export var sight := 420.0
 ## Fear that fades per second once nothing is near.
 @export var calm_down := 0.012
+## At most this share of everybody hides in houses while machines walk.
+@export_range(0.0, 1.0) var hiding := 0.35

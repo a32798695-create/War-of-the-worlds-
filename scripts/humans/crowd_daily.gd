@@ -203,7 +203,7 @@ func _walk_on(i: int) -> void:
 	if at >= way.size() or (at == way.size() - 1 and Vector2(way[at].x - from.x, way[at].z - from.z).length_squared() < 0.5):
 		_arrive(i)
 		return
-	walk_to(i, from, way[at], at < way.size() - 1)
+	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * (1.2 if plan[i] == Plan.WATCH else 1.0))
 
 
 func _stroll_on(i: int) -> void:

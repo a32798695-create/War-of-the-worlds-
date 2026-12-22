@@ -87,6 +87,13 @@ func _hurry_home(i: int) -> void:
 	_go_home(i)
 
 
+## A new stage has begun: those near the place notice at once, not at their next step.
+func rouse(at: Vector3, radius: float) -> void:
+	for i in people_in(at, radius):
+		if mode[i] > Mode.INSIDE and mode[i] != Mode.WALK:
+			wake_in(i, 0.2 + rng.randf() * 1.6)
+
+
 ## Everybody close to the strike hears it when the thunder reaches them.
 func strike(at: Vector3) -> void:
 	for i in people_in(at, STRIKE_FAR):
@@ -146,7 +153,10 @@ func _in_silence(i: int, far: float, to: Vector3) -> void:
 		else:
 			wake_in(i, rng.randf_range(10.0, 40.0))
 		return
-	if far > 520.0 or mode[i] == Mode.WALK and plan[i] in [Plan.WATCH, Plan.HOME]:
+	if mode[i] == Mode.WALK and plan[i] in [Plan.WATCH, Plan.HOME]:
+		super.decide(i)
+		return
+	if far > 520.0:
 		_glance_up(i, 0.3, far, to)
 		return
 	var ring := 13.0 + fmod(i * 7.13, 17.0)

@@ -316,6 +316,8 @@ func _on_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> voi
 	# The newest event is the one people look at.
 	if phase != EmergenceEvent.Phase.COMPLETE and phase != EmergenceEvent.Phase.CANCELLED:
 		crowd.storm = event
+		if phase == EmergenceEvent.Phase.EMERGENCE:
+			crowd.rouse(event.position(), 260.0)
 
 
 func _on_impact(at: Vector3, radius: float, strength: float) -> void:
