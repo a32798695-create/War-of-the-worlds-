@@ -133,19 +133,13 @@ func _site_at(position: Vector3) -> SiteInfo:
 func _build() -> void:
 	Game.set_phase(Game.Phase.LOADING)
 	Events.loading_progress.emit(0.02, "Surveying the valley")
-	Game.world = await _add_subsystem(WORLD, STAGE_WORLD) as WorldProvider
+	await _add_subsystem(WORLD, STAGE_WORLD)
 	Events.loading_progress.emit(0.55, "Reading the sky")
-	var atmosphere := await _add_subsystem(ATMOSPHERE)
-	if atmosphere:
-		Game.weather = atmosphere as WeatherProvider
+	await _add_subsystem(ATMOSPHERE)
 	Events.loading_progress.emit(0.65, "Waking the towns")
-	var population := await _add_subsystem(POPULATION)
-	if population:
-		Game.population = population as PopulationProvider
+	await _add_subsystem(POPULATION)
 	Events.loading_progress.emit(0.8, "Listening underground")
-	var machines := await _add_subsystem(MACHINES)
-	if machines:
-		Game.machines = machines as MachineProvider
+	await _add_subsystem(MACHINES)
 	Events.loading_progress.emit(0.88, "Finding your feet")
 	_add_player()
 	if ResourceLoader.exists(HUD):
@@ -170,10 +164,12 @@ func _build() -> void:
 	keep()
 
 
-func _add_subsystem(path: String, stand_in := "") -> Node:
+## Load a subsystem and give it its slot in Game. When there is none, the inert
+## default stays in place.
+func _add_subsystem(path: String, stand_in := "") -> void:
 	var chosen := path if ResourceLoader.exists(path) else stand_in
 	if chosen.is_empty() or not ResourceLoader.exists(chosen):
-		return null
+		return
 	ResourceLoader.load_threaded_request(chosen)
 	while ResourceLoader.load_threaded_get_status(chosen) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
@@ -191,7 +187,6 @@ func _add_subsystem(path: String, stand_in := "") -> Node:
 	if node.has_method(&"prepare"):
 		@warning_ignore("redundant_await")
 		await node.call(&"prepare")
-	return node
 
 
 func _add_player() -> void:
