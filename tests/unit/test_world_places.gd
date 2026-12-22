@@ -1,0 +1,96 @@
+extends WorldCase
+## Settlements, sites, roads and paths of the valley.
+
+
+func test_sites() -> void:
+	for wanted: Array in [[&"emergence", 8], [&"evacuation", 3], [&"player_start", 1], [&"viewpoint", 6], [&"menu_view", 1], [&"supply", 6], [&"shelter", 6], [&"landmark", 6]]:
+		check(world.get_sites(wanted[0]).size() >= int(wanted[1]), "%s sites: %d" % [wanted[0], world.get_sites(wanted[0]).size()])
+	for site in world.get_sites(&"emergence"):
+		var at := site.position
+		var clear := 48.0 if site == world.get_sites(&"emergence")[0] else 40.0
+		check(world.get_blockers(at, clear).is_empty(), "%s is clear of buildings" % site.name)
+		var low := INF
+		var high := -INF
+		for i in 32:
+			var p := Vector2(at.x, at.z) + Vector2.from_angle(i * TAU / 16.0) * (clear * (0.5 if i < 16 else 1.0))
+			check_eq(world.get_water_depth(p.x, p.y), 0.0, "%s is dry" % site.name)
+			low = minf(low, world.get_height(p.x, p.y))
+			high = maxf(high, world.get_height(p.x, p.y))
+		check(high - low < 14.0, "%s is fairly level: %.1f m" % [site.name, high - low])
+	var start := world.get_sites(&"player_start")[0].position
+	var green := world.get_sites(&"emergence")[0].position
+	check(Vector2(start.x - green.x, start.z - green.z).length() > 200.0 and Vector2(start.x - green.x, start.z - green.z).length() < 350.0, "the first view lies 200 to 350 m from the green")
+
+
+func test_everyone_can_leave_by_road() -> void:
+	var goals := world.get_sites(&"evacuation")
+	for info in world.get_settlements():
+		for goal in goals:
+			var path := world.find_road_path(info.center, goal.position)
+			if path.size() < 2:
+				check(false, "no road from %s to %s" % [info.name, goal.name])
+				continue
+			var longest := 0.0
+			var wet := 0
+			for i in range(1, path.size()):
+				longest = maxf(longest, path[i].distance_to(path[i - 1]))
+				var p := path[i]
+				if world.get_water_height(p.x, p.z) > world.get_floor_height(p.x, p.z) + 0.3:
+					wet += 1
+			check(longest < 420.0, "%s to %s without a gap: %.0f m" % [info.name, goal.name, longest])
+			check(wet <= 1, "%s to %s stays dry: %d points under water" % [info.name, goal.name, wet])
+			check(path[-1].distance_to(goal.position) < 60.0, "the road reaches %s" % goal.name)
+
+
+func test_walk_graphs_are_connected() -> void:
+	for info in world.get_settlements():
+		var graph := world.get_walk_graph(info.index)
+		check(graph != null and graph.points.size() > 2, "%s has paths" % info.name)
+		if graph == null or graph.points.is_empty():
+			continue
+		var seen: Dictionary[int, bool] = {0: true}
+		var open: Array[int] = [0]
+		while not open.is_empty():
+			for next in graph.neighbors(open.pop_back()):
+				if not seen.has(next):
+					seen[next] = true
+					open.append(next)
+		check(seen.size() >= graph.points.size() * 0.97, "%s: %d of %d points hang together" % [info.name, seen.size(), graph.points.size()])
+		var drowned := 0
+		for p in graph.points:
+			if world.get_water_height(p.x, p.z) > p.y + 0.4:
+				drowned += 1
+		check(drowned == 0, "%s: %d points under water" % [info.name, drowned])
+
+
+func test_doors_and_spots() -> void:
+	var town := world.get_settlements()[0]
+	check(world.get_doors(0).size() > 200, "%s has doors: %d" % [town.name, world.get_doors(0).size()])
+	check(world.get_social_spots(0).size() > 60, "%s has places to be: %d" % [town.name, world.get_social_spots(0).size()])
+	var inside := 0
+	for door in world.get_doors(0):
+		var list := world.get_blockers(door, 0.5)
+		for o in range(0, list.size(), 6):
+			var d := Vector2(door.x - list[o], door.z - list[o + 1]).rotated(list[o + 4])
+			if absf(d.x) < list[o + 2] - 0.15 and absf(d.y) < list[o + 3] - 0.15:
+				inside += 1
+	check(inside < 8, "doors lead outside: %d do not" % inside)
+
+
+func test_queries_are_quick() -> void:
+	var started := Time.get_ticks_usec()
+	var sum := 0.0
+	for i in 2000:
+		sum += world.get_height(-300.0 + i * 0.37, 400.0 + i * 0.21)
+	var each := (Time.get_ticks_usec() - started) / 2000.0
+	check(each < 12.0 and sum > 0.0, "a height takes %.1f microseconds" % each)
+	started = Time.get_ticks_usec()
+	for i in 200:
+		world.get_blockers(Vector3(-300.0 + i * 3.0, 0, 500.0), 20.0)
+	each = (Time.get_ticks_usec() - started) / 200.0
+	check(each < 160.0, "buildings around a point take %.0f microseconds" % each)
+	started = Time.get_ticks_usec()
+	for i in 100:
+		world.has_line_of_sight(Vector3(-40, 90, 650), Vector3(-300.0 + i * 6.0, 75, 300.0))
+	each = (Time.get_ticks_usec() - started) / 100.0
+	check(each < 700.0, "a line of sight takes %.0f microseconds" % each)

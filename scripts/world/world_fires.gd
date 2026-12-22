@@ -60,6 +60,20 @@ func add(position: Vector3, spread: Vector3, life: float, ash: float) -> void:
 	_wait = 0.0
 
 
+## Position, spread, age, life and ash of the last `limit` fires.
+func save(limit: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for fire: Fire in fires.slice(-limit):
+		out.append_array([fire.position.x, fire.position.y, fire.position.z, fire.spread.x, fire.spread.y, fire.spread.z, fire.age, fire.life, fire.ash])
+	return out
+
+
+func restore(saved: PackedFloat32Array) -> void:
+	for o in range(0, saved.size() - 8, 9):
+		add(Vector3(saved[o], saved[o + 1], saved[o + 2]), Vector3(saved[o + 3], saved[o + 4], saved[o + 5]), saved[o + 7], saved[o + 8])
+		fires[-1].age = saved[o + 6]
+
+
 func follow(focus: Vector3, delta: float) -> void:
 	if fires.is_empty():
 		return
