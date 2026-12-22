@@ -7,6 +7,8 @@ extends WorldProvider
 
 var data := WorldData.new()
 var materials := WorldMaterials.new()
+var levels := WorldLevels.current()
+var state_map := WorldStateMap.new()
 var kit := WorldKit.new()
 var scars := WorldScars.new()
 var ground := WorldGround.new()
@@ -31,11 +33,13 @@ var rules: VegRules
 var grass: GrassField
 var far_town: WorldFarTown
 var impacts: WorldImpacts
-## Scales how far small things are drawn (graphics setting "view_distance").
-var detail_scale := 1.0
+## Where the picture is taken from. The focus is what the scenery is loaded around.
+var eye := Vector3.ZERO
 
 var _focus: Node3D
 var _ready_to_stream := false
+## Until the data is there, every query gives a harmless answer.
+var _knows := false
 var _run_lengths := PackedFloat32Array()
 var _span_cache := PackedFloat32Array()
 
@@ -60,6 +64,8 @@ func prepare() -> void:
 	Events.loading_progress.emit(0.45, "Raising the towns")
 	await _in_worker(func() -> void:
 		kit.load_all(data)
+		_measure_runs()
+		state_map.load_all(data)
 		forest.load_all(data)
 		spans.load_all(data)
 		far_town.load_all())
@@ -69,8 +75,11 @@ func prepare() -> void:
 		ground.setup(data, scars)
 		places.setup(data, ground)
 		roads.setup(data))
+	_knows = true
+	structures = StructureLayer.new(self)
+	await _in_worker(structures.builder.load_all.bind(self))
 	Events.loading_progress.emit(0.85, "Lighting the lamps")
-	_measure_runs()
+	state_map.publish(materials)
 	_assemble()
 	Events.world_ready.emit()
 
@@ -93,9 +102,8 @@ func _assemble() -> void:
 	streamer = WorldStreamer.new()
 	streamer.name = "Streamer"
 	add_child(streamer)
-	structures = StructureLayer.new(self)
-	structures.on_change = _on_cell_changed
 	bodies = BodyLayer.new(self)
+	bodies.on_change = _on_cell_changed
 	navigation = NavLayer.new(self)
 	streamer.add_layer(bodies)
 	streamer.add_layer(structures)
@@ -178,8 +186,7 @@ func _bounds() -> Array[PackedFloat32Array]:
 
 
 func _measure_runs() -> void:
-	for mesh in kit.run_meshes:
-		_run_lengths.append(0.0)
+	_run_lengths.resize(kit.run_names.size())
 	const LENGTHS: Dictionary[String, float] = {
 		"panel": 1.83, "hedge_low": 2.0, "picket": 2.0, "wall_stone": 3.0, "wall_low": 3.0, "wall_brick": 3.0, "railing": 2.0, "hedge": 3.0,
 		"post_rail": 3.0, "chain": 3.0, "wire": 3.0, "hedge_field": 3.0, "wall_field": 3.0, "guardrail": 4.0, "track": 5.0, "mesh_fence": 3.0,
@@ -215,6 +222,8 @@ func _process(delta: float) -> void:
 	if not _ready_to_stream or not is_instance_valid(_focus):
 		return
 	var at := _focus.global_position
+	var camera := get_viewport().get_camera_3d()
+	eye = camera.global_position if camera != null else at
 	RenderingServer.global_shader_parameter_set(&"focus_position", at)
 	terrain.follow(at)
 	scars.follow(at)
@@ -222,6 +231,8 @@ func _process(delta: float) -> void:
 	grass.follow(at)
 	lamps.follow(at, delta)
 	impacts.follow(at, delta)
+	far_town.follow(eye)
+	state_map.flush()
 
 
 func set_focus(node: Node3D) -> void:
@@ -254,11 +265,8 @@ func _on_settings_changed(section: StringName) -> void:
 func _apply_settings() -> void:
 	var view := float(Settings.gfx(&"view_distance"))
 	terrain.set_view_distance(view)
-	var scale_ := clampf(0.4 + 0.6 * view, 0.6, 1.4)
-	if not is_equal_approx(scale_, detail_scale):
-		detail_scale = scale_
-		structures.reach = 448.0 * clampf(scale_, 0.75, 1.2)
-		streamer.reload(structures)
+	levels = WorldLevels.current()
+	far_town.wide_from = levels.tile_split
 	var lush := float(Settings.gfx(&"vegetation"))
 	var swap := roundf(130.0 * clampf(0.45 + 0.55 * view, 0.62, 1.25))
 	if not is_equal_approx(swap, trees.swap):
@@ -302,43 +310,43 @@ func get_half_extent() -> float:
 
 
 func get_height(x: float, z: float) -> float:
-	return ground.height(x, z)
+	return ground.height(x, z) if _knows else 0.0
 
 
 func get_floor_height(x: float, z: float) -> float:
-	return ground.floor_height(x, z)
+	return ground.floor_height(x, z) if _knows else 0.0
 
 
 func get_normal(x: float, z: float) -> Vector3:
-	return ground.normal(x, z)
+	return ground.normal(x, z) if _knows else Vector3.UP
 
 
 func get_water_height(x: float, z: float) -> float:
-	return data.water_level(x, z)
+	return data.water_level(x, z) if _knows else NO_WATER
 
 
 func get_water_depth(x: float, z: float) -> float:
-	return ground.water_depth(x, z)
+	return ground.water_depth(x, z) if _knows else 0.0
 
 
 func get_surface(x: float, z: float) -> Surface:
-	return ground.surface(x, z)
+	return ground.surface(x, z) if _knows else Surface.GRASS
 
 
 func get_biome(x: float, z: float) -> Biome:
-	return data.biome_at(x, z) as Biome
+	return (data.biome_at(x, z) as Biome) if _knows else Biome.MEADOW
 
 
 func get_blockers(center: Vector3, radius: float) -> PackedFloat32Array:
-	return ground.blockers(center, radius)
+	return ground.blockers(center, radius) if _knows else PackedFloat32Array()
 
 
 func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
-	return ground.line_of_sight(from, to)
+	return ground.line_of_sight(from, to) if _knows else true
 
 
 func is_sheltered(at: Vector3) -> bool:
-	return ground.sheltered(at)
+	return ground.sheltered(at) if _knows else false
 
 
 # --- Contract: places --------------------------------------------------------------------------------------

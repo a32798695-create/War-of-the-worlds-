@@ -9,18 +9,9 @@ const VEHICLES: Array[String] = ["car", "van", "pickup", "truck", "bus", "tracto
 ## Fence kinds of stone: broken down but not flattened.
 const STONE: Array[String] = ["wall_stone", "wall_low", "wall_brick", "wall_field"]
 
-class Move:
-	var rid: RID
-	var from: Transform3D
-	var to: Transform3D
-	var time := 0.0
-	var length := 0.7
-	var hop := 0.0
-
 var world: ValleyWorld
 var fires: WorldFires
 
-var _moves: Array[Move] = []
 var _buildings: Dictionary[int, PackedInt32Array] = {}
 var _rng := RandomNumberGenerator.new()
 
@@ -48,16 +39,6 @@ func apply(position: Vector3, radius: float, strength: float, kind: StringName) 
 
 func follow(focus: Vector3, delta: float) -> void:
 	fires.follow(focus, delta)
-	for i in range(_moves.size() - 1, -1, -1):
-		var m := _moves[i]
-		m.time += delta
-		var t := minf(m.time / m.length, 1.0)
-		var k := t * t if m.hop <= 0.0 else t
-		var now := m.from.interpolate_with(m.to, k)
-		now.origin.y += m.hop * 4.0 * t * (1.0 - t)
-		RenderingServer.instance_set_transform(m.rid, m.to if t >= 1.0 else now)
-		if t >= 1.0:
-			_moves.remove_at(i)
 
 
 # --- The four kinds ----------------------------------------------------------------------------------
@@ -165,7 +146,7 @@ func _crush_runs(position: Vector3, radius: float) -> void:
 		if hit.is_empty():
 			continue
 		world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.crushed.merge(hit, true))
-		world.structures.crush_runs(key, hit)
+		world.structures.renew_wide(key)
 		world.bodies.renew(key)
 
 
@@ -191,10 +172,7 @@ func _topple(position: Vector3, radius: float, thrown: bool) -> void:
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.toppled[i] = to)
 			if name.begins_with("lamp"):
 				world.lamps.knock_out(place.origin)
-			var rid := world.structures.instance_of(key, i)
-			if rid.is_valid():
-				RenderingServer.instance_geometry_set_material_override(rid, world.materials.prop_dead.get_rid())
-				_move(rid, place, to, 1.1 if thrown else (0.9 if TALL.has(name) else 0.18), 2.2 if thrown else 0.0)
+			world.structures.move(i, place, to, 1.1 if thrown else (0.9 if TALL.has(name) else 0.18), 2.2 if thrown else 0.0)
 
 
 static func _transform(xform: PackedFloat32Array, o: int) -> Transform3D:
@@ -224,25 +202,6 @@ func _thrown(place: Transform3D, off: Vector2, radius: float) -> Transform3D:
 	var at := Vector2(place.origin.x, place.origin.z) + away * (_rng.randf_range(3.0, 9.0) + maxf(radius - off.length(), 0.0) * 0.5)
 	var axis := Vector3(-away.y, _rng.randf_range(-0.4, 0.4), away.x).normalized()
 	return Transform3D(Basis(axis, _rng.randf_range(0.5, 2.6)) * place.basis, Vector3(at.x, world.get_height(at.x, at.y) + 0.45, at.y))
-
-
-func _move(rid: RID, from: Transform3D, to: Transform3D, length: float, hop: float) -> void:
-	var m := Move.new()
-	m.rid = rid
-	m.from = from
-	m.to = to
-	m.length = length
-	m.hop = hop
-	_moves.append(m)
-
-
-## The renderer reuses its instances, so a cell that goes away takes its moves with it.
-func forget(rids: Array[RID]) -> void:
-	if _moves.is_empty():
-		return
-	for i in range(_moves.size() - 1, -1, -1):
-		if rids.has(_moves[i].rid):
-			_moves.remove_at(i)
 
 
 # --- Buildings and vehicles on fire -----------------------------------------------------------------------------
@@ -283,8 +242,7 @@ func _burn_building(row: int, amount: float) -> void:
 	if is_equal_approx(before, now):
 		return
 	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[row] = now)
-	world.structures.set_burnt(key, row, now)
-	world.far_town.set_burnt(row, now)
+	world.state_map.set_burnt(row, now)
 	if now >= 0.3:
 		var k := (t["object_kind"] as PackedInt32Array)[row] * 4
 		var spread := Vector3(minf(size[k], 16.0) * 0.32, 1.2, minf(size[k + 1], 16.0) * 0.32)
@@ -308,9 +266,7 @@ func _burn_objects(position: Vector3, radius: float) -> void:
 			if world.damage.cell(key).burnt.has(i):
 				continue
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[i] = 1.0)
-			var rid := world.structures.instance_of(key, i)
-			if rid.is_valid():
-				RenderingServer.instance_geometry_set_material_override(rid, world.materials.prop_burnt.get_rid())
+			world.state_map.set_burnt(i, 1.0)
 			if world.kit.names[kind].begins_with("lamp"):
 				world.lamps.knock_out(Vector3(xform[o + 3], 0, xform[o + 11]))
 			if vehicle:

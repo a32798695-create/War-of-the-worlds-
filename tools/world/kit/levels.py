@@ -1,0 +1,79 @@
+"""The two coarser levels of every model as plain arrays, which the game merges into one
+mesh per map cell (StructureBuilder)   -> res://models/world/kit/parts.res
+
+  python tools/world/kit/levels.py
+
+"mid" serves from about 35 to 100 m, "far" from there to where the ready-made town tiles
+take over (s12_far.py). Small things have no far level at all."""
+import os
+import pickle
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.dirname(HERE)]
+
+import meshpack
+from common import cache_path, log, write_pack
+from kernel import CODE
+
+GROUPS = "homes shops farm industry ruins vehicles props runs".split()
+# Triangles allowed at each level; the finest level that fits is taken.
+MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "runs": 140}
+FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "runs": 40}
+# Props that can still be made out beyond 100 m.
+FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone"}
+RESIDENT = {"pylon", "pole_wood"}
+SEE_THROUGH = (CODE["WIRE"], CODE["MESH"])
+
+
+def pick(m, limit):
+    """Index list of the finest level within the limit."""
+    for l in m["lists"]:
+        if 0 < len(l) <= limit:
+            return l
+    return min((l for l in m["lists"] if len(l)), key=len)
+
+
+def tints(m):
+    c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
+    glassy = m["U2"][:, 0] == CODE["GLASS"]
+    c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
+    return c.astype(np.uint8)
+
+
+def part(m, tris, col):
+    use, inv = np.unique(tris, return_inverse=True)
+    f = np.float32
+    return dict(pos=m["P"][use].astype(f), nrm=m["N"][use].astype(f), uv=m["UV"][use].astype(f), uv2=m["U2"][use].astype(f), tint=col[use], idx=inv.reshape(-1).astype(np.int32))
+
+
+def main():
+    arrays, total = {}, {}
+    for g in GROUPS:
+        kit = pickle.load(open(cache_path(f"kit_{g}.pkl"), "rb"))
+        for name, m in kit.items():
+            if name in RESIDENT:
+                continue
+            col = tints(m)
+            code = np.round(m["U2"][:, 0]).astype(int)
+            for level, limit in (("mid", MID[g]), ("far", FAR[g])):
+                if level == "far" and g == "props" and name not in FAR_PROPS:
+                    continue
+                tris = np.asarray(pick(m, limit)).reshape(-1, 3)
+                lace = np.isin(code[tris[:, 0]], SEE_THROUGH)
+                for tag, t in ((level, tris[~lace]), (level + "_lace", tris[lace])):
+                    if len(t):
+                        for k, v in part(m, t, col).items():
+                            arrays[f"{name}/{tag}/{k}"] = v
+                        a = total.setdefault((g, tag), [0, 0, 0])
+                        a[0] += 1; a[1] += len(t); a[2] += len(np.unique(t))
+    for k, v in total.items():
+        log("levels", *k, "models", v[0], "triangles", v[1], "mean", v[1] // v[0], "vertices", v[2])
+    write_pack(cache_path("kit_parts.pack"), arrays, dict(target="res://models/world/kit/parts.res"), level=3)
+    meshpack.run_pack("parts", "kit_parts")
+
+
+if __name__ == "__main__":
+    main()

@@ -6,7 +6,7 @@ extends Node3D
 const BRIDGES := "res://models/world/kit/bridges.res"
 const DECKS := "res://models/world/ground/decks.res"
 const TILE := 512.0
-const MAST_REACH: Dictionary[String, float] = {"pylon": 3600.0, "pole_wood": 620.0}
+const MAST_REACH := 3600.0
 
 var _rids: Array[RID] = []
 var _physics: Array[RID] = []
@@ -35,7 +35,7 @@ func build(world: ValleyWorld) -> void:
 		if body == null:
 			body = _bridges.mesh(StringName(name))
 		if body != null:
-			_add(body.get_rid(), at, world.materials.prop, scenario, 4500.0 if str(deck["style"]) == "dam" else 1800.0, true)
+			_add(body.get_rid(), at, world.materials.structure_single, scenario, 4500.0 if str(deck["style"]) == "dam" else 1800.0, true)
 		var road := _decks.mesh(name)
 		if road == null:
 			road = _decks.mesh(StringName(name))
@@ -60,7 +60,7 @@ func _build_masts(world: ValleyWorld, scenario: RID) -> void:
 			continue
 		var o := i * 12
 		var place := Transform3D(Vector3(xform[o], xform[o + 4], xform[o + 8]), Vector3(xform[o + 1], xform[o + 5], xform[o + 9]), Vector3(xform[o + 2], xform[o + 6], xform[o + 10]), Vector3(xform[o + 3], xform[o + 7], xform[o + 11]))
-		_add(world.kit.mesh_for(kind, 0).get_rid(), place, world.materials.prop, scenario, MAST_REACH.get(world.kit.names[kind], 600.0), true)
+		_add(world.kit.mesh_for(kind, 0).get_rid(), place, world.materials.structure_single, scenario, MAST_REACH, true)
 
 
 func _add(mesh: RID, at: Transform3D, material: ShaderMaterial, scenario: RID, far: float, casts: bool) -> void:

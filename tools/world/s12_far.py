@@ -1,18 +1,28 @@
-"""Step 12: the towns as seen from the hills. The coarsest level of every building, already
-coloured, merged into one mesh per 512 m tile -> res://models/world/kit/far_town.res
+"""Step 12: buildings and vehicles for the distance and for every shadow. Each one is boiled
+down to its walls and roofs; windows become a pattern that the shader draws. Merged into one
+mesh per 256 m tile, and per 1024 m for the far distance.   -> res://models/world/kit/horizon.res
 
-Vertex data: UV building row and height of its middle, UV2 middle x, z in the tile,
-COLOR square root of the colour, a 1 for window panes."""
+Vertex data: UV window field across and up, UV2 (object row, map cell of 64 m + 16384 * pattern),
+COLOR square root of the colour, alpha 1 for glass. Pattern: columns | rows << 5 | width << 8."""
 import pickle
 
 import numpy as np
 from PIL import Image
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 import meshpack
 from common import *
 
-TILE = 512.0
-GROUPS = "homes shops farm industry ruins".split()
+TILE, WIDE = 256.0, 1024.0
+GROUPS = "homes shops farm industry ruins vehicles props".split()
+# Things other than buildings that show from afar.
+ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate"]
+VEHICLES = ALSO[:10]
+CARS = ["car_a", "car_b", "car_c"]
+UP = np.array([0.0, 1.0, 0.0])
+# Share of its field that a window fills, by class.
+WIDTHS = np.array([0.30, 0.45, 0.62, 0.84])
 
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 v3 = lambda *a: np.array(a if len(a) == 3 else a * 3, np.float32)
@@ -53,6 +63,123 @@ def colours(code, tint, look, mean):
         c[code == k] = v
     return c * 0.95
 
+def pieces(T, n):
+    """Label of the connected piece of each triangle."""
+    e = np.vstack([T[:, [0, 1]], T[:, [1, 2]]])
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)
+    return lab[T[:, 0]]
+
+
+def clusters(x, tol):
+    x = np.sort(x)
+    cut = np.nonzero(np.diff(x) > tol)[0] + 1
+    return np.array([g.mean() for g in np.split(x, cut)])
+
+
+def windows(m):
+    """Centre, normal, width and height of every pane of the second coarsest level."""
+    T = np.asarray(m["lists"][2]).reshape(-1, 3)
+    T = T[np.round(m["U2"][T[:, 0], 0]) == 40]
+    out = []
+    if len(T):
+        lab = pieces(T, len(m["P"]))
+        for l in np.unique(lab):
+            v = np.unique(T[lab == l])
+            p, n = m["P"][v], m["N"][v[0]]
+            if abs(n[1]) > 0.3:
+                continue
+            u = np.cross(UP, n)
+            out.append((p.mean(0), n, np.ptp(p @ u), np.ptp(p[:, 1])))
+    return out
+
+
+def massing(m):
+    """Walls and roofs of the coarsest level, with window fields. Returns the arrays and,
+    per triangle, whether it is big enough for the far distance."""
+    T = np.asarray(m["lists"][3]).reshape(-1, 3)
+    P, code = m["P"], np.round(m["U2"][T[:, 0], 0]).astype(int)
+    area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) / 2
+    lab = pieces(T, len(P))
+    wins = windows(m)
+    used = np.zeros(len(wins), bool)
+    out, big = [], []
+    for l in np.unique(lab):
+        sel = lab == l
+        t, c, a = T[sel], code[sel][0], area[sel].sum()
+        v, inv = np.unique(t, return_inverse=True)
+        p, n = P[v], m["N"][v]
+        if a < 0.45 or (c in (34, 35, 41, 42, 45, 46) and a < 6.0) or (c == 40 and a < 4.0):
+            continue
+        uv, pattern = np.zeros((len(v), 2)), 0
+        flat = np.abs(n - n[0]).max() < 0.05 and abs(n[0, 1]) < 0.3
+        if flat and c != 40 and wins:
+            u = np.cross(UP, n[0])
+            pu, pv = p @ u, p[:, 1]
+            hit = [i for i, (q, k, w, h) in enumerate(wins) if k @ n[0] > 0.95 and abs((q - p[0]) @ n[0]) < 0.35 and pu.min() - 0.1 < q @ u < pu.max() + 0.1 and pv.min() - 0.1 < q[1] < pv.max() + 0.1]
+            if hit:
+                used[hit] = True
+                q = np.array([wins[i][0] for i in hit])
+                w, h = np.mean([wins[i][2] for i in hit]), np.mean([wins[i][3] for i in hit])
+                cu, cv = clusters(q @ u, 0.6), clusters(q[:, 1], 0.7)
+                step = (cu[-1] - cu[0]) / (len(cu) - 1) if len(cu) > 1 else w / 0.45
+                kind = int(np.argmin(np.abs(WIDTHS - w / step)))
+                step = step if len(cu) > 1 else w / WIDTHS[kind]
+                rise = (cv[-1] - cv[0]) / (len(cv) - 1) if len(cv) > 1 else h / 0.55
+                uv = np.column_stack([(pu - cu[0]) / step + 0.5, (pv - cv[0]) / rise + 0.5])
+                pattern = min(len(cu), 31) | min(len(cv), 7) << 5 | kind << 8
+        elif c == 40 and any(np.linalg.norm(q - p.mean(0)) < 0.5 and used[i] for i, (q, *_) in enumerate(wins)):
+            continue
+        out.append((p, n, uv, np.full(len(v), c), m["C"][v], inv.reshape(-1, 3), np.full(len(v), pattern)))
+        big += [a > 5.0 and c not in (36, 40)] * len(t)
+    # Panes that already show as part of a wall's pattern are not drawn again.
+    keep = [not (o[3][0] == 40 and any(np.linalg.norm(q - o[0].mean(0)) < 0.6 and used[i] for i, (q, *_) in enumerate(wins))) for o in out]
+    big = np.array([b for o, k, bs in zip(out, keep, np.split(np.array(big), np.cumsum([len(o[5]) for o in out])[:-1])) if k for b in bs])
+    return join([o for o, k in zip(out, keep) if k]), big
+
+
+def join(parts):
+    base, cols = 0, [[] for _ in range(7)]
+    for o in parts:
+        for i in range(7):
+            cols[i].append(o[i] + base if i == 5 else o[i])
+        base += len(o[0])
+    return [np.concatenate(c) for c in cols]
+
+
+def box(lo, hi, code, tint, taper=(0.0, 0.0), top=None):
+    """Five faces; the top may be drawn in by taper (x, z)."""
+    (a, b, c), (d, e, f) = lo, hi
+    tx, tz = taper
+    q = np.array([(a, b, c), (d, b, c), (d, b, f), (a, b, f), (a + tx, e, c + tz), (d - tx, e, c + tz), (d - tx, e, f - tz), (a + tx, e, f - tz)], float)
+    out = []
+    for ids, cc in (((1, 0, 4, 5), code), ((2, 1, 5, 6), code), ((3, 2, 6, 7), code), ((0, 3, 7, 4), code), ((5, 4, 7, 6), top or code)):
+        p = q[list(ids)]
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        n = -n / np.linalg.norm(n)
+        t = np.array([(0, 1, 2), (0, 2, 3)])
+        if n @ (p.mean(0) - q.mean(0)) < 0:
+            n, t = -n, t[:, ::-1]
+        out.append((p, np.tile(n, (4, 1)), np.zeros((4, 2)), np.full(4, cc), np.tile([*tint, 0.9], (4, 1)), t, np.zeros(4, int)))
+    return out
+
+
+def vehicle(m):
+    """A body and a glazed cabin."""
+    t = np.unique(np.asarray(m["lists"][3]))
+    P, code = m["P"][t], np.round(m["U2"][t, 0]).astype(int)
+    lo, hi = P.min(0), P.max(0)
+    paint = m["C"][t][code == 37]
+    tint = np.median(paint[:, :3], 0) if len(paint) else (1, 1, 1)
+    base = 37 if len(paint) else int(np.bincount(code).argmax())
+    glass = P[code == 43]
+    if len(glass) == 0 or hi[1] > 2.6:
+        return join(box((lo[0], 0.4, lo[2]), hi, base, tint))
+    y = glass[:, 1].min()
+    cab = P[P[:, 1] > y + 0.12]
+    parts = box((lo[0], 0.22, lo[2]), (hi[0], y, hi[2]), base, tint)
+    parts += box((cab[:, 0].min(), y, max(cab[:, 2].min() - 0.35, lo[2])), (cab[:, 0].max(), hi[1], min(cab[:, 2].max() + 0.3, hi[2])), 43, (1, 1, 1), (0.14, 0.42), base)
+    return join(parts)
+
 
 def main():
     mean = layer_means()
@@ -60,35 +187,56 @@ def main():
     for g in GROUPS:
         kit.update(pickle.load(open(cache_path(f"kit_{g}.pkl"), "rb")))
     o = np.load(cache_path("s8_objects.npz"))
-    X, look, kind, names, nb = o["xform"], o["look"], o["kind"], o["names"], int(o["buildings"])
+    X, look, kind, names, nb = o["xform"], o["look"], o["kind"], [str(n) for n in o["names"]], int(o["buildings"])
     ready = {}
-    for k in range(nb):
-        m = kit[str(names[k])]
-        lists = m["lists"]
-        idx = lists[-1] if len(lists[-1]) else lists[0]
-        use, inv = np.unique(idx, return_inverse=True)
-        ready[k] = (m["P"][use], m["N"][use], m["U2"][use], m["C"][use], inv.reshape(-1, 3), (m["P"].min(0) + m["P"].max(0)) / 2)
+    for k, name in enumerate(names):
+        if k >= nb and name not in ALSO:
+            continue
+        for v in (CARS if name == "car" else [name]):
+            m = kit[v]
+            if k >= nb:
+                if name in VEHICLES:
+                    a = vehicle(m)
+                else:
+                    t = np.asarray(min((l for l in m["lists"] if len(l)), key=len)).reshape(-1, 3)
+                    u, inv = np.unique(t, return_inverse=True)
+                    a = [m["P"][u], m["N"][u], np.zeros((len(u), 2)), np.round(m["U2"][u, 0]).astype(int), m["C"][u], inv.reshape(-1, 3), np.zeros(len(u), int)]
+                b = np.zeros(len(a[5]), bool)
+            else:
+                a, b = massing(m)
+            ready.setdefault(k, []).append((a, b))
+            if k < nb:
+                log(f"  {v:16s} {len(m['lists'][3]):5d} -> {len(a[5]):4d}, far {int(b.sum()):4d}, window fields {len(np.unique(a[6][a[6] > 0]))}")
     tiles = {}
-    for i in np.nonzero(kind < nb)[0]:
-        P, N, U2, C, T, mid = ready[kind[i]]
+    count = [0, 0]
+    for i in range(len(kind)):
+        if kind[i] not in ready:
+            continue
+        (P, N, UV, code, C, T, pat), big = ready[kind[i]][int(look[i, 4]) % len(ready[kind[i]])]
         M = X[i].reshape(3, 4)
         w = P @ M[:, :3].T + M[:, 3]
-        n = N @ M[:, :3].T
-        c = M[:, :3] @ mid + M[:, 3]
-        key = int((c[2] + HALF) // TILE) * 16 + int((c[0] + HALF) // TILE)
-        corner = np.array([key % 16 * TILE - HALF, 0, key // 16 * TILE - HALF])
-        code = np.round(U2[:, 0]).astype(int)
+        n = N @ np.linalg.inv(M[:, :3])
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        x, z = M[0, 3] + HALF, M[2, 3] + HALF
+        cell = int(z // 64) * 128 + int(x // 64)
         col = colours(code, C[:, :3], look[i], mean) * (0.55 + 0.45 * C[:, 3:4])
-        rgba = np.column_stack([np.sqrt(np.clip(col, 0, 1)) * 255, np.where(code == 40, 255, 0)])
-        t = tiles.setdefault(key, [[], [], [], [], [], [], 0])
-        k = len(w)
-        t[0].append(w - corner); t[1].append(n)
-        t[2].append(np.tile([float(i), c[1]], (k, 1))); t[3].append(np.tile([c[0] - corner[0], c[2] - corner[2]], (k, 1)))
-        t[4].append(np.round(rgba).astype(np.uint8)); t[5].append(T + t[6])
-        t[6] += k
+        rgba = np.round(np.column_stack([np.sqrt(np.clip(col, 0, 1)) * 255, np.where(code == 40, 255, 0)])).astype(np.uint8)
+        for tag, size, t in (("h", TILE, T), ("x", WIDE, T[big] if kind[i] < nb else T[:0])):
+            if not len(t):
+                continue
+            side = int(2 * HALF / size)
+            key = f"{tag}_{int(z // size) * side + int(x // size)}"
+            corner = np.array([x // size * size - HALF, 0, z // size * size - HALF])
+            v, inv = np.unique(t, return_inverse=True)
+            s = tiles.setdefault(key, [[], [], [], [], [], [], 0])
+            s[0].append(w[v] - corner); s[1].append(n[v]); s[2].append(UV[v])
+            s[3].append(np.column_stack([np.full(len(v), float(i)), cell + 16384.0 * pat[v]]))
+            s[4].append(rgba[v]); s[5].append(inv.reshape(-1, 3) + s[6])
+            s[6] += len(v)
+            count[tag == "x"] += len(t)
     out = {k: [meshpack.surface(np.vstack(t[0]), np.vstack(t[5]), np.vstack(t[1]), np.vstack(t[2]), np.vstack(t[3]), np.vstack(t[4]))] for k, t in tiles.items()}
-    log("far tiles", len(out), "triangles", sum(len(s[0]["idx"]) // 3 for s in out.values()), "largest", max(len(s[0]["idx"]) // 3 for s in out.values()), "buildings", int((kind < nb).sum()))
-    meshpack.write("far_town", out, "res://models/world/kit/far_town.res", compress=False)
+    log("tiles", len(out), "triangles near and far", count, "largest", max(len(s[0]["idx"]) // 3 for k, s in out.items() if k[0] == "h"))
+    meshpack.write("horizon", out, "res://models/world/kit/horizon.res", compress=False)
 
 
 if __name__ == "__main__":

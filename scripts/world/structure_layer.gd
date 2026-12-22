@@ -1,202 +1,140 @@
 class_name StructureLayer
 extends WorldLayer
-## Buildings, vehicles, street furniture, fences and walls: one renderer instance per
-## object (identical neighbours are batched by the renderer), one MultiMesh per kind of
-## fence and cell, one occluder per cell.
+## Buildings, vehicles, street furniture, fences and walls.
+##
+## Each 64 m cell is one mesh with two levels of detail (StructureBuilder). The few objects
+## right around the viewer, and those that are being knocked over, are drawn on their own at
+## full detail while their merged copy is hidden (WorldStateMap). Farther away and for all
+## shadows of buildings the ready-made tiles of WorldFarTown take over.
 
-const NEAR_RUNS: Array[String] = ["panel", "picket", "railing", "wire", "post_rail", "chain", "mesh_fence", "guardrail"]
+## Lod bias that forces the finer or the coarser level, whatever the screen size.
+const FINE := 1e6
+const COARSE := 1e-6
+const NEAR_SLACK := 4.0
+## Too small for their shadow to be missed.
+const NO_SHADOW: Array[String] = ["gate_small", "sign_street", "sign_arm", "washing_line", "sign_bus", "litter_bin"]
 
 class Cell:
-	var first := 0
-	## One entry per object of the cell; unset where the object is drawn elsewhere.
-	var objects: Array[RID] = []
-	var run_meshes: Array[RID] = []
-	var run_instances: Array[RID] = []
-	## Which fence piece (row of run_data) each MultiMesh instance is.
-	var run_rows: Array[PackedInt32Array] = []
+	var rows := PackedInt32Array()
+	var spots := PackedVector4Array()
+	var keep: Array[ArrayMesh] = []
+	var rids: Array[RID] = []
+	## Only the first of the instances has levels.
+	var solid := RID()
+	var fine := true
+	var height := 0.0
 	var occluder := RID()
-	var occluder_instance := RID()
-	var done := 0
 
-class Payload:
-	var first := 0
-	var meshes: Array[RID] = []
-	var places: Array[Transform3D] = []
-	## 0 whole, 1 knocked over, 2 burnt.
-	var harm := PackedByteArray()
-	var looks: PackedVector4Array = []
-	var states: PackedVector4Array = []
-	var kinds := PackedInt32Array()
-	var run_kinds := PackedInt32Array()
-	var run_buffers: Array[PackedFloat32Array] = []
-	var run_rows: Array[PackedInt32Array] = []
-	var box := AABB()
-	var occluder_points := PackedVector3Array()
-	var occluder_faces := PackedInt32Array()
+## An object that is drawn on its own.
+class Single:
+	var rid: RID
+	var key := 0
+	## Being moved: from, to, and the time it takes.
+	var from: Transform3D
+	var to: Transform3D
+	var time := -1.0
+	var length := 1.0
+	var hop := 0.0
+	## Waits until its cell has been merged anew.
+	var pinned := false
 
 var world: ValleyWorld
+var builder := StructureBuilder.new()
 var cells: Dictionary[int, Cell] = {}
+## Objects closer than this are drawn at full detail.
+var near_reach := 30.0
+## Cells closer than this use the finer merged level.
+var mid_reach := 95.0
 
-var _pool: Array[RID] = []
+var _singles: Dictionary[int, Single] = {}
 var _scenario := RID()
+var _last := Vector3(INF, 0, INF)
+var _stale: Dictionary[int, bool] = {}
+var _task := -1
+var _task_key := -1
+var _fresh: StructureBuilder.Payload
 
 
 func _init(p_world: ValleyWorld) -> void:
 	world = p_world
-	reach = 448.0
-	slack = 48.0
+	cell = StructureBuilder.CELL
+	reach = 200.0
+	slack = 40.0
 	priority = 1.0
 	essential = true
 	_scenario = world.get_world_3d().scenario
 
 
+func apply_settings() -> void:
+	near_reach = world.levels.object_near
+	mid_reach = world.levels.cell_mid
+	reach = world.levels.cell_reach
+	_last = Vector3(INF, 0, INF)
+
+
 func wants(key: int) -> bool:
-	var t := world.data.tables
-	return t["object_start"][key + 1] > t["object_start"][key] or t["run_start"][key + 1] > t["run_start"][key]
+	if builder.rows_of.has(key):
+		return true
+	var start: PackedInt32Array = world.data.tables["run_start"]
+	var k := StructureBuilder.wide(key)
+	return start[k + 1] > start[k]
 
 
 func build(key: int) -> Variant:
-	var t := world.data.tables
-	var out := Payload.new()
-	var damage := world.damage.cell(key)
-	var xform: PackedFloat32Array = t["object_xform"]
-	var look: PackedByteArray = t["object_look"]
-	var kinds: PackedInt32Array = t["object_kind"]
-	var start: PackedInt32Array = t["object_start"]
-	out.first = start[key]
-	for i in range(start[key], start[key + 1]):
-		var kind := kinds[i]
-		var mesh: ArrayMesh = null if world.kit.resident[kind] else world.kit.mesh_for(kind, look[i * 5 + 4])
-		out.kinds.append(kind)
-		out.meshes.append(mesh.get_rid() if mesh != null else RID())
-		var o := i * 12
-		var place := Transform3D(Vector3(xform[o], xform[o + 4], xform[o + 8]), Vector3(xform[o + 1], xform[o + 5], xform[o + 9]), Vector3(xform[o + 2], xform[o + 6], xform[o + 10]), Vector3(xform[o + 3], xform[o + 7], xform[o + 11]))
-		out.places.append(damage.toppled.get(i, place))
-		out.harm.append(2 if damage.burnt.has(i) else (1 if damage.toppled.has(i) else 0))
-		out.looks.append(Vector4(look[i * 5], look[i * 5 + 1], look[i * 5 + 2], look[i * 5 + 3]))
-		out.states.append(Vector4(look[i * 5 + 4] / 255.0, damage.burnt.get(i, 0.0), 0, 0))
-	_build_runs(key, out, damage)
-	_build_occluder(key, out)
-	return out
+	return builder.build(key)
 
 
-func _build_runs(key: int, out: Payload, damage: WorldDamage.CellDamage) -> void:
-	var t := world.data.tables
-	var rows: PackedFloat32Array = t["run_data"]
-	var start: PackedInt32Array = t["run_start"]
-	var slot: Dictionary[int, int] = {}
-	for i in range(start[key], start[key + 1]):
-		var o := i * 5
-		var kind := int(rows[o])
-		if world.kit.run_meshes[kind] == null:
-			continue
-		if not slot.has(kind):
-			slot[kind] = out.run_kinds.size()
-			out.run_kinds.append(kind)
-			out.run_buffers.append(PackedFloat32Array())
-			out.run_rows.append(PackedInt32Array())
-		var c := cos(rows[o + 3])
-		var s := sin(rows[o + 3])
-		var l := rows[o + 4]
-		var seed_ := fposmod(sin(rows[o + 1] * 12.9898 + rows[o + 2] * 78.233) * 43758.5453, 1.0)
-		out.run_buffers[slot[kind]].append_array(PackedFloat32Array([c * l, 0, s, rows[o + 1], 0, 1, 0, 0, -s * l, 0, c, rows[o + 2], seed_, damage.crushed.get(i, 0.0), 0, 0]))
-		out.run_rows[slot[kind]].append(i)
-	var at := corner(key)
-	var span := world.height_span(at, cell)
-	out.box = AABB(Vector3(at.x - 3.0, span.x - 6.0, at.y - 3.0), Vector3(cell + 6.0, span.y - span.x + 16.0, cell + 6.0))
-
-
-## Slightly shrunken boxes, so nothing beside or above a roof is ever hidden by mistake.
-func _build_occluder(key: int, out: Payload) -> void:
-	var at := corner(key)
-	var list := world.ground.blockers(Vector3(at.x + cell * 0.5, 0, at.y + cell * 0.5), cell * 0.5)
-	for o in range(0, list.size(), 6):
-		if list[o] < at.x or list[o] >= at.x + cell or list[o + 1] < at.y or list[o + 1] >= at.y + cell:
-			continue
-		var base := world.data.ground(list[o], list[o + 1])
-		var tall := list[o + 5] - base
-		if list[o + 2] < 2.2 or list[o + 3] < 2.2 or tall < 3.5:
-			continue
-		var c := cos(list[o + 4])
-		var s := sin(list[o + 4])
-		var hw := list[o + 2] - 0.35
-		var hd := list[o + 3] - 0.35
-		var n := out.occluder_points.size()
-		for y: float in [base - 0.5, base + tall * 0.58]:
-			for q: Vector2 in [Vector2(-hw, -hd), Vector2(hw, -hd), Vector2(hw, hd), Vector2(-hw, hd)]:
-				out.occluder_points.append(Vector3(list[o] + q.x * c + q.y * s, y, list[o + 1] - q.x * s + q.y * c))
-		for f: int in [0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 4, 5, 6, 4, 6, 7]:
-			out.occluder_faces.append(n + f)
-
-
-func commit(key: int, payload: Variant, until: int) -> bool:
-	var p := payload as Payload
-	var c: Cell = cells.get(key)
-	if c == null:
-		c = Cell.new()
-		c.first = p.first
-		cells[key] = c
-	var kit := world.kit
-	while c.done < p.meshes.size():
-		if (c.done & 7) == 7 and Time.get_ticks_usec() > until:
-			return false
-		c.objects.append(_place(p, c.done, kit))
-		c.done += 1
-	while c.run_instances.size() < p.run_kinds.size():
-		if Time.get_ticks_usec() > until:
-			return false
-		_place_runs(p, c, c.run_instances.size())
-	if not p.occluder_faces.is_empty() and not c.occluder.is_valid():
-		c.occluder = RenderingServer.occluder_create()
-		RenderingServer.occluder_set_mesh(c.occluder, p.occluder_points, p.occluder_faces)
-		c.occluder_instance = RenderingServer.instance_create2(c.occluder, _scenario)
+func commit(key: int, payload: Variant, _until: int) -> bool:
+	_put(key, payload as StructureBuilder.Payload)
 	return true
 
 
-func _place(p: Payload, i: int, kit: WorldKit) -> RID:
-	if not p.meshes[i].is_valid():
-		return RID()
-	var kind := p.kinds[i]
-	var building := kind < kit.building_kinds
-	var rid: RID
-	if _pool.is_empty():
-		rid = RenderingServer.instance_create2(p.meshes[i], _scenario)
-	else:
-		rid = _pool.pop_back()
-		RenderingServer.instance_set_base(rid, p.meshes[i])
-		RenderingServer.instance_set_scenario(rid, _scenario)
-	RenderingServer.instance_set_transform(rid, p.places[i])
-	var material := world.materials.structure
-	if not building:
-		material = [world.materials.prop, world.materials.prop_dead, world.materials.prop_burnt][p.harm[i]]
-	RenderingServer.instance_geometry_set_material_override(rid, material.get_rid())
-	RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_ON if kit.casts[kind] else RenderingServer.SHADOW_CASTING_SETTING_OFF)
-	RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, WorldFarTown.SWAP if building else kit.reach[kind] * world.detail_scale, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
-	if building:
-		RenderingServer.instance_geometry_set_shader_parameter(rid, &"look", p.looks[i])
-		RenderingServer.instance_geometry_set_shader_parameter(rid, &"state", p.states[i])
-	return rid
+func _put(key: int, p: StructureBuilder.Payload) -> void:
+	var c := Cell.new()
+	c.rows = p.rows
+	c.spots = p.spots
+	c.height = p.box.position.y + p.box.size.y * 0.5
+	var at := corner(key)
+	var place := Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y))
+	for part: Array in [[p.solid, world.materials.structure], [p.lace, world.materials.fence], [p.strips, world.materials.strip]]:
+		var mesh: ArrayMesh = part[0]
+		if mesh == null:
+			continue
+		var rid := RenderingServer.instance_create2(mesh.get_rid(), _scenario)
+		RenderingServer.instance_set_transform(rid, place)
+		RenderingServer.instance_set_custom_aabb(rid, p.box)
+		RenderingServer.instance_geometry_set_material_override(rid, (part[1] as ShaderMaterial).get_rid())
+		RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if mesh == p.strips else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+		if mesh == p.strips:
+			RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, world.levels.fence_shadow + 32.0, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+		c.keep.append(mesh)
+		c.rids.append(rid)
+		if mesh != p.strips:
+			c.solid = rid if not c.solid.is_valid() else c.solid
+	if not p.occluder_faces.is_empty():
+		c.occluder = RenderingServer.occluder_create()
+		RenderingServer.occluder_set_mesh(c.occluder, p.occluder_points, p.occluder_faces)
+		c.rids.append(RenderingServer.instance_create2(c.occluder, _scenario))
+	cells[key] = c
+	c.fine = not _is_near(key, c)
+	_set_level(key, c)
+	world.state_map.set_cell(key, true)
+	_last = Vector3(INF, 0, INF)
 
 
-func _place_runs(p: Payload, c: Cell, i: int) -> void:
-	var kind := p.run_kinds[i]
-	var name := world.kit.run_names[kind]
-	var count := p.run_rows[i].size()
-	var mm := RenderingServer.multimesh_create()
-	RenderingServer.multimesh_set_mesh(mm, world.kit.run_meshes[kind].get_rid())
-	RenderingServer.multimesh_allocate_data(mm, count, RenderingServer.MULTIMESH_TRANSFORM_3D, false, true)
-	RenderingServer.multimesh_set_buffer(mm, p.run_buffers[i])
-	RenderingServer.multimesh_set_custom_aabb(mm, p.box)
-	var rid := RenderingServer.instance_create2(mm, _scenario)
-	RenderingServer.instance_set_custom_aabb(rid, p.box)
-	RenderingServer.instance_geometry_set_material_override(rid, (world.materials.hedge if world.kit.run_leafy[kind] else world.materials.run).get_rid())
-	var thin := NEAR_RUNS.has(name)
-	RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_OFF if name in ["wire", "chain", "mesh_fence", "track"] else RenderingServer.SHADOW_CASTING_SETTING_ON)
-	if thin:
-		RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, 250.0 * world.detail_scale + 64.0, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
-	c.run_meshes.append(mm)
-	c.run_instances.append(rid)
-	c.run_rows.append(p.run_rows[i])
+func _is_near(key: int, c: Cell) -> bool:
+	var at := corner(key)
+	var eye := world.eye
+	return Vector3(maxf(maxf(at.x - eye.x, eye.x - at.x - cell), 0.0), maxf(absf(c.height - eye.y) - 12.0, 0.0), maxf(maxf(at.y - eye.z, eye.z - at.y - cell), 0.0)).length() < mid_reach
+
+
+func _set_level(key: int, c: Cell) -> void:
+	var fine := _is_near(key, c)
+	if fine == c.fine:
+		return
+	c.fine = fine
+	for i in c.keep.size():
+		RenderingServer.instance_geometry_set_lod_bias(c.rids[i], FINE if fine else COARSE)
 
 
 func drop(key: int) -> void:
@@ -204,51 +142,153 @@ func drop(key: int) -> void:
 	if c == null:
 		return
 	cells.erase(key)
-	world.impacts.forget(c.objects)
-	for rid in c.objects:
-		if not rid.is_valid():
-			continue
-		if _pool.size() < 1200:
-			RenderingServer.instance_set_scenario(rid, RID())
-			_pool.append(rid)
-		else:
-			RenderingServer.free_rid(rid)
-	for rid in c.run_instances + c.run_meshes:
+	_stale.erase(key)
+	world.state_map.set_cell(key, false)
+	for row in c.rows:
+		_release(row)
+	_free(c)
+
+
+func _free(c: Cell) -> void:
+	for rid in c.rids:
 		RenderingServer.free_rid(rid)
 	if c.occluder.is_valid():
-		RenderingServer.free_rid(c.occluder_instance)
 		RenderingServer.free_rid(c.occluder)
 
 
 func release() -> void:
-	for rid in _pool:
-		RenderingServer.free_rid(rid)
-	_pool.clear()
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	for row: int in _singles.keys():
+		_release(row)
+
+
+# --- Single objects ---------------------------------------------------------------------------------
+
+func update(_focus: Vector3, delta: float) -> void:
+	_renew()
+	if world.eye.distance_squared_to(_last) > 2.25:
+		_last = world.eye
+		_survey()
+	for row: int in _singles:
+		var s := _singles[row]
+		if s.time < 0.0:
+			continue
+		s.time += delta
+		var t := minf(s.time / s.length, 1.0)
+		var now := s.from.interpolate_with(s.to, t * t if s.hop <= 0.0 else t)
+		now.origin.y += s.hop * 4.0 * t * (1.0 - t)
+		RenderingServer.instance_set_transform(s.rid, s.to if t >= 1.0 else now)
+		if t >= 1.0:
+			s.time = -1.0
+			renew(s.key)
+
+
+## Who is close enough to be drawn alone, and which cells show their finer level.
+func _survey() -> void:
+	var eye := world.eye
+	var close: Dictionary[int, bool] = {}
+	for key: int in cells:
+		var c := cells[key]
+		_set_level(key, c)
+		if not c.fine:
+			continue
+		var at := corner(key)
+		if at.x - eye.x > near_reach + 30.0 or eye.x - at.x > near_reach + cell + 30.0 or at.y - eye.z > near_reach + 30.0 or eye.z - at.y > near_reach + cell + 30.0:
+			continue
+		for i in c.rows.size():
+			var p := c.spots[i]
+			var gap := Vector3(p.x - eye.x, (p.y - eye.y) * 0.8, p.z - eye.z).length() - p.w
+			if gap < near_reach or (gap < near_reach + NEAR_SLACK and _singles.has(c.rows[i])):
+				close[c.rows[i]] = true
+				if not _singles.has(c.rows[i]):
+					_single(c.rows[i], key)
+	for row: int in _singles.keys():
+		var s := _singles[row]
+		if not close.has(row) and not s.pinned and s.time < 0.0:
+			_release(row)
+
+
+func _single(row: int, key: int) -> Single:
+	if _singles.has(row):
+		return _singles[row]
+	var t := world.data.tables
+	var kind := (t["object_kind"] as PackedInt32Array)[row]
+	var mesh := world.kit.mesh_for(kind, (t["object_look"] as PackedByteArray)[row * 5 + 4])
+	if mesh == null:
+		return null
+	var hurt: Variant = world.damage.toppled_of(StructureBuilder.wide(key), row)
+	var s := Single.new()
+	s.key = key
+	s.rid = RenderingServer.instance_create2(mesh.get_rid(), _scenario)
+	RenderingServer.instance_set_transform(s.rid, builder.place_of(row) if hurt == null else hurt)
+	RenderingServer.instance_geometry_set_material_override(s.rid, world.materials.structure_single.get_rid())
+	RenderingServer.instance_geometry_set_shader_parameter(s.rid, &"self_", Vector4(row, 0.0 if hurt == null else 1.0, 0, 0))
+	var name := world.kit.names[kind]
+	var shady := kind >= world.kit.building_kinds and not NO_SHADOW.has(name) and (hurt != null or not WorldFarTown.HAS.has(name))
+	RenderingServer.instance_geometry_set_cast_shadows_setting(s.rid, RenderingServer.SHADOW_CASTING_SETTING_ON if shady else RenderingServer.SHADOW_CASTING_SETTING_OFF)
+	_singles[row] = s
+	world.state_map.set_alone(row, true)
+	return s
+
+
+func _release(row: int) -> void:
+	if not _singles.has(row):
+		return
+	RenderingServer.free_rid(_singles[row].rid)
+	_singles.erase(row)
+	world.state_map.set_alone(row, false)
 
 
 # --- Damage ------------------------------------------------------------------------------------------
 
-## The renderer instance of an object, if its cell is loaded.
-func instance_of(key: int, object: int) -> RID:
-	var c: Cell = cells.get(key)
-	if c == null or object - c.first >= c.objects.size():
-		return RID()
-	return c.objects[object - c.first]
-
-
-func set_burnt(key: int, object: int, amount: float) -> void:
-	var rid := instance_of(key, object)
-	if rid.is_valid():
-		RenderingServer.instance_geometry_set_shader_parameter(rid, &"state", Vector4(world.data.tables["object_look"][object * 5 + 4] / 255.0, amount, 0, 0))
-
-
-func crush_runs(key: int, rows: Dictionary) -> void:
-	var c: Cell = cells.get(key)
-	if c == null:
+## An object is pushed over or thrown to a new place; WorldDamage already knows where.
+func move(row: int, from: Transform3D, to: Transform3D, seconds: float, hop: float) -> void:
+	var key := StructureBuilder.cell_of(from.origin.x, from.origin.z)
+	if not cells.has(key):
 		return
-	for k in c.run_rows.size():
-		var list := c.run_rows[k]
-		for i in list.size():
-			if rows.has(list[i]):
-				var seed_ := RenderingServer.multimesh_instance_get_custom_data(c.run_meshes[k], i).r
-				RenderingServer.multimesh_instance_set_custom_data(c.run_meshes[k], i, Color(seed_, rows[list[i]], 0, 0))
+	var s := _single(row, key)
+	if s == null:
+		return
+	s.from = from
+	s.to = to
+	s.time = 0.0
+	s.length = seconds
+	s.hop = hop
+	s.pinned = true
+	world.state_map.set_moved(row)
+	RenderingServer.instance_geometry_set_cast_shadows_setting(s.rid, RenderingServer.SHADOW_CASTING_SETTING_ON)
+	RenderingServer.instance_geometry_set_shader_parameter(s.rid, &"self_", Vector4(row, 1.0, 0, 0))
+
+
+## Something in the cell has changed for good: merge it again.
+func renew(key: int) -> void:
+	if cells.has(key):
+		_stale[key] = true
+
+
+## The four cells of a 128 m cell of the tables.
+func renew_wide(key: int) -> void:
+	for part: int in [0, 1, StructureBuilder.SIDE, StructureBuilder.SIDE + 1]:
+		renew(key / 64 * 2 * StructureBuilder.SIDE + key % 64 * 2 + part)
+
+
+func _renew() -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		if cells.has(_task_key):
+			_free(cells[_task_key])
+			_put(_task_key, _fresh)
+			for row in _fresh.rows:
+				if _singles.has(row) and _singles[row].time < 0.0:
+					_singles[row].pinned = false
+		_fresh = null
+	if not _stale.is_empty():
+		_task_key = _stale.keys()[0]
+		_stale.erase(_task_key)
+		var key := _task_key
+		_task = WorkerThreadPool.add_task(func() -> void: _fresh = builder.build(key), true, "world cell again")

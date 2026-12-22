@@ -11,11 +11,11 @@ var paving: ShaderMaterial
 var decks: ShaderMaterial
 var water: ShaderMaterial
 var structure: ShaderMaterial
-var prop: ShaderMaterial
-## Without power, and burnt out.
-var prop_dead: ShaderMaterial
-var prop_burnt: ShaderMaterial
-var run: ShaderMaterial
+## The same for an object that is drawn on its own.
+var structure_single: ShaderMaterial
+var horizon: ShaderMaterial
+var fence: ShaderMaterial
+var strip: ShaderMaterial
 var wire: ShaderMaterial
 var tree: ShaderMaterial
 var tree_burnt: ShaderMaterial
@@ -45,7 +45,6 @@ func load_all(data: WorldData) -> void:
 	decks = create("paving")
 	decks.set_shader_parameter(&"follow", 0.0)
 	water = create("water")
-	run = create("run")
 	wire = create("wire")
 	tree = create("tree")
 	tree_burnt = create("tree")
@@ -64,12 +63,10 @@ func load_structure() -> void:
 		&"macro_noise": load(TEX + "macro_noise.png"), &"sign_map": load(TEX + "signs.webp"),
 	})
 	structure = create("structure")
-	prop = create("prop")
-	prop_dead = create("prop")
-	prop_dead.set_shader_parameter(&"mains", 0.0)
-	prop_burnt = create("prop")
-	prop_burnt.set_shader_parameter(&"mains", 0.0)
-	prop_burnt.set_shader_parameter(&"charred", 1.0)
+	structure_single = create("structure_single")
+	horizon = create("horizon")
+	fence = create("fence")
+	strip = create("strip")
 
 
 ## A material on one of our shaders with the shared textures it asks for.

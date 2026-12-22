@@ -2,6 +2,7 @@ extends SceneTree
 ## Turns the packs written by the Python pipeline into Godot resources:
 ##   godot --headless --path . -s res://tools/world/pack.gd -- tables tables
 ##   godot --headless --path . -s res://tools/world/pack.gd -- meshes <name>
+##   godot --headless --path . -s res://tools/world/pack.gd -- parts <name>
 
 var _file: FileAccess
 var _header: Dictionary
@@ -14,6 +15,8 @@ func _initialize() -> void:
 	if ok:
 		if args[0] == "tables":
 			_tables()
+		elif args[0] == "parts":
+			_parts()
 		else:
 			_meshes()
 	quit(0 if ok else 1)
@@ -54,6 +57,26 @@ func _tables() -> void:
 	var path := str(meta.get("target", "res://resources/world/valley_tables.res"))
 	var error := ResourceSaver.save(out, path, ResourceSaver.FLAG_COMPRESS)
 	print("PACK %s %s %.2f MB" % [path, error_string(error), FileAccess.get_file_as_bytes(path).size() / 1e6])
+
+
+## Loose arrays per model and level: "name/level/array".
+func _parts() -> void:
+	var out := WorldTables.new()
+	for key: String in _header["arrays"]:
+		var path := key.split("/")
+		var raw: Variant = _read(key)
+		match path[2]:
+			"pos", "nrm":
+				raw = (raw as PackedFloat32Array).to_byte_array().to_vector3_array()
+			"uv", "uv2":
+				raw = (raw as PackedFloat32Array).to_byte_array().to_vector2_array()
+			"tint":
+				raw = (raw as PackedByteArray).to_int32_array()
+		var model: Dictionary = out.data.get_or_add(path[0], {})
+		(model.get_or_add(path[1], {}) as Dictionary)[path[2]] = raw
+	var target := str(_header["meta"]["target"])
+	var error := ResourceSaver.save(out, target, ResourceSaver.FLAG_COMPRESS)
+	print("PACK %s %s %d models %.2f MB" % [target, error_string(error), out.data.size(), FileAccess.get_file_as_bytes(target).size() / 1e6])
 
 
 func _meshes() -> void:

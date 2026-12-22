@@ -117,7 +117,7 @@ func _place(row: int, mesh: RID, place: Transform3D, burn: float) -> RID:
 	RenderingServer.instance_set_transform(rid, place)
 	RenderingServer.instance_geometry_set_material_override(rid, (world.materials.tree_burnt if burn > 0.3 else world.materials.tree).get_rid())
 	var far := world.forest.far_row[world.forest.kind_of(row)] >= 0
-	RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, swap + 14.0 if far else minf(VegForest.SHRUB_REACH * world.detail_scale, swap + 14.0), 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+	RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, swap + 14.0 if far else minf(VegForest.SHRUB_REACH, swap + 14.0), 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 	return rid
 
 

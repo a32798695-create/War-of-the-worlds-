@@ -55,6 +55,14 @@ def wheel(k, x, z, r=0.31, w=0.20, rim="CHROME", side=1, tyre=0.62, hub=True):
         # Local y points outward.
         o = w / 2
         ri = r * tyre
+        if k.lod >= 3:
+            a = np.arange(6) / 6 * 2 * np.pi
+            k.face([(r * np.sin(q), o * 0.9, r * np.cos(q)) for q in a], "RUBBER", nrm=[(0, 1, 0)] * 6)
+            return
+        if k.lod == 2:
+            k.lathe([(r, -o), (r, o), (ri, o)], n, "RUBBER")
+            k.lathe([(ri, o), (0.0, o * 0.7)], n, rim)
+            return
         k.lathe([(ri, -o), (r * 0.94, -o), (r, -o * 0.6), (r, o * 0.6), (r * 0.94, o), (ri, o)], n, "RUBBER")
         if k.lod < 2:
             k.lathe([(ri, o), (ri * 0.93, o * 0.55), (ri * 0.55, o * 0.35), (ri * 0.42, o * 0.72), (0.0, o * 0.8)], n, rim)
@@ -111,6 +119,8 @@ def body(k, L, W, spec, paint="PAINT", glass_="DARKGLASS", wheels=True, wr=0.31,
     keys = sorted({p[0] for t in ("top", "belt", "width", "roof") for p in spec[t]} | {q for g in spec["glass"] for q in g} | set(spec["front"]) | set(spec["rear"]))
     if k.lod >= 2:
         keys = sorted({p[0] for p in spec["top"]} | set(spec["front"]) | set(spec["rear"]))
+    if k.lod >= 3:
+        keys = sorted({spec["top"][0][0], spec["top"][-1][0]} | set(spec["front"]) | set(spec["rear"]))
     first, last = spec["top"][0][0], spec["top"][-1][0]
     Z = stations(k, [z for z in keys if first <= z <= last], spec["axles"], R)
     sill = spec.get("sill", 0.20)
@@ -130,9 +140,13 @@ def body(k, L, W, spec, paint="PAINT", glass_="DARKGLASS", wheels=True, wr=0.31,
     P = np.array(P)
     zm = (Z[:-1] + Z[1:]) / 2
     inside = lambda z, spans: any(a < z < b for a, b in spans)
+    # Coarse levels keep the lines that carry the shape.
+    lines = np.arange(9) if k.lod < 2 else np.array([0, 2, 4, 5, 8])
+    P = P[:, lines]
 
     def code_of(i, j):
         z = zm[i]
+        j = lines[j + 1] - 1
         if j == 0:
             return (trim, dict(tint=(1.5, 1.5, 1.5)))
         if j == 4 and inside(z, spec["glass"]):

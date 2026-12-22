@@ -1,5 +1,6 @@
-// Shared body of the building shaders: finishes, windows with rooms behind them, signs,
-// lamps, weathering. Material codes match tools/world/kit/kernel.py.
+// Finishes of everything built: walls, windows with rooms behind them, signs, lamps,
+// weathering. Material codes match tools/world/kit/kernel.py. No more than seven texture
+// reads on any path.
 #ifndef STRUCTURE_BODY
 #define STRUCTURE_BODY
 
@@ -86,7 +87,8 @@ struct Face {
 };
 
 // Looks up a code. `look`: wall, roof, trim, door; `seed`: 0..1 per building.
-Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, vec3 wpos, vec3 wn, vec3 ray, vec2 dux, vec2 duy, float dist) {
+// `above`: height over the ground.
+Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed, vec3 wpos, vec3 wn, vec3 ray, vec2 dux, vec2 duy, float dist, float above) {
 	Face f;
 	f.emission = vec3(0.0);
 	f.metallic = 0.0;
@@ -96,7 +98,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 	f.dux = dux;
 	f.duy = duy;
 	float aa = max(length(dux), length(duy));
-	int trim = int(look.z) & 7;
+	int trim = look.z & 7;
 	if (code == 40) {
 		vec2 size = max(tint.rg * 6.0, vec2(0.05));
 		int pattern = int(tint.b * 255.0 + 0.5);
@@ -104,7 +106,8 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		int kind = int(par + 0.5);
 		float awake = step(ws, kind == 1 ? 0.75 : (kind == 2 ? 0.6 : 0.52));
 		float lit = night_factor * mains * awake;
-		vec3 c = room_behind(uv, size, ray, ws + seed, kind, lit);
+		// Beyond a few houses a room is only a dark hole or a warm light.
+		vec3 c = dist < 60.0 ? room_behind(uv, size, ray, ws + seed, kind, lit) : mix(vec3(0.075, 0.07, 0.06), mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.86, 0.62), fract(ws * 13.7)) * 0.75, lit);
 		float veil = 0.0;
 		if (kind == 0) {
 			// Curtains at the sides, nets or blinds in some rooms.
@@ -164,7 +167,9 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		f.roughness = mix(f.roughness, 0.6, frame);
 		f.specular = mix(f.specular, 0.4, frame);
 		// Old panes are never quite flat.
-		f.slope = (texture(macro_noise, uv * 0.35 + ws).rg - 0.5) * 0.05 * (1.0 - frame);
+		if (dist < 60.0) {
+			f.slope = (texture(macro_noise, uv * 0.35 + ws).rg - 0.5) * 0.05 * (1.0 - frame);
+		}
 		return f;
 	}
 	if (code == 41 || code == 46) {
@@ -224,15 +229,15 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 	vec3 colour = tint.rgb * 2.0;
 	float gloss = 0.0;
 	if (code == 32) {
-		int w = int(look.x) & 15;
+		int w = look.x & 15;
 		layer = WALL_LAYER[w];
 		colour *= WALL_TINT[w];
 	} else if (code == 36) {
-		int w = int(look.x) & 15;
+		int w = look.x & 15;
 		layer = WALL2_LAYER[w];
 		colour *= WALL2_TINT[w];
 	} else if (code == 33) {
-		int r = min(int(look.y), 4);
+		int r = min(look.y, 4);
 		layer = r == 4 && seed > 0.55 ? 11 : ROOF_LAYER[r];
 		colour *= ROOF_TINT[r];
 	} else if (code == 34) {
@@ -240,7 +245,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		colour *= TRIM_TINT[trim];
 	} else if (code == 35) {
 		layer = S_PAINT_WOOD;
-		colour *= DOOR_TINT[int(look.w) % 12];
+		colour *= DOOR_TINT[look.w % 12];
 	} else if (code == 37) {
 		layer = S_PAINT_METAL;
 		colour *= PAINT_TINT[int(seed * 251.0) % 12] * 1.15;
@@ -254,11 +259,9 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 	if (layer == 11) {
 		// Rust comes in drifts, not in every sheet alike.
 		vec4 drift = texture(macro_noise, vec2(wpos.x + wpos.z * 0.8, wpos.y * 1.1) / 7.3 + seed);
-		Skin clean = skin_grad(10, uv, dux, duy);
 		float k = smoothstep(0.34, 0.60, drift.r * 0.65 + s.height * 0.10 + drift.b * 0.25);
-		s.albedo = mix(clean.albedo * vec3(0.86, 0.84, 0.82), s.albedo, k);
-		s.slope = mix(clean.slope, s.slope, k);
-		s.roughness = mix(clean.roughness, s.roughness, k);
+		s.albedo = mix(vec3(0.30, 0.30, 0.295) * (0.75 + 0.5 * s.height), s.albedo, k);
+		s.roughness = mix(0.55, s.roughness, k);
 	}
 	vec4 big = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y * 1.3 + wpos.x * 0.2) / 13.0);
 	vec4 mid = texture(macro_noise, vec2(wpos.x - wpos.z, wpos.y * 1.1) / 3.7);
@@ -274,10 +277,9 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 	bool wall = abs(wn.y) < 0.5;
 	if (code < 34 || code == 36) {
 		if (wall) {
-			float above = wpos.y - terrain_smooth(wpos.xz);
 			float foot = smoothstep(0.9, 0.0, above + (mid.g - 0.5) * 0.7);
 			f.albedo *= mix(vec3(1.0), vec3(0.56, 0.58, 0.50), foot * 0.75);
-			float streak = smoothstep(0.52, 0.85, texture(macro_noise, vec2((wpos.x + wpos.z) / 2.1, wpos.y / 19.0)).b);
+			float streak = smoothstep(0.55, 0.85, big.b * 0.55 + mid.a * 0.45);
 			f.albedo *= 1.0 - (layer == S_RENDER ? 0.10 : 0.18) * streak;
 		} else if (wn.y > 0.0 && layer != 22) {
 			float moss = smoothstep(0.52, 0.80, mid.b * 0.6 + big.g * 0.4) * (code == 33 ? 0.55 : 0.35);
@@ -288,9 +290,9 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 }
 
 // Soot, embers and rain, the same for every structure.
-void finish_face(inout Face f, float burnt, vec3 wpos, vec3 wn) {
+void finish_face(inout Face f, float burnt, vec3 wpos, vec3 wn, float above) {
 	vec2 hit = impact_at(wpos.xz);
-	float char_ = clamp(max(burnt, hit.r * smoothstep(9.0, 1.0, wpos.y - terrain_smooth(wpos.xz))), 0.0, 1.0);
+	float char_ = clamp(max(burnt, hit.r * smoothstep(9.0, 1.0, above)), 0.0, 1.0);
 	if (char_ > 0.01) {
 		vec4 n = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y) / 5.3);
 		float k = smoothstep(0.0, 0.7, char_ * 1.5 - n.r * 0.5);

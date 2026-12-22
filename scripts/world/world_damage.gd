@@ -41,3 +41,8 @@ func write(key: int, change: Callable) -> void:
 
 func is_empty() -> bool:
 	return _cells.is_empty()
+
+
+## Where a toppled object lies now, or null. Main thread.
+func toppled_of(key: int, row: int) -> Variant:
+	return _cells[key].toppled.get(row) if _cells.has(key) else null

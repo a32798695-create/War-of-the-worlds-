@@ -28,7 +28,7 @@ def main():
     for name in names:
         t = time.time()
         opt = getattr(module, "OPTIONS", {}).get(name, {})
-        m = bake(module.ALL[name], name, opt.get("errors", ERRORS.get(group, (0.045, 0.14))), lods=3, reach=opt.get("reach", 5.0), floor=opt.get("floor", True), ao=opt.get("ao", True))
+        m = bake(module.ALL[name], name, opt.get("errors", ERRORS.get(group, (0.045, 0.14))), lods=4, reach=opt.get("reach", 5.0), floor=opt.get("floor", True), ao=opt.get("ao", True))
         done[name] = m
         lo, hi = m["P"].min(0), m["P"].max(0)
         print(f"{name:18s} tris {m['count']}  size {hi[0] - lo[0]:.1f} x {hi[1]:.1f} x {hi[2] - lo[2]:.1f}  {time.time() - t:.1f} s", flush=True)
