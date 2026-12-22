@@ -14,6 +14,7 @@ var crowd: CrowdFear
 var looks: CrowdLooks
 var drawing: CrowdRenderer
 var avatars: CrowdAvatars
+var dissolve: CrowdDissolve
 var initial := 0
 var evacuated := 0
 var captured := 0
@@ -66,6 +67,10 @@ func prepare() -> void:
 	drawing.avatars = avatars
 	add_child(drawing)
 	drawing.setup(cast, crowd, looks, tuning)
+	dissolve = CrowdDissolve.new()
+	dissolve.name = "Dissolve"
+	add_child(dissolve)
+	dissolve.setup(cast, crowd, drawing.materials[0])
 	Events.settings_changed.connect(_on_settings_changed)
 	Events.emergence_strike.connect(_on_strike)
 	Events.emergence_phase_changed.connect(_on_phase_changed)
@@ -124,6 +129,7 @@ func _process(delta: float) -> void:
 	crowd.advance(delta, int(tuning.decisions * clampf(delta * 60.0, 1.0, 4.0)))
 	var camera := get_viewport().get_camera_3d()
 	drawing.update(delta, camera)
+	dissolve.update()
 	avatars.update(delta, camera.global_position if camera != null else Vector3.ZERO)
 	if _changed:
 		_changed = false
@@ -251,6 +257,9 @@ func capture_along(from: Vector3, to: Vector3, radius: float) -> int:
 		var f := clampf((at - from).dot(line) / length, 0.0, 1.0)
 		var near := from + line * f
 		if Vector2(at.x - near.x, at.z - near.z).length() <= radius and absf(at.y - near.y) < radius + 2.0:
+			dissolve.take(i, looks.height[i])
+			if taken < 3:
+				Sfx.play_3d(&"civilian_dissolve", at)
 			take_out(i)
 			taken += 1
 	if taken > 0:
