@@ -73,8 +73,9 @@ class Plant:
             m = len(q)
             self.add(lod, np.vstack([q, q.mean(0)]), np.tile(d[-1], (m + 1, 1)), np.zeros((m + 1, 2)) + 0.3, PLAIN["wood"], phase, rep(ao)[-1], 0.5, rep(sway)[-1], 0, np.stack([np.arange(m), np.full(m, m), (np.arange(m) + 1) % m], 1)[:, [0, 2, 1]])
 
-    def cards(self, lod, base, axis, normal, length, width, cell, ao, sway, phase, rng, fold=0.35, crown=0.62, bend=0.0, folded=True, upright=False):
-        """Leaf cards. The twig of the atlas cell runs from base along axis."""
+    def cards(self, lod, base, axis, normal, length, width, cell, ao, sway, phase, rng, fold=0.35, crown=0.62, bend=0.0, folded=True, upright=False, under=0.0):
+        """Leaf cards. The twig of the atlas cell runs from base along axis. under: how much
+        darker a card is at its lower edge than at its upper one."""
         n = len(base)
         axis, normal = unit(axis), unit(normal)
         side = unit(np.cross(axis, normal))
@@ -104,8 +105,10 @@ class Plant:
         quad = np.concatenate([[[j, j + c, j + 1], [j + 1, j + c, j + c + 1]] for j in range(c - 1)])
         T = (quad[None] + (np.arange(n) * k)[:, None, None]).reshape(-1, 3)
         r = lambda v: np.repeat(np.broadcast_to(np.asarray(v, float), (n,)), k)
+        high = P[..., 1] - P[..., 1].mean(1, keepdims=True)
+        shade = np.clip(1 + under * high / np.maximum(L * 0.5, 1e-6), 0.2, 1.3).ravel()
         tip = np.tile(np.repeat([0.0, 0.10], c), n)
-        self.add(lod, P.reshape(-1, 3), N.reshape(-1, 3), UV.reshape(-1, 2), 100 + r(cell), r(phase), r(ao), r(rng.random(n)), np.clip(r(sway) + tip, 0, 1), 1, T)
+        self.add(lod, P.reshape(-1, 3), N.reshape(-1, 3), UV.reshape(-1, 2), 100 + r(cell), r(phase), np.clip(r(ao) * shade, 0, 1), r(rng.random(n)), np.clip(r(sway) + tip, 0, 1), 1, T)
 
     def copy_level(self, src, dst):
         self.parts[dst] += self.parts[src]
@@ -166,7 +169,8 @@ def atlas():
         lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
         alb = f["albedo"].astype(np.float32) / 255
         alb[..., :3] = lin(alb[..., :3])
-        _atlas = (alb, f["normal"].astype(np.float32) / 255, lin(ca).astype(np.float32).reshape(4, 1024, 1024, 3)[:, ::4, ::4].copy())
+        k = ca.shape[1]
+        _atlas = (alb, f["normal"].astype(np.float32) / 255, lin(ca).astype(np.float32).reshape(4, k, k, 3)[:, ::k // 256, ::k // 256].copy())
         del raster
     return _atlas
 

@@ -10,7 +10,7 @@ import design_places as dp
 from common import *
 from places_lib import BUILT, sample
 from s4_land import (CONIFER, GARDEN, GREEN, HAY, MAIZE, MARSH, MEADOW, MOOR, PLAIN, PLOUGH, QUARRY, ROCK, ROUGH, SCREE, STUBBLE, WHEAT, YARD, offset, simplify)
-from gardens import open_up
+from gardens import open_up, single
 from walk import FOOT, Walk
 
 CHUNK, CN = 128.0, 64
@@ -66,7 +66,8 @@ def basis(yaw, tilt=None):
 
 
 TILTED = {"car", "van", "bus", "pickup", "truck", "tractor", "trailer", "bale_round", "bale_square", "barrels", "crates", "pallet_stack", "log_pile", "muck_heap", "coal_heap", "scrap_heap", "gravel_heap", "container",
-          "bench", "gravestone", "water_trough", "hay_feeder", "plough_tool", "car_wreck", "beam_stack", "pipe_stack", "steel_coils", "cable_drums"}
+          "bench", "gravestone", "water_trough", "hay_feeder", "plough_tool", "car_wreck", "beam_stack", "pipe_stack", "steel_coils", "cable_drums",
+          "goal", "swings", "slide", "climbing_dome", "roundabout", "picnic_table", "stall", "molehills", "allotment_a", "allotment_b", "allotment_c"}
 
 
 def objects(P, h, paved):
@@ -159,8 +160,8 @@ def boundaries(P, F, net, h, land, field, forest, paved, soft, occ, deep, slope,
     """Garden fences as placed, plus hedges, walls and wire around fields and beside lanes."""
     runs = {k: [] for k in RUNS}
     trees, gates = [], []
-    for k, p in P["fences"]:
-        runs[k] += pieces(k, np.asarray(p, float))
+    for k, ps in single(P["fences"], pieces, RUNS).items():
+        runs[k] += ps
     n1 = grid_noise(1 / 900, 2, seed=871)
     upland = smoothstep(95, 150, h) * 0.9 + 0.55 * n1
 
@@ -318,7 +319,8 @@ def blockers(P):
         for cx, cz, hw, hd, top in cat.B[b["type"]]["boxes"]:
             rows.append((b["x"] + cx * c + cz * s, b["z"] - cx * s + cz * c, hw, hd, b["yaw"], b["y"] + top))
     size = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "bus": (1.25, 4.8, 3.0), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
-            "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5)}
+            "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5),
+            "bandstand": (2.9, 2.9, 4.6), "stall": (1.5, 0.95, 2.3), "climbing_dome": (1.4, 1.4, 1.6), "slide": (0.4, 1.9, 1.9), "roundabout": (0.9, 0.9, 0.8)}
     for name, x, z, yaw, *_ in P["props"]:
         if name in size:
             hw, hd, top = size[name]
