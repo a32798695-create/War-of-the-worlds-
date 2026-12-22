@@ -141,20 +141,23 @@ static func _crowding(at: Vector3, other: Vector3) -> float:
 
 ## Height over the straight line between two ankles needed to clear ground and
 ## roofs. ankle is its height over the sole, hang how far a folded foot reaches
-## below it.
-func measure_climb(a: Vector3, b: Vector3, ankle: float, hang: float) -> float:
+## below it, high the squareness of the swing (HarrowStep.square).
+func measure_climb(a: Vector3, b: Vector3, ankle: float, hang: float, high := 0.0) -> float:
 	climb = 0.0
 	var world := Game.world
 	_collect((a + b) * 0.5, sqrt(_flat_squared(a, b)) * 0.5 + 4.0)
 	for k in range(2, 10):
 		var t := k / 11.0
-		var p := a.lerp(b, HarrowStep.travel(t))
+		var share := HarrowStep.travel(t, high)
+		var p := a.lerp(b, share)
 		var folded := 1.0 - HarrowStep.blade_spread(t)
 		var least := world.get_height(p.x, p.z) + lerpf(ankle, hang, folded * 0.8) + 0.3
-		for i: int in _near:
-			if distance_to_box(p.x, p.z, _blockers, i) < 2.6:
-				least = maxf(least, _blockers[i + 5] + hang + 0.8)
-		climb = maxf(climb, (least - p.y) / HarrowStep.arc(t))
+		# Going straight up or down beside a wall needs no height.
+		if share > 0.012 and share < 0.988:
+			for i: int in _near:
+				if distance_to_box(p.x, p.z, _blockers, i) < 2.3:
+					least = maxf(least, _blockers[i + 5] + hang + 0.8)
+		climb = maxf(climb, (least - p.y) / HarrowStep.arc(t, high))
 	return climb
 
 

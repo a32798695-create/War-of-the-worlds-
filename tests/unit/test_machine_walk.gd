@@ -74,3 +74,53 @@ func test_five_machines_stay_within_the_budget() -> void:
 	var each := spent / 1200.0 / 5.0
 	# Generous, because other programs share this computer; the usual value is 85.
 	check(each < 260.0, "one machine takes %.0f us per tick" % each)
+
+
+func test_legs_are_solid_and_a_landing_foot_throws_the_player_aside() -> void:
+	var player := Walker.new()
+	add_child(player)
+	player.global_position = Vector3(-150.0, 0.0, 95.0)
+	Game.player = player
+	var machine := director.spawn_machine(Vector3(-150.0, 0.0, 60.0)) as Harrow
+	machine.thinking = false
+	simulate(machine, 0.5)
+	await wait_physics(2)
+	var space := machine.get_world_3d().direct_space_state
+	for i in 3:
+		var foot := machine.walk.steps[i].foot.origin
+		var out := foot.direction_to(Vector3(machine.walk.body.x, foot.y, machine.walk.body.y))
+		var ray := PhysicsRayQueryParameters3D.create(foot + out * 9.0, foot, 1 << 4)
+		check(not space.intersect_ray(ray).is_empty(), "foot %d stands in the way" % i)
+		ray = PhysicsRayQueryParameters3D.create(foot + out * 14.0 + Vector3.UP * 8.0, foot - out * 9.0 + Vector3.UP * 8.0, 1 << 4)
+		check(not space.intersect_ray(ray).is_empty(), "shin %d stands in the way" % i)
+	# Wait below the next foot that is about to come down.
+	machine.walk.desired = Vector2(0.0, 8.0)
+	var landed := {"at": Vector3.INF}
+	machine.walk.foot_landed.connect(func(leg: int, _strength: float) -> void:
+		if landed.at == Vector3.INF:
+			landed.at = machine.walk.steps[leg].foot.origin
+			landed.leg = leg)
+	for k in 1200:
+		for step in machine.walk.steps:
+			if step.state == HarrowStep.State.SWINGING and landed.at == Vector3.INF:
+				player.global_position = step.to.origin + Vector3(1.0, -2.0, 0.5)
+		simulate(machine, STEP * 1.01)
+		if landed.at != Vector3.INF:
+			break
+	check(landed.at != Vector3.INF, "a foot has landed")
+	check(player.velocity.length() > 4.0, "the player is thrown aside at %.1f m/s" % player.velocity.length())
+	check(player.felt > 0.0, "and feels it")
+	var foot_body := machine.get_node("Foot%d" % landed.leg) as AnimatableBody3D
+	check(foot_body.collision_layer == 0, "the foot is not solid while he lies beneath it")
+	player.global_position += Vector3(9.0, 0.0, 0.0)
+	simulate(machine, STEP * 1.01)
+	check(foot_body.collision_layer != 0, "but as soon as he is out")
+
+
+class Walker:
+	extends CharacterBody3D
+
+	var felt := 0.0
+
+	func expose(amount: float, _source: Node3D) -> void:
+		felt += amount

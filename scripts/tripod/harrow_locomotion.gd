@@ -179,10 +179,12 @@ func _drive(dt: float) -> void:
 	velocity = velocity.move_toward(want, rate * dt)
 	center += velocity * dt
 	var error := 0.0
+	var lead := desired if desired.length_squared() > 1.0 else velocity
 	if velocity.length_squared() > 0.5:
 		# Three legs look alike every 60 degrees: align with the nearest of the
-		# six and keep it until the course has really changed.
-		var course := yaw_of(velocity)
+		# six and keep it until the course has really changed. Looking at where it
+		# wants to go keeps a reversal from dragging the whole stance round.
+		var course := yaw_of(lead)
 		if not _aligned or absf(angle_difference(yaw, course + _align)) > SIXTH * 0.72:
 			_align = roundf(angle_difference(course, yaw) / SIXTH) * SIXTH
 			_aligned = true
@@ -190,7 +192,7 @@ func _drive(dt: float) -> void:
 	else:
 		_aligned = false
 	var want_rate := clampf(error * 0.8, -_config.turn_rate, _config.turn_rate)
-	yaw_rate = move_toward(yaw_rate, 0.0 if hold else want_rate, _config.turn_acceleration * dt)
+	yaw_rate = move_toward(yaw_rate, 0.0 if hold else want_rate * _brake, _config.turn_acceleration * dt)
 	yaw += yaw_rate * dt
 
 
@@ -247,6 +249,8 @@ func _schedule(dt: float) -> void:
 		worst = 2.0
 	var seconds := _config.at(_config.gait_swing, speed) * _pace
 	var spacing := (sweep / speed + seconds) / 3.0 if moving else seconds + 0.7
+	# A leg left far behind does not wait for the rhythm of a slow walk.
+	spacing = lerpf(spacing, minf(spacing, seconds + 0.2), clampf(worst - 1.0, 0.0, 1.0))
 	# One leg at a time for as long as the rhythm leaves room for it.
 	var allowed := 1 if spacing > seconds + _config.at(_config.gait_unload, speed) else 2
 	var bar := lerpf(1.0, 0.12 if moving else 0.8, clampf((_since_lift - spacing) / spacing, 0.0, 1.0))
@@ -283,18 +287,21 @@ func _begin_step(leg: int, speed: float, seconds: float) -> void:
 	var from := step.foot.origin
 	footing.choose(Vector3(wanted.x, 0.0, wanted.y), middle, other_a, other_b)
 	var target := _foothold(footing.spot, footing.normal, ahead)
-	if footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG) > _config.highest_step:
+	# Over a house the foot goes straight up, across and down again.
+	var high := smoothstep(8.0, 12.0, footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG))
+	if high > 0.0 and footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG, high) > _config.highest_step:
 		# Too tall to step over in one go: take a shorter step on this side.
 		var short := wanted.lerp(Vector2(from.x, from.z), 0.55)
 		footing.choose(Vector3(short.x, 0.0, short.y), middle, other_a, other_b)
 		target = _foothold(footing.spot, footing.normal, ahead)
-		footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG)
+		footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG, high)
 	var apex := clampf(footing.climb, _config.at(_config.gait_lift, speed), _config.highest_step)
 	var distance := Vector2(target.origin.x - from.x, target.origin.z - from.z).length()
 	# Short steps are quicker but never hurried; high ones take longer.
 	seconds *= clampf(0.72 + distance / 70.0 + (apex - 7.0) * 0.02, 0.75, 1.3)
+	seconds = maxf(seconds, apex * high * 0.2)
 	var out := ((from + target.origin) * 0.5 - middle) * Vector3(1.0, 0.0, 1.0)
-	step.begin(target, seconds, apex, unload, out.normalized() * (0.8 + apex * 0.13))
+	step.begin(target, seconds, apex, unload, out.normalized() * (0.8 + apex * 0.13), high)
 	_since_lift = 0.0
 
 

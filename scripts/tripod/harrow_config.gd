@@ -57,7 +57,7 @@ extends Resource
 @export var wall_margin := 4.6
 @export var steepest := 0.62
 @export var deepest_water := 7.0
-@export var highest_step := 15.0
+@export var highest_step := 18.0
 
 @export_group("Lamps")
 ## Fastest gimbal turn, rad/s, and how quickly it builds up. The carts on the

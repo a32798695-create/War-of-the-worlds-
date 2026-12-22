@@ -23,6 +23,8 @@ var from := Transform3D.IDENTITY
 var to := Transform3D.IDENTITY
 ## Horizontal bow of the path away from the body, metres.
 var bow := Vector3.ZERO
+## 0 a low swing, 1 a step over a house: straight up, across at the top, down.
+var square := 0.0
 
 var _unload := 0.3
 var _flex := 0.0
@@ -41,13 +43,14 @@ func place(at: Transform3D) -> void:
 
 
 ## Start a step: first shed the load for `unload` seconds, then swing.
-func begin(target: Transform3D, seconds: float, height: float, unload: float, outward: Vector3) -> void:
+func begin(target: Transform3D, seconds: float, height: float, unload: float, outward: Vector3, squareness := 0.0) -> void:
 	state = State.UNLOADING
 	from = foot
 	to = target
 	duration = seconds
 	apex = height
 	bow = outward
+	square = squareness
 	_unload = maxf(unload, 0.01)
 	progress = 0.0
 
@@ -73,20 +76,21 @@ func advance(dt: float) -> bool:
 				stance_time = 0.0
 				_flex = 1.0
 				return true
-			foot = swing(from, to, progress, apex, bow)
+			foot = swing(from, to, progress, apex, bow, square)
 			blades = blade_spread(progress)
 	return false
 
 
 ## Height profile of a step, 0..1: lifts early, hangs, then drops hard.
-static func arc(t: float) -> float:
-	var down := clampf((t - 0.56) / 0.44, 0.0, 1.0)
-	return smoothstep(0.0, 0.44, t) * (1.0 - down * down * (0.35 + 0.65 * down))
+static func arc(t: float, high := 0.0) -> float:
+	var edge := lerpf(0.56, 0.68, high)
+	var down := clampf((t - edge) / (1.0 - edge), 0.0, 1.0)
+	return smoothstep(0.0, lerpf(0.44, 0.34, high), t) * (1.0 - down * down * (0.35 + 0.65 * down))
 
 
 ## Share of the horizontal distance covered at swing progress t.
-static func travel(t: float) -> float:
-	var x := clampf((t - 0.07) / 0.86, 0.0, 1.0)
+static func travel(t: float, high := 0.0) -> float:
+	var x := clampf((t - lerpf(0.07, 0.25, high)) / lerpf(0.86, 0.5, high), 0.0, 1.0)
 	return x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
 
 
@@ -95,10 +99,10 @@ static func blade_spread(t: float) -> float:
 
 
 ## Ankle transform at progress t of a step between two footholds.
-static func swing(a: Transform3D, b: Transform3D, t: float, height: float, outward: Vector3) -> Transform3D:
-	var s := travel(t)
+static func swing(a: Transform3D, b: Transform3D, t: float, height: float, outward: Vector3, high := 0.0) -> Transform3D:
+	var s := travel(t, high)
 	var at := a.origin.lerp(b.origin, s)
-	var lift := arc(t)
+	var lift := arc(t, high)
 	at.y += height * lift
 	at += outward * sin(s * PI)
 	var way := b.origin - a.origin
