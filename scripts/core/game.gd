@@ -33,6 +33,8 @@ var governor := FrameGovernor.new()
 var resume_state: Dictionary = {}
 ## Sessions started by a player are saved while they run; tests and tools are not.
 var keeps_session := false
+## Play on the small flat test ground instead of the valley (tests and tools).
+var on_test_ground := false
 
 var _defaults: Array[Node] = []
 

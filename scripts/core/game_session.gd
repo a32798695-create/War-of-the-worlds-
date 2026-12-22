@@ -133,7 +133,7 @@ func _site_at(position: Vector3) -> SiteInfo:
 func _build() -> void:
 	Game.set_phase(Game.Phase.LOADING)
 	Events.loading_progress.emit(0.02, "Surveying the valley")
-	await _add_subsystem(WORLD, STAGE_WORLD)
+	await _add_subsystem(STAGE_WORLD if Game.on_test_ground else WORLD, STAGE_WORLD)
 	Events.loading_progress.emit(0.55, "Reading the sky")
 	await _add_subsystem(ATMOSPHERE)
 	Events.loading_progress.emit(0.65, "Waking the towns")
