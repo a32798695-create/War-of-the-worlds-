@@ -50,6 +50,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	governor.name = "Governor"
 	add_child(governor)
+	add_child(SoundGuard.new())
 
 
 func _exit_tree() -> void:
