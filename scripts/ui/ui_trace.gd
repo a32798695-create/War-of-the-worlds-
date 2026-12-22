@@ -76,7 +76,7 @@ func _advance() -> void:
 
 func _draw() -> void:
 	var middle := size.y * 0.5
-	draw_line(Vector2(0, middle), Vector2(size.x, middle), UiStyle.color(&"line"), 1.0)
+	draw_line(Vector2(0, middle), Vector2(size.x, middle), UiStyle.color(&"line"), UiStyle.hair(self))
 	var count := _samples.size()
 	var shown := maxi(int(count * written), 2)
 	var step := size.x / float(count - 1)

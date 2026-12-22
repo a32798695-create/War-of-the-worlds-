@@ -78,6 +78,22 @@ func test_whole_day() -> void:
 	check(midnight > 0.8, "midnight is dark (%.2f)" % midnight)
 
 
+func test_rooms_are_dimmer_and_the_eye_opens() -> void:
+	weather.set_weather(&"overcast", 0.0)
+	weather.set_time_of_day(14.0)
+	await wait_physics(2)
+	var l := weather.lighting
+	var environment := l.holder.environment
+	l.update(14.0, weather.look, weather.storm, 1.0, 0.0, Vector3.ZERO)
+	var exposure := environment.tonemap_exposure
+	var sky := environment.ambient_light_sky_contribution
+	var flat := environment.ambient_light_energy * (1.0 - sky)
+	l.update(14.0, weather.look, weather.storm, 1.0, 1.0, Vector3.ZERO)
+	check_near(environment.ambient_light_sky_contribution / sky, 0.58, 0.01, "sky light that reaches a room")
+	check_near(environment.ambient_light_energy * (1.0 - environment.ambient_light_sky_contribution) / flat, 0.58, 0.01, "flat light that reaches a room")
+	check(environment.tonemap_exposure > exposure and environment.tonemap_exposure < exposure * 1.4, "the eye opens a little")
+
+
 func test_clock_runs() -> void:
 	weather.set_time_of_day(15.2)
 	await seconds(10.0)

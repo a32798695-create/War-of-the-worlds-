@@ -96,8 +96,6 @@ volumetric_fog_detail_spread = 1.6
 volumetric_fog_ambient_inject = 0.4
 adjustment_enabled = true
 
-[sub_resource type="CameraAttributesPractical" id="attributes"]
-
 [sub_resource type="ShaderMaterial" id="lens_material"]
 shader = ExtResource("25")
 
@@ -281,7 +279,6 @@ sky_mode = 1
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Lighting"]
 environment = SubResource("environment")
-camera_attributes = SubResource("attributes")
 
 [node name="SkyDome" type="Node" parent="."]
 script = ExtResource("3")

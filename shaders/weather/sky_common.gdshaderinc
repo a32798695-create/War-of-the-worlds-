@@ -17,6 +17,8 @@ uniform float moon_gain = 0.0;
 uniform float sun_power = 8.0;
 uniform float haze = 1.0;
 uniform vec3 sky_tint = vec3(1.0);
+// Strange light low along the horizon after a rising. White means none.
+uniform vec3 rim_tint = vec3(1.0);
 
 // Hemisphere <-> square, octahedral. Even texel density from zenith to horizon.
 vec2 dome_encode(vec3 d) {
@@ -60,6 +62,10 @@ vec3 clear_sky(vec3 dir) {
 		light += scatter_from(dir, moon_direction, moon_slice, haze) * sun_power * moon_gain * vec3(0.72, 0.86, 1.12);
 	}
 	return light * sky_tint;
+}
+
+vec3 rim_light(vec3 air, vec3 dir) {
+	return air * mix(vec3(1.0), rim_tint, exp(-max(dir.y, 0.0) * 6.0));
 }
 
 // Distance along a ray to a shell `rise` metres above the eye.

@@ -8,9 +8,9 @@ global uniform float wind_strength;
 global uniform float wind_phase;
 
 uniform sampler2D gusts : repeat_enable, filter_linear_mipmap, hint_default_black;
-uniform vec3 root : source_color = vec3(0.13, 0.14, 0.05);
+uniform vec3 root : source_color = vec3(0.24, 0.24, 0.12);
 uniform vec3 green : source_color = vec3(0.36, 0.38, 0.14);
-uniform vec3 straw : source_color = vec3(0.68, 0.57, 0.32);
+uniform vec3 straw : source_color = vec3(0.64, 0.54, 0.31);
 
 varying float along;
 varying vec3 shade;

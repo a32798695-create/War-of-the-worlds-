@@ -62,8 +62,8 @@ func _draw_value(area: Rect2, tint: Color) -> void:
 	for i in 11:
 		var x := left + TRACK * i / 10.0
 		var tall := 7.0 if i % 5 == 0 else 4.0
-		draw_line(Vector2(x, middle - tall), Vector2(x, middle + tall), UiStyle.color(&"faint", 0.5), 1.0)
+		draw_line(Vector2(x, middle - tall), Vector2(x, middle + tall), UiStyle.color(&"faint", 0.5), UiStyle.hair(self))
 	var accent := UiStyle.color(&"accent", 0.6 + 0.4 * _lit)
 	draw_line(Vector2(left, middle), Vector2(left + TRACK * share, middle), accent, 4.0)
 	draw_rect(Rect2(left + TRACK * share - 4.0, middle - 13.0, 8.0, 26.0), UiStyle.color(&"paper") if _lit > 0.5 else accent)
-	UiStyle.draw_text(self, &"reading", Vector2(left + TRACK, middle), wording.call(value), tint, HORIZONTAL_ALIGNMENT_RIGHT, area.end.x - left - TRACK)
+	UiStyle.draw_text(self, &"body", Vector2(left + TRACK, middle), wording.call(value), tint, HORIZONTAL_ALIGNMENT_RIGHT, area.end.x - left - TRACK)

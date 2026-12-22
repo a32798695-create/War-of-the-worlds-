@@ -53,6 +53,8 @@ var _clock := 0.0
 var _cloud_image: Image
 var _shadow := 1.0
 var _parameters: Dictionary[StringName, Variant] = {}
+## The cloud picture the sky holds now.
+var _shown: SkyDome.Picture
 ## Frames for which the sky's reflections are rebuilt completely each frame.
 var _quick_reflections := 0
 
@@ -148,7 +150,7 @@ func _process(delta: float) -> void:
 	_evolution += delta * lerpf(0.9, 3.4, clampf(look.wind, 0.0, 1.0))
 	wetness = move_toward(wetness, 1.0 if look.rain > 0.05 else 0.0, delta * (0.045 * look.rain if look.rain > 0.05 else 0.006 + 0.01 * (1.0 - lighting.darkness)))
 	_shadow = move_toward(_shadow, _cloud_shadow(eye), delta * 0.35)
-	lighting.update(hours, look, storm, _shadow, eye)
+	lighting.update(hours, look, storm, _shadow, air.indoors, eye)
 	_update_sky(eye, delta)
 	air.update(delta, look, storm, wind, _rain_light(), lightning.flash.w, eye)
 	mist.update(delta, look.mist + extra_mist, storm, lighting, wind.strength, hours, _drift, eye)
@@ -214,7 +216,7 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	var shared: Dictionary[StringName, Variant] = {
 		&"sun_direction": l.sun_direction, &"sun_slice": slice, &"moon_direction": l.moon_direction,
 		&"moon_slice": moon_slice, &"moon_gain": l.moon_gain, &"haze": look.haze,
-		&"sky_tint": _v(tint), &"air_grey": l.air_grey, &"storm_center": storm.center, &"storm_core": storm.core,
+		&"sky_tint": _v(tint), &"rim_tint": _v(l.rim_tint), &"air_grey": l.air_grey, &"storm_center": storm.center, &"storm_core": storm.core,
 	}
 	for key: StringName in shared:
 		_sky.set_shader_parameter(key, shared[key])
@@ -232,10 +234,14 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 		hours * 0.6, look.coverage * 0.5, storm.cover, storm.yellow * 0.6, storm.ember * 0.6, storm.core * 0.6])
 	dome.advance(_parameters, signature, eye, _drift, storm.spin, delta)
 
-	_sky.set_shader_parameter(&"dome_a", dome.older.color)
-	_sky.set_shader_parameter(&"dome_b", dome.newer.color)
-	_sky.set_shader_parameter(&"aux_a", dome.older.aux)
-	_sky.set_shader_parameter(&"aux_b", dome.newer.aux)
+	# Handing over a texture makes the engine rebuild the material, so do it only
+	# when there is a new picture.
+	if _shown != dome.newer:
+		_shown = dome.newer
+		_sky.set_shader_parameter(&"dome_a", dome.older.color)
+		_sky.set_shader_parameter(&"dome_b", dome.newer.color)
+		_sky.set_shader_parameter(&"aux_a", dome.older.aux)
+		_sky.set_shader_parameter(&"aux_b", dome.newer.aux)
 	_sky.set_shader_parameter(&"dome_blend", dome.blend)
 	_sky.set_shader_parameter(&"eye", eye)
 	_sky.set_shader_parameter(&"eye_moved_a", eye - dome.older.eye)
@@ -248,7 +254,8 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	_sky.set_shader_parameter(&"cirrus_ambient", _v(l.high_ambient))
 	_sky.set_shader_parameter(&"sun_disc_light", _v(l.sun_disc))
 	_sky.set_shader_parameter(&"moon_light", 0.55 * l.night)
-	_sky.set_shader_parameter(&"stars_gain", l.night * l.night * 0.9)
+	# The first stars come out well after sunset, the faint ones last.
+	_sky.set_shader_parameter(&"stars_gain", 1.0 - smoothstep(deg_to_rad(-13.0), deg_to_rad(-4.5), l.sun_elevation))
 	_sky.set_shader_parameter(&"star_rotation", SkyClock.star_basis(hours))
 	_sky.set_shader_parameter(&"clock", fmod(_clock, 1000.0))
 	_sky.set_shader_parameter(&"flash", lightning.flash)
@@ -310,6 +317,7 @@ func power_left() -> float:
 
 func _apply_quality() -> void:
 	dome.set_quality(int(Settings.gfx(&"clouds")))
+	_shown = null
 	lighting.apply_settings()
 	air.apply_settings()
 

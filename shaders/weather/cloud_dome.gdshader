@@ -58,8 +58,8 @@ uniform vec3 ambient_high = vec3(0.3, 0.4, 0.6);
 uniform vec3 ambient_low = vec3(0.12, 0.12, 0.1);
 uniform vec3 air_tint = vec3(1.0);
 uniform float air_grey = 0.0;
-uniform vec3 yellow_light = vec3(0.44, 0.315, 0.017);
-uniform vec3 ember_light = vec3(0.42, 0.075, 0.006);
+uniform vec3 yellow_light = vec3(0.40, 0.268, 0.010);
+uniform vec3 ember_light = vec3(0.27, 0.058, 0.004);
 uniform float black_albedo = 0.55;
 
 const float STORM_TOP = 2900.0;
@@ -111,26 +111,34 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 	if (cloud_type > 0.0) {
 		// Heaps: each column of rising air has a level base and a domed top that
 		// billows of three sizes push outwards. Nothing floats free.
-		vec4 column = textureLod(shape_noise, vec3(q.x, 700.0, q.y) / 5200.0, 2.6 + level(foot, 160.0));
-		float mass = saturate_((column.r - 1.06 + amount) / 0.55);
-		if (mass > 0.0) {
-			float top = sqrt(mass) * (0.14 + 0.44 * amount * (0.25 + 0.75 * map.b));
+		float smooth_level = 2.6 + level(foot, 160.0);
+		float near_mass = (textureLod(shape_noise, vec3(q.x, 700.0, q.y) / 5200.0, smooth_level).r - 1.06 + amount) / 0.55;
+		if (near_mass > -0.55) {
 			vec4 shape = textureLod(shape_noise, at / vec3(2300.0, 2100.0, 2300.0), level(foot, 17.0));
-			h -= max(shape.g - 0.35, 0.0) * 0.085;
-			float room = top - h;
-			// The outline of the base is broken up as well, or a cloud overhead
-			// would look like a balloon.
-			room += (shape.r * 0.55 + shape.b * 0.45 - 0.52) * mix(0.24, 0.34, smoothstep(0.0, 0.08, h));
-			if (fine && room > -0.14) {
-				float billow = textureLod(detail_noise, at / 640.0, level(foot, 13.0)).r;
-				float small = textureLod(detail_noise, at.zyx / 215.0, level(foot, 4.5)).r;
-				float thread = textureLod(detail_noise, at / 1100.0, level(foot, 23.0)).g;
-				float push = (billow - 0.60) * 0.19 + (small - 0.55) * 0.075;
-				room += mix((thread - 0.7) * 0.10 + push * 1.15, push, smoothstep(0.02, 0.10, h));
-				h -= (billow - 0.5) * 0.045;
+			float lump = shape.r * 0.55 + shape.b * 0.45 - 0.52;
+			vec4 billows = vec4(0.60, 0.70, 0.5, 0.52);
+			float small = 0.55;
+			if (fine) {
+				billows = textureLod(detail_noise, at / 640.0, level(foot, 13.0));
+				small = textureLod(detail_noise, at.zyx / 215.0, level(foot, 4.5)).r;
 			}
-			heaped = saturate_(room / 0.07) * smoothstep(0.0, 0.035, h);
-			heaped *= 0.35 + 0.65 * smoothstep(0.0, 0.35, h);
+			// The outline wanders because the place is shifted, not the height: the
+			// dome of a column is so steep at its rim that a change of height would
+			// hardly move the edge, and one of mass would shed crumbs all around.
+			vec2 wander = (vec2(shape.g, shape.a) - vec2(0.5, 0.6)) * 620.0 + (vec2(billows.r, billows.a) - vec2(0.60, 0.52)) * 230.0 + (small - 0.55) * vec2(60.0, -60.0);
+			float mass = (textureLod(shape_noise, vec3(q.x + wander.x, 700.0, q.y + wander.y) / 5200.0, smooth_level).r - 1.06 + amount) / 0.55;
+			mass = saturate_(mass + lump * 0.24 + (billows.r - 0.60) * 0.16);
+			if (mass > 0.0) {
+				float top = sqrt(mass) * (0.14 + 0.44 * amount * (0.25 + 0.75 * map.b));
+				h -= max(shape.g - 0.35, 0.0) * 0.085;
+				float room = top - h;
+				room += lump * mix(0.20, 0.34, smoothstep(0.0, 0.08, h)) * smoothstep(0.0, 0.16, mass);
+				float push = (billows.r - 0.60) * 0.19 + (small - 0.55) * 0.075;
+				room += mix((billows.g - 0.7) * 0.10 + push * 1.15, push, smoothstep(0.02, 0.10, h));
+				h -= (billows.r - 0.5) * 0.045 + (small - 0.5) * 0.020;
+				heaped = saturate_(room / 0.07) * smoothstep(0.0, 0.035, h);
+				heaped *= 0.35 + 0.65 * smoothstep(0.0, 0.35, h);
+			}
 		}
 	}
 	return (sheet * 0.011 * (1.0 - cloud_type) + heaped * 0.050 * cloud_type) * cloud_density;
@@ -139,6 +147,8 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 struct Storm {
 	float black;
 	float yellow;
+	// Light and shade of the billows in the sulphur cloud, 0 fold .. 1 crest.
+	float crest;
 };
 
 // Share of the sky the storm has taken above a point, 0..1.
@@ -161,7 +171,7 @@ float storm_presence(vec2 rel, float height) {
 }
 
 Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine) {
-	Storm s = Storm(0.0, 0.0);
+	Storm s = Storm(0.0, 0.0, 0.6);
 	vec2 rel = p.xz - storm_center.xz;
 	float r = length(rel);
 	float ground = storm_center.y;
@@ -230,13 +240,15 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 	if (storm_yellow > 0.0) {
 		float inner = exp(-pow(r / 2100.0, 2.0)) * smoothstep(0.10, 0.34, h + (0.5 - bulk.g) * 0.2) * (1.0 - smoothstep(0.62, 1.0, h));
 		float throat_fill = (1.0 - smoothstep(throat * 0.75, throat * 1.25, r)) * smoothstep(0.02, 0.20, h);
-		float want = clamp(max(inner * 0.80, throat_fill * 0.94), 0.0, 1.0) * smoothstep(0.0, 0.8, storm_yellow);
+		// Never quite closed: solid cloud lit from inside would be a flat pane.
+		float want = max(inner * 0.76, throat_fill * 0.84) * smoothstep(0.0, 0.8, storm_yellow);
 		float m = arms.r * 0.38 + lumps.r * 0.34 + bulk.r * 0.28;
 		if (fine) {
 			// Billows boil in the throat, so it reads as cloud and not as a curtain.
 			vec4 boil = textureLod(detail_noise, vec3(turned.x, altitude * 0.9 - evolution * 2.5, turned.y) / 520.0, level(foot, 11.0));
 			vec4 froth = textureLod(detail_noise, vec3(turned.y, altitude * 1.1 - evolution * 3.5, turned.x) / 175.0, level(foot, 3.7));
 			m += (boil.r - 0.55) * 0.42 + (froth.r - 0.55) * 0.16;
+			s.crest = smoothstep(0.30, 0.86, boil.r * 0.62 + froth.r * 0.24 + lumps.r * 0.14);
 		}
 		s.yellow = saturate_((m - 1.0 + want * 1.12) / 0.22) * presence * 0.0105 * (1.0 - saturate_(black * 1.4));
 	}
@@ -244,7 +256,8 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 }
 
 // Extinction at a point: x everyday cloud, y storm cloud, z sulphur cloud.
-vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm) {
+vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm, out float crest) {
+	crest = 0.6;
 	float presence = any_storm ? storm_presence(p.xz - storm_center.xz, altitude - storm_center.y) : 0.0;
 	vec3 found = vec3(0.0);
 	if (presence < 1.0) {
@@ -253,6 +266,7 @@ vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm) {
 	if (presence > 0.0) {
 		Storm s = storm_cloud(p, altitude, presence, foot, true);
 		found.yz = vec2(s.black, s.yellow);
+		crest = s.crest;
 	}
 	return found;
 }
@@ -321,7 +335,8 @@ void blit() {
 		vec3 p = eye + dir * t;
 		float altitude = altitude_at(mu, eye_altitude, t);
 		float foot = t * 2.4 / dome_size;
-		vec3 found = cloud_at(p, altitude, foot, any_storm);
+		float crest = 0.6;
+		vec3 found = cloud_at(p, altitude, foot, any_storm, crest);
 		float extinct = found.x + found.y + found.z;
 		if (extinct < 0.00004) {
 			clear_run++;
@@ -338,7 +353,8 @@ void blit() {
 			float clear_side = max(t - dt, 0.0);
 			for (int k = 0; k < 5; k++) {
 				float middle = (clear_side + t) * 0.5;
-				vec3 there = cloud_at(eye + dir * middle, altitude_at(mu, eye_altitude, middle), foot, any_storm);
+				float unused;
+				vec3 there = cloud_at(eye + dir * middle, altitude_at(mu, eye_altitude, middle), foot, any_storm, unused);
 				if (there.x + there.y + there.z < 0.00004) {
 					clear_side = middle;
 				} else {
@@ -351,12 +367,15 @@ void blit() {
 		}
 		dt = max(17.0, t * step_growth * 0.5);
 		float fair = found.x;
-		Storm s = Storm(found.y, found.z);
+		Storm s = Storm(found.y, found.z, crest);
 		vec2 rel = p.xz - storm_center.xz;
 		float presence = any_storm ? storm_presence(rel, altitude - storm_center.y) : 0.0;
 
 		float key_depth = depth_along(p, altitude, key_direction, 55.0, light_steps, presence, foot);
-		float up_depth = depth_along(p, altitude, vec3(0.0, 1.0, 0.0), 170.0, 2, presence, foot);
+		// Two fixed heights would show as contour lines on a cloud seen from below,
+		// so the heights follow the billows.
+		float uneven = textureLod(detail_noise, vec3(p.x - drift.x, altitude, p.z - drift.y) / 760.0, level(foot, 16.0)).r;
+		float up_depth = depth_along(p, altitude, vec3(0.0, 1.0, 0.0), 60.0 + 170.0 * uneven, 3, presence, foot);
 		// Beer's law in three widening orders stands in for multiple scattering.
 		float beam = exp(-key_depth) * phase_sharp + 0.46 * exp(-key_depth * 0.33) * phase_wide + 0.17 * exp(-key_depth * 0.09);
 		float powder = 1.0 - 0.55 * exp(-key_depth * 2.2 - extinct * 90.0);
@@ -377,7 +396,7 @@ void blit() {
 			}
 			float seen = exp(-shade * 0.7) + 0.16 * exp(-shade * 0.12);
 			float glow = seen / (1.0 + pow(d / 820.0, 2.2));
-			source += yellow_light * storm_yellow * (glow * s.black * 0.50 + s.yellow * (0.10 + 1.25 * glow * exp(-up_depth * 0.10)) * (0.35 + 0.65 * exp(-extinct * 60.0)));
+			source += yellow_light * storm_yellow * (glow * s.black * 0.50 + s.yellow * (0.10 + 1.25 * glow * exp(-up_depth * 0.10)) * mix(0.22, 1.25, s.crest));
 			// Fire under the storm lights the lowest cloud.
 			float pit = 1.0 / (1.0 + pow(dot(rel, rel) / 270000.0, 1.3));
 			source += ember_light * storm_ember * pit * exp(-max(altitude - low, 0.0) / 260.0) * (s.black + s.yellow);
@@ -402,7 +421,7 @@ void blit() {
 	float mean = weight_sum > 0.0 ? distance_sum / weight_sum : low / mu;
 	// Far cloud sinks into the haze of the air in front of it.
 	vec3 air = clear_sky(normalize(vec3(dir.x, max(dir.y, 0.03), dir.z)));
-	air = mix(air, vec3(dot(air, vec3(0.2126, 0.7152, 0.0722))), air_grey) * air_tint;
+	air = rim_light(mix(air, vec3(dot(air, vec3(0.2126, 0.7152, 0.0722))), air_grey) * air_tint, dir);
 	float clear_air = exp(-mean / visibility);
 	light = mix(air * (1.0 - through), light, clear_air);
 

@@ -91,7 +91,7 @@ func _draw() -> void:
 	if _lit > 0.0:
 		UiStyle.draw_wash(self, Rect2(0, 0, size.x, size.y), Color(accent, 0.14 * _lit))
 		draw_rect(Rect2(0, 0, 3, size.y), Color(accent, _lit))
-	draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), UiStyle.color(&"line", 0.10), 1.0)
+	draw_line(Vector2(0, size.y - 0.5), Vector2(size.x, size.y - 0.5), UiStyle.color(&"line", 0.10), UiStyle.hair(self))
 	var tint := UiStyle.color(&"dim").lerp(UiStyle.color(&"paper"), _lit)
 	UiStyle.draw_text(self, &"body", Vector2(20.0, size.y * 0.5), caption, tint)
 	_draw_value(value_area(), tint)

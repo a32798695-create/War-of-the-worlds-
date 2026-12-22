@@ -86,6 +86,12 @@ static func shade(width: float, strength: float) -> TextureRect:
 	return rect
 
 
+## The thinnest line that still covers a whole pixel. On a screen smaller than the
+## design size a width of 1 would fall between pixels and vanish here and there.
+static func hair(on: CanvasItem) -> float:
+	return maxf(1.0, 1.0 / maxf(on.get_viewport().get_final_transform().get_scale().y, 0.1))
+
+
 ## Fill for a wash that runs out sideways: strongest at the left edge.
 static func draw_wash(on: Control, area: Rect2, tint: Color) -> void:
 	var clear := Color(tint, 0.0)

@@ -75,7 +75,8 @@ vec3 star_field(vec3 dir, float pixel) {
 		vec2 id = floor(g) + face * 131.0 + float(layer) * 977.0;
 		vec2 at = vec2(hash21(id), hash21(id + 71.7)) * 0.8 + 0.1;
 		float size = hash21(id + 13.1);
-		float bright = layer == 0 ? pow(size, 11.0) * 1.7 + 0.012 : pow(size, 9.0) * 0.16;
+		// Real skies: three times as many stars for every step down in brightness.
+		float bright = (layer == 0 ? 0.0052 : 0.0017) * pow(1.0006 - size, -0.8);
 		float away = length(fract(g) - at) / cells * squash;
 		float width = max(pixel * 0.8, 0.00045);
 		float spot = exp(-away * away / (width * width)) * min(1.0, 0.0000012 / (width * width));
@@ -149,6 +150,7 @@ void sky() {
 	vec3 up_dir = normalize(vec3(dir.x, max(dir.y, 0.0012), dir.z));
 	vec3 sky_color = clear_sky(up_dir);
 	sky_color = mix(sky_color, vec3(dot(sky_color, vec3(0.2126, 0.7152, 0.0722))), air_grey);
+	sky_color = rim_light(sky_color, up_dir);
 	vec3 color = sky_color;
 	float below = smoothstep(0.0, -0.10, dir.y);
 

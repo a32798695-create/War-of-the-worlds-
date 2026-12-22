@@ -70,7 +70,7 @@ func _draw() -> void:
 			_stroke(Vector2(x, 28), Vector2(x, 38), Color(paper, 0.9 * fade), 2.0)
 		else:
 			_stroke(Vector2(x, 32), Vector2(x, 38), Color(paper, 0.5 * fade), 1.5)
-	draw_line(Vector2(size.x * 0.12, 38.5), Vector2(size.x * 0.88, 38.5), Color(paper, 0.16), 1.0)
+	draw_line(Vector2(size.x * 0.12, 38.5), Vector2(size.x * 0.88, 38.5), Color(paper, 0.16), UiStyle.hair(self))
 	for mark in marks:
 		_draw_mark(mark)
 	# The notch marks where the player looks.

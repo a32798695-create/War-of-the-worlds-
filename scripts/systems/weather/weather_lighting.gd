@@ -12,6 +12,8 @@ const SUN_POWER := 8.0
 ## Moonlight relative to sunlight. Far brighter than life, so nights can be read.
 const MOON_POWER := 0.030
 const LUMA := Vector3(0.2126, 0.7152, 0.0722)
+## What is left on a night without a moon, so the land never turns pure black.
+const STARLIGHT := Color(0.012, 0.0165, 0.025)
 ## Soft light from above under a closed deck, relative to what the open sky
 ## would give. It keeps ground and walls apart when nothing else has direction.
 const DECK_LIGHT := 0.40
@@ -19,6 +21,9 @@ const DECK_LIGHT := 0.40
 const DECK_PASSES := 0.34
 const SULPHUR := Color(1.0, 0.74, 0.27)
 const FIRE := Color(1.0, 0.36, 0.13)
+## The two colours the horizon wanders between after a rising, relative to grey.
+const COPPER := Color(1.26, 0.72, 0.38)
+const OLIVE := Color(1.02, 0.90, 0.44)
 
 @export var sun: DirectionalLight3D
 @export var moon: DirectionalLight3D
@@ -40,6 +45,7 @@ var ambient_high := Color.BLACK
 var ambient_low := Color.BLACK
 var air_tint := Color.WHITE
 var air_grey := 0.0
+var rim_tint := Color.WHITE
 ## Radiance of fog, mist and rain lit from all sides.
 var air_light := Color.BLACK
 var sun_disc := Color.BLACK
@@ -47,7 +53,6 @@ var high_light := Color.BLACK
 var high_ambient := Color.BLACK
 
 var _environment: Environment
-var _attributes: CameraAttributesPractical
 var _brightness := 1.0
 var _adaptation := 1.0
 var _shadow_distance := 420.0
@@ -56,7 +61,6 @@ var _shadow_atlas_lights := 1
 
 func _ready() -> void:
 	_environment = holder.environment
-	_attributes = holder.camera_attributes as CameraAttributesPractical
 
 
 ## Read quality settings. Cheap enough to call on every change.
@@ -83,8 +87,8 @@ func apply_settings() -> void:
 	_brightness = float(Settings.get_value(&"graphics", &"brightness"))
 
 
-## cloud_shadow: 1 in open sun, 0 under a passing cloud.
-func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: float, eye: Vector3) -> void:
+## cloud_shadow: 1 in open sun, 0 under a passing cloud. indoors: 1 under a roof.
+func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: float, indoors: float, eye: Vector3) -> void:
 	sun_direction = SkyClock.sun_direction(hours)
 	moon_direction = SkyClock.moon_direction(hours)
 	sun_elevation = asin(sun_direction.y)
@@ -106,12 +110,15 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 	var falling := (direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0)) * PI + sky_e
 	sky_e = sky_e.lerp(Color(0.95, 0.985, 1.03) * _luma(falling) * DECK_PASSES, closed)
 	sky_e *= look.sky_gain * look.tint * (1.0 - 0.62 * storm.blackness)
-	air_light = sky_e * (1.0 / PI)
+	rim_tint = Color.WHITE.lerp(COPPER.lerp(OLIVE, 0.5 - 0.5 * cos(storm.invasion_time * 0.007)), storm.aftermath)
 	_update_cloud_light(look, storm, sky_e, direct * through + by_moon * through)
+	# Under a closed sky distance is grey, not the blue of open air.
+	air_light = sky_e * (1.0 / PI)
+	air_light = air_light.lerp(Color.WHITE * _luma(air_light), 0.85 * air_grey) * Color.WHITE.lerp(rim_tint, 0.75)
 	# What an open sky would give at this hour decides how far the eye opens up.
 	var open := direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0) + sky_e * (1.0 / PI / maxf(look.sky_gain, 0.05))
 	_adaptation = clampf(pow(1.05 / maxf(_luma(open), 0.0001), 0.36), 0.92, 3.4)
-	_update_environment(look, storm, sky_e)
+	_update_environment(look, storm, indoors)
 	_update_heart(storm, eye, sky_e)
 
 	var lit := (direct * through * maxf(sun_direction.y, 0.0) + sky_e * (1.0 / PI))
@@ -129,7 +136,7 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	var open_direction := sun_direction if sun_side else moon_direction
 	var open_light := (by_sun if sun_side else moonlit) * look.sky_gain
 	var strip := TABLE.sample(sun_elevation, SkyTable.Column.HORIZON_NEAR_SUN) * SUN_POWER * look.sky_gain
-	strip = (strip + moonlit * 0.02) * (1.0 - 0.55 * storm.blackness)
+	strip = (strip + moonlit * 0.02) * rim_tint * (1.0 - 0.55 * storm.blackness)
 	var flat := Vector3(open_direction.x, 0.0, open_direction.z).normalized()
 	var low_direction := (flat + Vector3.DOWN * 0.10).normalized()
 	var shut := smoothstep(0.25, 0.85, storm.cover)
@@ -147,11 +154,13 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	high_ambient = sky_e * (0.55 / PI)
 
 
-func _update_environment(look: WeatherLook, storm: WeatherStorm, sky_e: Color) -> void:
+func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float) -> void:
 	_environment.background_energy_multiplier = 1.0
 	# With the sun on the horizon the eye lives on the light of the sky.
 	var low_sun := (1.0 - smoothstep(deg_to_rad(3.0), deg_to_rad(16.0), sun_elevation)) * (1.0 - night * 0.6)
-	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0))
+	# In the minutes around sunrise the ground has nothing but the glowing sky.
+	low_sun += 1.5 * smoothstep(deg_to_rad(-9.0), deg_to_rad(-1.0), sun_elevation) * (1.0 - smoothstep(deg_to_rad(0.5), deg_to_rad(5.0), sun_elevation))
+	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
 	_environment.fog_density = log(2.0) / look.land_visibility
 	_environment.fog_light_color = _to_srgb(air_light)
 	_environment.fog_sun_scatter = 0.10 * look.haze * look.sunlight
@@ -160,15 +169,21 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, sky_e: Color) -
 	_environment.adjustment_saturation = look.saturation
 	_environment.adjustment_contrast = look.contrast
 	_environment.adjustment_brightness = 1.0
-	_environment.tonemap_exposure = look.exposure * _adaptation * _brightness
+	# Under a roof the eye opens a little, so the street outside looks bright.
+	_environment.tonemap_exposure = look.exposure * _adaptation * _brightness * (1.0 + 0.2 * indoors)
 
 
 ## The engine scales only flat fill light; light taken from the sky picture keeps
 ## its own strength. What a look asks for beyond that is added as flat colour.
-func _set_fill(amount: float) -> void:
+## `open` is the share of the sky that reaches the eye's surroundings.
+func _set_fill(amount: float, extra: Color, open: float) -> void:
 	var share := 1.0 / sqrt(amount)
+	if _luma(extra) > 0.00001:
+		share = minf(share, 0.85)
+	var fill := (ambient_high * (amount - share) + extra) * open
+	share *= open
+	fill *= 1.0 / maxf(1.0 - share, 0.0001)
 	_environment.ambient_light_sky_contribution = share
-	var fill := ambient_high * ((amount - share) / maxf(1.0 - share, 0.0001))
 	var energy := maxf(maxf(fill.r, maxf(fill.g, fill.b)), 0.0001)
 	_environment.ambient_light_color = _to_srgb(fill / energy)
 	_environment.ambient_light_energy = energy if share < 0.999 else 0.0

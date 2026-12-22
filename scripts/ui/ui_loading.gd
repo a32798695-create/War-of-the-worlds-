@@ -18,6 +18,8 @@ const TIPS: Array[String] = [
 ]
 
 var _trace: UiTrace
+var _name: Label
+var _time: Label
 var _label: Label
 var _tip: Label
 var _root: Control
@@ -52,8 +54,14 @@ func _ready() -> void:
 	var frame := UiFrame.make()
 	_root.add_child(frame)
 	var column := UiStyle.column(&"m")
-	column.alignment = BoxContainer.ALIGNMENT_END
 	frame.add_child(column)
+	_name = UiStyle.text("", &"UiHeading")
+	column.add_child(_name)
+	_time = UiStyle.text("", &"UiLabel")
+	column.add_child(_time)
+	var push := UiStyle.gap(0)
+	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(push)
 	_tip = UiStyle.text(TIPS.pick_random(), &"UiBody", true)
 	_tip.custom_minimum_size.x = 900.0
 	_tip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -73,6 +81,10 @@ func _ready() -> void:
 
 func _start(chapter: StringName) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	for known in UiChapters.CHAPTERS:
+		if known.id == chapter:
+			_name.text = known.name
+			_time.text = known.time
 	var fade := create_tween()
 	fade.tween_property(_root, "modulate:a", 1.0, UiStyle.seconds(&"slow"))
 	await fade.finished

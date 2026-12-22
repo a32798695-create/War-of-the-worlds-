@@ -21,9 +21,12 @@ const WALL := 150
 ## Speed at which the streak texture passes, in texture heights per second.
 const SHEET_SPEED: Array[float] = [1.15, 0.95, 0.72]
 
+## 1 with a roof over the eye. Changes over a second or so, as eyes do.
+var indoors := 0.0
+
 var _clock := 0.0
 var _scroll := PackedFloat32Array([0.0, 0.0, 0.0])
-var _shelter := 0.0
+var _covered := false
 var _probe := 0.0
 
 
@@ -41,7 +44,8 @@ func update(delta: float, look: WeatherLook, storm: WeatherStorm, wind: WeatherW
 	_probe -= delta
 	if _probe <= 0.0:
 		_probe = 0.35
-		_shelter = 1.0 if Game.world.is_sheltered(eye) else 0.0
+		_covered = Game.world.is_sheltered(eye)
+	indoors = move_toward(indoors, 1.0 if _covered else 0.0, delta * 0.9)
 	var glow := light + Color(0.72, 0.82, 1.0) * flash * 0.9
 	_rain(delta, look.rain, velocity, glow, eye)
 	_carried(leaves, look.leaves, velocity, eye + Vector3.UP * 2.0)
@@ -74,7 +78,7 @@ func _rain(delta: float, amount: float, velocity: Vector3, glow: Color, eye: Vec
 		sheet.global_position = eye + Vector3.UP * 11.0
 		_scroll[i] = fposmod(_scroll[i] + delta * SHEET_SPEED[i], 100.0)
 		var material := sheet.material_override as ShaderMaterial
-		material.set_shader_parameter(&"amount", amount * (1.0 - _shelter * (0.9 if i == 0 else 0.0)))
+		material.set_shader_parameter(&"amount", amount * (1.0 - indoors * (0.9 if i == 0 else 0.0)))
 		material.set_shader_parameter(&"scroll", _scroll[i])
 		material.set_shader_parameter(&"lean", lean)
 		material.set_shader_parameter(&"light", tone)

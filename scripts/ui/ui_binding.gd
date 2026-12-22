@@ -93,7 +93,7 @@ func _draw_value(area: Rect2, tint: Color) -> void:
 		var box := Rect2(area.position.x + half * i + 5.0, 7.0, half - 10.0, size.y - 15.0)
 		var chosen := column == device and _lit > 0.0
 		draw_rect(box, UiStyle.color(&"ink", 0.45))
-		draw_rect(box, UiStyle.color(&"accent", _lit) if chosen else UiStyle.color(&"line"), false, 1.6 if chosen else 1.0)
+		draw_rect(box, UiStyle.color(&"accent", _lit) if chosen else UiStyle.color(&"line"), false, UiStyle.hair(self) * (1.6 if chosen else 1.0))
 		var content := PlayerControls.label(action, column)
 		var ink := tint
 		if chosen and listening:

@@ -7,10 +7,10 @@ global uniform float wetness;
 
 uniform sampler2D relief : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_black;
 uniform sampler2D tone : repeat_enable, filter_linear_mipmap_anisotropic, hint_default_black;
-uniform vec3 turf_low : source_color = vec3(0.12, 0.13, 0.05);
-uniform vec3 turf_high : source_color = vec3(0.36, 0.33, 0.17);
-uniform vec3 stubble : source_color = vec3(0.44, 0.37, 0.22);
-uniform vec3 earth : source_color = vec3(0.23, 0.18, 0.13);
+uniform vec3 turf_low : source_color = vec3(0.31, 0.30, 0.17);
+uniform vec3 turf_high : source_color = vec3(0.56, 0.51, 0.31);
+uniform vec3 stubble : source_color = vec3(0.53, 0.45, 0.29);
+uniform vec3 earth : source_color = vec3(0.44, 0.36, 0.28);
 uniform vec3 stone : source_color = vec3(0.42, 0.39, 0.34);
 
 varying vec3 place;
@@ -28,7 +28,7 @@ void fragment() {
 	float slow = texture(tone, at / 41.0).b;
 	float wide = texture(tone, at.yx / 260.0).b;
 
-	float bare = smoothstep(0.35, 0.65, COLOR.r + (t.g - t.r) * 0.45);
+	float bare = smoothstep(0.52, 0.82, COLOR.r + (t.g - t.r) * 0.45);
 	vec3 grass = mix(turf_low, turf_high, t.r * 0.75 + slow * 0.35);
 	// Strips of cut and uncut field in the distance.
 	float strip = smoothstep(0.42, 0.58, texture(tone, vec2(at.x * 0.0011 + at.y * 0.0004, at.y * 0.00009)).b);
