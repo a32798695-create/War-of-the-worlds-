@@ -183,6 +183,7 @@ says when it is over; `perf.sh` does the same for scripts.
 | Triangles | 550 k | 310 k | 110 k | 90 k | 40 k |
 | Video memory | 450 MB | 220 MB | 55 MB | 60 MB | 60 MB |
 | Script, measured here by `perf.sh` | 4 ms | 1.0 | 0.6 | 1.4 | 0.7 |
+| Ordinary memory, by `perf.sh` | 480 MB | 250 MB | 30 MB | 40 MB | 160 MB with the engine |
 
 | Whole frame | LOW 540 lines, 30 fps | MEDIUM | HIGH 900 lines, 60 fps | ULTRA tablets, computers |
 |---|---|---|---|---|
@@ -289,6 +290,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/check.sh` | Load every script, shader, scene, resource. Must be clean. |
 | `tools/common/test.sh [filter]` | Headless unit tests, 60 Hz fixed step. |
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
+| `tools/common/playthrough.sh` | An automatic player plays the story from the first gauge to the road out with real inputs and names every place where it got stuck. |
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |

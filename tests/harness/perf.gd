@@ -14,6 +14,9 @@ extends Node
 
 const WARMUP_FRAMES := 60
 const SCRIPT_BUDGET_MS := 4.0
+## Ordinary memory of the whole game. Phones share it with the pictures, and one
+## with 4 GB closes a game that takes about 1.2 GB together.
+const MEMORY_BUDGET_MB := 480.0
 
 
 ## Timestamps the start or end of everyone else's processing.
@@ -89,9 +92,11 @@ func _run() -> void:
 	var usual := phone_ms[int(phone_ms.size() * 0.95)]
 	print("PERF %s: 95 of 100 phone frames stay under %.2f ms, budget %.1f ms" % [
 		"within budget" if usual <= SCRIPT_BUDGET_MS else "OVER", usual, SCRIPT_BUDGET_MS])
-	print("PERF nodes %d  objects %d  memory %d MB  orphans %d" % [
+	var memory := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	print("PERF %s: %d MB of memory, budget %d MB" % ["within budget" if memory <= MEMORY_BUDGET_MB else "OVER", memory, MEMORY_BUDGET_MB])
+	print("PERF nodes %d  objects %d  orphans %d" % [
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
-		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
+		Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
 	get_tree().quit()
 
 
