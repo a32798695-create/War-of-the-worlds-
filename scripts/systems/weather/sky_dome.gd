@@ -19,8 +19,12 @@ const SIZES: Array[int] = [512, 768, 1024, 1536]
 const MARCH_STEPS: Array[int] = [56, 80, 112, 150]
 const LIGHT_STEPS: Array[int] = [3, 4, 5, 6]
 const STEP_GROWTH: Array[float] = [0.050, 0.036, 0.027, 0.020]
-## Tiles per picture. More tiles cost less per frame and update less often.
-const GRIDS: Array[Vector2i] = [Vector2i(4, 4), Vector2i(6, 4), Vector2i(8, 4), Vector2i(8, 6)]
+## Tiles per picture. More tiles cost less per frame and update less often: two to
+## three seconds a picture on a phone, about one on faster devices.
+const GRIDS: Array[Vector2i] = [Vector2i(8, 4), Vector2i(8, 6), Vector2i(8, 8), Vector2i(12, 8)]
+## Frames per tile. The engine loads and stores the whole picture for each tile,
+## which is a good part of the cost where memory is slow.
+const FRAMES: Array[int] = [2, 2, 1, 1]
 
 ## One finished picture and the state of the world it was drawn for.
 class Picture:
@@ -48,7 +52,8 @@ var _material := ShaderMaterial.new()
 var _source := PlaceholderTexture2D.new()
 var _size := 0
 var _grid := Vector2i(8, 4)
-var _tile := 0
+var _frames := 1
+var _frame := 0
 var _full := true
 ## After a full redraw the older picture is stale: show only the newer one.
 var _hold := false
@@ -74,6 +79,7 @@ func set_quality(level: int) -> void:
 	_material.set_shader_parameter(&"step_growth", STEP_GROWTH[level])
 	_material.set_shader_parameter(&"dome_size", float(SIZES[level]))
 	_grid = GRIDS[level]
+	_frames = FRAMES[level]
 	if _size != SIZES[level]:
 		_size = SIZES[level]
 		for picture: Picture in [older, newer, _drawing]:
@@ -105,14 +111,16 @@ func advance(parameters: Dictionary[StringName, Variant], signature: PackedFloat
 		blend = 1.0
 		redrawn.emit()
 		return
-	if _tile == 0:
+	if _frame == 0:
 		_begin(parameters, eye, drift, spin)
-	var cell := Vector2i(_size / _grid.x, _size / _grid.y)
-	_draw(Rect2i(Vector2i(_tile % _grid.x, _tile / _grid.x) * cell, cell))
-	_tile += 1
-	var total := _grid.x * _grid.y
-	blend = 1.0 if _hold else float(_tile) / total
-	if _tile >= total:
+	if _frame % _frames == 0:
+		var tile := _frame / _frames
+		var cell := Vector2i(_size / _grid.x, _size / _grid.y)
+		_draw(Rect2i(Vector2i(tile % _grid.x, tile / _grid.x) * cell, cell))
+	_frame += 1
+	var total := _grid.x * _grid.y * _frames
+	blend = 1.0 if _hold else float(_frame) / total
+	if _frame >= total:
 		_finish()
 		_hold = false
 		blend = 0.0
@@ -128,7 +136,7 @@ func _jumped(signature: PackedFloat32Array) -> bool:
 
 
 func _begin(parameters: Dictionary[StringName, Variant], eye: Vector3, drift: Vector2, spin: float) -> void:
-	_tile = 0
+	_frame = 0
 	_drawing.eye = eye
 	_drawing.drift = drift
 	_drawing.spin = spin
@@ -150,4 +158,4 @@ func _finish() -> void:
 	older = newer
 	newer = _drawing
 	_drawing = recycled
-	_tile = 0
+	_frame = 0
