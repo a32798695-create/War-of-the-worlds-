@@ -166,6 +166,8 @@ class Retarget:
             self._share_twist(out, B["lowerarm_" + s], B["hand_" + s], self.rig.heads[B["hand_" + s]] - self.rig.heads[B["lowerarm_" + s]])
         hips = 0.5 * (self.rig.heads[B["thigh_l"]] + self.rig.heads[B["thigh_r"]]) - self.rig.heads[0]
         middle = 0.5 * (places[:, L_THIGH] + places[:, R_THIGH]) * self.scale
+        # Their ankles stand lower over the floor than ours do.
+        middle = middle + np.array([0, self.rig.heads[B["foot_l"], 1] - 0.018 * self.scale, 0])
         return out, middle - np.einsum("tij,j->ti", out[:, 0], hips)
 
     @staticmethod
