@@ -42,6 +42,7 @@ func prepare() -> void:
 	crowd.home = home
 	crowd.places = places
 	crowd.setup_daily(cast, tuning)
+	crowd.setup_storm(cast)
 	crowd.setup_fear(cast)
 	crowd.left_valley.connect(_on_left_valley)
 	for i in places.size():
@@ -67,6 +68,7 @@ func prepare() -> void:
 	drawing.setup(cast, crowd, looks, tuning)
 	Events.settings_changed.connect(_on_settings_changed)
 	Events.emergence_strike.connect(_on_strike)
+	Events.emergence_phase_changed.connect(_on_phase_changed)
 	Events.ground_impact.connect(_on_impact)
 	Events.machine_horn.connect(_on_horn)
 	Events.machine_weapon_fired.connect(_on_weapon_fired)
@@ -117,7 +119,7 @@ func _process(delta: float) -> void:
 		_look_for_machines()
 	_second += delta
 	if _second >= 1.0:
-		crowd.fade_dread(_second)
+		crowd.pass_second(_second)
 		_second = 0.0
 	crowd.advance(delta, int(tuning.decisions * clampf(delta * 60.0, 1.0, 4.0)))
 	var camera := get_viewport().get_camera_3d()
@@ -133,8 +135,6 @@ func _look_for_machines() -> void:
 	for machine in Game.machines.get_machines():
 		if is_instance_valid(machine):
 			crowd.threats.append(machine.global_position)
-	if not crowd.threats.is_empty():
-		crowd.exodus = true
 
 
 # -- questions ------------------------------------------------------------------------------
@@ -309,7 +309,13 @@ func load_state(state: Dictionary) -> void:
 # -- what the world does to them ------------------------------------------------------------
 
 func _on_strike(_event: EmergenceEvent, _index: int, _total: int, at: Vector3) -> void:
-	crowd.alarm(at, 130.0, 0.65)
+	crowd.strike(at)
+
+
+func _on_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> void:
+	# The newest event is the one people look at.
+	if phase != EmergenceEvent.Phase.COMPLETE and phase != EmergenceEvent.Phase.CANCELLED:
+		crowd.storm = event
 
 
 func _on_impact(at: Vector3, radius: float, strength: float) -> void:

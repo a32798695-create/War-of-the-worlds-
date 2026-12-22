@@ -2,6 +2,8 @@ class_name CrowdPlace
 extends RefCounted
 ## One settlement as its people know it: the ways between houses, where one stands about, doors to go through.
 
+const DOOR_CELL := 16.0
+
 var info: SettlementInfo
 var graph: WalkGraph
 var spots: Array[SocialSpot] = []
@@ -13,6 +15,8 @@ var doors := PackedVector3Array()
 ## Nearest point of the ways, per spot and per door.
 var spot_node := PackedInt32Array()
 var door_node := PackedInt32Array()
+## Doors by map cell of DOOR_CELL metres, for people who need one quickly.
+var door_cells: Dictionary[Vector2i, PackedInt32Array] = {}
 ## People at a spot right now.
 var spot_used := PackedInt32Array()
 ## Way out over the roads, found when somebody first needs it, and the site it leads to.
@@ -53,11 +57,33 @@ func link(budget: int) -> bool:
 				&"yard":
 					errands.append(k)
 		elif door_node.size() < doors.size():
-			door_node.append(graph.nearest_point(doors[door_node.size()]))
+			var d := door_node.size()
+			door_node.append(graph.nearest_point(doors[d]))
+			var cell := Vector2i(floori(doors[d].x / DOOR_CELL), floori(doors[d].z / DOOR_CELL))
+			var list: PackedInt32Array = door_cells.get(cell, PackedInt32Array())
+			list.append(d)
+			door_cells[cell] = list
 		else:
 			return true
 		budget -= 1
 	return false
+
+
+## Nearest door within `reach`, or -1.
+func door_near(at: Vector3, reach: float) -> int:
+	var best := -1
+	var nearest := reach * reach
+	var n := ceili(reach / DOOR_CELL)
+	var cx := floori(at.x / DOOR_CELL)
+	var cz := floori(at.z / DOOR_CELL)
+	for x in range(cx - n, cx + n + 1):
+		for z in range(cz - n, cz + n + 1):
+			for d: int in door_cells.get(Vector2i(x, z), PackedInt32Array()):
+				var far := Vector2(doors[d].x - at.x, doors[d].z - at.z).length_squared()
+				if far < nearest:
+					nearest = far
+					best = d
+	return best
 
 
 ## Road to the best way out of the valley for the people of this place.
