@@ -67,6 +67,8 @@ func _ready() -> void:
 		mesh.visible = false
 	_near.visibility_range_end = near_distance
 	_far.visibility_range_begin = near_distance
+	_far.visibility_range_end = 1300.0
+	_marks.visibility_range_end = 450.0
 
 
 ## Stand at a site. The terrain still has to be read, see read_land().

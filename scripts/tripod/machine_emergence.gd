@@ -179,8 +179,8 @@ func _show_machine(t: float, delta: float, entered: bool) -> void:
 	machine.model.update_lod(Game.get_focus_position())
 	machine.show_pose(pose)
 	if entered and t > 45.0:
-		for k in 40:
-			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 10.0 - k * 0.25)
+		for k in 20:
+			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 5.0 - k * 0.25)
 	machine.show_effects(delta)
 
 

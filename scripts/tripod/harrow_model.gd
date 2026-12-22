@@ -26,6 +26,7 @@ var _shadows: Array[Array] = []
 var _level := PackedInt32Array([-1, -1, -1, -1])
 var _shadow := PackedInt32Array([-1, -1, -1, -1])
 var _anchor := PackedInt32Array([-1, -1, -1, -1])
+var _soil := 0.0
 
 
 func _ready() -> void:
@@ -81,7 +82,14 @@ func set_heat(heat: Vector4) -> void:
 
 ## 0 clean .. 1 buried under fresh earth.
 func set_soil(amount: float) -> void:
+	_soil = amount
 	material.set_shader_parameter(&"soil_cover", amount)
+
+
+## Walking shakes the earth off little by little.
+func shed_soil(amount: float) -> void:
+	if _soil > 0.0:
+		set_soil(maxf(_soil - amount, 0.0))
 
 
 ## Pick levels from the viewer position. detail > 1 keeps detail for longer.

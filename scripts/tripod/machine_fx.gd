@@ -34,6 +34,8 @@ const MAX_BEAMS := 12
 
 ## Seconds on the clock all particles are born on. Stands still while paused.
 var clock := 0.0
+## Wind of this frame, m/s.
+var wind := Vector3.ZERO
 
 var _rng := RandomNumberGenerator.new()
 var _next := PackedInt32Array([0, 0, 0])
@@ -42,7 +44,6 @@ var _until := PackedFloat32Array([0.0, 0.0, 0.0])
 var _materials: Array[ShaderMaterial] = []
 var _glow_count := 0
 var _beam_count := 0
-var _wind := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -79,7 +80,7 @@ func _resize() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	_wind = Game.weather.get_wind() if Game.weather else Vector3.ZERO
+	wind = Game.weather.get_wind() if Game.weather else Vector3.ZERO
 	for i in 3:
 		_materials[i].set_shader_parameter(&"clock", clock)
 	_puffs.visible = clock < _until[0]
@@ -107,7 +108,7 @@ func puff(style: MachinePuffStyle, at: Vector3, velocity: Vector3, ground: float
 	var i := _next[0]
 	_next[0] = (i + 1) % _size[0]
 	var jitter := Vector3(_rng.randfn(0.0, 0.5), _rng.randfn(0.0, 0.35), _rng.randfn(0.0, 0.5)) * style.spread
-	var settle := _wind * style.wind + Vector3(0.0, style.rise, 0.0) + jitter * 0.3
+	var settle := wind * style.wind + Vector3(0.0, style.rise, 0.0) + jitter * 0.3
 	var born := clock - age
 	var bulk := scale * _rng.randf_range(0.8, 1.2)
 	var light := style.glow if is_nan(glow) else glow
