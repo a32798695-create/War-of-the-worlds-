@@ -5,9 +5,15 @@ extends Node
 ## Use through tools/common/perf.sh. Script and physics times are meaningful in
 ## headless mode; draw statistics need shot.sh.
 ##
+## "phone frame" is what one picture costs at 30 a second: one process and two
+## physics steps. A phone's processor is about three times slower than the one
+## this runs on, so keep it under SCRIPT_BUDGET_MS here.
+##
 ## Options: --chapter=invasion --seconds=30 --speed=20 (metres per second)
+##          --quality=0..3 (default 1, Medium)
 
 const WARMUP_FRAMES := 60
+const SCRIPT_BUDGET_MS := 4.0
 
 
 ## Timestamps the start or end of everyone else's processing.
@@ -37,6 +43,7 @@ func _run() -> void:
 	var options: Dictionary[String, String] = {}
 	for argument: String in OS.get_cmdline_user_args():
 		options[argument.trim_prefix("--").get_slice("=", 0)] = argument.get_slice("=", 1)
+	Settings.set_quality(int(options.get("quality", "1")) as Settings.Quality)
 	Game.chapter = StringName(options.get("chapter", "invasion"))
 	var session := (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
 	get_tree().root.add_child(session)
@@ -74,6 +81,14 @@ func _run() -> void:
 	_print_stats("frame", frame_ms)
 	_print_stats("process", process_ms)
 	_print_stats("physics", physics_ms)
+	var phone_ms := PackedFloat32Array()
+	for i in process_ms.size():
+		phone_ms.append(process_ms[i] + physics_ms[i] * 2.0)
+	_print_stats("phone frame", phone_ms)
+	phone_ms.sort()
+	var usual := phone_ms[int(phone_ms.size() * 0.95)]
+	print("PERF %s: 95 of 100 phone frames stay under %.2f ms, budget %.1f ms" % [
+		"within budget" if usual <= SCRIPT_BUDGET_MS else "OVER", usual, SCRIPT_BUDGET_MS])
 	print("PERF nodes %d  objects %d  memory %d MB  orphans %d" % [
 		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
 		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
@@ -103,6 +118,6 @@ func _print_stats(label: String, values: PackedFloat32Array) -> void:
 	var total := 0.0
 	for v: float in values:
 		total += v
-	print("PERF %-8s mean %.2f ms  median %.2f  p95 %.2f  p99 %.2f  worst %.2f  over 8 ms: %d of %d" % [
+	print("PERF %-11s mean %.2f ms  median %.2f  p95 %.2f  p99 %.2f  worst %.2f  over 8 ms: %d of %d" % [
 		label, total / values.size(), sorted[sorted.size() / 2], sorted[int(sorted.size() * 0.95)],
 		sorted[int(sorted.size() * 0.99)], sorted[-1], sorted.size() - sorted.bsearch(8.0), sorted.size()])

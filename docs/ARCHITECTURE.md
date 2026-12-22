@@ -1,11 +1,12 @@
 # HOLLOW GROUND — architecture and art direction
 
-Godot 4.8 stable, Forward+, GDScript (typed), Jolt. 1 unit = 1 metre, +Y up,
--Z forward, +X east, +Z south. This file is the contract between teams.
+Godot 4.8 stable, **made for phones** (the Mobile renderer, landscape, touch),
+GDScript (typed), Jolt. 1 unit = 1 metre, +Y up, -Z forward, +X east, +Z south.
+This file is the contract between teams. Section 5 says what a phone can take.
 
 ## 1. What we are making
 
-An original first-person invasion game. Something has been asleep under the
+An original first-person invasion game for phones. Something has been asleep under the
 Corrow Valley for a very long time. One autumn afternoon the sky goes black,
 lightning hits the same patch of ground 26 times, and three minutes later the
 ground opens. The player cannot fight the machines. They explore, hide, watch,
@@ -55,7 +56,9 @@ motes of light and is gone. No blood, bodies, or injuries anywhere.
 
 ### Look
 Naturalistic cinematic: AgX, restrained saturation, deep haze layers, wet blacks
-in the storm. Colour script: honey afternoon -> slate and black -> sickly yellow
+in the storm. On a small screen, often in daylight, shapes must read at a glance:
+strong silhouettes against the sky, clear light and dark, no important thing that is
+only a few pixels wide. Colour script: honey afternoon -> slate and black -> sickly yellow
 inside black cloud -> white-blue flashes -> near darkness with ember glow ->
 amber beams and red smoke in blue-black dusk.
 
@@ -146,7 +149,7 @@ a change elsewhere, message `main` with the exact change; do not work around it.
 | 1 World | `scripts/world/` `scenes/world/` `models/world/` `materials/world/` `textures/world/` `shaders/world/` `resources/world/` `tools/world/` |
 | 2 Machine | `scripts/tripod/` `scenes/tripod/` `models/tripod/` `materials/tripod/` `textures/tripod/` `shaders/tripod/` `effects/tripod/` `animations/tripod/` `audio/tripod/` `audio/banks/tripod.tres` `resources/tripod/` `tools/tripod/` |
 | 3 Humans | `scripts/humans/` `scenes/humans/` `models/humans/` `materials/humans/` `textures/humans/` `shaders/humans/` `effects/humans/` `animations/humans/` `resources/humans/` `tools/humans/` |
-| 4 Atmosphere, audio, UI, player | `default_bus_layout.tres` `scripts/systems/` `scripts/ui/` `scripts/player/` `scenes/environment/` `scenes/ui/` `scenes/player/` `scenes/main/story_director.tscn` `shaders/weather/` `shaders/post/` `effects/weather/` `textures/{sky,ui,effects}/` `audio/` (except tripod) `resources/{weather,ui}/` `tools/audio/` |
+| 4 Atmosphere, audio, UI, player, touch | `default_bus_layout.tres` `scripts/systems/` `scripts/ui/` `scripts/player/` `scenes/environment/` `scenes/ui/` `scenes/player/` `scenes/main/story_director.tscn` `shaders/weather/` `shaders/post/` `effects/weather/` `textures/{sky,ui,effects}/` `audio/` (except tripod) `resources/{weather,ui}/` `tools/audio/` |
 
 Everyone: tests in `tests/unit/test_<area>_*.gd`, notes in `docs/progress/<area>.md`,
 sources and licences in `docs/credits/<area>.md`. Areas: `world`, `machine`, `humans`,
@@ -164,22 +167,99 @@ sources and licences in `docs/credits/<area>.md`. Areas: `world`, `machine`, `hu
 - Nothing essential left as TODO, empty function, or unused file.
 - No errors or warnings from your files in `tools/common/check.sh`.
 
-## 5. Budgets (High preset, 1080p, mid-range desktop GPU, 60 fps)
+## 5. Phones
 
-| | Whole frame | World | Machines (3 visible) | People | Weather/UI |
+The game is played on phones, so a phone decides everything: what is drawn, how it is
+controlled, how big things are. Computers run the same build for testing.
+
+### What one frame may cost
+Every number includes shadows. MEDIUM is the phone we design for: make it look good
+there, then let LOW drop and HIGH add. `shot.sh` prints the cost of every picture and
+says when it is over; `perf.sh` does the same for scripts.
+
+| MEDIUM (720 lines, 30 fps) | Frame | World | Machines (3 visible) | People | Weather, UI, player |
 |---|---|---|---|---|---|
-| Draw calls incl. shadows | 3000 | 1800 | 300 | 450 | 150 |
-| Triangles incl. shadows | 6 M | 3.8 M | 1 M | 0.8 M | 0.1 M |
-| Main-thread script | 6 ms | 1.5 ms | 1 ms | 2 ms | 1 ms |
-| Files in git | 380 MB | 170 MB | 60 MB | 90 MB | 60 MB |
+| Draw calls | 500 | 270 | 60 | 90 | 80 |
+| Triangles | 550 k | 310 k | 110 k | 90 k | 40 k |
+| Video memory | 450 MB | 220 MB | 55 MB | 60 MB | 60 MB |
+| Script, measured here by `perf.sh` | 4 ms | 1.0 | 0.6 | 1.4 | 0.7 |
 
-No single file over 45 MB. Textures: at most 2048 px except a few hero maps at
-4096. Store photos/albedo as WebP or JPG, masks/normals as PNG or WebP.
-Work that can be distance-based, time-sliced or threaded must be. Nothing may
-allocate per frame in hot loops. No frame hitch over 8 ms while streaming.
-React to `Events.settings_changed(&"graphics")` and `Settings.gfx(key)`:
-`vegetation`, `crowd`, `particles`, `view_distance` (multipliers), `shadows`,
-`volumetrics`, `clouds` (0..3), `ssao`, `ssil`, `ssr`, `gi`, `glow` (bool).
+| Whole frame | LOW 540 lines, 30 fps | MEDIUM | HIGH 900 lines, 60 fps | ULTRA tablets, computers |
+|---|---|---|---|---|
+| Draw calls | 320 | 500 | 900 | 2000 |
+| Triangles | 300 k | 550 k | 1.1 M | 3 M |
+| Video memory | 300 MB | 450 MB | 700 MB | 1200 MB |
+
+Your share scales in the same proportion. Script time is per picture at 30 fps: one
+`_process` and two `_physics_process`. A phone is about three times slower than this
+machine. No single frame over 12 ms here while streaming.
+
+**Download.** The installed game stays under 300 MB: engine 30, world 120, machines 30,
+people 50, atmosphere and sound 45. Textures are stored on the phone as ASTC 4x4 or ETC2
+(about 1 byte or half a byte per pixel, plus a third for smaller copies): add that up,
+not the size of the WebP. At most 2048 px; the machine may have one 2048 px array.
+
+### The phone renderer
+It has **no** volumetric fog, SSAO, SSIL, SSR, SDFGI, VoxelGI, TAA, FSR, auto exposure,
+soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or range fade
+(visibility ranges switch hard). Do the same job another way:
+
+- **Fog and beams**: distance and height fog of the Environment, mist cards, cone meshes
+  that fade by view angle.
+- **Ambient occlusion**: baked into vertex colour or texture; a dark contact patch under
+  feet, people and vehicles.
+- **Reflections**: the sky's reflection, wetness by roughness. Reading `hint_screen_texture`
+  or `hint_depth_texture` makes a phone copy the whole picture: allowed at HIGH and above
+  only. At LOW and MEDIUM water uses its own baked depth, soft particles fade by height
+  or distance.
+- **Level changes**: dither them in the shader over a few metres.
+- **Range of light**: a pixel can be at most 2.0 bright. Glow starts at about 0.9. A thing
+  looks bright because its surroundings are dark, not because its energy is 40.
+- **Edges**: 4x MSAA, no TAA. Nothing may rely on moving noise to look smooth. Thin things
+  (wires, rails, bars, twigs, grass) keep at least one pixel of width and fade out with
+  distance instead; foliage uses `ALPHA_ANTIALIASING_EDGE` or alpha to coverage and keeps
+  its coverage in the smaller mips. Look for black specks and broken lines.
+- At most 8 omni and 8 spot lights and 8 decals touch one mesh. No depth prepass: overdraw
+  is what kills a phone. Keep see-through layers under 3 on average, and large ones few.
+- `#if CURRENT_RENDERER == RENDERER_MOBILE` exists, but one path for everyone is better.
+
+### What phone chips do not do
+- **No filtering of 32-bit float textures.** Sample `terrain_heightmap` and any other `RF`
+  texture with `texelFetch` and blend by hand, or use a filterable format.
+- **No S3TC/BPTC, no ASTC HDR.** Textures must go through Godot's importer (`compress/mode`
+  2 with mipmaps), so the phone build can store them in the phone's format. Never save a
+  compressed `Image` into a `.res`. HDR pictures stay uncompressed and small.
+- Pixel shaders: aim for at most 8 texture reads and no loops with more than 4 steps on
+  anything that can fill the screen. Vertex work is cheap in comparison: move what varies
+  slowly there. Mark what need not be exact `mediump` or `lowp`.
+- No `discard` on solid things; foliage only.
+- Skinning is paid per vertex and per pass. Few bones, few vertices, low shadow levels.
+
+### Touch
+Landscape, both thumbs. On a phone (`OS.has_feature("mobile")`) and with `--touch` on the
+command line the game is played by touch; a gamepad or keyboard still works and hides the
+touch controls as soon as it is used. Sizes are physical, for a screen 65 mm high with
+1080 design pixels: **a target is at least 9 mm (150 design pixels), text at least 36 design
+pixels**, captions 40. Nothing important under the thumbs or outside
+`DisplayServer.get_display_safe_area()`. Rows in lists scroll with the finger. Prompts name
+no keys. Touch events also arrive as mouse events with `device == InputEvent.DEVICE_ID_EMULATION`;
+ignore those for looking around. `Input.vibrate_handheld` answers steps of a machine,
+strikes and the beam; a setting turns it off.
+
+The system can take the screen away at any moment: pause on
+`NOTIFICATION_APPLICATION_PAUSED` and `NOTIFICATION_APPLICATION_FOCUS_OUT`. The back gesture
+(`NOTIFICATION_WM_GO_BACK_REQUEST`) does what Escape does and never quits a running game.
+
+### Settings
+React to `Events.settings_changed(&"graphics")` and `Settings.gfx(key)`: `vegetation`,
+`crowd`, `particles`, `view_distance` (multipliers), `shadows`, `clouds` (0..3), `glow` (bool).
+The first start picks a preset from the graphics chip (`DeviceProfile`); `FrameGovernor`
+changes the 3D resolution while playing, so nothing may assume a fixed one.
+
+### General
+Work that can be distance-based, time-sliced or threaded must be. Nothing may allocate per
+frame in hot loops. No single file in git over 45 MB. Store photos and albedo as WebP or JPG,
+masks and normals as PNG or WebP.
 
 ## 6. Code style
 
@@ -195,12 +275,14 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/import.sh` | Import assets, register classes. Run after adding files. |
 | `tools/common/check.sh` | Load every script, shader, scene, resource. Must be clean. |
 | `tools/common/test.sh [filter]` | Headless unit tests, 60 Hz fixed step. |
-| `tools/common/shot.sh ...` | Real renders of any scene or the whole game. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
+| `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
+| `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/heavy.sh <cmd>` | Queue a CPU/RAM-heavy command. **Use for Blender, baking, erosion, encoding.** The scripts above already do. |
 
-The class reference for this exact engine version is in `/opt/godot/doc` (XML).
-Check it before using an API from memory; 4.8 differs from older versions.
+The engine source of this exact version, with the full class reference, is in
+`/home/user/godotengine/godot` (`doc/classes/*.xml`; read only). Check it before using an API
+from memory; 4.8 differs from older versions.
 Art Python: `/opt/art/bin/python` (3.13) with Blender 5.3.1 as `bpy` (Cycles CPU
 bakes, glTF export), numpy, scipy, numba, Pillow, soundfile, h5py, trimesh.
 Generator scripts are part of the deliverable: keep them in `tools/<area>/` so any

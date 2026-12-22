@@ -27,6 +27,8 @@ var chapter: StringName = &"prologue"
 ## How the last session ended: &"", &"captured", &"escaped" or &"quit".
 var outcome: StringName = &""
 var stats: Dictionary = {}
+## Keeps the frame rate steady by changing the 3D resolution.
+var governor := FrameGovernor.new()
 
 var _defaults: Array[Node] = []
 
@@ -37,6 +39,11 @@ func _enter_tree() -> void:
 		config.emergence_profile = EmergenceProfile.new()
 	_defaults = [WorldProvider.new(), PopulationProvider.new(), MachineProvider.new(), WeatherProvider.new()]
 	clear_services()
+
+
+func _ready() -> void:
+	governor.name = "Governor"
+	add_child(governor)
 
 
 func _exit_tree() -> void:

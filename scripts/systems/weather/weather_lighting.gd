@@ -67,23 +67,14 @@ func _ready() -> void:
 func apply_settings() -> void:
 	var shadows := int(Settings.gfx(&"shadows"))
 	var view := float(Settings.gfx(&"view_distance"))
-	_shadow_distance = [170.0, 260.0, 420.0, 620.0][shadows] * clampf(view, 0.7, 1.3)
+	# Everything inside this distance is drawn a second time for its shadow.
+	_shadow_distance = [55.0, 110.0, 190.0, 340.0][shadows] * clampf(view, 0.7, 1.3)
 	for light: DirectionalLight3D in [sun, moon, heart]:
 		light.directional_shadow_max_distance = _shadow_distance
-		light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if shadows == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		light.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+			DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][shadows]
 		light.directional_shadow_blend_splits = shadows >= 2
-	sun.light_angular_distance = 0.0 if shadows < 2 else 0.55
-	_environment.ssao_enabled = Settings.gfx(&"ssao")
-	_environment.ssil_enabled = Settings.gfx(&"ssil")
-	_environment.ssr_enabled = Settings.gfx(&"ssr")
-	_environment.sdfgi_enabled = Settings.gfx(&"gi")
 	_environment.glow_enabled = Settings.gfx(&"glow")
-	var volumetrics := int(Settings.gfx(&"volumetrics"))
-	_environment.volumetric_fog_enabled = volumetrics > 0
-	if volumetrics > 0:
-		RenderingServer.environment_set_volumetric_fog_volume_size([64, 64, 96, 144][volumetrics], [48, 64, 96, 128][volumetrics])
-		RenderingServer.environment_set_volumetric_fog_filter_active(volumetrics > 1)
-		_environment.volumetric_fog_length = [160.0, 160.0, 240.0, 340.0][volumetrics]
 	_brightness = float(Settings.get_value(&"graphics", &"brightness"))
 
 

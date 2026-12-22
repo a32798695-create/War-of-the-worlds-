@@ -7,32 +7,35 @@ const PATH := "user://settings.cfg"
 
 enum Quality { LOW, MEDIUM, HIGH, ULTRA, CUSTOM }
 
+## What each preset means. The game is made for phones; MEDIUM is the phone the
+## budgets are written for. render_lines is the height of the 3D picture in pixels.
+## Interface and text are always drawn at full resolution.
 const PRESETS: Dictionary[int, Dictionary] = {
+	# Small or older phones: short views and a calm 30 frames a second.
 	Quality.LOW: {
-		&"render_scale": 0.67, &"upscaler": 1, &"aa": 1, &"shadows": 0, &"volumetrics": 0,
-		&"ssao": false, &"ssil": false, &"ssr": false, &"gi": false, &"glow": true,
-		&"clouds": 0, &"view_distance": 0.55, &"vegetation": 0.35, &"crowd": 0.45, &"particles": 0.4,
+		&"render_lines": 540, &"fps_limit": 30, &"aa": 2, &"shadows": 0, &"clouds": 0, &"glow": true,
+		&"view_distance": 0.5, &"vegetation": 0.3, &"crowd": 0.4, &"particles": 0.35,
 	},
+	# Phones of the middle class.
 	Quality.MEDIUM: {
-		&"render_scale": 0.85, &"upscaler": 1, &"aa": 2, &"shadows": 1, &"volumetrics": 1,
-		&"ssao": true, &"ssil": false, &"ssr": false, &"gi": false, &"glow": true,
-		&"clouds": 1, &"view_distance": 0.8, &"vegetation": 0.65, &"crowd": 0.7, &"particles": 0.7,
+		&"render_lines": 720, &"fps_limit": 30, &"aa": 3, &"shadows": 1, &"clouds": 1, &"glow": true,
+		&"view_distance": 0.75, &"vegetation": 0.6, &"crowd": 0.7, &"particles": 0.6,
 	},
+	# The fastest phones.
 	Quality.HIGH: {
-		&"render_scale": 1.0, &"upscaler": 0, &"aa": 3, &"shadows": 2, &"volumetrics": 2,
-		&"ssao": true, &"ssil": false, &"ssr": true, &"gi": false, &"glow": true,
-		&"clouds": 2, &"view_distance": 1.0, &"vegetation": 1.0, &"crowd": 1.0, &"particles": 1.0,
+		&"render_lines": 900, &"fps_limit": 60, &"aa": 3, &"shadows": 2, &"clouds": 2, &"glow": true,
+		&"view_distance": 1.0, &"vegetation": 1.0, &"crowd": 1.0, &"particles": 1.0,
 	},
+	# Tablets and computers.
 	Quality.ULTRA: {
-		&"render_scale": 1.0, &"upscaler": 0, &"aa": 3, &"shadows": 3, &"volumetrics": 3,
-		&"ssao": true, &"ssil": true, &"ssr": true, &"gi": true, &"glow": true,
-		&"clouds": 3, &"view_distance": 1.4, &"vegetation": 1.3, &"crowd": 1.0, &"particles": 1.0,
+		&"render_lines": 1440, &"fps_limit": 60, &"aa": 3, &"shadows": 3, &"clouds": 3, &"glow": true,
+		&"view_distance": 1.4, &"vegetation": 1.3, &"crowd": 1.0, &"particles": 1.0,
 	},
 }
 
 const DEFAULTS: Dictionary[StringName, Dictionary] = {
 	&"graphics": {
-		&"quality": Quality.HIGH, &"window_mode": 0, &"vsync": true, &"fps_limit": 0,
+		&"quality": Quality.MEDIUM, &"window_mode": 0, &"vsync": true, &"auto_resolution": true,
 		&"fov": 75.0, &"brightness": 1.0,
 	},
 	&"audio": {
@@ -55,8 +58,8 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 ## anything, and several of these are used as list positions. Volumes are 0..1.
 const LIMITS: Dictionary[StringName, Vector2] = {
 	&"quality": Vector2(0, 4), &"window_mode": Vector2(0, 2), &"fps_limit": Vector2(0, 360),
-	&"fov": Vector2(60, 105), &"brightness": Vector2(0.6, 1.6), &"render_scale": Vector2(0.5, 1.5),
-	&"upscaler": Vector2(0, 2), &"aa": Vector2(0, 3), &"shadows": Vector2(0, 3), &"volumetrics": Vector2(0, 3),
+	&"fov": Vector2(60, 105), &"brightness": Vector2(0.6, 1.6), &"render_lines": Vector2(360, 2160),
+	&"aa": Vector2(0, 3), &"shadows": Vector2(0, 3),
 	&"clouds": Vector2(0, 3), &"view_distance": Vector2(0.4, 1.6), &"vegetation": Vector2(0.0, 1.5),
 	&"crowd": Vector2(0.2, 1.0), &"particles": Vector2(0.2, 1.0),
 	&"mouse_sensitivity": Vector2(0.02, 1.0), &"stick_sensitivity": Vector2(0.5, 6.0),
@@ -66,6 +69,12 @@ const LIMITS: Dictionary[StringName, Vector2] = {
 ## Where the settings live. Tests point it somewhere else.
 var path := PATH
 
+## Part of the chosen 3D resolution in use right now. FrameGovernor moves it.
+var picture_share := 1.0:
+	set(value):
+		picture_share = clampf(value, 0.1, 1.0)
+		_apply_resolution()
+
 var _values: Dictionary[StringName, Dictionary] = {}
 
 
@@ -73,6 +82,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	PlayerControls.setup()
 	load_settings()
+	get_window().size_changed.connect(_apply_resolution)
 	apply_all.call_deferred()
 
 
@@ -105,14 +115,14 @@ func set_quality(quality: Quality) -> void:
 func reset_section(section: StringName) -> void:
 	_values[section] = DEFAULTS[section].duplicate(true)
 	if section == &"graphics":
-		_values[section].merge(PRESETS[Quality.HIGH], true)
+		_use_recommended()
 	apply(section)
 
 
 func load_settings() -> void:
 	for section: StringName in DEFAULTS:
 		_values[section] = DEFAULTS[section].duplicate(true)
-	_values[&"graphics"].merge(PRESETS[Quality.HIGH], true)
+	_use_recommended()
 	var file := ConfigFile.new()
 	if not FileAccess.file_exists(path) or file.load(path) != OK:
 		return
@@ -162,6 +172,13 @@ func apply(section: StringName) -> void:
 	Events.settings_changed.emit(section)
 
 
+## Start from the preset that suits this device.
+func _use_recommended() -> void:
+	var quality := int(DeviceProfile.recommend())
+	_values[&"graphics"][&"quality"] = quality
+	_values[&"graphics"].merge(PRESETS[quality], true)
+
+
 static func _limited(section: StringName, key: StringName, value: Variant) -> Variant:
 	var limit: Vector2 = Vector2(0, 1) if section == &"audio" else LIMITS.get(key, Vector2.INF)
 	if limit == Vector2.INF or not (value is int or value is float):
@@ -188,17 +205,29 @@ func _apply_graphics() -> void:
 	var viewport := get_viewport()
 	if viewport == null:
 		return
-	viewport.scaling_3d_scale = float(g[&"render_scale"])
-	viewport.scaling_3d_mode = [Viewport.SCALING_3D_MODE_BILINEAR, Viewport.SCALING_3D_MODE_FSR, Viewport.SCALING_3D_MODE_FSR2][int(g[&"upscaler"])]
-	viewport.use_taa = int(g[&"aa"]) == 3 and int(g[&"upscaler"]) != 2
-	viewport.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA, Viewport.SCREEN_SPACE_AA_DISABLED][int(g[&"aa"])]
+	_apply_resolution()
+	var aa := int(g[&"aa"])
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	# Phones smooth edges while they draw, which costs them little.
+	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][aa]
 	var shadow := int(g[&"shadows"])
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096, 8192][shadow], true)
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048, 4096][shadow], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
-		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW,
-		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][shadow])
-	viewport.positional_shadow_atlas_size = [1024, 2048, 4096, 4096][shadow]
-	viewport.mesh_lod_threshold = [3.0, 1.8, 1.0, 0.7][shadow]
+		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][shadow])
+	viewport.positional_shadow_atlas_size = [0, 1024, 2048, 2048][shadow]
+	viewport.mesh_lod_threshold = [3.0, 2.0, 1.4, 1.0][shadow]
+
+
+## Draw the 3D picture with the chosen number of lines, never more than the screen
+## has.
+func _apply_resolution() -> void:
+	var window := get_window()
+	if window == null or window.size.y <= 0 or not _values.has(&"graphics"):
+		return
+	var lines := float(_values[&"graphics"][&"render_lines"]) * picture_share
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	window.scaling_3d_scale = clampf(lines / minf(window.size.x, window.size.y), 0.25, 1.0)
 
 
 func _apply_audio() -> void:

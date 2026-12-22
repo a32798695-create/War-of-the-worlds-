@@ -55,7 +55,7 @@ func test_presets_cover_every_detail() -> void:
 		check_eq(Settings.gfx(&"quality"), quality, "preset is remembered")
 		for key: StringName in Settings.PRESETS[quality]:
 			check_eq(Settings.gfx(key), Settings.PRESETS[quality][key], "%s in preset %d" % [key, quality])
-	Settings.set_value(&"graphics", &"ssr", false)
+	Settings.set_value(&"graphics", &"glow", false)
 	check_eq(Settings.gfx(&"quality"), Settings.Quality.CUSTOM, "changing one detail makes it custom")
 
 

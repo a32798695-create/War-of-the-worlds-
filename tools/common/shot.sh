@@ -1,9 +1,16 @@
 #!/bin/bash
-# Render stills with the real Forward+ renderer.
+# Render stills with the phone renderer and compare their cost with the budget.
 #   tools/common/shot.sh --scene=res://x.tscn --cam=0,20,60 --look=0,5,0 --out=/abs/dir
 #   tools/common/shot.sh --shots=/abs/shots.json --out=/abs/dir --chapter=storm
-# RES=1280x720 sets the size, T=200 the time limit, FPS=30 the simulated rate.
+# PHONE=1 uses a phone's screen shape (1600x720) with touch controls. RES=1280x720
+# sets the size, T=200 the time limit, FPS=30 the simulated rate. RENDERER is the
+# phone renderer (mobile) unless you set another one.
 source "$(dirname "$0")/env.sh"
+if [ -n "$PHONE" ]; then
+  RES="${RES:-1600x720}"
+  set -- "$@" --touch
+fi
+export RES
 out="$(printf '%s\n' "$@" | sed -n 's/^--out=//p')"
 [ -n "$out" ] && mkdir -p "$out"
 log="$(mktemp)"
@@ -21,7 +28,7 @@ run() {
     [ -S "/tmp/.X11-unix/X$display" ] && break
     sleep 0.1
   done
-  DISPLAY=":$display" timeout "${T:-200}" "$GODOT" --path "$ROOT" --rendering-method forward_plus --audio-driver Dummy \
+  DISPLAY=":$display" timeout "${T:-200}" "$GODOT" --path "$ROOT" --rendering-method "${RENDERER:-mobile}" --audio-driver Dummy \
     --resolution "${RES:-1280x720}" --fixed-fps "${FPS:-30}" res://tests/harness/shot.tscn -- "$@" >"$log" 2>&1 &
   game=$!
   wait "$game"
