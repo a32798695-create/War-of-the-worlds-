@@ -13,7 +13,8 @@ const NO_WATER := -100000.0
 
 
 ## Called once by the session after the node enters the tree. May await. Report
-## progress with Events.loading_progress (the session scales it).
+## progress with Events.loading_progress (the session scales it). Others reach
+## this node through Game only when it has finished.
 func prepare() -> void:
 	pass
 
@@ -142,3 +143,14 @@ func is_ready_at(_position: Vector3, _radius := 100.0) -> bool:
 ## Top-down map image for the UI, or null.
 func get_map_texture() -> Texture2D:
 	return null
+
+
+## Optional: what has to survive when the phone closes the game (plain values
+## only), and putting it back. load_state() gets {} when nothing was saved. It runs
+## after the session is ready and the events are back at their saved moment.
+func save_state() -> Dictionary:
+	return {}
+
+
+func load_state(_state: Dictionary) -> void:
+	pass

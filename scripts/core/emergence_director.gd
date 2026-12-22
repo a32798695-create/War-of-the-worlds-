@@ -7,6 +7,8 @@ extends Node
 ## The event that opens the invasion, or null.
 var primary: EmergenceEvent
 var active: Array[EmergenceEvent] = []
+## Events whose machine has risen, in the order they ended.
+var finished: Array[EmergenceEvent] = []
 
 var _next_id := 1
 
@@ -19,8 +21,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	for event: EmergenceEvent in active.duplicate():
 		event.advance(delta)
-		if not event.is_running():
-			active.erase(event)
+		_sort_out(event)
 
 
 ## Start the full six-phase sequence at a site.
@@ -34,11 +35,47 @@ func begin_remote(site: SiteInfo, profile: EmergenceProfile = null) -> Emergence
 	return _begin(site, profile, false)
 
 
+## Every event so far, the finished ones first.
+func save_state() -> Array[Dictionary]:
+	var states: Array[Dictionary] = []
+	for event: EmergenceEvent in finished + active:
+		states.append(event.save_state())
+	return states
+
+
+## Bring saved events back, each through the usual signals. A finished one goes
+## straight to COMPLETE, so whoever opens the ground and raises the machine leaves
+## both as they are after the event. find_site turns a position into its SiteInfo.
+func continue_from(states: Array, find_site: Callable, primary_profile: EmergenceProfile) -> void:
+	for state: Dictionary in states:
+		var profile := primary_profile
+		if not state.primary:
+			profile = EmergenceProfile.new()
+			profile.random_seed = state.seed
+		var event := EmergenceEvent.new(find_site.call(state.position), profile, state.primary)
+		event.id = _next_id
+		_next_id += 1
+		if state.primary:
+			primary = event
+		active.append(event)
+		event.continue_from(state)
+		_sort_out(event)
+
+
 func reset() -> void:
 	for event: EmergenceEvent in active:
 		event.cancel()
 	active.clear()
+	finished.clear()
 	primary = null
+
+
+func _sort_out(event: EmergenceEvent) -> void:
+	if event.is_running() or not active.has(event):
+		return
+	active.erase(event)
+	if event.phase == EmergenceEvent.Phase.COMPLETE:
+		finished.append(event)
 
 
 func _begin(site: SiteInfo, profile: EmergenceProfile, is_primary: bool) -> EmergenceEvent:

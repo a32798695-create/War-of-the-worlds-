@@ -12,6 +12,8 @@ const PLAYER := "res://scenes/player/player.tscn"
 const HUD := "res://scenes/ui/hud.tscn"
 const STORY := "res://scenes/main/story_director.tscn"
 const STAGE_WORLD := "res://tests/harness/stage_world.tscn"
+## Seconds between saves while playing.
+const KEEP_EVERY := 20.0
 
 ## Seconds since the session became playable.
 var elapsed := 0.0
@@ -20,6 +22,9 @@ var is_ready := false
 var _invasion_time := 0.0
 var _next_remote_at := INF
 var _remote_sites: Array[SiteInfo] = []
+var _keep_in := KEEP_EVERY
+## False while anything is still being put in place or already being taken down.
+var _can_keep := false
 
 
 func _ready() -> void:
@@ -29,15 +34,25 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_can_keep = false
 	if Game.session == self:
 		Emergence.reset()
 		Game.clear_services()
+
+
+## The phone takes the screen away, or the window closes.
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
+		keep()
 
 
 func _physics_process(delta: float) -> void:
 	if not is_ready or get_tree().paused:
 		return
 	elapsed += delta
+	_keep_in -= delta
+	if _keep_in <= 0.0:
+		keep()
 	if Game.phase == Game.Phase.PROLOGUE and Game.chapter != &"free_roam":
 		if elapsed >= Game.config.prologue_seconds:
 			begin_emergence()
@@ -54,22 +69,77 @@ func begin_emergence() -> EmergenceEvent:
 	return Emergence.begin_primary(_primary_site(), Game.config.emergence_profile)
 
 
+## Store this moment, so that the game can go on from it later.
+func keep() -> void:
+	_keep_in = KEEP_EVERY
+	if not Game.keeps_session or not _can_keep or not Game.is_in_session():
+		return
+	if SavedSession.write(save_state()) != OK:
+		push_warning("The session could not be saved.")
+
+
+func save_state() -> Dictionary:
+	var open_sites := PackedVector3Array()
+	for site in _remote_sites:
+		open_sites.append(site.position)
+	var state := {
+		"chapter": String(Game.chapter), "elapsed": elapsed, "stats": Game.stats.duplicate(true),
+		"invasion_time": _invasion_time, "next_remote_at": _next_remote_at, "remote_sites": open_sites,
+		"events": Emergence.save_state(), "world": Game.world.save_state(), "weather": Game.weather.save_state(),
+		"population": Game.population.save_state(), "machines": Game.machines.save_state(),
+	}
+	if Game.player:
+		state["player_at"] = Game.player.global_position
+	for part: Array in _optional_parts():
+		state[part[0]] = (part[1] as Node).call(&"save_state")
+	return state
+
+
+## Go on from a saved moment. The order matters: ground before what stands on it,
+## events before the machines they brought.
+func _continue(state: Dictionary) -> void:
+	elapsed = state.get("elapsed", 0.0)
+	Game.stats = state.get("stats", {})
+	Game.world.load_state(state.get("world", {}))
+	Game.weather.load_state(state.get("weather", {}))
+	var open_sites: PackedVector3Array = state.get("remote_sites", PackedVector3Array())
+	_remote_sites = _remote_sites.filter(func(site: SiteInfo) -> bool: return open_sites.has(site.position))
+	Emergence.continue_from(state.get("events", []), _site_at, Game.config.emergence_profile)
+	_invasion_time = state.get("invasion_time", 0.0)
+	_next_remote_at = state.get("next_remote_at", INF)
+	Game.population.load_state(state.get("population", {}))
+	Game.machines.load_state(state.get("machines", {}))
+	for part: Array in _optional_parts():
+		(part[1] as Node).call(&"load_state", state.get(part[0], {}))
+
+
+## The player and the story, if they can be saved: [name, node].
+func _optional_parts() -> Array[Array]:
+	var parts: Array[Array] = []
+	var story := get_tree().get_first_node_in_group(&"story")
+	for part: Array in [["player", Game.player], ["story", story]]:
+		if part[1] and (part[1] as Node).has_method(&"save_state") and (part[1] as Node).has_method(&"load_state"):
+			parts.append(part)
+	return parts
+
+
+func _site_at(position: Vector3) -> SiteInfo:
+	for site in Game.world.get_sites(&"emergence"):
+		if site.position.distance_to(position) < 5.0:
+			return site
+	return SiteInfo.make(&"emergence", "", position, 30.0)
+
+
 func _build() -> void:
 	Game.set_phase(Game.Phase.LOADING)
 	Events.loading_progress.emit(0.02, "Surveying the valley")
-	Game.world = await _add_subsystem(WORLD, STAGE_WORLD) as WorldProvider
+	await _add_subsystem(WORLD, STAGE_WORLD)
 	Events.loading_progress.emit(0.55, "Reading the sky")
-	var atmosphere := await _add_subsystem(ATMOSPHERE)
-	if atmosphere:
-		Game.weather = atmosphere as WeatherProvider
+	await _add_subsystem(ATMOSPHERE)
 	Events.loading_progress.emit(0.65, "Waking the towns")
-	var population := await _add_subsystem(POPULATION)
-	if population:
-		Game.population = population as PopulationProvider
+	await _add_subsystem(POPULATION)
 	Events.loading_progress.emit(0.8, "Listening underground")
-	var machines := await _add_subsystem(MACHINES)
-	if machines:
-		Game.machines = machines as MachineProvider
+	await _add_subsystem(MACHINES)
 	Events.loading_progress.emit(0.88, "Finding your feet")
 	_add_player()
 	if ResourceLoader.exists(HUD):
@@ -85,19 +155,31 @@ func _build() -> void:
 	Events.loading_progress.emit(1.0, "")
 	Game.set_phase(Game.Phase.PROLOGUE)
 	Events.session_ready.emit()
-	_apply_chapter()
+	if Game.resume_state.is_empty():
+		_apply_chapter()
+	else:
+		_continue(Game.resume_state)
+		Game.resume_state = {}
+	_can_keep = true
+	keep()
 
 
-func _add_subsystem(path: String, stand_in := "") -> Node:
+## Load a subsystem and give it its slot in Game. When there is none, the inert
+## default stays in place.
+func _add_subsystem(path: String, stand_in := "") -> void:
 	var chosen := path if ResourceLoader.exists(path) else stand_in
 	if chosen.is_empty() or not ResourceLoader.exists(chosen):
-		return null
+		return
 	ResourceLoader.load_threaded_request(chosen)
 	while ResourceLoader.load_threaded_get_status(chosen) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
 	var node := (ResourceLoader.load_threaded_get(chosen) as PackedScene).instantiate()
 	add_child(node)
-	# Give the provider its slot before prepare() so it can use the others.
+	if node.has_method(&"prepare"):
+		@warning_ignore("redundant_await")
+		await node.call(&"prepare")
+	# Only now: sound, weather and player already ask every frame, and nobody
+	# should have to answer before it has loaded.
 	if node is WorldProvider:
 		Game.world = node
 	elif node is WeatherProvider:
@@ -106,10 +188,6 @@ func _add_subsystem(path: String, stand_in := "") -> Node:
 		Game.population = node
 	elif node is MachineProvider:
 		Game.machines = node
-	if node.has_method(&"prepare"):
-		@warning_ignore("redundant_await")
-		await node.call(&"prepare")
-	return node
 
 
 func _add_player() -> void:
@@ -121,6 +199,8 @@ func _add_player() -> void:
 	player.position = start.position + Vector3.UP * 0.1
 	player.position.y = Game.world.get_floor_height(start.position.x, start.position.z) + 0.1
 	player.rotation.y = start.yaw
+	if Game.resume_state.has("player_at"):
+		player.position = Game.resume_state.player_at
 	add_child(player)
 	Game.player = player
 	Game.world.set_focus(player)
@@ -170,6 +250,7 @@ func _on_emergence_phase_changed(event: EmergenceEvent, phase: int, _previous: i
 			Game.set_phase(Game.Phase.INVASION)
 			_invasion_time = 0.0
 			_next_remote_at = Game.config.first_remote_delay
+	keep()
 
 
 func _begin_remote_emergence() -> void:
