@@ -304,7 +304,8 @@ def decks(net):
             x, z, y = np.interp(q, s, road["p"][:, 0]), np.interp(q, s, road["p"][:, 1]), np.interp(q, s, road["h"])
             foot = FOOT.get(road["kind"], 0.0)
             wide = 9.2 + road["half"] if road["kind"] == "highway" else road["half"]
-            info.append(dict(road=road["name"], kind=road["kind"], over=b["over"], style=b["style"], level=None if b["level"] is None else float(b["level"]), half=float(wide), foot=foot, start=len(pts), count=len(q), at=float(b["at"]), water_half=None if b["water_half"] is None else float(b["water_half"])))
+            mid = [float(np.interp((lo + hi) / 2, s, road["p"][:, 0])), float(np.interp((lo + hi) / 2, s, road["p"][:, 1]))]
+            info.append(dict(mid=mid, road=road["name"], kind=road["kind"], over=b["over"], style=b["style"], level=None if b["level"] is None else float(b["level"]), half=float(wide), foot=foot, start=len(pts), count=len(q), at=float(b["at"]), water_half=None if b["water_half"] is None else float(b["water_half"])))
             pts += list(zip(x, y, z))
     return np.array(pts, np.float32), info
 
@@ -358,6 +359,11 @@ def main():
     names, rows, look, kind, start, order, nb = objects(P, h, paved)
     A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)
     meta["object_names"], meta["building_kinds"] = names, len(cat.NAMES)
+    size = np.zeros((len(names), 4), np.float32)
+    for i, n in enumerate(cat.NAMES):
+        q = cat.B[n]
+        size[i] = q["w"], q["d"], q["h"], 1.0 if q["open"] else 0.0
+    A["kind_size"] = size
     log("objects", len(rows))
     allr = np.array([(RUN_NAMES.index(k), *q) for k, v in runs.items() for q in v], np.float32)
     allr = allr[(np.abs(allr[:, 1:3]) < HALF - 3).all(1)]

@@ -42,7 +42,7 @@ void vertex() {
 	float paved = c.a * 16.0 - 4.0;
 	w.y -= clamp(-paved, 0.0, 1.0) * (0.03 + 0.0016 * max(d - 60.0, 0.0));
 	if (d < IMPACT_SPAN * 0.5) {
-		w.y -= impact_at(w.xz).g * 0.9;
+		w.y -= impact_at(w.xz).g * PRESS_DEPTH;
 	}
 	canopy_raise = smoothstep(canopy_start, canopy_end, d);
 	if (canopy_raise > 0.0) {

@@ -1,35 +1,94 @@
 class_name ValleyWorld
 extends WorldProvider
 ## The Corrow Valley: owns the data, the streamed scenery and every world query.
+##
+## WorldData holds the arrays, WorldGround answers questions about them, WorldStreamer
+## brings the scenery in and out layer by layer, WorldImpacts applies what the machines do.
 
 var data := WorldData.new()
 var materials := WorldMaterials.new()
+var kit := WorldKit.new()
+var scars := WorldScars.new()
+var ground := WorldGround.new()
+var places := WorldPlaces.new()
+var roads := WorldRoadNet.new()
+var damage := WorldDamage.new()
+var forest: VegForest
 var terrain: TerrainRenderer
 var ground_meshes: WorldGroundMeshes
+var spans: WorldSpans
+var lamps: WorldLamps
+var streamer: WorldStreamer
+var structures: StructureLayer
+var bodies: BodyLayer
+var navigation: NavLayer
+## Scales how far small things are drawn (graphics setting "view_distance").
+var detail_scale := 1.0
 
 var _focus: Node3D
 var _ready_to_stream := false
+var _run_lengths := PackedFloat32Array()
+var _span_cache := PackedFloat32Array()
 
+
+# --- Loading --------------------------------------------------------------------------------------
 
 func prepare() -> void:
 	Events.loading_progress.emit(0.05, "Surveying the valley")
 	await _in_worker(data.load_all)
 	_publish_heights()
-	Events.loading_progress.emit(0.25, "Laying roads and water")
+	_span_cache = data.tables["bounds_0"]
 	ground_meshes = WorldGroundMeshes.new()
 	ground_meshes.name = "GroundMeshes"
-	add_child(ground_meshes)
+	spans = WorldSpans.new()
+	spans.name = "Spans"
+	Events.loading_progress.emit(0.25, "Laying roads and water")
 	await _in_worker(func() -> void:
 		materials.load_all(data)
 		ground_meshes.load_all())
+	Events.loading_progress.emit(0.45, "Raising the towns")
+	await _in_worker(func() -> void:
+		kit.load_all(data)
+		spans.load_all(data))
+	scars.setup(materials)
+	Events.loading_progress.emit(0.65, "Naming the streets")
+	await _in_worker(func() -> void:
+		ground.setup(data, scars)
+		places.setup(data, ground)
+		roads.setup(data))
+	Events.loading_progress.emit(0.85, "Lighting the lamps")
+	_measure_runs()
+	_assemble()
+	Events.world_ready.emit()
+
+
+func _assemble() -> void:
 	terrain = TerrainRenderer.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
 	terrain.setup(materials.terrain, _bounds(), Settings.gfx(&"view_distance"))
+	add_child(ground_meshes)
 	ground_meshes.build(materials, data)
+	add_child(spans)
+	spans.build(self)
+	lamps = WorldLamps.new()
+	lamps.name = "Lamps"
+	add_child(lamps)
+	lamps.setup(_lamp_heads())
+	streamer = WorldStreamer.new()
+	streamer.name = "Streamer"
+	add_child(streamer)
+	structures = StructureLayer.new(self)
+	structures.on_change = _on_cell_changed
+	bodies = BodyLayer.new(self)
+	navigation = NavLayer.new(self)
+	streamer.add_layer(bodies)
+	streamer.add_layer(structures)
+	streamer.add_layer(navigation)
+	Events.settings_changed.connect(_on_settings_changed)
+	_apply_settings()
 	_ready_to_stream = true
 	terrain.follow(Vector3(0, 0, 600), true)
-	Events.world_ready.emit()
 
 
 ## Runs heavy loading beside the main loop so the loading screen keeps moving.
@@ -53,12 +112,49 @@ func _bounds() -> Array[PackedFloat32Array]:
 	return levels
 
 
-func _process(_delta: float) -> void:
+func _measure_runs() -> void:
+	for mesh in kit.run_meshes:
+		_run_lengths.append(0.0)
+	const LENGTHS: Dictionary[String, float] = {
+		"panel": 1.83, "hedge_low": 2.0, "picket": 2.0, "wall_stone": 3.0, "wall_low": 3.0, "wall_brick": 3.0, "railing": 2.0, "hedge": 3.0,
+		"post_rail": 3.0, "chain": 3.0, "wire": 3.0, "hedge_field": 3.0, "wall_field": 3.0, "guardrail": 4.0, "track": 5.0, "mesh_fence": 3.0,
+	}
+	for i in kit.run_names.size():
+		_run_lengths[i] = LENGTHS.get(kit.run_names[i], 3.0)
+
+
+func run_length(kind: int) -> float:
+	return _run_lengths[kind]
+
+
+func _lamp_heads() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var kinds: PackedInt32Array = data.tables["object_kind"]
+	var xform: PackedFloat32Array = data.tables["object_xform"]
+	var street := kit.names.find("lamp_street")
+	var old := kit.names.find("lamp_old")
+	for i in kinds.size():
+		if kinds[i] != street and kinds[i] != old:
+			continue
+		var o := i * 12
+		var head := Vector3(0, 5.95, -1.15) if kinds[i] == street else Vector3(0, 3.3, 0)
+		out.append(Vector4(xform[o] * head.x + xform[o + 1] * head.y + xform[o + 2] * head.z + xform[o + 3],
+			xform[o + 4] * head.x + xform[o + 5] * head.y + xform[o + 6] * head.z + xform[o + 7],
+			xform[o + 8] * head.x + xform[o + 9] * head.y + xform[o + 10] * head.z + xform[o + 11], float(kinds[i] == old)))
+	return out
+
+
+# --- Every frame -------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
 	if not _ready_to_stream or not is_instance_valid(_focus):
 		return
 	var at := _focus.global_position
 	RenderingServer.global_shader_parameter_set(&"focus_position", at)
 	terrain.follow(at)
+	scars.follow(at)
+	streamer.follow(at, delta)
+	lamps.follow(at, delta)
 
 
 func set_focus(node: Node3D) -> void:
@@ -68,9 +164,132 @@ func set_focus(node: Node3D) -> void:
 		terrain.follow(node.global_position, true)
 
 
+func is_ready_at(at: Vector3, radius := 100.0) -> bool:
+	return _ready_to_stream and streamer.is_ready_at(at, radius)
+
+
+func _on_cell_changed(key: int, loaded: bool) -> void:
+	var coord := Vector2i(key % 64, key / 64)
+	if loaded:
+		Events.chunk_loaded.emit(coord)
+	else:
+		Events.chunk_unloaded.emit(coord)
+
+
+func _on_settings_changed(section: StringName) -> void:
+	if section == &"graphics":
+		_apply_settings()
+
+
+func _apply_settings() -> void:
+	var view := float(Settings.gfx(&"view_distance"))
+	terrain.set_view_distance(view)
+	var scale_ := clampf(0.4 + 0.6 * view, 0.6, 1.4)
+	if not is_equal_approx(scale_, detail_scale):
+		detail_scale = scale_
+		structures.reach = 448.0 * clampf(scale_, 0.75, 1.2)
+		streamer.reload(structures)
+	for layer in streamer.layers:
+		layer.apply_settings()
+
+
+func _exit_tree() -> void:
+	_ready_to_stream = false
+
+
+## Lowest and highest ground in a square cell that starts at a corner.
+func height_span(at: Vector2, size: float) -> Vector2:
+	var low := INF
+	var high := -INF
+	for r in range(int((at.y + WorldData.HALF) / 64.0), int((at.y + size + WorldData.HALF - 0.1) / 64.0) + 1):
+		for c in range(int((at.x + WorldData.HALF) / 64.0), int((at.x + size + WorldData.HALF - 0.1) / 64.0) + 1):
+			var i := (clampi(r, 0, 127) * 128 + clampi(c, 0, 127)) * 2
+			low = minf(low, _span_cache[i])
+			high = maxf(high, _span_cache[i + 1])
+	return Vector2(low, high)
+
+
+# --- Contract: ground -----------------------------------------------------------------------------------
+
 func get_half_extent() -> float:
 	return WorldData.HALF
 
 
 func get_height(x: float, z: float) -> float:
-	return data.ground(x, z)
+	return ground.height(x, z)
+
+
+func get_floor_height(x: float, z: float) -> float:
+	return ground.floor_height(x, z)
+
+
+func get_normal(x: float, z: float) -> Vector3:
+	return ground.normal(x, z)
+
+
+func get_water_height(x: float, z: float) -> float:
+	return data.water_level(x, z)
+
+
+func get_water_depth(x: float, z: float) -> float:
+	return ground.water_depth(x, z)
+
+
+func get_surface(x: float, z: float) -> Surface:
+	return ground.surface(x, z)
+
+
+func get_biome(x: float, z: float) -> Biome:
+	return data.biome_at(x, z) as Biome
+
+
+func get_blockers(center: Vector3, radius: float) -> PackedFloat32Array:
+	return ground.blockers(center, radius)
+
+
+func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
+	return ground.line_of_sight(from, to)
+
+
+func is_sheltered(at: Vector3) -> bool:
+	return ground.sheltered(at)
+
+
+# --- Contract: places --------------------------------------------------------------------------------------
+
+func get_settlements() -> Array[SettlementInfo]:
+	return places.settlements
+
+
+func get_sites(kind: StringName) -> Array[SiteInfo]:
+	return places.sites(kind)
+
+
+func get_walk_graph(settlement_index: int) -> WalkGraph:
+	return places.graph(settlement_index)
+
+
+func get_social_spots(settlement_index: int) -> Array[SocialSpot]:
+	return places.spots(settlement_index)
+
+
+func get_doors(settlement_index: int) -> PackedVector3Array:
+	return places.doors(settlement_index)
+
+
+func find_road_path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	return roads.path(from, to)
+
+
+# --- Contract: damage ------------------------------------------------------------------------------------------
+
+func open_ground(center: Vector3, radius: float) -> int:
+	return scars.open_hole(center, radius)
+
+
+func set_crater(id: int, depth: float, rim: float) -> void:
+	scars.shape_hole(id, depth, rim)
+
+
+func close_ground(id: int) -> void:
+	scars.close_hole(id)

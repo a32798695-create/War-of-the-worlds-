@@ -12,7 +12,7 @@ LAYERS = ["brick_red", "brick_buff", "brick_dark", "rubble", "ashlar", "render",
           "rust", "galvanised", "timber", "plaster", "floor", "ballast", "canvas", "ivy", "straw", "coal", "felt", "slabs", "leaves", "gravel"]
 CODE = {n: i for i, n in enumerate(LAYERS)}
 # Slots filled in per building, and special surfaces.
-CODE.update(WALL=32, ROOF=33, TRIM=34, DOOR=35, WALL2=36, PAINT=37, ACCENT=38, GLASS=40, LAMP=41, SIGN=42, DARKGLASS=43, CHROME=44, RUBBER=45, REDLAMP=46, SOOT=47, WATER=48)
+CODE.update(WALL=32, ROOF=33, TRIM=34, DOOR=35, WALL2=36, PAINT=37, ACCENT=38, GLASS=40, LAMP=41, SIGN=42, DARKGLASS=43, CHROME=44, RUBBER=45, REDLAMP=46, SOOT=47, WATER=48, FALL=49, WIRE=50, MESH=51)
 UP = np.array([0.0, 1.0, 0.0])
 
 

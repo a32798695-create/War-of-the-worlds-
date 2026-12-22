@@ -11,6 +11,9 @@ var paving: ShaderMaterial
 var decks: ShaderMaterial
 var water: ShaderMaterial
 var structure: ShaderMaterial
+var prop: ShaderMaterial
+var run: ShaderMaterial
+var wire: ShaderMaterial
 var all: Array[ShaderMaterial] = []
 
 var _textures: Dictionary[StringName, Texture] = {}
@@ -29,6 +32,8 @@ func load_all(data: WorldData) -> void:
 	decks = create("paving")
 	decks.set_shader_parameter(&"follow", 0.0)
 	water = create("water")
+	run = create("run")
+	wire = create("wire")
 
 
 ## The part that buildings and props need; also used alone by the model gallery.
@@ -38,6 +43,7 @@ func load_structure() -> void:
 		&"macro_noise": load(TEX + "macro_noise.png"), &"sign_map": load(TEX + "signs.webp"),
 	})
 	structure = create("structure")
+	prop = create("prop")
 
 
 ## A material on one of our shaders with the shared textures it asks for.

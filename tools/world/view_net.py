@@ -20,7 +20,7 @@ if __name__ == "__main__":
     for r in net["roads"]:
         dr.line([P(*q) for q in r["p"]], fill=COL[r["kind"]], width=max(1, int(r["half"] * 2 * s)))
         for b in r["bridges"]:
-            i0, i1 = int(max(b["at"] - b["half"] / 2, 0)), int(b["at"] + b["half"] / 2)
+            i0, i1 = int(max((b["at"] - b["half"]) / 2, 0)), int((b["at"] + b["half"]) / 2)
             dr.line([P(*q) for q in r["p"][i0:i1 + 1]], fill=(20, 60, 220), width=max(3, int(r["half"] * 2 * s) + 4))
     for i, n in enumerate(net["nodes"]):
         x, y = P(*n)

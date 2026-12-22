@@ -32,7 +32,9 @@ ISLEY = np.array([
     [-370, -2660], [-290, -2740], [-310, -2860], [-370, -2980],
 ], float)
 # Dam: centre, unit axis along the crest, length, crest height.
-DAM = {"center": (452.0, -2052.0), "axis": (0.875, -0.484), "length": 236.0, "crest": 154.0}
+DAM = {"center": (452.0, -2052.0), "axis": (0.875, -0.484), "length": 236.0, "crest": 154.0,
+       # Stretch of the crest lane (metres from its start) that the dam itself carries.
+       "deck": (3.0, 232.0)}
 
 # --- Streams: x, z, width. Levels are derived from the ground ----------------------------------
 STREAMS = {

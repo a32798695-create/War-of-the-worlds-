@@ -23,10 +23,13 @@ uniform vec4 scar_shape[MAX_SCARS];
 // rim height, burn 0..1, unused, unused.
 uniform vec4 scar_info[MAX_SCARS];
 uniform int scar_count = 0;
-// Recent footprints and burns around the focus: r burn, g press. Wraps every 512 m.
-uniform sampler2D impact_map : filter_linear, repeat_enable, hint_default_black;
+// Footprints and burns around the focus: r burn, g press. One 64 m tile per layer; the
+// 8 x 8 tiles wrap every 512 m (see WorldScars).
+uniform sampler2DArray impact_map : filter_linear, repeat_disable;
+uniform bool impact_used = false;
 
 const float IMPACT_SPAN = 512.0;
+const float PRESS_DEPTH = 0.45;
 
 float hash12(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -108,9 +111,14 @@ float terrain_exact(vec2 xz) {
 }
 
 vec2 impact_at(vec2 xz) {
+	if (!impact_used) {
+		return vec2(0.0);
+	}
 	vec2 d = abs(xz - focus_position.xz);
-	float fade = 1.0 - smoothstep(IMPACT_SPAN * 0.40, IMPACT_SPAN * 0.48, max(d.x, d.y));
-	return textureLod(impact_map, xz / IMPACT_SPAN, 0.0).rg * fade;
+	float fade = 1.0 - smoothstep(IMPACT_SPAN * 0.36, IMPACT_SPAN * 0.42, max(d.x, d.y));
+	vec2 t = xz / 64.0;
+	vec2 cell = mod(floor(t), 8.0);
+	return textureLod(impact_map, vec3(fract(t), cell.y * 8.0 + cell.x), 0.0).rg * fade;
 }
 
 float ground_height(vec2 xz) {

@@ -26,7 +26,7 @@ void vertex() {
 			w.y += 0.018;
 		}
 		if (d < IMPACT_SPAN * 0.5) {
-			w.y -= impact_at(w.xz).g * 0.9;
+			w.y -= impact_at(w.xz).g * PRESS_DEPTH;
 		}
 		// Coarser ground far away needs a little more clearance.
 		w.y += max(d - 70.0, 0.0) * 0.0007;

@@ -186,6 +186,16 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		f.roughness = 0.55;
 		return f;
 	}
+	if (code == 49) {
+		// White water racing down a face; uv.y runs along the flow.
+		vec4 a = texture(macro_noise, vec2(uv.x / 2.6, uv.y / 11.0 - TIME * 0.95));
+		vec4 b = texture(macro_noise, vec2(uv.x / 1.1 + 0.37, uv.y / 5.0 - TIME * 1.7));
+		float foam = smoothstep(0.28, 0.62, a.r * 0.6 + b.g * 0.55 + smoothstep(2.0, 12.0, uv.y) * 0.22);
+		f.albedo = mix(vec3(0.045, 0.06, 0.055), vec3(0.62, 0.66, 0.66), foam);
+		f.roughness = mix(0.08, 0.7, foam);
+		f.slope = (vec2(a.b, b.b) - 0.5) * 0.5;
+		return f;
+	}
 	if (code >= 43 && code <= 48) {
 		f.albedo = vec3(0.02);
 		f.roughness = 0.08;

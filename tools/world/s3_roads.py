@@ -451,6 +451,14 @@ def grade_land(h, roads, water):
     return h
 
 
+def dam_deck(r):
+    """The road along the top of the dam counts as a bridge. Positions are in metres."""
+    if r.spec.get("bridge") != "dam":
+        return []
+    lo, hi = d.DAM["deck"]
+    return [dict(at=(lo + hi) / 2, half=(hi - lo) / 2, over="dam", style="dam", angle=1.0, level=d.ISLEY_LEVEL, water_half=None)]
+
+
 def main():
     h = load("s2_height")
     water = load("s2_water")
@@ -482,10 +490,10 @@ def main():
     for r in roads:
         out.append(dict(name=r.name, kind=r.kind, p=r.p[:, :2].copy(), h=r.h, ground=r.ground, closed=r.closed, nodes=dict(r.nodes), half=r.half,
                         tunnel=getattr(r, "tunnel", None), spec={k: v for k, v in r.spec.items() if k != "pts"},
-                        bridges=[dict(at=b["at"], half=b["half"], over=b["over"], style=b["style"], angle=b["angle"], level=b.get("level"),
+                        bridges=dam_deck(r) + [dict(at=float(b["at"]) * STEP, half=b["half"], over=b["over"], style=b["style"], angle=b["angle"], level=b.get("level"),
                                       water_half=b.get("water_half")) for b in r.bridges]))
     lv = [dict(rail=t.name, ri=float(ti), road=r.name, i=float(i), pos=tuple(r.p[int(round(i)), :2]), h=float(r.h[int(round(i))])) for t, ti, r, i in level]
-    pickle.dump(dict(roads=out, nodes=nodes, links=[(a, b) for a, b, *_ in links], level=lv), open(cache_path("s3_network.pkl"), "wb"))
+    pickle.dump(dict(roads=out, nodes=nodes, links=[(a, b) for a, b, *_ in links], level=lv, metres=True), open(cache_path("s3_network.pkl"), "wb"))
     tot = {}
     for r in roads:
         tot[r.kind] = tot.get(r.kind, 0) + r.s()[-1]
