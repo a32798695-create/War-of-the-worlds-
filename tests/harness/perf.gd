@@ -1,0 +1,108 @@
+extends Node
+## Measures main-thread cost while travelling through the running game.
+## "frame" is wall time between frames without rendering, "process" and
+## "physics" are the node callbacks alone.
+## Use through tools/common/perf.sh. Script and physics times are meaningful in
+## headless mode; draw statistics need shot.sh.
+##
+## Options: --chapter=invasion --seconds=30 --speed=20 (metres per second)
+
+const WARMUP_FRAMES := 60
+
+
+## Timestamps the start or end of everyone else's processing.
+class Marker:
+	extends Node
+	var process_at := 0
+	var physics_at := 0
+
+	func _init(first: bool) -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		process_priority = -1000000 if first else 1000000
+		process_physics_priority = process_priority
+
+	func _process(_delta: float) -> void:
+		process_at = Time.get_ticks_usec()
+
+	func _physics_process(_delta: float) -> void:
+		physics_at = Time.get_ticks_usec()
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var options: Dictionary[String, String] = {}
+	for argument: String in OS.get_cmdline_user_args():
+		options[argument.trim_prefix("--").get_slice("=", 0)] = argument.get_slice("=", 1)
+	Game.chapter = StringName(options.get("chapter", "invasion"))
+	var session := (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
+	get_tree().root.add_child(session)
+	if not session.is_ready:
+		await Events.session_ready
+	var rider := Camera3D.new()
+	get_tree().root.add_child(rider)
+	rider.make_current()
+	for service: Node in [Game.world, Game.population, Game.machines, Game.weather]:
+		service.call(&"set_focus", rider)
+	var route := _route()
+	var speed := float(options.get("speed", "20"))
+	var seconds := float(options.get("seconds", "30"))
+	var first := Marker.new(true)
+	var last := Marker.new(false)
+	get_tree().root.add_child(first)
+	get_tree().root.add_child(last)
+	var frame_ms := PackedFloat32Array()
+	var process_ms := PackedFloat32Array()
+	var physics_ms := PackedFloat32Array()
+	var travelled := 0.0
+	var previous := Time.get_ticks_usec()
+	for i in WARMUP_FRAMES + int(seconds * 60.0):
+		travelled += speed / 60.0
+		var at := _along(route, travelled)
+		at.y = Game.world.get_floor_height(at.x, at.z) + 1.7
+		rider.global_position = at
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		if i >= WARMUP_FRAMES:
+			frame_ms.append((now - previous) / 1000.0)
+			process_ms.append(maxi(last.process_at - first.process_at, 0) / 1000.0)
+			physics_ms.append(maxi(last.physics_at - first.physics_at, 0) / 1000.0)
+		previous = now
+	_print_stats("frame", frame_ms)
+	_print_stats("process", process_ms)
+	_print_stats("physics", physics_ms)
+	print("PERF nodes %d  objects %d  memory %d MB  orphans %d" % [
+		Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_COUNT),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
+	get_tree().quit()
+
+
+func _route() -> PackedVector3Array:
+	var stops := Game.world.get_settlements()
+	if stops.size() < 2:
+		return PackedVector3Array([Vector3(-150, 0, 60), Vector3(150, 0, 60)])
+	return Game.world.find_road_path(stops[0].center, stops[1].center)
+
+
+func _along(route: PackedVector3Array, distance: float) -> Vector3:
+	var left := distance
+	for i in range(1, route.size()):
+		var length := route[i - 1].distance_to(route[i])
+		if left <= length and length > 0.0:
+			return route[i - 1].lerp(route[i], left / length)
+		left -= length
+	return route[route.size() - 1]
+
+
+func _print_stats(label: String, values: PackedFloat32Array) -> void:
+	var sorted := values.duplicate()
+	sorted.sort()
+	var total := 0.0
+	for v: float in values:
+		total += v
+	print("PERF %-8s mean %.2f ms  median %.2f  p95 %.2f  p99 %.2f  worst %.2f  over 8 ms: %d of %d" % [
+		label, total / values.size(), sorted[sorted.size() / 2], sorted[int(sorted.size() * 0.95)],
+		sorted[int(sorted.size() * 0.99)], sorted[-1], sorted.size() - sorted.bsearch(8.0), sorted.size()])
