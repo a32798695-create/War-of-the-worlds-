@@ -1,5 +1,11 @@
 """Stage 6: rasters the game loads. Written as lossless WebP images (16-bit values as low,
-high byte in red, green) to resources/world/, plus the far colour map in textures/world/."""
+high byte in red, green) to resources/world/:
+  height      4096 px, 2 m    ground
+  far_height  512 px, 16 m    smoothed ground with the water filled in, for the distance
+  ground_ids  4096 px, 2 m    low four bits: layer; high four: distance to tracks
+  aux_map     2048 px, 4 m    grass height, dryness, crop row direction, distance to paving
+  water       1024 px, 8 m    level of the water; wet: one bit per 2 m cell
+  land        2048 px, 4 m    land class; biome 1024 px, 8 m"""
 import json
 import os
 import pickle
@@ -138,7 +144,38 @@ def control(land, h, slope, forest, soft, paved, fields, field):
     return a, b, w.astype(np.float32), grass.astype(np.float32), dry.astype(np.float32)
 
 
-def far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water):
+def one_layer(a, b, w, paved, soft):
+    """A single layer per cell: the share of the second one becomes ragged patches."""
+    rng = np.random.default_rng(66)
+    pick = w > 0.5 + 0.42 * (rng.random(w.shape, np.float32) - 0.5)
+    ids = np.where(pick, b, a).astype(np.uint8)
+    lanes = np.clip(np.round((soft + 1.6) / 0.16), 0, 15).astype(np.uint8)
+    return ids | (lanes << 4)
+
+
+def far_ground(h, water):
+    """Heights every 16 m, water filled up, for the coarse levels of the terrain."""
+    full = np.where((water > h) & (water > -1000), water + 0.03, h)
+    soft = gaussian_filter(full, 2.6)
+    # Water stays level.
+    wet = gaussian_filter(((water > h) & (water > -1000)).astype(np.float32), 1.5)
+    out = np.where(wet > 0.6, full, soft)
+    return out[::8, ::8]
+
+
+def levels_of_water(water):
+    """Mean level of the wet cells in every 8 m cell, 0 where there is none."""
+    has = water > -1000
+    n = has.reshape(1024, 4, 1024, 4).sum((1, 3))
+    s = np.where(has, water, 0).astype(np.float64).reshape(1024, 4, 1024, 4).sum((1, 3))
+    return np.where(n > 0, s / np.maximum(n, 1), 0), np.packbits(has, axis=1, bitorder="little")
+
+
+# Seen from afar: asphalt, pavement, gravel, concrete, track.
+PAVED_FAR = np.array([[0, 0, 0], [0.104, 0.104, 0.107], [0.225, 0.215, 0.20], [0.235, 0.195, 0.135], [0.27, 0.26, 0.24], [0.205, 0.165, 0.108]], np.float32)
+
+
+def far_colours(a, b, w, dry, land, h, canopy, forest, water, code):
     """What the ground looks like from far away."""
     mean = np.zeros((16, 3), np.float32)
     here = cache_path("ground")
@@ -146,12 +183,12 @@ def far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water):
         t = np.asarray(Image.open(os.path.join(here, n + "_a.png")), np.float32)[..., :3] / 255
         mean[i] = (np.where(t <= 0.04045, t / 12.92, ((t + 0.055) / 1.055) ** 2.4)).mean((0, 1))
     np.save(cache_path("ground_means.npy"), mean)
-    c = mean[a] * (1 - w[..., None]) + mean[b] * w[..., None]
-    green = np.array([0.075, 0.105, 0.028], np.float32)
-    straw = np.array([0.30, 0.235, 0.105], np.float32)
-    g = np.isin(a, (0, 1, 15))[..., None]
+    # The same tint as in terrain.gdshader: greener dips, drier knolls.
+    lush, parched = np.array([0.86, 0.98, 0.80], np.float32), np.array([1.22, 1.08, 0.80], np.float32)
     t = dry[..., None]
-    c = np.where(g, c * (1 + (np.where(t > 0.5, straw, green) / np.maximum(c, 0.02) - 1) * np.abs(t - 0.5) * 0.55), c)
+    tint = lush * (1 - t) + parched * t
+    grassy = np.where(np.isin(np.arange(16), (0, 1, 15)), 1.0, 0.25).astype(np.float32)[..., None]
+    c = mean[a] * (1 + (tint - 1) * grassy[a]) * (1 - w[..., None]) + mean[b] * (1 + (tint - 1) * grassy[b]) * w[..., None]
     # Crop rows and tramlines read as faint texture from the air.
     # Woods: crowns of about 8 m in the season's colours.
     crown = grid_noise(1 / 7.5, 2, seed=811)
@@ -170,10 +207,18 @@ def far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water):
     cover = smoothstep(0.02, 0.30, forest)[..., None]
     # Crowns are painted tree by tree in s10_trees.py; here only the shade between them.
     c = c * (1 - 0.85 * cover) + top * 0.42 * 0.85 * cover
-    # Tracks, roads.
-    for d, col, edge in ((soft, (0.235, 0.195, 0.135), 0.8), (paved, (0.105, 0.105, 0.108), 1.0)):
-        q = smoothstep(edge, -0.6, d)[..., None]
-        c = c * (1 - q) + np.array(col, np.float32) * q
+    # Water, mostly the sky's colour in the end; tracks and roads from the 1 m codes.
+    q = smoothstep(-0.10, 0.25, np.where(water > -1000, water - h, -1))[..., None]
+    c = c * (1 - q) + np.array([0.040, 0.048, 0.036], np.float32) * q
+    # Far map texels are centred on even metres.
+    code = np.roll(code, 1, (0, 1))
+    on = (code > 0).astype(np.float32)
+    share = gaussian_filter(on, 0.55).reshape(4096, 2, 4096, 2).mean((1, 3))
+    tone = np.zeros((4096, 4096, 3), np.float32)
+    for k in range(1, 6):
+        m = gaussian_filter((code == k).astype(np.float32), 0.55).reshape(4096, 2, 4096, 2).mean((1, 3))
+        tone += m[..., None] * PAVED_FAR[k]
+    c = c * (1 - share[..., None]) + tone
     c = np.clip(c, 0, 1)
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
@@ -234,6 +279,7 @@ def detail_tiles(net, drives, patches):
         if r["kind"] in ("rail", "siding"):
             q = r["p"] if r.get("tunnel") is None else r["p"][:r["tunnel"]]
             stamp_road(q, r["half"], 3)
+    np.save(cache_path("s6_code.npy"), code)
     tiles, data = [], []
     for r in range(0, 8192, 64):
         for c in range(0, 8192, 64):
@@ -261,16 +307,18 @@ def main():
     save("s6_water", water)
     save("s6_height", h)
     u16("height", (h - H_LOW) / H_RANGE * 65535)
+    u16("far_height", (far_ground(h, water) - H_LOW) / H_RANGE * 65535)
     # The water sheet reaches a little under its banks; dry land is 0.
-    has = water > -1000
-    u16("water", np.where(has, (water - H_LOW) / H_RANGE * 65535, 0))
+    level, wet_bits = levels_of_water(water)
+    u16("water", np.where(level > 0, (level - H_LOW) / H_RANGE * 65535, 0))
+    raster("wet", wet_bits, "L")
     land = margins(land, field)
     a, b, w, grass, dry = control(land, h, slope, forest, soft, paved, F, field)
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0
     grass[water > h] *= 0.0
     # 1.2 m marks standing maize for the plant layers.
     grass[(land == MAIZE) & (grass >= 0) & (soft > 0.6) & (paved > 1.0)] = 1.2
-    raster("control", np.dstack([a | (b << 4), steps(w, 17), steps((soft + 2) / 8, 52), steps((np.minimum(paved, 11.9) + 4) / 16, 52)]), "RGBA")
+    raster("ground_ids", one_layer(a, b, w, paved, soft), "L")
     tall = np.where(land == CONIFER, 21.0, np.where(land == MIXED, 18.0, 15.5)).astype(np.float32)
     canopy = smoothstep(0.02, 0.35, forest) * tall * (0.9 + 0.25 * grid_noise(1 / 60, 2, seed=900))
     ang = np.zeros(h.shape, np.float32)
@@ -278,13 +326,13 @@ def main():
     # Rows beyond the edge of a field keep its direction.
     _, (ir, ic) = distance_transform_edt(field[::2, ::2] == 0, return_indices=True)
     ang2 = ang[::2, ::2][ir, ic]
-    raster("aux_map", np.dstack([steps(grass[::2, ::2] / 1.2, 52), steps(dry[::2, ::2], 32), steps(ang2 / np.pi, 256), steps(gaussian_filter(canopy, 1)[::2, ::2] / 28, 52)]), "RGBA")
-    raster("land", land.astype(np.uint8), "L")
+    raster("aux_map", np.dstack([steps(grass[::2, ::2] / 1.2, 52), steps(dry[::2, ::2], 32), steps(ang2 / np.pi, 256), steps((np.minimum(paved, 11.9) + 4)[::2, ::2] / 16, 64)]), "RGBA")
+    raster("land", land.astype(np.uint8)[::2, ::2], "L")
     raster("biome", biomes(land, h, wet, forest, town), "L")
-    far = far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water)
-    save("s6_far", far.astype(np.float16))
     tiles, data = detail_tiles(net, P["drives"], P["patches"])
     np.savez(cache_path("s6_tiles.npz"), tiles=tiles, data=data)
+    far = far_colours(a, b, w, dry, land, h, canopy, forest, water, np.load(cache_path("s6_code.npy")))
+    save("s6_far", far.astype(np.float16))
     log("detail tiles:", len(tiles))
     save("s6_land", land)
     save("s6_forest", forest.astype(np.float32))

@@ -31,14 +31,15 @@ var _textures: Dictionary[StringName, Texture] = {}
 
 ## Loads shaders and textures; safe to call from a worker thread.
 func load_all(data: WorldData) -> void:
+	load_heights(data)
 	load_structure()
 	_textures.merge({
 		&"ground_albedo": load(TEX + "ground_albedo.webp"), &"ground_normal": load(TEX + "ground_normal.webp"),
-		&"far_map": load(TEX + "valley_far.webp"), &"ripple_map": load(TEX + "ripples.png"),
+		&"far_map": load(TEX + "valley_far.webp"), &"relief_map": load(TEX + "valley_relief.webp"), &"ripple_map": load(TEX + "ripples.png"),
 		&"foliage_albedo": load(TEX + "foliage_albedo.webp"), &"foliage_normal": load(TEX + "foliage_normal.webp"),
 		&"bark_albedo": load(TEX + "bark_albedo.webp"), &"bark_normal": load(TEX + "bark_normal.webp"),
 		&"tree_far_albedo": load(TEX + "tree_far_albedo.webp"), &"tree_far_normal": load(TEX + "tree_far_normal.webp"),
-		&"control_map": ImageTexture.create_from_image(data.control_image), &"aux_map": ImageTexture.create_from_image(data.aux_image),
+		&"ground_ids": ImageTexture.create_from_image(data.ids_image), &"aux_map": ImageTexture.create_from_image(data.aux_image),
 	})
 	terrain = create("terrain")
 	paving = create("paving")
@@ -54,6 +55,11 @@ func load_all(data: WorldData) -> void:
 	impostor = create("impostor")
 	maize = create("maize")
 	boulder = create("boulder")
+
+
+## Anything that touches the ground reads its coarse levels.
+func load_heights(data: WorldData) -> void:
+	_textures[&"far_height"] = ImageTexture.create_from_image(data.far_height_image)
 
 
 ## The part that buildings and props need; also used alone by the model gallery.

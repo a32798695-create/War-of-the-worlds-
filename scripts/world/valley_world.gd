@@ -61,6 +61,7 @@ func prepare() -> void:
 	await _in_worker(func() -> void:
 		materials.load_all(data)
 		ground_meshes.load_all())
+	data.release_images()
 	Events.loading_progress.emit(0.45, "Raising the towns")
 	await _in_worker(func() -> void:
 		kit.load_all(data)
