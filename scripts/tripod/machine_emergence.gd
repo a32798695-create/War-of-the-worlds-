@@ -228,7 +228,7 @@ func _on_strike(struck: EmergenceEvent, index: int, total: int, at: Vector3) -> 
 		fx.chunk(base + out * _rng.randf_range(0.2, 3.0), out * _rng.randf_range(2.0, 10.0) + Vector3.UP * _rng.randf_range(6.0, 17.0), 0.08 + 0.5 * pow(_rng.randf(), 3.0), _tone * 0.6, base.y, _rng.randf_range(4.0, 8.0))
 	for k in int(ceilf(8.0 * share)):
 		var out := _around()
-		fx.puff(fx.burnt, base + out * _rng.randf_range(0.5, 4.0) + Vector3.UP * 0.6, out * 5.0 + Vector3.UP * _rng.randf_range(2.0, 7.0), base.y, 0.8 + 0.5 * grown, 0.0, 1.0, 1.1 * _rng.randf())
+		fx.puff(fx.burnt, base + out * _rng.randf_range(0.5, 4.0) + Vector3.UP * 0.6, out * 5.0 + Vector3.UP * _rng.randf_range(2.0, 7.0), base.y, 0.8 + 0.5 * grown, 0.0, 1.0, 0.5 * _rng.randf())
 	for k in int(26.0 * share):
 		var out := _around()
 		fx.spark(base + Vector3.UP * 0.3, out * _rng.randf_range(3.0, 14.0) + Vector3.UP * _rng.randf_range(3.0, 15.0), 0.045, Color(1.0, 0.42, 0.12) * _rng.randf_range(0.4, 1.3), _rng.randf_range(0.4, 1.5), MachineFx.GRAVITY, 0.6, 0.03)
@@ -344,9 +344,9 @@ func _emit(kind: Stream, age: float, when: float) -> void:
 	var site := ground.site
 	match kind:
 		Stream.WISP:
-			fx.puff(fx.burnt, _spot(2.0, 24.0), Vector3.UP * 1.2, site.y - 1.0, 0.7, age, 0.45, 0.4)
+			fx.puff(fx.burnt, _spot(2.0, 24.0), Vector3.UP * 1.2, site.y - 1.0, 0.7, age, 0.45)
 		Stream.JET:
-			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8, 0.25)
+			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8)
 		Stream.COLUMN:
 			var at := site + _around() * 12.0 * sqrt(_rng.randf()) + Vector3.DOWN * 3.0
 			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.42 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))

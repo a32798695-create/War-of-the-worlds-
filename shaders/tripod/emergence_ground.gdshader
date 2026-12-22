@@ -190,7 +190,7 @@ void vertex() {
 
 void fragment() {
 	float depth = v_color.a * 8.0;
-	vec4 blot = texture(noise_map, v_rest.xz * 0.043 + v_random * 3.7);
+	vec4 blot = texture(noise_map, v_rest.xz * 0.043 + (v_top > 0.5 ? 0.0 : v_random * 3.7));
 	float r = length(v_rest.xz);
 	// Layers of soil, their borders wavering: sod, topsoil, clay, gravel, rock.
 	float d = depth + (blot.r - 0.5) * 1.1 + (blot.g - 0.5) * 0.5;
@@ -234,8 +234,12 @@ void fragment() {
 		// Burnt like the terrain around it, see WorldImpacts and terrain.gdshaderinc.
 		float burn = 0.9 * smoothstep(34.8, 12.2, r);
 		albedo = mix(albedo, vec3(0.018, 0.016, 0.015) + albedo * 0.10, smoothstep(0.05, 0.75, burn + (color.a - 0.5) * 0.35 * burn));
-		if (now < 40.0) {
-			crack = crack_state(v_rest.xz, glass_heat);
+		crack = crack_state(v_rest.xz, glass_heat);
+		albedo = mix(albedo, vec3(0.016, 0.013, 0.011), 0.90 * scorch(v_rest.xz, crack));
+		if (now >= 40.0) {
+			crack = vec4(0.0);
+			glass_heat = 0.0;
+		} else {
 			crack *= 1.0 - smoothstep(6.0, 20.0, now) * vec4(1.0, 1.0, 0.0, 0.0);
 			albedo = mix(albedo, vec3(0.012, 0.010, 0.009), max(crack.x, crack.z * 0.5));
 			rough = mix(rough, 0.18, crack.w * (1.0 - crack.x));

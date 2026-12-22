@@ -152,7 +152,7 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 		ember *= 1.0 - 0.85 * smoothstep(-14.0, -7.0, seconds)
 		front = 0.5 + 0.13 * far_along
 	else:
-		ember = 0.08 + 1.35 * smoothstep(0.0, 5.0, seconds) - 0.65 * smoothstep(24.0, 60.0, seconds) - 0.55 * smoothstep(80.0, 118.0, seconds)
+		ember = 0.08 + 1.35 * smoothstep(0.0, 5.0, seconds) - 0.75 * smoothstep(22.0, 56.0, seconds) - 0.62 * smoothstep(74.0, 116.0, seconds)
 		front = 0.63 + 0.42 * smoothstep(0.0, 34.0, seconds)
 	_show(seconds, EmergenceProfile.STRIKE_COUNT, 100.0, front, ember, tremor)
 	var ground := _materials[0]

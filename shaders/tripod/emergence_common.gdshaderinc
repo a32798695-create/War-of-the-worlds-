@@ -48,10 +48,19 @@ vec2 from_site(vec2 at) {
 	return site.xy + vec2(at.x * site.z + at.y * site.w, at.y * site.z - at.x * site.w);
 }
 
-// How badly the soil is burnt, 0..1. The scorch grows with the strikes.
-float scorch(vec2 at, float blot) {
-	float reach = mix(4.0, 34.0, pow(clamp(strikes / 26.0, 0.0, 1.0), 0.7));
-	return smoothstep(1.0, 0.30, length(at) / reach + (blot - 0.5) * 0.55) * step(0.5, strikes);
+// How badly the soil is burnt, 0..1. The scorch grows with the strikes. Its border is
+// broken at two scales, big lobes and small tongues, and thins out over many metres.
+float scorch(vec2 at, vec4 near_crack) {
+	float around = atan(at.y, at.x) * (3.0 / 6.2831853);
+	float lobe = textureLod(noise_map, vec2(around, 0.37), 3.0).r;
+	vec2 tongue = texture(noise_map, at * 0.061).rg;
+	float grain = texture(noise_map, at * 0.29).g;
+	float reach = mix(5.0, 39.0, pow(clamp(strikes / 26.0, 0.0, 1.0), 0.7)) * (0.45 + 1.05 * lobe);
+	float burn = 1.18 - length(at) / reach + (tongue.x - 0.5) * 1.15 + (tongue.y - 0.5) * 0.45;
+	// Arms of burnt grass follow the open cracks beyond the rest.
+	burn = max(burn, near_crack.z * 1.25 - 0.25 + (tongue.x - 0.5) * 0.6);
+	// Thinning grass: single burnt tufts between green ones.
+	return smoothstep(0.0, 0.62, burn + (grain - 0.5) * 0.85) * step(0.5, strikes);
 }
 
 // Fissures and fused streaks at a point of the site: x open gap, y fire inside,
@@ -67,7 +76,7 @@ vec4 crack_state(vec2 at, out float glass_heat) {
 	vec4 coal = texture(noise_map, at * 0.047 + vec2(0.0, now * 0.006));
 	float heat = smoothstep(0.36, 0.74, coal.r * 0.72 + coal.g * 0.28) * (0.55 + 0.9 * coal.a);
 	float fire = gap * pow(clamp(inside * 1.5, 0.0, 1.0), 1.4) * ember * (0.05 + 1.25 * heat) * smoothstep(1.02, 0.35, m.g);
-	float soot = smoothstep(-1.6, 0.0, inside) * step(0.004, width);
+	float soot = smoothstep(0.0, 0.55, m.r) * smoothstep(0.0, 0.05, behind);
 	float age = strikes - m.a * 26.0;
 	float glass = smoothstep(0.30, 0.62, m.b) * step(0.0, age);
 	glass_heat = glass * exp(-max(age - 1.0, 0.0) * 1.1 - since * 0.75) * smoothstep(0.35, 0.8, m.b);
