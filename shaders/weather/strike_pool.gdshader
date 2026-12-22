@@ -20,5 +20,5 @@ void vertex() {
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float rim = max(1.0 - r, 0.0);
-	ALBEDO = color * strength * rim * rim * (0.10 + 1.0 / (1.0 + r * r * 90.0));
+	ALBEDO = color * strength * rim * rim * (0.10 + 1.0 / (1.0 + r * r * 90.0)) / EXPOSURE;
 }

@@ -62,5 +62,5 @@ void fragment() {
 	// Beads of the channel cool last.
 	float bead = 0.5 + 0.5 * hash(floor(UV.y / 14.0));
 	hot += mix(cool_color, core_color, ember) * core * ember * ember * 5.0 * bead * channel.y;
-	ALBEDO = hot * thin * soften;
+	ALBEDO = hot * thin * soften / EXPOSURE;
 }

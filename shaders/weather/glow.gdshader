@@ -19,5 +19,5 @@ void fragment() {
 	vec2 at = UV * 2.0 - 1.0;
 	float r = length(at);
 	float body = pow(max(1.0 - r, 0.0), 2.6) * 1.4 + exp(-r * r * 70.0) * 16.0;
-	ALBEDO = color * body * strength * mix(1.0, 1.0 - smoothstep(-0.15, 0.45, at.y), grounded);
+	ALBEDO = color * body * strength * mix(1.0, 1.0 - smoothstep(-0.15, 0.45, at.y), grounded) / EXPOSURE;
 }

@@ -3,8 +3,8 @@ extends Node3D
 ## Sun, moon, the glow of the storm's heart, and everything in the Environment.
 ##
 ## Colours come from the same scattering tables as the sky, so land, fog and sky
-## agree at every hour. Exposure follows the known light level; the renderer's
-## own auto exposure only trims it, which keeps cuts and flashes steady.
+## agree at every hour. Exposure follows the known light level instead of the
+## picture, which keeps cuts and flashes steady.
 
 const TABLE: SkyTable = preload("res://resources/weather/sky_table.tres")
 ## Irradiance of the sun above the atmosphere, in engine units.
@@ -56,8 +56,13 @@ var air_light := Color.BLACK
 var sun_disc := Color.BLACK
 var high_light := Color.BLACK
 var high_ambient := Color.BLACK
+## What the eye makes of the light. Every light is multiplied by it before the
+## picture is written: a phone stores only 1024 steps, and a storm brightened
+## afterwards would show each of them. Unshaded shaders get it as 1.0 / EXPOSURE.
+var exposure := 1.0
 
 var _environment: Environment
+var _eye: CameraAttributesPractical
 var _brightness := 1.0
 var _adaptation := 1.0
 var _mix := LightMix.new()
@@ -92,6 +97,7 @@ class LightMix:
 
 func _ready() -> void:
 	_environment = holder.environment
+	_eye = holder.camera_attributes as CameraAttributesPractical
 
 
 ## Read quality settings. Cheap enough to call on every change.
@@ -180,7 +186,9 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 
 
 func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float) -> void:
-	_environment.background_energy_multiplier = 1.0
+	# Under a roof the eye opens a little, so the street outside looks bright.
+	exposure = look.exposure * _adaptation * _brightness * (1.0 + 0.2 * indoors)
+	_eye.exposure_multiplier = exposure
 	# With the sun on the horizon the eye lives on the light of the sky.
 	var low_sun := (1.0 - smoothstep(deg_to_rad(3.0), deg_to_rad(16.0), sun_elevation)) * (1.0 - night * 0.6)
 	# In the minutes around sunrise the ground has nothing but the glowing sky.
@@ -188,13 +196,12 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float)
 	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
 	_environment.fog_density = log(2.0) / look.land_visibility
 	_environment.fog_light_color = _to_srgb(air_light)
+	# The engine exposes lights and sky, but not the flat colours.
+	_environment.fog_light_energy = exposure
 	# Never quite nothing: at nothing every material would change its program.
 	_environment.fog_sun_scatter = maxf(0.10 * look.haze * look.sunlight, 0.0012)
 	_environment.adjustment_saturation = look.saturation
 	_environment.adjustment_contrast = look.contrast
-	_environment.adjustment_brightness = 1.0
-	# Under a roof the eye opens a little, so the street outside looks bright.
-	_environment.tonemap_exposure = look.exposure * _adaptation * _brightness * (1.0 + 0.2 * indoors)
 
 
 ## The engine scales only flat fill light; light taken from the sky picture keeps
@@ -210,7 +217,7 @@ func _set_fill(amount: float, extra: Color, open: float) -> void:
 	_environment.ambient_light_sky_contribution = share
 	var energy := maxf(maxf(fill.r, maxf(fill.g, fill.b)), 0.0001)
 	_environment.ambient_light_color = _to_srgb(fill / energy)
-	_environment.ambient_light_energy = energy if share < 0.999 else 0.0
+	_environment.ambient_light_energy = energy * exposure if share < 0.999 else 0.0
 
 
 ## Light that falls from the storm itself: slate from the closed deck, sulphur
