@@ -100,6 +100,7 @@ func _fell(position: Vector3, radius: float, burn: float) -> void:
 		world.trees.fell(i, Vector3(push.x, 0, push.y))
 		world.far_trees.change(i, true, state.y)
 		world.bodies.renew(key)
+		world.navigation.renew(key)
 
 
 func _scorch(i: int) -> void:
@@ -149,6 +150,7 @@ func _crush_runs(position: Vector3, radius: float) -> void:
 		world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.crushed.merge(hit, true))
 		world.structures.renew_wide(key)
 		world.bodies.renew(key)
+		world.navigation.renew(key)
 
 
 func _topple(position: Vector3, radius: float, thrown: bool) -> void:

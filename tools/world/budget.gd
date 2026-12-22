@@ -105,8 +105,8 @@ func _groups() -> Dictionary:
 	var out := {}
 	var w := _world
 	out["terrain"] = _items([w.terrain._near, w.terrain._holed] + w.terrain._ring.lists)
-	out["roads"] = w.ground_meshes._road_tiles.values()
-	out["water"] = w.ground_meshes._water_tiles.values()
+	out["roads"] = w.ground_meshes.items()[0]
+	out["water"] = w.ground_meshes.items()[1]
 	var solid := []
 	var lace := []
 	var strips := []

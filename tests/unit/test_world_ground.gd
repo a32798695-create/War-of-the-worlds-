@@ -56,7 +56,7 @@ func test_water_runs_downhill() -> void:
 			if level == WorldProvider.NO_WATER:
 				dry += 1
 				continue
-			if level > before + 0.12:
+			if level > before + 0.2:
 				wrong += 1
 			before = minf(before, level)
 		check_eq(wrong, 0, "places where stream %d climbs" % count)

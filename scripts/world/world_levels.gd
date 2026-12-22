@@ -16,7 +16,7 @@ var fence_shadow := 72.0
 ## Horizon tiles of 256 m lose their small parts, and end; then 1024 m tiles, the same.
 var tile_fine := 300.0
 var tile_split := 640.0
-var wide_fine := 1100.0
+var wide_fine := 700.0
 ## The finest ground (2 m) ends here, each further level at twice the distance.
 var ground := 56.0
 var road := 92.0
@@ -55,7 +55,7 @@ static func current() -> WorldLevels:
 	l.fence_shadow = _at(v, 0.0, 72.0, 110.0, 160.0)
 	l.tile_fine = _at(v, 180.0, 300.0, 460.0, 900.0)
 	l.tile_split = _at(v, 420.0, 640.0, 900.0, 1400.0)
-	l.wide_fine = _at(v, 700.0, 1100.0, 1800.0, 4000.0)
+	l.wide_fine = _at(v, 480.0, 700.0, 1300.0, 4000.0)
 	l.ground = _at(v, 42.0, 56.0, 84.0, 144.0)
 	l.road = _at(v, 70.0, 92.0, 130.0, 200.0)
 	l.tree_near = _at(v, 13.0, 25.0, 38.0, 60.0)

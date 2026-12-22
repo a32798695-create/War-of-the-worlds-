@@ -10,6 +10,7 @@ import design_places as dp
 from common import *
 from places_lib import BUILT, sample
 from s4_land import (CONIFER, GARDEN, GREEN, HAY, MAIZE, MARSH, MEADOW, MOOR, PLAIN, PLOUGH, QUARRY, ROCK, ROUGH, SCREE, STUBBLE, WHEAT, YARD, offset, simplify)
+from gardens import open_up
 from walk import FOOT, Walk
 
 CHUNK, CN = 128.0, 64
@@ -386,6 +387,13 @@ def main():
     meta["levels"] = i + 1
     runs, hedge_trees, gates = boundaries(P, F, net, h, land, field, forest, paved, soft, occ, deep, slope, rng)
     P["props"] += [("gate_field", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in gates]
+    todo = places(P, rng)
+    boxes = blockers(P)
+    for t in todo:
+        R = t["radius"] * 1.12
+        doors = [w for b in P["buildings"] if np.hypot(b["x"] - t["center"][0], b["z"] - t["center"][1]) < R and b["type"] not in NO_DOOR and cat.B[b["type"]]["group"] != "ruin" for w, _ in doors_of(b)]
+        doors = [outside(x, z, boxes[np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 40]) for x, z in doors]
+        P["props"] += [("gate_small", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in open_up(runs, RUNS, boxes, doors, t["center"], t["radius"], t["name"])]
     log("boundary pieces", {k: len(v) for k, v in runs.items()}, "gates", len(gates), "hedgerow trees", len(hedge_trees))
     names, rows, look, kind, start, order, nb = objects(P, h, paved)
     A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)
@@ -399,6 +407,10 @@ def main():
     log("objects", len(rows))
     allr = np.array([(RUN_NAMES.index(k), *q) for k, v in runs.items() for q in v], np.float32)
     allr = allr[(np.abs(allr[:, 1:3]) < HALF - 3).all(1)]
+    # From the middle of a piece to where its model starts.
+    half = np.array([RUNS[n] for n in RUN_NAMES], np.float32)[allr[:, 0].astype(int)] * allr[:, 4] / 2
+    allr[:, 1] -= np.cos(allr[:, 3]) * half
+    allr[:, 2] += np.sin(allr[:, 3]) * half
     r, st, _ = by_chunk(allr, chunk_of(allr[:, 1], allr[:, 2]))
     A.update(run_data=r, run_start=st)
     meta["run_names"] = RUN_NAMES
@@ -418,7 +430,7 @@ def main():
     look_up = np.full(128 * 128, -1, np.int32)
     look_up[tiles["tiles"]] = np.arange(len(tiles["tiles"]))
     A["tile_index"], A["tile_data"] = look_up, tiles["data"].reshape(-1)
-    settle(P, net, h, paved, occ, deep, land, A, meta, rng)
+    settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng)
     sites(P, h, meta)
     for i, line in enumerate(streams(water, h)):
         A[f"stream_{i}"] = line
@@ -426,21 +438,32 @@ def main():
     write_pack(cache_path("tables.pack"), A, meta, level=3)
 
 
-def settle(P, net, h, paved, occ, deep, land, A, meta, rng):
+def places(P, rng):
+    """Settlements; farms count as hamlets."""
+    todo = [dict(s) for s in dp.SETTLEMENTS]
+    farmhouses = [b for b in P["buildings"] if b["type"].startswith("farmhouse")]
+    for d in P["drives"]:
+        f = min(farmhouses, key=lambda b: min(np.hypot(b["x"] - d["p"][0][0], b["z"] - d["p"][0][1]), np.hypot(b["x"] - d["p"][-1][0], b["z"] - d["p"][-1][1])))
+        todo.append(dict(name=d["name"].replace(" Lane", ""), kind="FARM", center=(f["x"], f["z"]), radius=75, population=int(rng.integers(3, 9)), plaza=(f["x"] - 14 * np.sin(f["yaw"]), f["z"] - 14 * np.cos(f["yaw"]))))
+    return todo
+
+
+def doors_of(b):
+    """Every door of a building: a point before it, and the direction out."""
+    co, si = np.cos(b["yaw"]), np.sin(b["yaw"])
+    for dx, dz, nx, nz in cat.B[b["type"]]["doors"]:
+        px, pz = dx + nx * 0.7, dz + nz * 0.7
+        yield (b["x"] + px * co + pz * si, b["z"] - px * si + pz * co), (nx * co + nz * si, -nx * si + nz * co)
+
+
+NO_DOOR = ("shed_a", "shed_b", "outhouse", "boarded_house")
+
+
+def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
     """Walk graph, doors and social spots of every settlement; farms count as hamlets."""
     W = Walk(occ, paved, deep, net["level"])
     walk_h = lambda x, z: sample(h, x, z)
     out = []
-    todo = [dict(s) for s in dp.SETTLEMENTS]
-    farm_names = {}
-    for d in P["drives"]:
-        farm_names[d["name"].replace(" Lane", "").replace(" Drive", "")] = d
-    farmhouses = [b for b in P["buildings"] if b["type"].startswith("farmhouse")]
-    used = [((t["center"][0], t["center"][1]), t["radius"]) for t in todo]
-    for i, d in enumerate(P["drives"]):
-        end = d["p"][0] if i < 0 else None
-        f = min(farmhouses, key=lambda b: min(np.hypot(b["x"] - d["p"][0][0], b["z"] - d["p"][0][1]), np.hypot(b["x"] - d["p"][-1][0], b["z"] - d["p"][-1][1])))
-        todo.append(dict(name=d["name"].replace(" Lane", ""), kind="FARM", center=(f["x"], f["z"]), radius=75, population=int(rng.integers(3, 9)), plaza=(f["x"] - 14 * np.sin(f["yaw"]), f["z"] - 14 * np.cos(f["yaw"]))))
     roads = list(net["roads"]) + P["drives"]
     spots_all, doors_all = [], []
     for i, t in enumerate(todo):
@@ -458,13 +481,9 @@ def settle(P, net, h, paved, occ, deep, land, A, meta, rng):
         doors, spots = [], []
         for b in near:
             info = cat.B[b["type"]]
-            co, si = np.cos(b["yaw"]), np.sin(b["yaw"])
-            for k, (dx, dz, nx, nz) in enumerate(info["doors"]):
-                px, pz = dx + nx * 0.7, dz + nz * 0.7
-                w = (b["x"] + px * co + pz * si, b["z"] - px * si + pz * co)
-                n = (nx * co + nz * si, -nx * si + nz * co)
+            for k, (w, n) in enumerate(doors_of(b)):
                 yaw = float(np.arctan2(-n[0], -n[1]))
-                if b["type"] not in ("shed_a", "shed_b", "outhouse", "boarded_house") and info["group"] not in ("ruin",):
+                if b["type"] not in NO_DOOR and info["group"] not in ("ruin",):
                     doors.append((w[0], w[1]))
                 if info["group"] in ("shop", "pub") and k == 0:
                     spots.append(("shopfront", w[0] + n[0] * 0.9, w[1] + n[1] * 0.9, yaw + np.pi, 3 if info["group"] == "shop" else 5))
@@ -479,7 +498,7 @@ def settle(P, net, h, paved, occ, deep, land, A, meta, rng):
                 elif info["group"] in ("home", "farm") and k == 1 and rng.random() < 0.4:
                     spots.append(("yard", w[0] + n[0] * 3, w[1] + n[1] * 3, yaw + np.pi, 3))
             if b["type"] == "bus_shelter":
-                spots.append(("bus_stop", b["x"] - 0.2 * si, b["z"] - 0.2 * co, b["yaw"], 4))
+                spots.append(("bus_stop", b["x"] - 0.2 * np.sin(b["yaw"]), b["z"] - 0.2 * np.cos(b["yaw"]), b["yaw"], 4))
         for name, x, z, yaw, *_ in P["props"]:
             if name == "bench" and np.hypot(x - c[0], z - c[1]) < R * 1.1:
                 spots.append(("bench", x, z, yaw, 2))
