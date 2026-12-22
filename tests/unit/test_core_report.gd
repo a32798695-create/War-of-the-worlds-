@@ -72,3 +72,19 @@ func test_a_run_that_died_is_told_with_its_last_words() -> void:
 	check(text.contains("2 x ERROR: No memory left at: allocate (memory.cpp:12)"), "errors once, with their number")
 	check(text.contains("the very last line"), "the last lines")
 	check(text.contains("No errors."), "this run is not blamed for it")
+
+
+func test_the_page_shows_it_and_lets_go() -> void:
+	var page := LastRunPage.new()
+	add_child(page)
+	var shown := PackedStringArray()
+	for label: Label in page.find_children("*", "Label", true, false):
+		shown.append(label.text)
+	check("\n".join(shown).contains(String(ProjectSettings.get_setting("application/config/version"))), "the report is on it")
+	var buttons := page.find_children("*", "Button", true, false)
+	check_eq(buttons.size(), 2, "copy and go on")
+	var left := [false]
+	page.finished.connect(func() -> void: left[0] = true)
+	(buttons[1] as Button).pressed.emit()
+	check(left[0], "goes on")
+	page.free()
