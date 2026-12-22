@@ -108,6 +108,7 @@ func _process(delta: float) -> void:
 			_strikes[i] = null
 			_slots[i].visible = false
 			continue
+		strike_now.frame = minf(delta, 0.05)
 		var material := _slots[i].material_override as ShaderMaterial
 		material.set_shader_parameter(&"leader", 1.0)
 		material.set_shader_parameter(&"current", strike_now.current())

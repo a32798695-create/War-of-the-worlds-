@@ -26,5 +26,5 @@ void fragment() {
 	float gap = -behind.z / behind.w + VERTEX.z;
 	ALBEDO = light;
 	ALPHA = clamp(drops * smoothstep(0.0, 0.5, amount) * opacity, 0.0, 1.0)
-			* clamp(gap / 2.5, 0.0, 1.0) * smoothstep(0.0, 0.12, v) * smoothstep(1.0, 0.72, v);
+			* clamp(gap / 2.5, 0.0, 1.0) * smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.72, 1.0, v));
 }
