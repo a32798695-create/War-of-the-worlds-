@@ -3,7 +3,7 @@ larch in whorls; branch thickness follows the number of twigs a branch carries."
 import numpy as np
 from numba import njit
 
-from mesh import BARK, CELLS, PLAIN, Plant, unit
+from mesh import BARK, CELLS, CLUMP, PLAIN, Plant, unit
 
 # Size in metres on screen at which the coarser levels take over: about 26, 58 and 95 m at 1080p.
 EDGES = (0.030, 0.068, 0.112)
@@ -185,9 +185,21 @@ def crown_light(center, radii, low=0.38):
     return f
 
 
-def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, spread=0.6, aspect=1.0, crown=0.62, growth=(1.0, 1.42, 2.0, 2.7), extra=None, fold=0.35, outward=0.25):
+def spread_out(points, count):
+    """Order of points in which every next one is as far as possible from those before it."""
+    count = min(count, len(points))
+    pick = [int(np.argmax(points[:, 1]))]
+    d = np.linalg.norm(points - points[pick[0]], axis=1)
+    for _ in range(count - 1):
+        pick.append(int(np.argmax(d)))
+        d = np.minimum(d, np.linalg.norm(points - points[pick[-1]], axis=1))
+    return np.array(pick)
+
+
+def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, spread=0.6, aspect=1.0, crown=0.62, growth=(1.0, 1.42, 2.0, 2.7), extra=None, fold=0.35, outward=0.25, clump=(2.0, 1.0)):
     """Cards on the thin ends of the branches, for each level fewer and larger ones."""
     heads = sk.heading()
+    rng_c = np.random.default_rng(len(sk.pos))
     ends = np.nonzero(sk.load <= max_load)[0]
     ends = ends[sk.pos[ends, 1] > 0.5]
     weight = np.where(sk.tips[ends], 2.0, 1.0)
@@ -201,13 +213,33 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
     cells = np.full(n, CELLS.index(cell))
     if extra is not None:
         cells[rng.random(n) < extra[1]] = CELLS.index(extra[0])
+    if clump is not None:
+        even = ends[spread_out(sk.pos[ends], max(int(counts[0] * 0.30 * clump[1]), 5))]
+        out_c = unit(sk.pos[even] - plant.center)
+        cells = np.resize(cells, max(len(cells), len(even)))
     for lod, count in enumerate(counts):
         k = slice(0, count)
         s = size * growth[lod] * jitter[k]
-        plant.cards(lod, base[k], axis[k], ref[k], s, s * aspect, cells[k], light(base[k] + axis[k] * s[:, None] * 0.6), sk.sway[order[k]], sk.phase[order[k]], np.random.default_rng(7), fold=fold, crown=crown, folded=lod < 1)
+        if lod == 0 or clump is None:
+            plant.cards(lod, base[k], axis[k], ref[k], s, s * aspect, cells[:count], light(base[k] + axis[k] * s[:, None] * 0.6), sk.sway[order[k]], sk.phase[order[k]], np.random.default_rng(7), fold=fold, crown=crown, folded=lod < 1)
+        if clump is None:
+            continue
+        # Clumps: a few fill the crown up close, further away they are all of it.
+        share, grow = ((0.17, 0.92), (0.30, 1.0), (0.19, 1.22), (0.095, 1.62))[lod]
+        m = min(max(int(counts[0] * share * clump[1]), 5), len(even))
+        q = slice(0, m)
+        s = size * clump[0] * grow * jitter[q]
+        # Some face outward, the others stand on edge so that the outline is leafy as well.
+        flat = (np.arange(m) % 5 < 2)[:, None]
+        loose = rng_c.normal(0, 1, (m, 3))
+        across = unit(np.where(flat, loose + out_c[q] * 0.2, out_c[q] + loose * 0.30))
+        face = unit(np.where(flat, out_c[q] * 0.9 + np.array([0, 0.35, 0]) + rng_c.normal(0, 0.42, (m, 3)), rng_c.normal(0, 1, (m, 3)) * np.array([1.0, 0.65, 1.0])))
+        across = unit(across - face * (across * face).sum(1, keepdims=True))
+        at = sk.pos[even[q]] - (out_c[q] * s[:, None] * 0.10 if lod else out_c[q] * 0.35)
+        plant.cards(lod, at - across * s[:, None] * 0.5, across, face, s, s, cells[q] + CLUMP, light(at) * (0.80 if lod == 0 else 1.0), sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=crown, folded=lod < 2)
 
 
-def broadleaf(seed, height, base, radius, shape, trunk_r, cell, bark, counts, size, points=950, step=0.36, influence=3.2, kill=0.75, leader=0.45, power=1.75, tip=0.007, wobble=0.10, lift=0.03, jitter=0.12, lobes=0.28, droop=0.15, spread=0.6, low=0.38, lean=0.03, extra=None, max_load=3, aspect=1.0, fold=0.35, thresholds=None, stems=1, hollow=0.45):
+def broadleaf(seed, height, base, radius, shape, trunk_r, cell, bark, counts, size, points=950, step=0.36, influence=3.2, kill=0.75, leader=0.45, power=1.75, tip=0.007, wobble=0.10, lift=0.03, jitter=0.12, lobes=0.28, droop=0.15, spread=0.6, low=0.38, lean=0.03, extra=None, max_load=3, aspect=1.0, fold=0.35, thresholds=None, stems=1, hollow=0.45, clump=(2.0, 1.0)):
     rng = np.random.default_rng(seed)
     plant = Plant()
     top = height
@@ -225,7 +257,7 @@ def broadleaf(seed, height, base, radius, shape, trunk_r, cell, bark, counts, si
     light = crown_light(plant.center, np.array([radius, (top - base) * 0.55, radius]), low)
     wood(plant, sk, bark, light=lambda p: np.maximum(light(p), 0.55), thresholds=thresholds or (0.014, 0.034, 0.068, 0.12))
     if counts:
-        leafage(plant, sk, rng, cell, counts, size, light, droop=droop, spread=spread, extra=extra, max_load=max_load, aspect=aspect, fold=fold)
+        leafage(plant, sk, rng, cell, counts, size, light, droop=droop, spread=spread, extra=extra, max_load=max_load, aspect=aspect, fold=fold, clump=clump)
     return plant, sk
 
 
@@ -447,13 +479,13 @@ def yew():
 
 
 def dead():
-    p, sk = broadleaf(181, 12.0, 3.2, 4.2, dome, 0.34, "bare", "smooth", (70, 34, 14, 7), 1.2, points=230, step=0.45, influence=4.5, kill=1.5, leader=0.42, wobble=0.24, jitter=0.24, power=1.5, tip=0.018, low=0.8)
+    p, sk = broadleaf(181, 12.0, 3.2, 4.2, dome, 0.34, "bare", "smooth", (70, 34, 14, 7), 1.2, points=230, step=0.45, influence=4.5, kill=1.5, leader=0.42, wobble=0.24, jitter=0.24, power=1.5, tip=0.018, low=0.8, clump=None)
     return p
 
 
 def dead_fallen():
     """A trunk lying on its side with the stumps of its limbs."""
-    p, _ = broadleaf(191, 10.5, 3.6, 2.6, dome, 0.30, "bare", "furrowed", (18, 10, 5, 3), 1.0, points=90, step=0.5, influence=4.5, kill=1.9, leader=0.75, wobble=0.12, power=1.35, tip=0.03, low=0.9)
+    p, _ = broadleaf(191, 10.5, 3.6, 2.6, dome, 0.30, "bare", "furrowed", (18, 10, 5, 3), 1.0, points=90, step=0.5, influence=4.5, kill=1.9, leader=0.75, wobble=0.12, power=1.35, tip=0.03, low=0.9, clump=None)
     turn = np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]], np.float32)
     for lod in p.parts:
         for i, q in enumerate(lod):

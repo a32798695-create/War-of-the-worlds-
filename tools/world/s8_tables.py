@@ -358,6 +358,7 @@ def main():
     log("boundary pieces", {k: len(v) for k, v in runs.items()}, "gates", len(gates), "hedgerow trees", len(hedge_trees))
     names, rows, look, kind, start, order, nb = objects(P, h, paved)
     A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)
+    np.savez(cache_path("s8_objects.npz"), xform=rows, look=look, kind=kind, names=np.array(names), buildings=len(cat.NAMES))
     meta["object_names"], meta["building_kinds"] = names, len(cat.NAMES)
     size = np.zeros((len(names), 4), np.float32)
     for i, n in enumerate(cat.NAMES):

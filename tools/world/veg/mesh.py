@@ -3,7 +3,8 @@ small cut-out rasteriser used for previews and for the far-distance images.
 
 Vertex layout shared by all foliage shaders:
   UV      leaves: place in the atlas. bark: metres around / along the branch
-  UV2.x   what it is made of: 0-3 bark layer, 8-31 plain colour (PLAIN), 100 + cell for leaves
+  UV2.x   what it is made of: 0-3 bark layer, 8-31 plain colour (PLAIN), 100 + cell for
+          leaves (cells 0-15 single sprays, 16-31 clumps of the same kind)
   UV2.y   phase of the branch it hangs on (0..1)
   COLOR   r light reaching it, g random per card, b how freely it swings, a 1 for leaves
 """
@@ -20,6 +21,7 @@ from common import cache_path  # noqa: E402
 from meshpack import surface  # noqa: E402
 
 CELLS = ["oak", "beech", "maple", "birch", "ash", "lime", "willow", "pine", "spruce", "larch", "hawthorn", "box", "fern", "bramble", "bare", "gorse"]
+CLUMP = 16
 BARK = {"furrowed": 0, "smooth": 1, "birch": 2, "plated": 3}
 # Plain colours, linear. Keep in step with foliage.gdshaderinc.
 PLAIN = {"reed": 8, "reed_green": 9, "cattail": 10, "white": 11, "yellow": 12, "violet": 13, "heather": 14, "dock": 15, "maize": 16, "cob": 17, "wood": 18, "rush": 19, "straw": 20, "apple": 21, "red": 22, "shade": 23}
@@ -81,13 +83,13 @@ class Plant:
         cols = [-0.5, 0.0, 0.5] if folded else [-0.5, 0.5]
         P, UV = [], []
         cell = np.broadcast_to(cell, (n,))
-        cu, cv = (cell % 4) / 4.0, (cell // 4) / 4.0
+        cu, cv = (cell % 4) / 4.0, (cell // 4) / 8.0
         m = 0.004
         for t in (0.0, 1.0):
             for s in cols:
                 lift = -abs(s) * 2 * fold * 0.5 if folded else 0.0
                 P.append(base + axis * L * t + side * W * s + normal * W * lift - normal * L * bend * t * t)
-                UV.append(np.stack([cu + m + (0.25 - 2 * m) * (s + 0.5), cv + 0.25 - m - (0.25 - 2 * m) * t], 1))
+                UV.append(np.stack([cu + m + (0.25 - 2 * m) * (s + 0.5), cv + 0.125 - m * 0.5 - (0.125 - m) * t], 1))
         k = len(P)
         P = np.stack(P, 1)
         UV = np.stack(UV, 1)
@@ -165,7 +167,7 @@ def atlas():
 
 @njit(cache=True, parallel=False)
 def _cutout(S, N, UV, CODE, AO, LEAF, T, alb, nrm, bark, plain, w, h, Z, C, NN, TH):
-    size = alb.shape[0]
+    rows, cols = alb.shape[0], alb.shape[1]
     for t in range(T.shape[0]):
         a, b, c = T[t, 0], T[t, 1], T[t, 2]
         ax, ay, bx, by, cx, cy = S[a, 0], S[a, 1], S[b, 0], S[b, 1], S[c, 0], S[c, 1]
@@ -191,7 +193,7 @@ def _cutout(S, N, UV, CODE, AO, LEAF, T, alb, nrm, bark, plain, w, h, Z, C, NN, 
                 v = w0 * UV[a, 1] + w1 * UV[b, 1] + w2 * UV[c, 1]
                 th = 0.0
                 if LEAF[a] > 0.5:
-                    i, j = min(int(v * size), size - 1), min(int(u * size), size - 1)
+                    i, j = min(int(v * rows), rows - 1), min(int(u * cols), cols - 1)
                     if alb[i, j, 3] < 0.45:
                         continue
                     r, g, bl = alb[i, j, 0], alb[i, j, 1], alb[i, j, 2]

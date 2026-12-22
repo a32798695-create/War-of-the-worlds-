@@ -22,6 +22,8 @@ class Payload:
 	var first := 0
 	var meshes: Array[RID] = []
 	var places: Array[Transform3D] = []
+	## 0 whole, 1 knocked over, 2 burnt.
+	var harm := PackedByteArray()
 	var looks: PackedVector4Array = []
 	var states: PackedVector4Array = []
 	var kinds := PackedInt32Array()
@@ -70,6 +72,7 @@ func build(key: int) -> Variant:
 		var o := i * 12
 		var place := Transform3D(Vector3(xform[o], xform[o + 4], xform[o + 8]), Vector3(xform[o + 1], xform[o + 5], xform[o + 9]), Vector3(xform[o + 2], xform[o + 6], xform[o + 10]), Vector3(xform[o + 3], xform[o + 7], xform[o + 11]))
 		out.places.append(damage.toppled.get(i, place))
+		out.harm.append(2 if damage.burnt.has(i) else (1 if damage.toppled.has(i) else 0))
 		out.looks.append(Vector4(look[i * 5], look[i * 5 + 1], look[i * 5 + 2], look[i * 5 + 3]))
 		out.states.append(Vector4(look[i * 5 + 4] / 255.0, damage.burnt.get(i, 0.0), 0, 0))
 	_build_runs(key, out, damage)
@@ -163,9 +166,12 @@ func _place(p: Payload, i: int, kit: WorldKit) -> RID:
 		RenderingServer.instance_set_base(rid, p.meshes[i])
 		RenderingServer.instance_set_scenario(rid, _scenario)
 	RenderingServer.instance_set_transform(rid, p.places[i])
-	RenderingServer.instance_geometry_set_material_override(rid, (world.materials.structure if building else world.materials.prop).get_rid())
+	var material := world.materials.structure
+	if not building:
+		material = [world.materials.prop, world.materials.prop_dead, world.materials.prop_burnt][p.harm[i]]
+	RenderingServer.instance_geometry_set_material_override(rid, material.get_rid())
 	RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_ON if kit.casts[kind] else RenderingServer.SHADOW_CASTING_SETTING_OFF)
-	RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, kit.reach[kind] * world.detail_scale, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
+	RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, WorldFarTown.SWAP if building else kit.reach[kind] * world.detail_scale, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 	if building:
 		RenderingServer.instance_geometry_set_shader_parameter(rid, &"look", p.looks[i])
 		RenderingServer.instance_geometry_set_shader_parameter(rid, &"state", p.states[i])
@@ -198,6 +204,7 @@ func drop(key: int) -> void:
 	if c == null:
 		return
 	cells.erase(key)
+	world.impacts.forget(c.objects)
 	for rid in c.objects:
 		if not rid.is_valid():
 			continue

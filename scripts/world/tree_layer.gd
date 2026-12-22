@@ -73,6 +73,12 @@ func _wide(key: int) -> int:
 	return (key / VegForest.SIDE / 2) * 64 + key % VegForest.SIDE / 2
 
 
+## Cell of WorldDamage that a tree belongs to.
+func damage_key(row: int) -> int:
+	var at := world.forest.spot(row)
+	return _wide(world.forest.cell_of(at.x, at.y))
+
+
 ## Transform of a tree that has fallen toward (hurt.x, hurt.z); amount 0..1.
 static func lying(place: Transform3D, hurt: Vector3, amount: float) -> Transform3D:
 	var push := Vector3(hurt.x, 0, hurt.z)

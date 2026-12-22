@@ -19,7 +19,7 @@ void vertex() {
 	fade = 0.0;
 	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 w;
-	float flutter = COLOR.a > 0.5 ? 1.0 - fract(UV.y * 4.0 - 0.001) : 0.0;
+	float flutter = COLOR.a > 0.5 ? (code < 115.5 ? 1.0 - fract(UV.y * 8.0 - 0.001) : 0.6) : 0.0;
 #ifdef HEDGE
 	seed = INSTANCE_CUSTOM.x;
 	float crushed = INSTANCE_CUSTOM.y;
@@ -44,10 +44,12 @@ void vertex() {
 	seed = hash12(root.xz);
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef TREE
-	float d = distance(root.xz, focus_position.xz);
+	// Same rule as in impostor.gdshader: both the viewer and the focus must be near.
+	float d = max(distance(root.xz, focus_position.xz), distance(root.xz, MAIN_CAM_INV_VIEW_MATRIX[3].xz));
 	fade = smoothstep(swap_distance - 16.0, swap_distance, d);
 	// Autumn: some trees have shed more than others.
-	float keep = (code >= 107.0 && code < 109.0) || code == 111.0 ? 1.0 : 0.62 + 0.45 * fract(seed * 5.3);
+	float cell = mod(code - 100.0, 16.0);
+	float keep = cell == 7.0 || cell == 8.0 || cell == 11.0 ? 1.0 : 0.72 + 0.40 * fract(seed * 5.3);
 	keep *= 1.0 - 0.75 * burnt;
 	if (COLOR.a > 0.5 && COLOR.g > keep) {
 		w = root;
@@ -83,11 +85,13 @@ void fragment() {
 	if (!leaf && !FRONT_FACING && code > 7.5) {
 		NORMAL = normalize(NORMAL + VIEW * 0.6);
 	}
+	// Light glancing off the far side of a crown would flare white.
+	NORMAL = normalize(NORMAL + VIEW * max(0.35 - dot(NORMAL, VIEW), 0.0));
 	float wet = clamp(wetness, 0.0, 1.0);
 	ALBEDO = l.albedo * mix(1.0, l.ao, 0.55) * mix(1.0, 0.72, wet);
 	BACKLIGHT = l.through * 0.85 * l.ao;
 	ROUGHNESS = mix(l.roughness, l.roughness * 0.55, wet);
-	SPECULAR = leaf ? 0.25 : 0.35;
+	SPECULAR = leaf ? 0.12 + 0.25 * wet : 0.30;
 	AO = l.ao;
 	AO_LIGHT_AFFECT = 0.45;
 }

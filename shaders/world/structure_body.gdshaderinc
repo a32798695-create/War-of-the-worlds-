@@ -3,6 +3,9 @@
 // it stands).
 #include "structure.gdshaderinc"
 
+// For wrecks: the whole material is charred.
+uniform float charred = 0.0;
+
 #ifndef LOOK_FROM_PLACE
 // Wall, roof, trim and door finish.
 instance uniform vec4 look = vec4(0.0);
@@ -27,7 +30,7 @@ void vertex() {
 	float a = hash12(at);
 	float b = hash12(at.yx + 71.3);
 	v_look = vec4(floor(b * 15.99), floor(a * 3.99), floor(fract(a * 7.31) * 7.99), floor(fract(b * 5.17) * 11.99));
-	v_state = vec2(a, 0.0);
+	v_state = vec2(a, charred);
 #else
 	v_look = look;
 	v_state = state.xy;

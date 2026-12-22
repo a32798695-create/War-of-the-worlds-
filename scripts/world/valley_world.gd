@@ -29,6 +29,8 @@ var rocks: ScatterLayer
 var crops: CropLayer
 var rules: VegRules
 var grass: GrassField
+var far_town: WorldFarTown
+var impacts: WorldImpacts
 ## Scales how far small things are drawn (graphics setting "view_distance").
 var detail_scale := 1.0
 
@@ -49,6 +51,8 @@ func prepare() -> void:
 	ground_meshes.name = "GroundMeshes"
 	spans = WorldSpans.new()
 	spans.name = "Spans"
+	far_town = WorldFarTown.new()
+	far_town.name = "FarTown"
 	Events.loading_progress.emit(0.25, "Laying roads and water")
 	await _in_worker(func() -> void:
 		materials.load_all(data)
@@ -57,7 +61,8 @@ func prepare() -> void:
 	await _in_worker(func() -> void:
 		kit.load_all(data)
 		forest.load_all(data)
-		spans.load_all(data))
+		spans.load_all(data)
+		far_town.load_all())
 	scars.setup(materials)
 	Events.loading_progress.emit(0.65, "Naming the streets")
 	await _in_worker(func() -> void:
@@ -79,6 +84,8 @@ func _assemble() -> void:
 	ground_meshes.build(materials, data)
 	add_child(spans)
 	spans.build(self)
+	add_child(far_town)
+	far_town.build(self)
 	lamps = WorldLamps.new()
 	lamps.name = "Lamps"
 	add_child(lamps)
@@ -94,6 +101,10 @@ func _assemble() -> void:
 	streamer.add_layer(structures)
 	streamer.add_layer(navigation)
 	_assemble_plants()
+	impacts = WorldImpacts.new()
+	impacts.name = "Impacts"
+	add_child(impacts)
+	impacts.setup(self)
 	Events.settings_changed.connect(_on_settings_changed)
 	_apply_settings()
 	_ready_to_stream = true
@@ -210,6 +221,7 @@ func _process(delta: float) -> void:
 	streamer.follow(at, delta)
 	grass.follow(at)
 	lamps.follow(at, delta)
+	impacts.follow(at, delta)
 
 
 func set_focus(node: Node3D) -> void:
@@ -364,3 +376,8 @@ func set_crater(id: int, depth: float, rim: float) -> void:
 
 func close_ground(id: int) -> void:
 	scars.close_hole(id)
+
+
+func apply_impact(position_: Vector3, radius: float, strength: float, kind: StringName) -> void:
+	if _ready_to_stream:
+		impacts.apply(position_, radius, strength, kind)

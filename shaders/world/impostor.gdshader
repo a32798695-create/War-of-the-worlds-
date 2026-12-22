@@ -39,7 +39,7 @@ void vertex() {
 	float kind = floor(INSTANCE_CUSTOM.x + 0.5);
 	float turn = INSTANCE_CUSTOM.y * 6.2831853;
 	char_ = INSTANCE_CUSTOM.z;
-	float d = distance(root.xz, focus_position.xz);
+	float d = max(distance(root.xz, focus_position.xz), distance(root.xz, CAMERA_POSITION_WORLD.xz));
 	near_fade = 1.0 - smoothstep(swap_distance - 16.0, swap_distance, d);
 	far_fade = smoothstep(far_start, far_end, d + (hash12(root.xz) - 0.5) * 60.0);
 	vec3 to = CAMERA_POSITION_WORLD - root;
@@ -85,8 +85,9 @@ void fragment() {
 	vec4 n = textureGrad(tree_far_normal, uv, dx, dy);
 	vec3 nw = frame * normalize(n.rgb * 2.0 - 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	NORMAL = normalize(NORMAL + VIEW * max(0.35 - dot(NORMAL, VIEW), 0.0));
 	ALBEDO = mix(c.rgb * tint * 1.12, vec3(0.022, 0.018, 0.015), char_) * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));
 	BACKLIGHT = c.rgb * tint * n.a * 0.45 * (1.0 - char_);
 	ROUGHNESS = 0.8;
-	SPECULAR = 0.15;
+	SPECULAR = 0.10;
 }

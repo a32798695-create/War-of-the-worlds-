@@ -2,7 +2,7 @@
 stumps and boulders."""
 import numpy as np
 
-from mesh import BARK, CELLS, PLAIN, Plant, unit
+from mesh import BARK, CELLS, CLUMP, PLAIN, Plant, unit
 from trees import crown_light
 
 UP = np.array([0.0, 1.0, 0.0])
@@ -86,11 +86,11 @@ def shrub(seed, height, radius, cell, counts, size, extra=None, stems=5, shape=0
     if extra:
         cells[rng.random(n) < extra[1]] = CELLS.index(extra[0])
     for lod, count in enumerate(counts):
-        s = size * (1.0, 1.5, 2.3)[lod] * rng.uniform(0.75, 1.2, count)
+        s = size * (1.0, 1.75, 2.5)[lod] * rng.uniform(0.75, 1.2, count)
         q = slice(0, count)
         b = at[q] - axis[q] * s[:, None] * 0.55
         b[:, 1] = np.maximum(b[:, 1], 0.02)
-        p.cards(lod, b, axis[q], ref[q], s, s, cells[q], light(at[q]), 0.25 + 0.5 * np.clip(b[:, 1] / height, 0, 1), (a[q] * 0.159) % 1, np.random.default_rng(3), folded=lod == 0, crown=crown, fold=0.4)
+        p.cards(lod, b, axis[q], ref[q], s, s, cells[q] + (CLUMP if lod else 0), light(at[q]), 0.25 + 0.5 * np.clip(b[:, 1] / height, 0, 1), (a[q] * 0.159) % 1, np.random.default_rng(3), folded=lod == 0, crown=crown, fold=0.4)
     for j in range(stems):
         g = 2 * np.pi * (j + rng.uniform(-0.3, 0.3)) / stems
         t = np.linspace(0, 1, 4)
@@ -124,9 +124,9 @@ def bracken(seed=5):
             line = np.concatenate([np.zeros((1, 3)), np.cumsum((d * np.cos(pitch[1:, None]) + UP * np.sin(pitch[1:, None])) * l / segs, 0)])
             side = np.array([-d[2], 0, d[0]])
             c = CELLS.index("fern")
-            u0, v0 = (c % 4) / 4, (c // 4) / 4
+            u0, v0 = (c % 4) / 4, (c // 4) / 8
             P = np.stack([line - side * w / 2 - UP * 0.05, line + side * w / 2 - UP * 0.05], 1).reshape(-1, 3)
-            UV = np.stack([np.tile([u0 + 0.004, u0 + 0.246], segs + 1), np.repeat(v0 + 0.246 - 0.242 * t, 2)], 1)
+            UV = np.stack([np.tile([u0 + 0.004, u0 + 0.246], segs + 1), np.repeat(v0 + 0.123 - 0.121 * t, 2)], 1)
             i = np.arange(segs) * 2
             T = np.concatenate([np.stack([i, i + 2, i + 1], 1), np.stack([i + 1, i + 2, i + 3], 1)])
             N = unit(np.repeat(d[None] * 0.35, len(P), 0) + UP)
@@ -177,10 +177,10 @@ def hedge(seed, length, width, height, cells, counts, size, ragged=0.0, bottom=0
     ao = np.clip(0.42 + 0.58 * np.clip(at[:, 1] / height, 0, 1) ** 0.7, 0, 1)
     for lod, count in enumerate(counts):
         q = slice(0, count)
-        s = size * (1.0, 1.55, 2.4)[lod] * rng.uniform(0.75, 1.2, count)
+        s = size * (1.0, 1.75, 2.6)[lod] * rng.uniform(0.75, 1.2, count)
         b = at[q] - axis[q] * s[:, None] * 0.5
         b[:, 1] = np.maximum(b[:, 1], 0.0)
-        p.cards(lod, b, axis[q], ref[q], s, s, cell[q], ao[q], 0.15 + 0.35 * np.clip(b[:, 1] / height, 0, 1), (x[q] * 0.37) % 1, np.random.default_rng(3), folded=False, crown=0.0)
+        p.cards(lod, b, axis[q], ref[q], s, s, cell[q] + (CLUMP if lod else 0), ao[q], 0.15 + 0.35 * np.clip(b[:, 1] / height, 0, 1), (x[q] * 0.37) % 1, np.random.default_rng(3), folded=False, crown=0.0)
         # Outward normals: the sheet should read as one leafy wall.
         part = list(p.parts[lod][-1])
         part[1] = unit(np.repeat(nrm[q], 4, 0) + part[1] * 0.35 + UP * 0.25).astype(np.float32)

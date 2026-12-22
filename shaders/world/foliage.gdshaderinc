@@ -1,6 +1,7 @@
 // Leaves, bark and stalks: what all plant shaders share.
 //
-//   UV2.x   0-3 bark layer, 8-23 plain colour, 100 + cell: leaf card
+//   UV2.x   0-3 bark layer, 8-23 plain colour, 100 + cell: leaf card (cells 0-15 single
+//           sprays, 16-31 clumps of the same kinds)
 //   UV2.y   phase of the branch
 //   COLOR   r light in the crown, g random per card, b how freely it swings, a leaf card
 #ifndef FOLIAGE
@@ -73,7 +74,7 @@ Leaf read_leaf(float code, vec2 uv, vec4 info, float seed, float noise, float bu
 			discard;
 		}
 		vec4 n = texture(foliage_normal, uv);
-		float cell = code - 100.0;
+		float cell = mod(code - 100.0, 16.0);
 		vec3 tint = plant_tint(seed, cell) * (0.82 + 0.36 * fract(info.g * 7.3));
 		l.albedo = c.rgb * tint;
 		l.slope = n.rg * 2.0 - 1.0;

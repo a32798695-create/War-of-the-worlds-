@@ -38,6 +38,19 @@ func setup(lamps: PackedVector4Array) -> void:
 		_target.append(Vector3(INF, 0, 0))
 
 
+## A broken lamp gives no light any more.
+func knock_out(at: Vector3) -> void:
+	var key := _key(at.x, at.z)
+	var list: PackedVector4Array = _spots.get(key, PackedVector4Array())
+	for i in range(list.size() - 1, -1, -1):
+		if Vector2(list[i].x - at.x, list[i].z - at.z).length() < 1.6:
+			for k in _target.size():
+				if _target[k].is_equal_approx(Vector3(list[i].x, list[i].y, list[i].z)):
+					_target[k] = Vector3(INF, 0, 0)
+			list.remove_at(i)
+	_spots[key] = list
+
+
 func follow(focus: Vector3, delta: float) -> void:
 	var on := Game.weather != null and Game.weather.get_darkness() > threshold
 	_wait -= delta

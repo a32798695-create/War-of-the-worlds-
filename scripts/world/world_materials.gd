@@ -12,6 +12,9 @@ var decks: ShaderMaterial
 var water: ShaderMaterial
 var structure: ShaderMaterial
 var prop: ShaderMaterial
+## Without power, and burnt out.
+var prop_dead: ShaderMaterial
+var prop_burnt: ShaderMaterial
 var run: ShaderMaterial
 var wire: ShaderMaterial
 var tree: ShaderMaterial
@@ -62,6 +65,11 @@ func load_structure() -> void:
 	})
 	structure = create("structure")
 	prop = create("prop")
+	prop_dead = create("prop")
+	prop_dead.set_shader_parameter(&"mains", 0.0)
+	prop_burnt = create("prop")
+	prop_burnt.set_shader_parameter(&"mains", 0.0)
+	prop_burnt.set_shader_parameter(&"charred", 1.0)
 
 
 ## A material on one of our shaders with the shared textures it asks for.

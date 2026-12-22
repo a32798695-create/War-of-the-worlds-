@@ -1,5 +1,6 @@
-"""Leaf atlas: 16 sprays of modelled leaves and needles on modelled twigs, seen from the
-front. 2048 x 2048, 4 x 4 cells. The twig enters every cell at the middle of its lower edge.
+"""Leaf atlas, first half: 16 sprays of modelled leaves and needles on modelled twigs, seen
+from the front, 4 x 4 cells of 512. The twig enters every cell at the middle of its lower
+edge. clumps.py adds the second half and writes the textures:
 
   textures/world/foliage_albedo.webp   rgb colour, a coverage
   textures/world/foliage_normal.webp   r normal x, g normal y (up), b light let through, a roughness
@@ -14,7 +15,7 @@ from scipy.ndimage import gaussian_filter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tex"))
-from common import ROOT, cache_path, log  # noqa: E402
+from common import cache_path, log  # noqa: E402
 from raster import GBuffer, blades, height_ao, leaves, to_srgb  # noqa: E402
 import raster  # noqa: E402
 
@@ -452,11 +453,7 @@ def main():
         albedo[w] = np.dstack([to_srgb(np.clip(c, 0, 1)), a * edge])
         normal[w] = np.dstack([nn[..., 0] * 0.5 + 0.5, -nn[..., 1] * 0.5 + 0.5, rest[..., 0], rest[..., 1]])
         log(name, "leaves", s.count, "cover %.2f" % a.mean())
-    os.makedirs(os.path.join(ROOT, "textures/world"), exist_ok=True)
-    for name, a, quality in (("foliage_albedo", albedo, 88), ("foliage_normal", normal, 88)):
-        img = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
-        img.save(os.path.join(ROOT, "textures/world", name + ".webp"), quality=quality, method=5, exact=True, alpha_quality=90)
-    np.savez_compressed(cache_path("foliage.npz"), albedo=(np.clip(albedo, 0, 1) * 255).astype(np.uint8), normal=(np.clip(normal, 0, 1) * 255).astype(np.uint8))
+    np.savez_compressed(cache_path("foliage_base.npz"), albedo=(np.clip(albedo, 0, 1) * 255).astype(np.uint8), normal=(np.clip(normal, 0, 1) * 255).astype(np.uint8))
     back = np.full((PX * 4, PX * 4, 3), 0.42, np.float32)
     a = albedo[..., 3:]
     Image.fromarray(((albedo[..., :3] * a + back * (1 - a)) * 255).astype(np.uint8)).save(cache_path("foliage_view.png"))

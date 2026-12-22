@@ -201,6 +201,7 @@ def main():
     count = np.bincount(A[:, 2].astype(int), minlength=len(TREES))
     log("trees", len(A), {TREES[i]: int(c) for i, c in enumerate(count) if c})
     log("fullest cell", int(np.diff(start).max()))
+    np.save(cache_path("s10_trees.npy"), A.astype(np.float32))
 
     far = np.load(cache_path("s6_far.npy")).astype(np.float32)
     lin = np.where(far <= 0.04045, far / 12.92, ((far + 0.055) / 1.055) ** 2.4)

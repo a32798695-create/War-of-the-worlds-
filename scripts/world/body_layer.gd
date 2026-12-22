@@ -11,7 +11,7 @@ const LAYER_VEGETATION := 1 << 6
 ## Fence kinds that stop a person: half thickness and height.
 const SOLID_RUNS: Dictionary[String, Vector2] = {
 	"panel": Vector2(0.06, 1.8), "wall_stone": Vector2(0.24, 1.15), "wall_low": Vector2(0.14, 0.66), "wall_brick": Vector2(0.15, 1.85),
-	"railing": Vector2(0.10, 1.25), "chain": Vector2(0.06, 2.5), "mesh_fence": Vector2(0.05, 2.45), "wall_field": Vector2(0.28, 1.2), "guardrail": Vector2(0.12, 0.74),
+	"hedge": Vector2(0.42, 1.7), "hedge_low": Vector2(0.28, 0.95), "hedge_field": Vector2(0.55, 2.0), "railing": Vector2(0.10, 1.25), "chain": Vector2(0.06, 2.5), "mesh_fence": Vector2(0.05, 2.45), "wall_field": Vector2(0.28, 1.2), "guardrail": Vector2(0.12, 0.74),
 }
 
 class Payload:
@@ -27,6 +27,9 @@ class Payload:
 class Cell:
 	var bodies: Array[RID] = []
 	var shapes: Array[RID] = []
+	## Fences and trunks; replaced when some of them have been knocked down.
+	var loose_bodies: Array[RID] = []
+	var loose_shapes: Array[RID] = []
 	var ground := RID()
 	var heights := PackedFloat32Array()
 
@@ -38,6 +41,8 @@ var _dirty: Dictionary[int, Rect2] = {}
 var _refresh := -1
 var _refresh_key := -1
 var _refreshed := PackedFloat32Array()
+var _worn: Dictionary[int, bool] = {}
+var _renewed: Payload
 
 
 func _init(p_world: ValleyWorld) -> void:
@@ -56,10 +61,13 @@ func build(key: int) -> Variant:
 	out.heights = _sample(at, PackedFloat32Array(), Rect2())
 	out.ground_at = Vector3(at.x + cell * 0.5, 0, at.y + cell * 0.5)
 	_collect_buildings(at, out)
-	_collect_runs(key, out)
-	if world.forest != null:
-		out.trunks = world.forest.trunks(key, world.damage.cell(key).trees)
+	_collect_loose(key, out)
 	return out
+
+
+func _collect_loose(key: int, out: Payload) -> void:
+	_collect_runs(key, out)
+	out.trunks = world.forest.trunks(key, world.damage.cell(key).trees)
 
 
 func _collect_buildings(at: Vector2, out: Payload) -> void:
@@ -124,18 +132,23 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 	c.heights = p.heights
 	c.ground = PhysicsServer3D.heightmap_shape_create()
 	_fill_ground(c.ground, p.heights)
-	var body := _body(c, LAYER_WORLD)
+	var body := _body(c.bodies, LAYER_WORLD)
 	PhysicsServer3D.body_add_shape(body, c.ground, Transform3D(Basis.from_scale(Vector3(STEP, 1, STEP)), p.ground_at))
 	for i in p.solid:
-		PhysicsServer3D.body_add_shape(body, _box(c, p.halves[i]), p.boxes[i])
+		PhysicsServer3D.body_add_shape(body, _box(c.shapes, p.halves[i]), p.boxes[i])
 	PhysicsServer3D.body_set_space(body, _space)
+	_place_loose(c, p)
+	return true
+
+
+func _place_loose(c: Cell, p: Payload) -> void:
 	if p.boxes.size() > p.solid:
-		var fences := _body(c, LAYER_PROPS)
+		var fences := _body(c.loose_bodies, LAYER_PROPS)
 		for i in range(p.solid, p.boxes.size()):
-			PhysicsServer3D.body_add_shape(fences, _box(c, p.halves[i]), p.boxes[i])
+			PhysicsServer3D.body_add_shape(fences, _box(c.loose_shapes, p.halves[i]), p.boxes[i])
 		PhysicsServer3D.body_set_space(fences, _space)
 	if not p.trunks.is_empty():
-		var trunks := _body(c, LAYER_VEGETATION)
+		var trunks := _body(c.loose_bodies, LAYER_VEGETATION)
 		var shared: Dictionary[int, RID] = {}
 		for o in range(0, p.trunks.size(), 5):
 			var size := clampi(roundi(p.trunks[o + 3] * 20.0), 2, 30)
@@ -143,26 +156,25 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 				var shape := PhysicsServer3D.cylinder_shape_create()
 				PhysicsServer3D.shape_set_data(shape, {"radius": size / 20.0, "height": 5.0})
 				shared[size] = shape
-				c.shapes.append(shape)
+				c.loose_shapes.append(shape)
 			PhysicsServer3D.body_add_shape(trunks, shared[size], Transform3D(Basis.IDENTITY, Vector3(p.trunks[o], p.trunks[o + 1] + 2.2, p.trunks[o + 2])))
 		PhysicsServer3D.body_set_space(trunks, _space)
-	return true
 
 
-func _body(c: Cell, layer: int) -> RID:
+func _body(list: Array[RID], layer: int) -> RID:
 	var body := PhysicsServer3D.body_create()
 	PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
 	PhysicsServer3D.body_set_collision_layer(body, layer)
 	PhysicsServer3D.body_set_collision_mask(body, 0)
 	PhysicsServer3D.body_attach_object_instance_id(body, world.get_instance_id())
-	c.bodies.append(body)
+	list.append(body)
 	return body
 
 
-func _box(c: Cell, half: Vector3) -> RID:
+func _box(list: Array[RID], half: Vector3) -> RID:
 	var shape := PhysicsServer3D.box_shape_create()
 	PhysicsServer3D.shape_set_data(shape, half)
-	c.shapes.append(shape)
+	list.append(shape)
 	return shape
 
 
@@ -180,7 +192,7 @@ func drop(key: int) -> void:
 	if c == null:
 		return
 	cells.erase(key)
-	for rid in c.bodies + c.shapes + [c.ground]:
+	for rid in c.bodies + c.loose_bodies + c.shapes + c.loose_shapes + [c.ground]:
 		PhysicsServer3D.free_rid(rid)
 
 
@@ -194,6 +206,12 @@ func _on_ground_changed(position: Vector3, radius: float) -> void:
 			_dirty[key] = area.merge(_dirty[key]) if _dirty.has(key) else area
 
 
+## Fences or trees of a cell have been knocked down: gather the rest again.
+func renew(key: int) -> void:
+	if cells.has(key):
+		_worn[key] = true
+
+
 ## One cell at a time is measured again in a worker, then swapped in.
 func update(_focus: Vector3, _delta: float) -> void:
 	if _refresh >= 0:
@@ -202,9 +220,21 @@ func update(_focus: Vector3, _delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_refresh)
 		_refresh = -1
 		if cells.has(_refresh_key):
-			cells[_refresh_key].heights = _refreshed
-			_fill_ground(cells[_refresh_key].ground, _refreshed)
+			if _renewed != null:
+				_swap_loose(cells[_refresh_key], _renewed)
+			else:
+				cells[_refresh_key].heights = _refreshed
+				_fill_ground(cells[_refresh_key].ground, _refreshed)
+		_renewed = null
 	if _dirty.is_empty():
+		if not _worn.is_empty():
+			_refresh_key = _worn.keys()[0]
+			_worn.erase(_refresh_key)
+			var wanted := _refresh_key
+			_refresh = WorkerThreadPool.add_task(func() -> void:
+				var fresh := Payload.new()
+				_collect_loose(wanted, fresh)
+				_renewed = fresh, false, "loose collision")
 		return
 	_refresh_key = _dirty.keys()[0]
 	var area := _dirty[_refresh_key]
@@ -214,6 +244,14 @@ func update(_focus: Vector3, _delta: float) -> void:
 	var old := cells[_refresh_key].heights
 	var at := corner(_refresh_key)
 	_refresh = WorkerThreadPool.add_task(func() -> void: _refreshed = _sample(at, old, area), false, "ground collision")
+
+
+func _swap_loose(c: Cell, p: Payload) -> void:
+	for rid in c.loose_bodies + c.loose_shapes:
+		PhysicsServer3D.free_rid(rid)
+	c.loose_bodies.clear()
+	c.loose_shapes.clear()
+	_place_loose(c, p)
 
 
 func release() -> void:

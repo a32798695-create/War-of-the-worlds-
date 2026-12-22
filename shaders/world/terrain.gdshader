@@ -255,7 +255,8 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	ALBEDO = albedo;
 	ROUGHNESS = rough;
-	SPECULAR = 0.35;
+	// Grass and litter scatter light; only bare or wet ground has a sheen.
+	SPECULAR = mix(0.12, 0.45, max(smoothstep(0.75, 0.35, rough), crag));
 	AO = occlusion;
 	AO_LIGHT_AFFECT = 0.25;
 }
