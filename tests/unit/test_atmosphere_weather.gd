@@ -91,7 +91,7 @@ func test_rooms_are_dimmer_and_the_eye_opens() -> void:
 	check_near(environment.ambient_light_sky_contribution / sky, 0.58, 0.01, "sky light that reaches a room")
 	check_near(environment.ambient_light_energy / l.exposure * (1.0 - environment.ambient_light_sky_contribution) / flat, 0.58, 0.01, "flat light that reaches a room")
 	check(l.exposure > exposure and l.exposure < exposure * 1.4, "the eye opens a little")
-	check_eq((l.holder.camera_attributes as CameraAttributesPractical).exposure_multiplier, l.exposure, "the camera gets it")
+	check_near((l.holder.camera_attributes as CameraAttributesPractical).exposure_multiplier, l.exposure, 0.0001, "the camera gets it")
 
 
 func test_clock_runs() -> void:
