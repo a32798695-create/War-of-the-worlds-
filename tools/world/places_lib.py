@@ -8,6 +8,16 @@ import catalogue as cat
 from common import *
 
 FREE, BUILT, PLOT, KEEP = 0, 1, 2, 3
+
+
+def sample(a, x, z, cell=CELL):
+    """Bilinear lookup for a handful of points; plain numpy, no thread start-up cost."""
+    gx = np.clip((np.asarray(x, float) + HALF) / cell, 0, a.shape[1] - 1.001)
+    gz = np.clip((np.asarray(z, float) + HALF) / cell, 0, a.shape[0] - 1.001)
+    c, r = gx.astype(int), gz.astype(int)
+    fx, fz = gx - c, gz - r
+    return (a[r, c] * (1 - fx) + a[r, c + 1] * fx) * (1 - fz) + (a[r + 1, c] * (1 - fx) + a[r + 1, c + 1] * fx) * fz
+
 M = 8192
 
 WALLS = ["brick_red", "brick_buff", "brick_dark", "stone", "stone_dark", "render_white", "render_cream", "render_ochre", "render_grey", "render_rose", "board_white", "board_sage",

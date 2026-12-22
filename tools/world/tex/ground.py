@@ -515,7 +515,7 @@ def pack():
         for i, (name, _) in enumerate(LAYERS):
             atlas.paste(Image.open(os.path.join(OUT, f"{name}_{suffix}.png")), (i % 4 * PX, i // 4 * PX))
         p = os.path.join(ROOT, "textures/world", {"a": "ground_albedo.webp", "n": "ground_normal.webp"}[suffix])
-        atlas.save(p, quality=90 if suffix == "a" else 93, alpha_quality=92, method=4, exact=True)
+        atlas.save(p, quality=86 if suffix == "a" else 84, alpha_quality=80 if suffix == "a" else 60, method=4, exact=True)
         print(p, round(os.path.getsize(p) / 1e6, 1), "MB")
 
 

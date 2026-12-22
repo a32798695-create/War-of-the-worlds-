@@ -1,5 +1,5 @@
-"""Stage 6: rasters the game loads. Written as PNG images (16-bit values as low, high
-byte in LA8) to resources/world/, plus the far colour map in textures/world/."""
+"""Stage 6: rasters the game loads. Written as lossless WebP images (16-bit values as low,
+high byte in red, green) to resources/world/, plus the far colour map in textures/world/."""
 import json
 import os
 import pickle
@@ -26,16 +26,21 @@ COVER = {
 BIOME = dict(MEADOW=0, FOREST=1, FARMLAND=2, TOWN=3, INDUSTRIAL=4, HILLS=5, MOUNTAIN=6, WETLAND=7, RIVERSIDE=8, PLAINS=9)
 
 
-def u16_png(path, value):
+def raster(name, a, mode):
+    path = os.path.join(OUT, name + ".webp")
+    Image.fromarray(a, mode).save(path, lossless=True, quality=45, method=2, exact=True)
+    log(os.path.basename(path), round(os.path.getsize(path) / 1e6, 2), "MB")
+
+
+def u16(name, value):
     v = np.clip(np.round(value), 0, 65535).astype(np.uint16)
     lo, hi = (v & 255).astype(np.uint8), (v >> 8).astype(np.uint8)
-    Image.fromarray(np.dstack([lo, hi]), "LA").save(path, optimize=False, compress_level=9)
-    log(os.path.basename(path), round(os.path.getsize(path) / 1e6, 2), "MB")
+    raster(name, np.dstack([lo, hi, np.zeros_like(lo)]), "RGB")
 
 
-def png(path, a, mode=None):
-    Image.fromarray(a, mode).save(path, compress_level=9)
-    log(os.path.basename(path), round(os.path.getsize(path) / 1e6, 2), "MB")
+def steps(x, n):
+    """0..1 to bytes in n levels, so the file packs well."""
+    return np.round(np.round(np.clip(x, 0, 1) * (n - 1)) * 255 / (n - 1)).astype(np.uint8)
 
 
 def margins(land, field):
@@ -210,16 +215,15 @@ def main():
     b_dist = distance_transform_edt(~built).astype(np.float32)[::2, ::2]
     forest = forest * (b_dist > 5)
     os.makedirs(OUT, exist_ok=True)
-    u16_png(os.path.join(OUT, "height.png"), (h - H_LOW) / H_RANGE * 65535)
+    u16("height", (h - H_LOW) / H_RANGE * 65535)
     # The water sheet reaches a little under its banks; dry land is 0.
     has = water > -1000
-    u16_png(os.path.join(OUT, "water.png"), np.where(has, (water - H_LOW) / H_RANGE * 65535, 0))
+    u16("water", np.where(has, (water - H_LOW) / H_RANGE * 65535, 0))
     land = margins(land, field)
     a, b, w, grass, dry = control(land, h, slope, forest, soft, paved, F, field)
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0
     grass[water > h] *= 0.0
-    ctl = np.dstack([a | (b << 4), np.round(w * 255), np.clip((soft + 2) / 8 * 255, 0, 255), np.clip((np.minimum(paved, 11.9) + 4) / 16 * 255, 0, 255)]).astype(np.uint8)
-    png(os.path.join(OUT, "control.png"), ctl, "RGBA")
+    raster("control", np.dstack([a | (b << 4), steps(w, 17), steps((soft + 2) / 8, 52), steps((np.minimum(paved, 11.9) + 4) / 16, 52)]), "RGBA")
     tall = np.where(land == CONIFER, 21.0, np.where(land == MIXED, 18.0, 15.5)).astype(np.float32)
     canopy = smoothstep(0.02, 0.35, forest) * tall * (0.9 + 0.25 * grid_noise(1 / 60, 2, seed=900))
     ang = np.zeros(h.shape, np.float32)
@@ -227,10 +231,9 @@ def main():
     # Rows beyond the edge of a field keep its direction.
     _, (ir, ic) = distance_transform_edt(field[::2, ::2] == 0, return_indices=True)
     ang2 = ang[::2, ::2][ir, ic]
-    aux = np.dstack([np.clip(grass[::2, ::2] / 1.2 * 255, 0, 255), dry[::2, ::2] * 255, np.round(ang2 / np.pi * 255), np.clip(gaussian_filter(canopy, 1)[::2, ::2] / 28 * 255, 0, 255)]).astype(np.uint8)
-    png(os.path.join(OUT, "aux_map.png"), aux, "RGBA")
-    png(os.path.join(OUT, "land.png"), land.astype(np.uint8), "L")
-    png(os.path.join(OUT, "biome.png"), biomes(land, h, wet, forest, town), "L")
+    raster("aux_map", np.dstack([steps(grass[::2, ::2] / 1.2, 52), steps(dry[::2, ::2], 32), steps(ang2 / np.pi, 256), steps(gaussian_filter(canopy, 1)[::2, ::2] / 28, 52)]), "RGBA")
+    raster("land", land.astype(np.uint8), "L")
+    raster("biome", biomes(land, h, wet, forest, town), "L")
     far = far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water)
     q = os.path.join(ROOT, "textures/world/valley_far.webp")
     Image.fromarray((far * 255 + 0.5).astype(np.uint8)).save(q, quality=82, method=5)

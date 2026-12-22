@@ -31,7 +31,7 @@ def plot(rec, setback, gap, depth, fence, zone, drive=0.0, tidy=1.0):
     front = -b["d"] / 2 - setback
     # How far back can the garden go?
     back = b["d"] / 2
-    u = np.linspace(-hw, hw, 9)
+    u = np.linspace(-b["w"] / 2 - 0.2, b["w"] / 2 + 0.2, 9)
     while back < b["d"] / 2 + depth:
         px, pz = S.local(x, z, yaw, u, np.full(9, back + 1.0))
         r, c = S._cells(px, pz)
@@ -196,6 +196,13 @@ def special(name, x, z, face, zone="old", place="", push=None, limit=40, **kw):
         rec = S.put(name, px, pz, yaw, zone, place=place, **kw)
         if rec:
             return rec
+    for k in range(260):
+        q = 1.25 * np.sqrt(k)
+        px, pz = x + 2 * q * np.cos(k * 2.4), z + 2 * q * np.sin(k * 2.4)
+        yaw = face if np.isscalar(face) else float(np.arctan2(px - face[0], pz - face[1]))
+        rec = S.put(name, px, pz, yaw, zone, place=place, **kw)
+        if rec:
+            return rec
     log("no room for", name, x, z)
     return None
 
@@ -209,8 +216,11 @@ def fennick():
     S.keep_circle(-165, 480, 30)
     S.keep_circle(-90, 545, 14)
     S.keep_circle(-190, 445, 14)
+    for v in range(-20, 24, 6):
+        S.keep_circle(-80, 592 + v, 6)
     church = special("church", -108, 592, -np.pi / 2, "old", "Fennick", push=(-1.5, 0), relief=4.0)
     church["wall"] = "stone"
+    churchyard(church)
     a = -0.62
     special("town_hall", 88 * np.cos(a), 600 + 88 * np.sin(a), g, "market", "Fennick", push=(0.8 * np.cos(a), 0.8 * np.sin(a)), relief=3.0)["wall"] = "stone"
     special("pub_b", 62, 676, g, "old", "Fennick", push=(0.5, 0.6), relief=3)
@@ -287,7 +297,6 @@ def fennick():
                 S.plots.append((float(x), float(z), 0.12, 7.2, 6.0, "allotment"))
                 if S.rng.random() < 0.6:
                     S.put(str(S.rng.choice(["shed_a", "shed_b", "greenhouse_a"])), *S.local(x, z, 0.12, 5.2, 3.6), 0.12 + np.pi / 2, style=dict(wall="board_grey", roof="tin", trim=0, door=1), check=False, place="Fennick")
-    churchyard(church)
     green()
 
 
@@ -350,9 +359,9 @@ def pell():
         along("Kessler Road", sd, dict(estate_a=1, semi_b=1), "suburb", 10, 0, (5, 12), None, 24, place=P, near=(1430, -710, 110))
     for sd in "EW":
         along("Lock Street", sd, dict(terrace_a=1), "brick", 12, 12, (2, 4), (3, 6), 16, 0, place=P)
-        along("Ferry Lane", sd, dict(terrace_b=2, cottage_a=1, cottage_c=1), "old", 12, 12, (3, 6), None, 18, 0.2, (2, 4), place=P)
-        along("Bridge End", sd, dict(clapboard_a=2, clapboard_b=2, cottage_b=1), "board", 12, 6, (4, 8), None, 24, place=P)
-        along("Copper Lane", sd, dict(clapboard_a=2, clapboard_b=2, cottage_b=1), "board", 12, 6, (4, 8), None, 24, place=P)
+        along("Ferry Lane", sd, dict(terrace_b=2, cottage_a=1, cottage_c=1), "old", 12, 12, (3, 10), None, 18, 0.2, (2, 4), place=P)
+        along("Bridge End", sd, dict(clapboard_a=2, clapboard_b=2, cottage_b=1), "board", 12, 6, (5, 14), None, 24, place=P)
+        along("Copper Lane", sd, dict(clapboard_a=2, clapboard_b=2, cottage_b=1), "board", 12, 6, (5, 14), None, 24, place=P)
         along("Upper Copper Lane", sd, dict(villa_b=1, clapboard_a=2), "board", 12, 12, (4, 8), None, 24, place=P)
         along("Dam Road", sd, dict(cottage_a=1, cottage_b=1), "old", 0, 6, (5, 12), None, 24, 0.3, place=P, near=(890, -790, 130))
         along("Tanyard Lane", sd, dict(cottage_c=1, cottage_b=1), "old", 10, 10, (4, 8), None, 18, 0.2, place=P)
@@ -467,7 +476,7 @@ def dam():
 
 
 def substations():
-    for x, z, yaw, place in ((1500, -950, 0.2, ""), (520, 905, 0.0, ""), (-180, 1040, 0.3, "Fennick")):
+    for x, z, yaw, place in ((1500, -950, 0.2, ""), (770, 930, 0.0, "")):
         for k in range(120):
             r = 1.6 * np.sqrt(k) * 1.7
             px, pz = x + r * np.cos(k * 2.4), z + r * np.sin(k * 2.4)
@@ -476,6 +485,28 @@ def substations():
                 S.fence("chain", c)
                 S.patch("gravel", px, pz, yaw, 15.2, 11.2)
                 break
+
+
+def infill():
+    """Trees and thickets in the open middle of blocks and along town edges."""
+    r = S.rng
+    for info in dp.SETTLEMENTS:
+        if info["kind"] not in ("TOWN", "VILLAGE"):
+            continue
+        cx, cz = info["center"]
+        n = 0
+        for _ in range(int(info["radius"] ** 2 * 0.012)):
+            a, q = r.uniform(0, 6.283), info["radius"] * np.sqrt(r.random())
+            x, z = cx + q * np.cos(a), cz + q * np.sin(a)
+            rr, cc = S._cells([x], [z])
+            w = S.occ[rr[0] - 3:rr[0] + 4, cc[0] - 3:cc[0] + 4]
+            if w.shape != (7, 7) or (w != FREE).any() or sample(S.paved, [x], [z])[0] < 4 or sample(S.wet, [x], [z])[0] < 3 or S.land[int((z + HALF) / 2), int((x + HALF) / 2)] not in (GARDEN, 0, ROUGH):
+                continue
+            k = str(r.choice(["oak", "beech", "maple", "birch", "ash", "hawthorn", "shrub_wild", "conifer_small", "apple"], p=[0.12, 0.13, 0.13, 0.13, 0.11, 0.12, 0.14, 0.06, 0.06]))
+            if S.tree(x, z, k, r.uniform(0.6, 1.0), 4.0):
+                S.occ[rr[0] - 1:rr[0] + 2, cc[0] - 1:cc[0] + 2] = PLOT
+                n += 1
+        log("infill", info["name"], n)
 
 
 # --- Farms ---------------------------------------------------------------------------------------------------------
@@ -733,10 +764,10 @@ def power():
     """Pylon routes: dam, substations, works, town, south edge."""
     sub = [b for b in S.buildings if b["type"] == "substation"]
     near = lambda x, z: min(sub, key=lambda b: np.hypot(b["x"] - x, b["z"] - z))
-    a, w, f = near(1500, -950), near(2500, 150), near(520, 905)
+    a, w, f = near(1500, -950), near(2500, 150), near(770, 930)
     ph = next((b for b in S.buildings if b["type"] == "powerhouse"), dict(x=520, z=-1950))
     routes = [[(ph["x"] + 40, ph["z"] - 10), (1080, -1560), (a["x"] - 10, a["z"] - 26)], [(a["x"] + 26, a["z"] + 4), (2030, -600), (2330, -190), (w["x"] - 30, w["z"] - 22)],
-              [(a["x"] - 6, a["z"] + 28), (1330, -170), (930, 300), (760, 640), (f["x"] + 30, f["z"] - 18)], [(f["x"] + 6, f["z"] + 28), (860, 1500), (1240, 2200), (1090, 3100), (1200, 4090)]]
+              [(a["x"] - 6, a["z"] + 28), (1330, -170), (960, 300), (840, 640), (f["x"] + 4, f["z"] - 24)], [(f["x"] + 6, f["z"] + 28), (840, 1500), (1240, 2200), (1090, 3100), (1200, 4090)]]
     r = S.rng
     for pts in routes:
         towers = []
@@ -848,6 +879,9 @@ def paint():
         stamp(land, x, z, yaw, 9, 9, ROUGH)
     for x, z, yaw, hw, hd, _, _ in S.pads:
         stamp(land, x, z, yaw, hw + 14, hd + 10, GARDEN, (0, 1, 2, 3, 4, 5, 6))
+    ragged = grid_noise(1 / 60, 3, seed=640) * 26
+    works = (X > 2440 + ragged) & (X < 3104 + ragged) & (Z > 44 + ragged) & (Z < 535 + ragged * 0.3)
+    land[works] = YARD
     gd = np.hypot(X, Z - 600)
     land[(gd < 62) & (S.paved > 0.0)] = GREEN
     f = PolylineField(30.0)
@@ -898,6 +932,7 @@ def main():
     ruins()
     roadside()
     finish_plots()
+    infill()
     furniture()
     power()
     railway()
