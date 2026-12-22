@@ -10,19 +10,28 @@ import math
 LEG_YAW = [math.radians(a) for a in (90.0, 210.0, 330.0)]  # leg 0 points to -Z
 
 STANCE = 31.0             # height of the yoke centre over the ground at rest
-HIP_YAW_R = 7.75          # radius of the vertical hip pin
-HIP_R, HIP_Y = 9.35, 31.4 # hinge between hip knuckle and femur
+HIP_YAW_R = 8.7           # radius of the vertical hip pin
+HIP_R, HIP_Y = 10.3, 31.4 # hinge between hip knuckle and femur
 FEMUR = 22.0              # hip hinge to knee hinge
 SHIN = 43.5               # knee hinge to ankle centre
 ANKLE_Y = 2.75            # ankle centre over the ground when planted
-FOOT_R = 26.5             # radius of the planted foot at rest
+FOOT_R = 27.5             # radius of the planted foot at rest
 
-# Bell suspension
-PIVOT_Y = 32.6            # gimbal centre
-BELL_TOP, BELL_LIP, BELL_KEEL = 29.9, 16.6, 11.9
+# Suspended body
+PIVOT_Y = 33.4            # gimbal centre
+RING_Y = 31.35            # mid height of the toothed ring
 RING_TEETH, PINION_TEETH = 96, 11
-RING_R, PINION_R = 7.05, 0.808
-LAMP_RAIL_R, LAMP_RAIL_Y = 6.15, 28.75
+RING_R, PINION_R = 7.04, 0.807
+LAMP_R, LAMP_RAIL_Y, LAMP_Y = 6.15, 28.75, 26.95
+LIP_Y, LIP_R = 16.75, 5.95    # shutter hinges
+KEEL_Y, KEEL_R = 11.2, 1.05
+EMITTER_Y = 14.4
+# (apothem, height) of the eight-sided hull, bottom to top
+HULL = [(6.25, 16.9), (6.05, 17.75), (5.0, 19.9), (4.3, 23.0), (3.9, 27.0), (3.5, 29.6), (2.75, 30.7), (1.7, 31.2)]
+# Crown pipes: radius on the chest, azimuth in degrees, bore radius, length
+PIPES = [(0.0, 0, 0.84, 10.6), (2.0, 20, 0.66, 8.3), (2.05, 80, 0.50, 6.1), (1.98, 134, 0.72, 9.2),
+         (2.06, 196, 0.56, 6.9), (2.0, 252, 0.62, 7.7), (2.06, 311, 0.44, 5.2)]
+CHEST_Y = 37.5            # top of the wind chest
 
 
 def solve(h, dy, femur=FEMUR, shin=SHIN):

@@ -115,9 +115,9 @@ def iron():
     flake = ss(0.52, 0.6, spectral(8, 2.4, 6, 300) * 0.75 + broad * 0.25)
     h = 0.55 + (grain - 0.5) * 0.35 + (lump - 0.5) * 0.7 - pit * 0.22 - hole * 0.4 - flake * 0.05
     rust = np.clip(pit * 0.55 + hole * 0.9 + ss(0.6, 0.78, spectral(9, 2.0, 3, 400)) * 0.7, 0, 1) * (0.35 + 0.65 * ss(0.4, 0.65, broad))
-    col = mix((0.030, 0.031, 0.034), (0.062, 0.062, 0.066), np.clip(grain * 0.7 + lump * 0.5 - 0.1, 0, 1))
+    col = mix((0.024, 0.025, 0.028), (0.052, 0.053, 0.058), np.clip(grain * 0.7 + lump * 0.5 - 0.1, 0, 1))
     col = mix(col, np.array((0.085, 0.082, 0.080)), flake * 0.55)
-    col = mix(col, np.array((0.105, 0.044, 0.020)), np.clip(rust, 0, 1) * 0.6)
+    col = mix(col, np.array((0.078, 0.036, 0.019)), np.clip(rust, 0, 1) * 0.5)
     rough = 0.56 + (grain - 0.5) * 0.35 + rust * 0.28 + flake * 0.1 - (broad - 0.5) * 0.3
     return pack(col, rough, h, 0.010)
 
@@ -140,7 +140,7 @@ def ceramic():
     pin = (1 - ss(0.05, 0.16, p1)) * (rng(30).random(5200)[pid] > 0.72)
     runs = ss(0.45, 0.75, spectral(31, 2.0, 3, 200, (1.0, 12.0)))
     tile_tone = rng(32).random(260)[ida]
-    col = mix((0.475, 0.420, 0.315), (0.640, 0.585, 0.465), np.clip(cloud * 0.8 + broad * 0.6 - 0.2, 0, 1))
+    col = mix((0.400, 0.352, 0.262), (0.560, 0.508, 0.398), np.clip(cloud * 0.8 + broad * 0.6 - 0.2, 0, 1))
     col = mix(col, np.array((0.42, 0.40, 0.34)), runs * 0.35)
     col = col * (0.93 + 0.12 * tile_tone[..., None])
     col = mix(col, np.array((0.150, 0.085, 0.045)), np.clip(spots, 0, 1) * 0.72)
@@ -265,8 +265,8 @@ def main():
     with ThreadPoolExecutor(2) as ex:
         list(ex.map(run, LAYERS))
     data = [np.load(os.path.join(CACHE, "layer_%s.npz" % n)) for n, _ in LAYERS]
-    Image.fromarray(np.concatenate([d["a"] for d in data]), "RGBA").save(os.path.join(OUT, "harrow_layers_color.webp"), quality=90, alpha_quality=88, method=4)
-    Image.fromarray(np.concatenate([d["b"] for d in data])).save(os.path.join(OUT, "harrow_layers_detail.jpg"), quality=93, subsampling=0)
+    Image.fromarray(np.concatenate([d["a"] for d in data]), "RGBA").save(os.path.join(OUT, "harrow_layers_color.webp"), quality=82, alpha_quality=80, method=4)
+    Image.fromarray(np.concatenate([d["b"] for d in data])).save(os.path.join(OUT, "harrow_layers_detail.jpg"), quality=86, subsampling=0)
     noise_map()
     # Preview: every layer with simple lighting, for review only.
     tiles = []

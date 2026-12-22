@@ -67,6 +67,22 @@ func setup() -> void:
 	set_uniform_level(0)
 
 
+## Brightness of the eight furnace slits, 0 cold .. 1 working .. 2 flaring.
+func set_slits(levels: PackedFloat32Array) -> void:
+	material.set_shader_parameter(&"slit_a", Vector4(levels[0], levels[1], levels[2], levels[3]))
+	material.set_shader_parameter(&"slit_b", Vector4(levels[4], levels[5], levels[6], levels[7]))
+
+
+## x emitter core, y resonator rings, z lamp a, w lamp b.
+func set_heat(heat: Vector4) -> void:
+	material.set_shader_parameter(&"heat", heat)
+
+
+## 0 clean .. 1 buried under fresh earth.
+func set_soil(amount: float) -> void:
+	material.set_shader_parameter(&"soil_cover", amount)
+
+
 ## Pick levels from the viewer position. detail > 1 keeps detail for longer.
 func update_lod(eye: Vector3, detail := 1.0) -> void:
 	var local := skeleton.global_transform.affine_inverse() * eye
@@ -103,7 +119,8 @@ func _set_level(p: int, level: int) -> void:
 		var mesh: MeshInstance3D = _parts[p][l]
 		if mesh:
 			mesh.visible = l == level
-	var caster := maxi(level, shadow_level) if level < LEVELS - 1 else level
+	# Shadows never need more than the simplified levels.
+	var caster := clampi(level + 1, shadow_level, LEVELS - 1)
 	if _shadow[p] != caster:
 		_shadow[p] = caster
 		for l in LEVELS:

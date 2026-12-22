@@ -139,7 +139,7 @@ def loom(k, path, n, r, spread, sag=0.0, weights=None, seed=0):
             x = unit(x - t * x.dot(t))
             off.append(q + rad * (math.cos(w) * x + math.sin(w) * np.cross(t, x)))
         with k.use(mat=RUBBER, weights=weights):
-            k.tube(np.array(off), r * (0.85 + 0.35 * rng.random()), 5, caps=False, tile=0.5)
+            k.tube(np.array(off), r * (0.85 + 0.35 * rng.random()), 5 if r > 0.055 else 4, caps=False, tile=0.5)
 
 
 # --- segments ------------------------------------------------------------------
@@ -205,7 +205,7 @@ def femur(k):
                 # Bolts along both flanges.
                 for e in (top, bot):
                     for a, b in zip(e[1:], e[2:]):
-                        n = int((b[0] - a[0]) / 0.62)
+                        n = int((b[0] - a[0]) / 0.85)
                         sg = 1 if e is top else -1
                         for zf in (s * 0.8, s * 1.21):
                             k.bolt_row((a[0], a[1], zf), (b[0] - 0.3, np.interp(b[0] - 0.3, e[:, 0], e[:, 1]), zf), n, (0, sg, 0), 0.05)
@@ -217,7 +217,7 @@ def femur(k):
                 for s in (1, -1):
                     with k.at(T(x, yy, s * 1.1), Rx(0 if s > 0 else math.pi)):
                         k.lathe([(0.17, 0), (0.32, 0), (0.32, 0.07), (0.17, 0.07)], 0.0)
-                        k.bolt_circle(0.07, 0.26, 6, 0.035)
+                        k.bolt_circle(0.07, 0.26, 5, 0.035)
         # Accumulator and lines inside the box.
         with k.use(mat=COPPER, soot=0.35), k.at(T(3.2, 0.05, 0), AZ):
             k.lathe([(0, 0), (0.3, 0.05), (0.46, 0.25), (0.5, 0.55), (0.5, 9.2), (0.46, 9.5), (0.3, 9.7), (0, 9.75)], 0.0)
@@ -254,7 +254,7 @@ def femur(k):
             for s in (1, -1):
                 for x0, x1 in ((10.35, 12.75), (12.85, 15.3), (15.4, 17.9)):
                     pts = [(x, y, s * 1.36) for x in (x0 + 0.22, x1 - 0.32) for y in (-0.72, 0.72)]
-                    k.bolts(pts, (0, 0, s), 0.06, washer=True)
+                    k.bolts(pts, (0, 0, s), 0.07)
         # Trunnion block for the knee pistons on the top flange.
         ax, ay = 9.6, 1.45
         for z in (-1.02, -0.18, 0.18, 1.02) if k.d < 1 else (-1.02, 1.02):
@@ -270,7 +270,7 @@ def femur(k):
         for s in (1, -1):
             with k.at(T(L, 0, s * 1.1), Rx(0 if s > 0 else math.pi)):
                 k.lathe([(0, 0), (1.62, 0), (1.62, 0.16), (1.42, 0.2), (1.34, 0.52), (1.08, 0.6), (1.02, 0.86), (0.62, 0.98), (0.56, 1.12), (0, 1.12)], 0.035)
-                k.bolt_circle(0.16, 1.52, 24, 0.06, washer=True)
+                k.bolt_circle(0.16, 1.52, 20, 0.07)
                 k.bolt_circle(0.6, 1.21, 12, 0.055)
                 k.bolt_circle(0.98, 0.44, 6, 0.045)
                 if k.d < 2:
@@ -286,7 +286,7 @@ def femur(k):
         with k.use(mat=COPPER, soot=0.2):
             for s in (0.32, -0.32):
                 path = fillet_path([(0.8, -1.2, s), (1.6, -1.5, s), (5.9, -1.88, s), (6.3, -2.5, s), (8.6, -2.5, s), (9.0, -1.84, s), (13.8, -1.6, s), (19.0, -1.42, s), (19.6, -1.0, s)], 0.4)
-                k.tube(path, 0.12, 10)
+                k.tube(path, 0.12, 8)
                 if k.d == 0:
                     with k.use(mat=IRON):
                         clamps(k, path, (2.4, 4.4, 9.6, 12.0, 14.6, 17.0, 19.4), 0.12, (0, -1, 0))
@@ -381,7 +381,7 @@ def shin(k):
                 for a, b in ((2.3, 4.6), (7.6, 9.9), (12.6, 14.7)):
                     q = chipped(k, np.array([(a, yi(a) + 0.22), (b, yi(b) + 0.22), (b - 0.25, yo(b) - 0.62), (a + 0.1, yo(a) - 0.62)]), 0.2)
                     k.plate(q, *sorted((s * 0.83, s * 0.96)), 0.028)
-                    k.bolts([(a + 0.3, yi(a) + 0.5, s * 0.96), (b - 0.3, yi(b) + 0.45, s * 0.96), (b - 0.45, yo(b) - 0.95, s * 0.96), (a + 0.35, yo(a) - 0.95, s * 0.96)], (0, 0, s), 0.055, washer=True)
+                    k.bolts([(a + 0.3, yi(a) + 0.5, s * 0.96), (b - 0.3, yi(b) + 0.45, s * 0.96), (b - 0.45, yo(b) - 0.95, s * 0.96), (a + 0.35, yo(a) - 0.95, s * 0.96)], (0, 0, s), 0.065)
         # Accumulator between the cheeks.
         with k.use(mat=COPPER, soot=0.3), k.at(T(2.4, 0.1, 0), AZ):
             k.lathe([(0, 0), (0.26, 0.05), (0.34, 0.25), (0.34, 10.4), (0.26, 10.6), (0, 10.65)], 0.0)
@@ -414,7 +414,7 @@ def shin(k):
                     h = np.interp(q0, [16.6, 35.2], [0.58, 0.32])
                     fin = [(q0, r0), (q1, r1), (q1 - 0.05, r1 + h * 0.55), (q1 - 0.5, r1 + h), (q0 + 0.5, r0 + h), (q0 + 0.05, r0 + h * 0.55)]
                     with k.at(Rx(a)):
-                        k.plate(fin, -0.06, 0.06, 0.02, [round_poly([(q0 + 0.6, r0 + h * 0.25), (q1 - 0.6, r1 + h * 0.25), (q1 - 0.75, r1 + h * 0.72), (q0 + 0.75, r0 + h * 0.72)], 0.08, 2)] if (k.d == 0 and q1 - q0 > 2) else (), sup=0.0)
+                        k.plate(fin, -0.06, 0.06, 0.02, [round_poly([(q0 + 0.6, r0 + h * 0.25), (q1 - 0.6, r1 + h * 0.25), (q1 - 0.75, r1 + h * 0.72), (q0 + 0.75, r0 + h * 0.72)], 0.08, 2)] if (k.d == 0 and i % 2 and q1 - q0 > 2) else (), sup=0.0)
         # Long half shells over the outer side of the column.
         with k.use(mat=CERAMIC, soot=0.06):
             for x0, x1 in ((16.4, 22.6), (22.4, 28.8), (28.6, 34.9)):
@@ -435,7 +435,7 @@ def shin(k):
         with k.use(mat=COPPER, soot=0.12):
             for z, y0, r in ((0.3, -1.3, 0.105), (-0.02, -1.36, 0.075), (-0.36, -1.3, 0.12)):
                 path = fillet_path([(2.6, -1.2, z), (3.4, y0 - 0.42, z), (9, y0 - 0.12, z), (13.6, y0 + 0.02, z), (16.0, -1.46, z), (17.2, -1.18, z), (35.6, -1.0, z), (36.3, -0.72, z)], 0.35)
-                k.tube(path, r, 9)
+                k.tube(path, r, 7)
         if k.d == 0:
             path = np.array([(3.4, -1.7, -0.03), (9, -1.42, -0.03), (13.6, -1.28, -0.03), (17.2, -1.18, -0.03), (35.6, -1.0, -0.03)])
             clamps(k, path, (1.0, 3.4, 5.8, 8.2, 10.4, 15.6, 18.9, 22.1, 25.3, 28.5, 31.2), 0.12, (0, -1, 0), 0.72)
@@ -532,8 +532,8 @@ def ankle(k):
 
 # Ploughshare centre line (x outward, y up from the hinge), half width, ridge
 # height and skew, all at the planted pose.
-BLADE = [(0.0, 0.0, 0.42, 0.30, 0.0), (0.55, 0.22, 0.56, 0.30, 0.0), (1.15, 0.26, 0.74, 0.32, 0.02), (1.8, 0.05, 0.86, 0.34, 0.06), (2.4, -0.45, 0.86, 0.32, 0.12),
-         (2.9, -1.12, 0.74, 0.28, 0.19), (3.24, -1.9, 0.53, 0.22, 0.27), (3.45, -2.62, 0.27, 0.15, 0.34), (3.54, -3.1, 0.05, 0.05, 0.38)]
+BLADE = [(0.0, 0.0, 0.46, 0.34, 0.0), (0.6, 0.26, 0.68, 0.36, 0.0), (1.3, 0.32, 0.95, 0.40, 0.02), (2.05, 0.10, 1.12, 0.42, 0.06), (2.75, -0.45, 1.12, 0.40, 0.13),
+         (3.3, -1.2, 0.95, 0.34, 0.21), (3.66, -2.02, 0.66, 0.26, 0.30), (3.86, -2.78, 0.32, 0.17, 0.38), (3.95, -3.3, 0.05, 0.05, 0.42)]
 
 
 def blade(k, name, yaw):
@@ -594,7 +594,7 @@ def blade(k, name, yaw):
                 l2, t2 = q[a:b + 1, :2] + up[a:b + 1] * (q[a:b + 1, 3:4] + 0.1), q[a:b + 1, :2] + up[a:b + 1] * (q[a:b + 1, 3:4] + hgt[a:b + 1, None] - 0.18)
                 holes.append(round_poly(np.concatenate([l2, t2[::-1]]), 0.12, 2))
         with k.at(T(0, 0, 0.03)):
-            k.plate(outline, -0.13, 0.13, 0.03, holes, sup=0.06)
+            k.plate(outline, -0.13, 0.13, 0.03, holes, sup=0)
         # Edge flange on the shank.
         if k.d < 2:
             fr = [np.block([[np.column_stack([(0, 0, 1), (*u, 0), (*t, 0)]), np.array((*p, 0.03))[:, None]], [np.zeros((1, 3)), 1]]) for p, u, t in zip(topc, up, tan)]
@@ -603,8 +603,8 @@ def blade(k, name, yaw):
         g = gear(20, 0.5, 0.62)
         a = np.arctan2(g[:, 1], g[:, 0]) % TAU
         with k.use(mat=STEEL, soot=0.5):
-            for z in (-0.4, 0.4) if k.d == 0 else ():
-                k.plate(g, z - 0.09, z + 0.09, 0.0, sup=0)
+            if k.d == 0:
+                k.plate(g, -0.3, 0.3, 0.02, sup=0)
         k.cyl((0, 0, -0.5), (0, 0, 0.5), 0.36)
 
 

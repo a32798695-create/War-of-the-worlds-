@@ -252,7 +252,7 @@ class Kit:
 
     def seg(self, r, lo=6, hi=48):
         """Circle segments for a radius at this detail level."""
-        n = int(round(np.interp(r, (0.03, 0.12, 0.5, 1.5, 7.0), (5, 8, 15, 28, 72))))
+        n = int(round(np.interp(r, (0.03, 0.12, 0.5, 1.5, 7.0), (5, 7, 13, 22, 60))))
         n = max(lo, min(hi if r < 3 else 96, n))
         return max(4 if self.d >= 3 else 5, int(n * (1.0, 0.52, 0.36, 0.22)[self.d] + 0.5))
 
@@ -383,6 +383,8 @@ class Kit:
         e = sorted((sx, sy, sz))
         if e[0] < 0.6:
             sup = 0.0
+        if e[2] < 0.55 or e[0] < 0.06:  # hand-sized: a hard edge is enough
+            c = 0.0
         with self.at(T(x, y, z)), self.part(e[2], e[1]):
             self.beam([(-sz / 2, sx, sy), (sz / 2, sx, sy)], min(c, 0.3 * min(m, sz)), min(sup, 0.2 * m))
 
@@ -451,7 +453,7 @@ class Kit:
             c = 0.0
         size = np.ptp(prof, axis=0)
         e = sorted((prof[:, 0].max() * 2, prof[:, 0].max() * 2 if prof[:, 0].min() < 0.05 else size[0] * 2, size[1]))
-        if prof[:, 0].max() < (0.2, 0.7)[min(self.d, 1)]:
+        if prof[:, 0].max() < (0.3, 0.9)[min(self.d, 1)]:
             c = 0.0
         with self.part(e[2], e[1]):
             self._lathe(prof, c, sup, seg, arc, start, angle, facets)
@@ -542,8 +544,8 @@ class Kit:
         us, vs = axis(nu, lu), axis(nv, lv)
         if chips > 0:
             # More columns near the rim so bites have room to show.
-            us = np.unique(np.concatenate([us, np.linspace(0, 1, max(4, int(lu / 0.55)))]))
-            vs = np.unique(np.concatenate([vs, np.linspace(0, 1, max(4, int(lv / 0.55)))]))
+            us = np.unique(np.concatenate([us, np.linspace(0, 1, max(4, int(lu / 0.7)))]))
+            vs = np.unique(np.concatenate([vs, np.linspace(0, 1, max(4, int(lv / 0.7)))]))
         U, V = np.meshgrid(us, vs, indexing="ij")
         if chips > 0:
             def rim(n):

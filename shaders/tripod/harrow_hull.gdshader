@@ -99,7 +99,7 @@ void fragment() {
 		float metal = v_layer == 5 ? 0.95 : (v_layer == 0 ? 0.35 : (v_layer == 2 ? 0.55 : 0.0));
 		vec2 bump = d.rg * 2.0 - 1.0;
 		// Every part comes from its own mould: slight tone differences.
-		albedo *= 0.86 + 0.28 * fract(v_seed * 7.13) + (macro - 0.5) * 0.35;
+		albedo *= 0.78 + 0.34 * fract(v_seed * 7.13) + (macro - 0.5) * 0.4;
 
 		// Edge wear, broken up by the relief so it never forms a clean line.
 		float edge = wear_mask * wear_mask * wear_amount;
@@ -125,16 +125,18 @@ void fragment() {
 		vec2 run = vec2(v_rest.x + v_rest.z, v_rest.y * 0.075);
 		float streak = texture(noise_map, run * 0.42 + v_seed).r * 0.65 + texture(noise_map, run * vec2(1.7, 1.0) + 0.4).r * 0.35;
 		float side = 1.0 - abs(n_world.y);
-		float bleed = smoothstep(0.52, 0.78, streak + (1.0 - occlusion) * 0.32 + wear_mask * 0.10 + (macro - 0.5) * 0.5) * side;
-		float rust = bleed * rust_amount * (v_layer == 1 ? 0.55 : (v_layer == 0 ? 0.8 : (v_layer == 5 ? 0.25 : 0.12)));
+		float bleed = smoothstep(0.60, 0.86, streak + (1.0 - occlusion) * 0.30 + wear_mask * 0.12 + (macro - 0.5) * 0.7) * side;
+		float rust = bleed * rust_amount * (v_layer == 1 ? 0.62 : (v_layer == 0 ? 0.6 : (v_layer == 5 ? 0.25 : 0.12)));
 		vec3 rust_color = mix(vec3(0.082, 0.030, 0.013), vec3(0.215, 0.092, 0.034), fine);
 		albedo = mix(albedo, rust_color, clamp(rust, 0.0, 1.0) * 0.72);
 		rough = mix(rough, 0.88, rust * 0.8);
 		metal *= 1.0 - clamp(rust, 0.0, 1.0) * 0.8;
 
 		// Soot from the crown and grease around the bearings.
-		float soot = clamp(soot_mask * 1.25 + (streak - 0.55) * 0.75 * soot_mask + (macro - 0.55) * 0.35, 0.0, 1.0) * soot_amount;
-		albedo = mix(albedo, albedo * vec3(0.10, 0.10, 0.105) + 0.004, soot * 0.82);
+		float smear = texture(noise_map, vec2(v_rest.x - v_rest.z, v_rest.y * 0.045) * 0.55 + v_seed * 3.0).g;
+		float soot = soot_mask * (0.75 + 1.5 * smear) + (macro - 0.5) * 0.55 + (streak - 0.5) * 0.45 + (1.0 - occlusion) * 0.35 - 0.06;
+		soot = smoothstep(0.12, 0.95, soot) * soot_amount;
+		albedo = mix(albedo, albedo * vec3(0.085, 0.085, 0.092) + 0.004, soot * 0.88);
 		rough = mix(rough, 0.80, soot * 0.45);
 		metal *= 1.0 - soot * 0.5;
 
