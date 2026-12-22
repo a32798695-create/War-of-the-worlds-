@@ -164,7 +164,8 @@ func _choose() -> void:
 	_lamp.count = tools.cells if tools.light_on or tools.charge < 0.2 else -1
 	_flare.wanted = tools.flares > 0 and (threat > 0.1 or dark > 0.45)
 	_flare.count = tools.flares
-	_shout.wanted = Game.population.count_in_radius(_player.global_position, tools.shout_radius) > 0
+	# On a quiet day there is nothing to warn anybody of.
+	_shout.wanted = Game.phase >= Game.Phase.STORM and Game.population.count_in_radius(_player.global_position, tools.shout_radius) > 0
 	_drink.wanted = tools.water > 0 and _player.stamina < 0.5
 	_drink.count = tools.water
 

@@ -219,7 +219,7 @@ func test_free_roam_waits_to_be_asked() -> void:
 
 func test_every_chapter_lands_in_its_place() -> void:
 	var expected: Dictionary[StringName, Array] = {
-		&"storm": [Game.Phase.STORM, &"clear"], &"lightning": [Game.Phase.STORM, &"clear"],
+		&"storm": [Game.Phase.STORM, &"warn"], &"lightning": [Game.Phase.STORM, &"warn"],
 		&"wait": [Game.Phase.WAIT, &"quiet"], &"emergence": [Game.Phase.EMERGENCE, &"run"],
 		&"invasion": [Game.Phase.INVASION, &"leave"],
 	}
