@@ -106,6 +106,12 @@ func gfx(key: StringName) -> Variant:
 	return _values[&"graphics"].get(key)
 
 
+## Shaders that read the finished picture or its depth (named *_high) are for the
+## two higher presets: a phone has to copy the whole picture for them.
+func may_read_picture() -> bool:
+	return int(gfx(&"clouds")) >= 2
+
+
 func set_value(section: StringName, key: StringName, value: Variant) -> void:
 	value = _limited(section, key, value)
 	if _values[section].get(key) == value:

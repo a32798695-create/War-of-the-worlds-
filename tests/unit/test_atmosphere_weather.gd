@@ -32,7 +32,7 @@ func test_blend_stays_between_its_ends() -> void:
 		var before := {}
 		for i in 190:
 			await get_tree().process_frame
-			for field: StringName in [&"coverage", &"rain", &"land_visibility", &"exposure", &"wind", &"near_fog"]:
+			for field: StringName in [&"coverage", &"rain", &"land_visibility", &"exposure", &"wind", &"mist"]:
 				var now := float(weather.look.get(field))
 				var low := minf(a.get(field), b.get(field))
 				var high := maxf(a.get(field), b.get(field))
@@ -67,7 +67,7 @@ func test_whole_day() -> void:
 		await get_tree().process_frame
 		var l := weather.lighting
 		var environment := l.holder.environment
-		check(is_finite(l.sun.light_energy) and l.sun.light_energy >= 0.0 and l.sun.light_energy < 20.0, "sun energy %.2f at %.2f h" % [l.sun.light_energy, quarter * 0.25])
+		check(is_finite(l.key.light_energy) and l.key.light_energy >= 0.0 and l.key.light_energy < 20.0, "light energy %.2f at %.2f h" % [l.key.light_energy, quarter * 0.25])
 		check(l.darkness >= 0.0 and l.darkness <= 1.0, "darkness %.2f" % l.darkness)
 		check(is_finite(environment.tonemap_exposure) and environment.tonemap_exposure > 0.05 and environment.tonemap_exposure < 40.0, "exposure %.2f at %.2f h" % [environment.tonemap_exposure, quarter * 0.25])
 		if quarter == 48:

@@ -8,12 +8,6 @@ const MAX_SLOTS := 12
 ## Reading the finished picture or its depth makes a phone copy all of it. Only the
 ## two higher presets may do that, with shaders named *_high.gdshader.
 const COPIES: Array[String] = ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]
-## Shaders that do not follow this yet. The list may only get shorter.
-const NOT_YET: Array[String] = [
-	"res://shaders/weather/dust_puff.gdshader", "res://shaders/weather/valley_mist.gdshader",
-	"res://shaders/weather/rain_sheet.gdshader", "res://shaders/weather/glow.gdshader",
-]
-
 var _include := RegEx.create_from_string("#include\\s+\"([^\"]+)\"")
 var _comment := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
 var _varying := RegEx.create_from_string("varying\\s+(?:(?:flat|smooth|lowp|mediump|highp)\\s+)*(\\w+)\\s+\\w+\\s*(?:\\[(\\d+)\\])?\\s*;")
@@ -63,9 +57,4 @@ func test_only_the_higher_presets_copy_the_picture() -> void:
 	for path in _game_shaders():
 		var code := _text(path)
 		var copies := COPIES.any(func(hint: String) -> bool: return code.contains(hint))
-		if path in NOT_YET:
-			check(copies, "%s follows the rule now: take it off the list" % path)
-		else:
-			check(not copies or path.ends_with("_high.gdshader"), "%s reads the picture or its depth on every phone" % path)
-	for path in NOT_YET:
-		check(FileAccess.file_exists(path), "%s is gone: take it off the list" % path)
+		check(not copies or path.ends_with("_high.gdshader"), "%s reads the picture or its depth on every phone" % path)

@@ -25,9 +25,11 @@ const FIRE := Color(1.0, 0.36, 0.13)
 const COPPER := Color(1.26, 0.72, 0.38)
 const OLIVE := Color(1.02, 0.90, 0.44)
 
-@export var sun: DirectionalLight3D
-@export var moon: DirectionalLight3D
-@export var heart: DirectionalLight3D
+## One light carries sun, moon, the glow of the storm and every flash, and it is
+## never switched off. The phone renderer draws each material with a program made
+## for the number of lights: a second one would make everything in view change its
+## program at the first strike, and would cost a second shadow picture.
+@export var key: DirectionalLight3D
 @export var holder: WorldEnvironment
 
 ## Results other parts of the atmosphere read after update().
@@ -41,6 +43,9 @@ var night := 0.0
 var darkness := 0.0
 var key_direction := Vector3.UP
 var key_light := Color.BLACK
+## The part of the light that comes straight from the sun or the moon.
+var beam := Color.BLACK
+var beam_direction := Vector3.UP
 var ambient_high := Color.BLACK
 var ambient_low := Color.BLACK
 var air_tint := Color.WHITE
@@ -55,8 +60,34 @@ var high_ambient := Color.BLACK
 var _environment: Environment
 var _brightness := 1.0
 var _adaptation := 1.0
-var _shadow_distance := 420.0
-var _shadow_atlas_lights := 1
+var _mix := LightMix.new()
+
+
+## Several lights added up to one that stands where the strongest stand.
+class LightMix:
+	var color := Color.BLACK
+	var towards := Vector3.ZERO
+	var weight := 0.0
+	var gloss := 0.0
+	var blur := 0.0
+
+	func add(from: Vector3, light: Color, p_gloss: float, p_blur: float) -> void:
+		var share := smoothstep(-0.02, 0.01, from.y)
+		var level := WeatherLighting._luma(light) * share
+		color += light * share
+		towards += from * level
+		gloss += p_gloss * level
+		blur += p_blur * level
+		weight += level
+
+	func duplicate() -> LightMix:
+		var other := LightMix.new()
+		other.color = color
+		other.towards = towards
+		other.weight = weight
+		other.gloss = gloss
+		other.blur = blur
+		return other
 
 
 func _ready() -> void:
@@ -68,12 +99,10 @@ func apply_settings() -> void:
 	var shadows := int(Settings.gfx(&"shadows"))
 	var view := float(Settings.gfx(&"view_distance"))
 	# Everything inside this distance is drawn a second time for its shadow.
-	_shadow_distance = [55.0, 110.0, 190.0, 340.0][shadows] * clampf(view, 0.7, 1.3)
-	for light: DirectionalLight3D in [sun, moon, heart]:
-		light.directional_shadow_max_distance = _shadow_distance
-		light.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-			DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][shadows]
-		light.directional_shadow_blend_splits = shadows >= 2
+	key.directional_shadow_max_distance = [55.0, 110.0, 190.0, 340.0][shadows] * clampf(view, 0.7, 1.3)
+	key.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+		DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][shadows]
+	key.directional_shadow_blend_splits = shadows >= 2
 	_environment.glow_enabled = Settings.gfx(&"glow")
 	_brightness = float(Settings.get_value(&"graphics", &"brightness"))
 
@@ -90,8 +119,12 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 	var direct := _calm_red(TABLE.sample(sun_elevation, SkyTable.Column.SUN_GROUND) * (SUN_POWER / PI))
 	var by_moon := TABLE.sample(moon_elevation, SkyTable.Column.SUN_GROUND) * (SUN_POWER / PI) * moon_gain * 1.5 * Color(0.72, 0.86, 1.12)
 	var through := look.sunlight * (1.0 - smoothstep(0.22, 0.66, storm.cover))
-	_set_light(sun, sun_direction, direct * through * cloud_shadow, 0.02)
-	_set_light(moon, moon_direction, by_moon * through * cloud_shadow, 0.002)
+	var by_day := _luma(direct) >= _luma(by_moon)
+	beam = (direct if by_day else by_moon) * through * cloud_shadow
+	beam_direction = sun_direction if by_day else moon_direction
+	_mix = LightMix.new()
+	_mix.add(sun_direction, direct * through * cloud_shadow, 0.5, 1.0)
+	_mix.add(moon_direction, by_moon * through * cloud_shadow, 0.5, 1.6)
 
 	var sky_e := TABLE.sample(sun_elevation, SkyTable.Column.SKY_ON_GROUND) * SUN_POWER
 	sky_e += TABLE.sample(moon_elevation, SkyTable.Column.SKY_ON_GROUND) * SUN_POWER * moon_gain * Color(0.72, 0.86, 1.12)
@@ -110,7 +143,8 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 	var open := direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0) + sky_e * (1.0 / PI / maxf(look.sky_gain, 0.05))
 	_adaptation = clampf(pow(1.05 / maxf(_luma(open), 0.0001), 0.36), 0.92, 3.4)
 	_update_environment(look, storm, indoors)
-	_update_heart(storm, eye, sky_e)
+	_add_storm(storm, eye, sky_e)
+	_shine(_mix)
 
 	var lit := (direct * through * maxf(sun_direction.y, 0.0) + sky_e * (1.0 / PI))
 	var level := _luma(lit)
@@ -154,9 +188,8 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float)
 	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
 	_environment.fog_density = log(2.0) / look.land_visibility
 	_environment.fog_light_color = _to_srgb(air_light)
-	_environment.fog_sun_scatter = 0.10 * look.haze * look.sunlight
-	_environment.volumetric_fog_density = look.near_fog
-	_environment.volumetric_fog_albedo = Color(0.92, 0.94, 0.97).lerp(Color(0.72, 0.62, 0.48), storm.dust * 0.6)
+	# Never quite nothing: at nothing every material would change its program.
+	_environment.fog_sun_scatter = maxf(0.10 * look.haze * look.sunlight, 0.0012)
 	_environment.adjustment_saturation = look.saturation
 	_environment.adjustment_contrast = look.contrast
 	_environment.adjustment_brightness = 1.0
@@ -181,32 +214,40 @@ func _set_fill(amount: float, extra: Color, open: float) -> void:
 
 
 ## Light that falls from the storm itself: slate from the closed deck, sulphur
-## from the vortex, then fire thrown back by the lowest cloud. One light carries
-## all three, so its colour and direction drift instead of switching.
-func _update_heart(storm: WeatherStorm, eye: Vector3, sky_e: Color) -> void:
+## from the vortex, then fire thrown back by the lowest cloud.
+func _add_storm(storm: WeatherStorm, eye: Vector3, sky_e: Color) -> void:
 	var from := storm.center + Vector3.UP * 980.0 - eye
 	var distance := from.length()
 	var shut := smoothstep(0.35, 0.9, storm.cover)
 	var deck := Color(0.80, 0.92, 1.10) * _luma(sky_e) * DECK_LIGHT * shut
 	var glow := SULPHUR * storm.yellow * 0.20 / (1.0 + pow(distance / 2100.0, 2.0))
 	glow += FIRE * storm.ember * 0.085 / (1.0 + pow(distance / 1500.0, 2.0))
-	var total := deck + glow
 	var pale := Vector3(sun_direction.x, 0.0, sun_direction.z).normalized()
-	var above := (Vector3.UP + pale * 0.45).normalized()
-	var turn := _luma(glow) / maxf(_luma(total), 0.0001)
-	_set_light(heart, above.slerp(from / maxf(distance, 1.0), turn), total, 0.004)
-	# One set of shadows is enough while the sun still shows.
-	heart.shadow_enabled = not sun.visible and not moon.visible
+	_mix.add((Vector3.UP + pale * 0.45).normalized(), deck, 0.0, 3.0)
+	_mix.add(from / maxf(distance, 1.0), glow, 0.0, 3.0)
 
 
-func _set_light(light: DirectionalLight3D, towards: Vector3, color: Color, threshold: float) -> void:
-	var energy := maxf(color.r, maxf(color.g, color.b))
-	light.visible = energy > threshold and towards.y > -0.02
-	if not light.visible:
+## A flash outshines everything else for the pictures it lasts, and the shadows
+## swing round to it. Lasts until the next update().
+func flash(from: Vector3, light: Color) -> void:
+	var lit := _mix.duplicate()
+	lit.add(from, light, 0.7, 0.8)
+	_shine(lit)
+
+
+func _shine(lit: LightMix) -> void:
+	var energy := maxf(lit.color.r, maxf(lit.color.g, lit.color.b))
+	key.light_energy = maxf(energy, 0.0001)
+	# Too weak to throw a shadow anybody could see.
+	key.shadow_enabled = energy > 0.003
+	if lit.weight <= 0.0 or energy <= 0.0:
 		return
-	light.light_energy = energy
-	light.light_color = _to_srgb(color / energy)
-	light.basis = Basis.looking_at(-towards, Vector3.UP if absf(towards.y) < 0.99 else Vector3.RIGHT)
+	key.light_color = _to_srgb(lit.color / energy)
+	key.light_specular = lit.gloss / lit.weight
+	key.shadow_blur = lit.blur / lit.weight
+	var towards := lit.towards.normalized()
+	if towards != Vector3.ZERO:
+		key.basis = Basis.looking_at(-towards, Vector3.UP if absf(towards.y) < 0.99 else Vector3.RIGHT)
 
 
 ## The tables leave a setting sun pure red. Real air mixes in light from the
