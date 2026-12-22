@@ -175,7 +175,11 @@ func _add_subsystem(path: String, stand_in := "") -> void:
 		await get_tree().process_frame
 	var node := (ResourceLoader.load_threaded_get(chosen) as PackedScene).instantiate()
 	add_child(node)
-	# Give the provider its slot before prepare() so it can use the others.
+	if node.has_method(&"prepare"):
+		@warning_ignore("redundant_await")
+		await node.call(&"prepare")
+	# Only now: sound, weather and player already ask every frame, and nobody
+	# should have to answer before it has loaded.
 	if node is WorldProvider:
 		Game.world = node
 	elif node is WeatherProvider:
@@ -184,9 +188,6 @@ func _add_subsystem(path: String, stand_in := "") -> void:
 		Game.population = node
 	elif node is MachineProvider:
 		Game.machines = node
-	if node.has_method(&"prepare"):
-		@warning_ignore("redundant_await")
-		await node.call(&"prepare")
 
 
 func _add_player() -> void:

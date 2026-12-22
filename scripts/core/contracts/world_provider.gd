@@ -13,7 +13,8 @@ const NO_WATER := -100000.0
 
 
 ## Called once by the session after the node enters the tree. May await. Report
-## progress with Events.loading_progress (the session scales it).
+## progress with Events.loading_progress (the session scales it). Others reach
+## this node through Game only when it has finished.
 func prepare() -> void:
 	pass
 
