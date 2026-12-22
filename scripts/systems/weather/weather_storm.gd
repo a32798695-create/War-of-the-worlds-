@@ -230,8 +230,10 @@ func _over_remote(event: EmergenceEvent) -> void:
 			grown = 1.0 - 0.6 * smoothstep(0.6, 1.0, p)
 			lit = 0.25 * (1.0 - p)
 			fire = smoothstep(0.02, 0.25, p) * (1.0 - 0.7 * smoothstep(0.7, 1.0, p))
-		_:
+		EmergenceEvent.Phase.COMPLETE, EmergenceEvent.Phase.CANCELLED:
 			_remote = null
+			return
+		_:
 			return
 	# Change place only while there is nothing to see in the old one.
 	if _moving_to != Vector3.INF:
