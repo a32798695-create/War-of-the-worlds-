@@ -66,7 +66,7 @@ FILES = {
     "resources/world/far_height.webp": IMAGE, "resources/world/wet.webp": IMAGE,
     "resources/world/land.webp": IMAGE, "resources/world/biome.webp": IMAGE,
     "textures/world/ground_albedo.webp": (ARRAY, dict(h=4, v=4)), "textures/world/ground_normal.webp": (ARRAY, dict(h=4, v=4)),
-    "textures/world/valley_far.webp": (ARRAY, dict(h=2, v=2)), "textures/world/valley_relief.webp": (TEXTURE, dict(border="false")), "textures/world/macro_noise.png": (TEXTURE, dict(border="false")),
+    "textures/world/valley_far.webp": (ARRAY, dict(h=2, v=2)), "textures/world/valley_relief.webp": (TEXTURE, dict(border="false")), "textures/world/macro_noise.png": (TEXTURE, dict(border="false")), "textures/world/valley_map.webp": (TEXTURE, dict(border="false")),
     "textures/world/ripples.png": (TEXTURE, dict(normal=1)), "textures/world/structure_albedo.webp": (ARRAY, dict(h=4, v=8)), "textures/world/structure_normal.webp": (ARRAY, dict(h=4, v=8)),
     "textures/world/signs.webp": (TEXTURE, dict()), "textures/world/foliage_albedo.webp": (TEXTURE, dict()), "textures/world/foliage_normal.webp": (TEXTURE, dict()),
     "textures/world/bark_albedo.webp": (ARRAY, dict(h=1, v=4)), "textures/world/bark_normal.webp": (ARRAY, dict(h=1, v=4)),
