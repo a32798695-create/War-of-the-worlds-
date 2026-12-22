@@ -5,6 +5,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // radius, colour is light. custom x pulls it towards the eye so that the thing it
 // belongs to does not cut it in half; custom y = 1 lays it flat on the ground.
 
+#include "machine_common.gdshaderinc"
+
 varying vec3 shine;
 
 void vertex() {
@@ -22,5 +24,5 @@ void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = dot(q, q);
 	float body = max(1.0 - r, 0.0);
-	ALBEDO = shine * (body * body * 0.35 + exp(-r * 26.0) * 1.4) * body;
+	ALBEDO = dither(shine * (body * body * 0.35 + exp(-r * 26.0) * 1.4) * body, FRAGCOORD.xy);
 }
