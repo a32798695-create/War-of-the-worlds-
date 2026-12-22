@@ -2,10 +2,11 @@
 
   tools/common/heavy.sh /opt/art/bin/python tools/tripod/make_textures.py [layer ...]
 
-harrow_layers_color.webp   RGB albedo (sRGB), A roughness
-harrow_layers_detail.jpg   R,G tangent normal, B height
-Layers top to bottom: iron, ceramic, copper, cable, soil, steel. One tile is
-2 m square (cable 1 m), 2048 px, so 1024 px per metre at the feet.
+harrow_layers_color.webp   RGB albedo (sRGB), 1024 px per 2 m tile
+harrow_layers_detail.png   R,G tangent normal, B roughness, A height, 512 px
+Layers top to bottom: iron, ceramic, copper, soil. Rubber and steel are the iron
+layer with other constants in the shader. Generated at 2048 px and reduced: what
+a phone can show at arm's length, not more.
 """
 import os
 import sys
@@ -13,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
 N = 2048
@@ -170,26 +171,6 @@ def copper():
     return pack(col, rough, h, 0.005)
 
 
-def cable():
-    """Braided sheath over rubber, 1 m tile: 32 x 32 strand crossings."""
-    n = 32
-    u, v = (X + Y) * n, (X - Y) * n
-    a, b = np.abs((u % 1) - 0.5) * 2, np.abs((v % 1) - 0.5) * 2
-    over = ((np.floor(u) + np.floor(v)) % 2) == 0
-    strand = lambda t: np.sqrt(np.clip(1 - t * t, 0, 1))
-    ua, vb = strand(a), strand(b)
-    lift_u, lift_v = 0.5 + 0.5 * np.cos((v % 1 - 0.5) * 2 * np.pi * 0.5), 0.5 + 0.5 * np.cos((u % 1 - 0.5) * 2 * np.pi * 0.5)
-    h = np.where(over, ua * (0.6 + 0.4 * lift_u), vb * (0.6 + 0.4 * lift_v))
-    fib = np.where(over, np.sin(u * 2 * np.pi * 5), np.sin(v * 2 * np.pi * 5)) * 0.5 + 0.5
-    worn = ss(0.55, 0.72, spectral(51, 2.2, 3, 200))
-    dirt = spectral(52, 2.0, 2, 120)
-    col = mix((0.016, 0.016, 0.017), (0.040, 0.038, 0.036), np.clip(h * 0.8 + fib * 0.2, 0, 1))
-    col = mix(col, np.array((0.085, 0.070, 0.052)), worn * h * 0.55)
-    col = mix(col, np.array((0.060, 0.045, 0.030)), ss(0.5, 0.75, dirt) * (1 - h) * 0.8)
-    rough = 0.74 - h * 0.18 + worn * 0.1
-    return pack(col, rough, h * 0.85 + fib * 0.1, 0.012)
-
-
 def soil():
     """Clay crust: clods, embedded stones, root fibres, dried cracks."""
     broad = spectral(61, 2.8, 1, 12)
@@ -214,23 +195,6 @@ def soil():
     return pack(col, rough, h, 0.045)
 
 
-def steel():
-    """Ground and scored steel with oil film and light bruising."""
-    brush = spectral(81, 0.8, 30, 1000, (1.0, 0.03))
-    broad = spectral(82, 2.6, 1, 9)
-    scr = scratches(83, 900, 420, 1, np.pi / 2, 0.16)
-    deep = scratches(84, 60, 640, 3, np.pi / 2, 0.22)
-    (d, _), _ = cells(85, 500, warp=0.03)
-    ding = 1 - ss(0.02, 0.16, d)
-    oil = ss(0.42, 0.85, spectral(86, 2.2, 3, 200, (1.0, 5.0)) * 0.6 + broad * 0.4)
-    h = 0.6 + (brush - 0.5) * 0.35 - scr * 0.18 - deep * 0.5 - ding * 0.3
-    col = mix((0.270, 0.262, 0.250), (0.430, 0.420, 0.400), np.clip(brush * 0.8 + broad * 0.5 - 0.15, 0, 1))
-    col = mix(col, np.array((0.105, 0.078, 0.052)), oil * 0.62)
-    col = mix(col, np.array((0.115, 0.060, 0.032)), np.clip(deep * 0.5 + ding * 0.6, 0, 1) * 0.7)
-    rough = 0.32 + (brush - 0.5) * 0.3 + scr * 0.16 + deep * 0.2 - oil * 0.06 + (broad - 0.5) * 0.2
-    return pack(col, rough, h, 0.0022)
-
-
 def noise_map():
     """machine_noise.png: R soft fbm, G fine fbm, B cells, A ridges. 512 px."""
     global N, X, Y
@@ -246,7 +210,26 @@ def noise_map():
     N, X, Y = keep
 
 
-LAYERS = [("iron", iron), ("ceramic", ceramic), ("copper", copper), ("cable", cable), ("soil", soil), ("steel", steel)]
+LAYERS = [("iron", iron), ("ceramic", ceramic), ("copper", copper), ("soil", soil)]
+
+
+def shrink(a, k):
+    return a.reshape(a.shape[0] // k, k, a.shape[1] // k, k, -1).mean((1, 3))
+
+
+def phone_maps(a, b):
+    """1024 px colour averaged in linear light, 512 px detail. Relief that is lost
+    by averaging normals comes back as roughness."""
+    c = a[..., :3] / 255.0
+    lin = shrink(np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4), 2)
+    srgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.maximum(lin, 1e-6) ** (1 / 2.4) - 0.055)
+    n = b[..., :2] / 127.5 - 1.0
+    n = shrink(np.dstack([n, np.sqrt(np.clip(1 - (n * n).sum(2), 0, 1))]), 4)
+    ln = np.linalg.norm(n, axis=2)
+    lost = np.clip((1 - ln) / np.maximum(ln, 1e-3), 0, 0.5)
+    rough = np.sqrt(np.clip(shrink(a[..., 3:4] / 255.0, 4)[..., 0] ** 2 + lost, 0, 1))
+    d = np.dstack([n[..., 0] / ln * 0.5 + 0.5, n[..., 1] / ln * 0.5 + 0.5, rough, shrink(b[..., 2:3] / 255.0, 4)[..., 0]])
+    return (np.clip(srgb, 0, 1) * 255 + 0.5).astype(np.uint8), (np.clip(d, 0, 1) * 255 + 0.5).astype(np.uint8)
 
 
 def main():
@@ -265,8 +248,9 @@ def main():
     with ThreadPoolExecutor(2) as ex:
         list(ex.map(run, LAYERS))
     data = [np.load(os.path.join(CACHE, "layer_%s.npz" % n)) for n, _ in LAYERS]
-    Image.fromarray(np.concatenate([d["a"] for d in data]), "RGBA").save(os.path.join(OUT, "harrow_layers_color.webp"), quality=76, alpha_quality=76, method=5)
-    Image.fromarray(np.concatenate([d["b"] for d in data])).save(os.path.join(OUT, "harrow_layers_detail.jpg"), quality=81, subsampling=0)
+    small = [phone_maps(d["a"], d["b"]) for d in data]
+    Image.fromarray(np.concatenate([q[0] for q in small]), "RGB").save(os.path.join(OUT, "harrow_layers_color.webp"), quality=90, method=5)
+    Image.fromarray(np.concatenate([q[1] for q in small]), "RGBA").save(os.path.join(OUT, "harrow_layers_detail.png"), optimize=True)
     noise_map()
     # Preview: every layer with simple lighting, for review only.
     tiles = []
@@ -276,8 +260,8 @@ def main():
         nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
         l = np.clip(nx * -0.55 + ny * 0.5 + nz * 0.67, 0, 1)
         tiles.append(np.clip((c ** 2.2 * (0.25 + 1.7 * l[..., None])) ** (1 / 2.2), 0, 1)[:1024, :1024])
-    rows = [np.concatenate(tiles[:3], 1), np.concatenate(tiles[3:], 1)]
-    Image.fromarray((np.concatenate(rows) * 255).astype(np.uint8)).resize((1536, 1024), Image.LANCZOS).save(os.path.join(CACHE, "layers_preview.jpg"), quality=88)
+    rows = [np.concatenate(tiles[:2], 1), np.concatenate(tiles[2:], 1)]
+    Image.fromarray((np.concatenate(rows) * 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(os.path.join(CACHE, "layers_preview.jpg"), quality=88)
     for f in os.listdir(OUT):
         print(f, "%.1f MB" % (os.path.getsize(os.path.join(OUT, f)) / 1e6))
 

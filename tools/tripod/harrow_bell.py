@@ -60,7 +60,7 @@ def hull(k):
             k.lathe([(q * SEC, y) for q, y in ((5.5, 16.65), (6.12, 16.65), (6.48, 16.92), (6.48, 17.4), (6.24, 17.6), (6.0, 17.95), (5.5, 17.95), (5.5, 16.65))], 0.05, facets=8, start=OCT)
             k.lathe([(q * SEC, y) for q, y in ((6.48, 17.05), (6.6, 17.08), (6.6, 17.22), (6.48, 17.25))], 0.0, facets=8, start=OCT)
         for i in range(8):
-            with k.at(Ry(i * TAU / 8)):
+            with k.at(Ry(i * TAU / 8)), k.use(share=i % 4):
                 side(k, i)
             with k.at(Ry(i * TAU / 8 + OCT)):
                 corner(k, i)
@@ -76,35 +76,41 @@ SLIT_DEPTH = 0.6
 def side(k, i):
     s0, s1 = SLIT
     # The slit: deep jambs, an unbroken furnace wall behind, thin guard bars in
-    # front. Jambs and bars carry the glow group too: the shader lights them.
-    ys = np.unique(np.concatenate([np.linspace(s0, s1, 9 if k.d < 2 else 4), [y for y in _Y if s0 < y < s1]]))
+    # front. Everything in the glow group carries a light gradient in its wear
+    # channel: 1 at the hot core, 0 at the outer edge of the recess.
+    ys = np.unique(np.concatenate([np.linspace(s0, s1, max(2, int(k.lv((9, 7, 4, 2, 2)) + 0.5))), [y for y in _Y if s0 < y < s1]]))
     prof = np.array([(apothem(y), y) for y in ys])
-    half = SLIT_HALF
+    half = SLIT_HALF * k.lv((1, 1, 1, 1.9, 2.4))  # far away it must stay a visible line
+    line = lambda out, z: np.stack([prof[:, 0] + out, prof[:, 1], np.full(len(prof), z)], 1)
     for s in (1, -1):
         with k.use(glow=i):
-            p = np.concatenate([prof + (0.2, 0), (prof - (SLIT_DEPTH + 0.05, 0))[::-1]])
-            k.plate(p, *sorted((s * half, s * (half + 0.085))), 0.0, sup=0)
-        # Bolted flange that clamps the plates to the jamb.
-        q = np.concatenate([prof + (0.13, 0), (prof + (0.04, 0))[::-1]])
-        k.plate(q, *sorted((s * (half + 0.085), s * (half + 0.24))), 0.0, sup=0)
+            g = np.stack([line(0.2, s * half), line(-SLIT_DEPTH, s * half)], 1)
+            uv = np.stack([np.tile([0, SLIT_DEPTH + 0.2], (len(prof), 1)), np.repeat(prof[:, 1:2], 2, 1)], -1)
+            k.grid(g, uv, np.tile([0.0, 1.0], (len(prof), 1)), flip=s < 0)
+        # Bolted flange that clamps the plates to the jamb, black with soot.
+        if k.d < 3:
+            with k.use(soot=1.0):
+                q = np.concatenate([prof + (0.2, 0), (prof + (0.04, 0))[::-1]])
+                k.plate(q, *sorted((s * half, s * (half + 0.2))), 0.0, sup=0)
         if k.d == 0:
             yy = np.linspace(s0 + 0.25, s1 - 0.25, 11)
-            k.bolts([(apothem(y) + 0.13, y, s * (half + 0.165)) for y in yy], (1, 0.05, 0), 0.042)
-    for y, sg in ((s0, -1), (s1, 1)):
-        a = apothem(y)
-        k.box(0.78, 0.3, 0.94, 0.03, a - 0.18, y + sg * 0.1, 0)
-        k.bolts([(a + 0.21, y + sg * 0.1, z) for z in (-0.3, 0.3)], (1, 0, 0), 0.05, washer=True)
+            k.bolts([(apothem(y) + 0.2, y, s * (half + 0.11)) for y in yy], (1, 0.05, 0), 0.042)
+    if k.d < 2.5:
+        for y, sg in ((s0, -1), (s1, 1)):
+            a = apothem(y)
+            k.box(0.78, 0.3, 0.94, 0.03, a - 0.18, y + sg * 0.1, 0)
+            k.bolts([(a + 0.21, y + sg * 0.1, z) for z in (-0.3, 0.3)], (1, 0, 0), 0.05, washer=True)
     with k.use(mat=GLOW, glow=i, soot=0.0):
-        g = np.stack([np.stack([prof[:, 0] - SLIT_DEPTH, prof[:, 1], np.full(len(prof), z)], 1) for z in (half, -half)], 1)
-        uv = np.stack([np.tile([0, half * 2], (len(prof), 1)), np.repeat(prof[:, 1:2], 2, 1)], -1)
-        k.grid(g, uv, None)
-    if k.d < 2:
-        with k.use(glow=i):
-            for y in np.arange(s0 + 0.75, s1 - 0.4, 1.12):
-                a = apothem(y) + 0.03
-                k.tube([(a, y, -half - 0.02), (a, y, half + 0.02)], 0.032, 5, caps=False)
-            # One tie rod down the middle holds the bars.
-            k.tube(prof[::2] @ np.array([(1, 0, 0), (0, 1, 0)]) + (0.07, 0, 0), 0.02, 4, caps=False)
+        zs = (half, 0.0, -half) if k.d < 3 else (half, -half)
+        g = np.stack([line(-SLIT_DEPTH, z) for z in zs], 1)
+        uv = np.stack([np.tile([half - z for z in zs], (len(prof), 1)), np.repeat(prof[:, 1:2], len(zs), 1)], -1)
+        k.grid(g, uv, np.tile([0.0, 1.0, 0.0] if len(zs) == 3 else [0.6, 0.6], (len(prof), 1)))
+    if k.d < 1:
+        for y in np.arange(s0 + 0.75, s1 - 0.4, 1.12):
+            a = apothem(y) + 0.03
+            k.tube([(a, y, -half - 0.02), (a, y, half + 0.02)], 0.032, 5, caps=False)
+        # One tie rod down the middle holds the bars.
+        k.tube(prof[::2] @ np.array([(1, 0, 0), (0, 1, 0)]) + (0.07, 0, 0), 0.02, 4, caps=False)
     # Ceramic plates in five rows, split by the slit, with open joints.
     for j, (y0, y1) in enumerate(ROWS):
         m, ln, w0, w1 = face(y0, y1, 0.0)
@@ -117,7 +123,7 @@ def side(k, i):
                 p = np.array([(s * inner0, 0), (s * (w0 - r), 0), (s * (w1 - r), ln), (s * inner1, ln)])
                 p = p if s > 0 else p[::-1]
                 lift = 0.045 * (j % 2)
-                with k.use(mat=CERAMIC, soot=0.12):
+                with k.use(mat=CERAMIC, soot=0.12, keep=True):
                     k.plate(chipped(k, p, 0.24), -0.05 + lift, 0.15 + lift, 0.035, back=False)
                 if k.d == 0:
                     c = p.mean(0)
@@ -127,7 +133,7 @@ def side(k, i):
                 k.box(w1 * 2 - 0.3, 0.2, 0.2, 0.0, 0, ln + 0.07, -0.16)
     # Shoulder: one curved-in plate above the slit.
     m, ln, w0, w1 = face(29.9, 30.62)
-    with k.at(m), k.use(mat=CERAMIC, soot=0.35):
+    with k.at(m), k.use(mat=CERAMIC, soot=0.35, keep=True):
         k.plate(chipped(k, np.array([(-w0 + 0.27, 0), (w0 - 0.27, 0), (w1 - 0.27, ln), (-w1 + 0.27, ln)]), 0.18), -0.05, 0.13, 0.03, back=False)
     # Sound bow: bolts, drain holes and a name-plate sized hatch on four faces.
     if k.d == 0:
@@ -147,30 +153,26 @@ def side(k, i):
 
 def rim(k):
     """Inspection gallery on the sound bow: its railing gives the size away."""
-    if k.d > 1:
+    if k.d >= 2.5:
         return
     y, r0, r1 = 17.98, 6.2, 7.05
     w0, w1 = r0 * math.tan(OCT), r1 * math.tan(OCT)
     with k.use(bone="bell", soot=0.45):
         for i in range(8):
             with k.at(Ry(i * TAU / 8)):
+                if k.d >= 1:  # what a phone draws: a solid deck and one stout rail
+                    with k.at(T(0, y, 0), UP), k.detail(0.5):
+                        k.plate([(r0 - 0.1, -w0), (r1, -w1), (r1, w1), (r0 - 0.1, w0)], -0.1, 0.02, 0.0, sup=0)
+                        k.tube([(r1, -w1, 1.05), (r1, w1, 1.05)], 0.05, 3, caps=False)
+                        for z in (-w1 * 0.98, 0.0):
+                            k.tube([(r1, z, 0.0), (r1, z, 1.05)], 0.045, 3, caps=False)
+                    continue
                 for r, w, t in ((r1, w1, 0.05), (r0 + 0.12, w0, 0.04)):
                     k.tube([(r, y, -w), (r, y, w)], t, 5, caps=False)
                 for z in (-w1 * 0.55, w1 * 0.55):  # knee brackets down to the bow
                     k.plate([(r0 + 0.2, y - 0.66), (r1, y - 0.12), (r1, y - 0.02), (r0 - 0.1, y - 0.02)], z - 0.03, z + 0.03, 0.0, sup=0)
-                if k.d == 0:
-                    for z in np.arange(-w0 + 0.1, w0, 0.17):  # open grating
-                        k.box(r1 - r0, 0.035, 0.018, 0.0, (r0 + r1) / 2, y, z)
-                    # The gap on face 5 is where the ladder arrives.
-                    k.handrail([(r1, y, -w1), (r1, y, w1 if i != 5 else 0.1)], posts=1.45)
-        # Slack leads looped along the gallery, clear of the opening shutters.
-        with k.use(mat=RUBBER):
-            for i in range(8):
-                a0, a1 = i * TAU / 8 + OCT, (i + 1) * TAU / 8 + OCT
-                p0, p1 = (np.array((7.1 * SEC * math.cos(a), y - 0.06, -7.1 * SEC * math.sin(a))) for a in (a0, a1))
-                f = np.linspace(0, 1, 9)[:, None]
-                for sag, r in ((0.34 + 0.05 * (i * 3 % 4), 0.042), (0.2 + 0.06 * (i * 5 % 3), 0.026)):
-                    k.tube(p0 * (1 - f) + p1 * f - sag * 4 * f * (1 - f) * (0, 1, 0), r, 5, caps=False)
+                for z in np.arange(-w0 + 0.1, w0, 0.17):  # open grating
+                    k.box(r1 - r0, 0.035, 0.018, 0.0, (r0 + r1) / 2, y, z)
 
 
 def corner(k, i):
@@ -257,10 +259,10 @@ def shutter(k, i):
                 wide = b - a > OCT * 1.5
                 m = 0.15 + side_room
                 aa, bb = (a + m * 0.4, b - m * 0.4) if wide else ((a + 0.05 + side_room, b - m * 0.35) if a < 0 else (a + m * 0.35, b - 0.05 - side_room))
-                with k.use(mat=CERAMIC, soot=0.2):
+                with k.use(mat=CERAMIC, soot=0.2, keep=True):
                     k.shell(lambda u, v, aa=aa, bb=bb, s0=s0, s1=s1: petal_point(aa + (bb - aa) * v, s0 + (s1 - s0) * u, 0.05), 1.3, 3.6 * (1 if wide else 0.5), 0.13, 2, 2, chips=0.2, back=False)
         # Heavy ribs outside along the folds, webs inside, hoops across the beak.
-        ss = np.linspace(0.0, 0.985, 11 if k.d < 2 else 6)
+        ss = np.linspace(0.0, 0.985, max(3, int(k.lv((11, 9, 7, 4, 3)) + 0.5)))
         for psi, r0, r1 in ((-OCT, 0.2, 0.1), (OCT, 0.2, 0.1), (0.0, 0.11, 0.07)):
             path = petal_point(np.full(len(ss), psi), ss, 0.1)
             sel = ss >= (0.0 if psi else 0.4)
@@ -349,3 +351,36 @@ def build(k):
     for i in range(4):
         shutter(k, i)
     emitter(k)
+
+
+def distant(k, fine):
+    """The bell beyond 250 m (fine) or 700 m: pale faces between black ribs and a
+    light line in every face."""
+    ys = (17.9, 19.9, 23.0, 29.6, 30.7) if fine else (17.7, 19.9, 29.6)
+    lit = tuple(y for y in ys if 19.0 < y < 30.0)
+    with k.use(bone="bell", soot=0.4):
+        with k.at(UP):
+            k.lathe([(6.0 * SEC, 16.7), (6.6 * SEC, 17.0), (6.6 * SEC, 17.5), (6.1 * SEC, 17.95)] if fine else [(6.5 * SEC, 16.7), (6.7 * SEC, 17.5), (6.1 * SEC, 17.75)], 0.0, facets=8, start=OCT)
+            k.lathe([(apothem(30.6) * SEC, 30.6), (0, 31.4)], 0.0, facets=8, start=OCT)
+            k.lathe([(1.6, 31.0), (1.4, 34.6)], 0.0, facets=6 if fine else 4)
+        for i in range(8):
+            with k.at(Ry(i * TAU / 8)):
+                strip = lambda y, z, out: (apothem(y) + out, y, z)
+                half = 0.42 if fine else 0.6
+                for s in (1, -1):
+                    rib = lambda y: apothem(y) * math.tan(OCT) - 0.24
+                    with k.use(mat=CERAMIC, soot=0.12):
+                        g = np.array([[strip(y, s * z, 0.12) for z in (half, rib(y))] for y in ys])
+                        k.grid(g, np.stack([np.abs(g[..., 2]), g[..., 1]], -1), None, flip=s > 0)
+                    g = np.array([[strip(y, s * rib(y), 0.12), (apothem(y) + 0.3, y, s * (rib(y) + 0.05)), (apothem(y) + 0.3, y, s * (apothem(y) + 0.3) * math.tan(OCT))] for y in ys])
+                    k.grid(g, np.stack([np.abs(g[..., 2]), g[..., 1]], -1), None, flip=s > 0)
+                with k.use(mat=GLOW, glow=i, soot=0.0):
+                    g = np.array([[strip(y, z, 0.1) for z in ((half, 0.0, -half) if fine else (half, -half))] for y in lit])
+                    k.grid(g, np.stack([g[..., 2], g[..., 1]], -1), np.tile([0.0, 1.0, 0.0] if fine else [0.6, 0.6], (len(lit), 1)))
+    for i in range(4):
+        with k.use(bone="shutter_%d" % i), k.at(Ry(i * TAU / 4)):
+            v = np.array([-2, -1, 1, 2] if fine else [-2, 0, 2]) * OCT
+            for mat, soot, rows in ((CERAMIC, 0.25, (0.0, 0.2, 0.4)), (IRON, 0.7, (0.4, 0.66, 0.98))) if fine else ((IRON, 0.7, (0.0, 0.45, 0.98)),):
+                with k.use(mat=mat, soot=soot):
+                    g = np.stack([petal_point(v, np.full(len(v), q), 0.0) for q in rows])
+                    k.grid(g, np.stack(np.meshgrid(v * 4, np.array(rows) * 7), -1), None, flip=True)

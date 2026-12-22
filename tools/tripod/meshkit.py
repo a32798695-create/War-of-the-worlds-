@@ -2,8 +2,8 @@
 
 Every primitive writes a chunk: vertices, triangles, metric UVs, an edge-wear
 value per vertex and the current bone and material. finalize() welds, computes
-face-weighted normals (so one chamfer reads as a rounded edge), bakes ambient
-occlusion with Blender's BVH and returns flat vertex arrays.
+face-weighted normals (so one chamfer reads as a rounded edge) and tangents, and
+returns flat vertex arrays.
 
 Detail is a number: 0 is the source every map is baked from (support loops,
 fasteners, chips), 1 has no small parts, 2 plain edges, 3 only big shapes. The
@@ -16,7 +16,6 @@ import bpy  # noqa: F401  (makes mathutils importable)
 import numba
 import numpy as np
 from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 
 IRON, CERAMIC, COPPER, RUBBER, SOIL, STEEL, GLOW, LENS = range(8)
@@ -220,9 +219,11 @@ class Kit:
         self.weights = None  # f(points in rig space) -> (bone_b, weight_b)
         self.chunks = []
         self.dropped = False
-        # Parts above this height are never closer than a dozen metres to
-        # anybody: they get simpler fasteners and fewer segments.
-        self.far_y = 13.0
+        self.keep = False    # outline parts that survive every level
+        self.share = None    # equal pieces share a texture chart per value
+        # Parts above this height never come closer than a dozen metres: they
+        # get fewer segments. The source for baking pays for nothing.
+        self.far_y = 13.0 if detail > 0 else math.inf
         self.far = False
 
     # --- state ---------------------------------------------------------------
@@ -263,7 +264,7 @@ class Kit:
     def part(self, length, width):
         """Skip everything inside when a part this big is too small to matter."""
         old = self.dropped
-        self.dropped = old or length < self.lv(self.KEEP_LENGTH) or width < self.lv(self.KEEP_WIDTH)
+        self.dropped = old or not self.keep and (length < self.lv(self.KEEP_LENGTH) or width < self.lv(self.KEEP_WIDTH))
         yield self
         self.dropped = old
 
@@ -296,7 +297,7 @@ class Kit:
         self.chunks.append(dict(
             v=p, t=t, uv=uv + self.rng.random(2) * 8.0, wear=np.zeros(len(p)) if wear is None else np.asarray(wear, float),
             bone=self.bone, bone_b=bone_b, wb=wb, mat=self.mat, glow=self.glow, soot=self.soot, soil=self.soil,
-            angle=angle, seed=self.rng.random()))
+            angle=angle, seed=self.rng.random(), share=self.share))
 
     # --- grids ---------------------------------------------------------------
     def grid(self, p, uv, wear=None, close_u=False, angle=50.0, flip=False):
@@ -393,7 +394,7 @@ class Kit:
             v = np.column_stack([pts, np.full(len(pts), z_face)])
             if not up:
                 tri = tri[:, ::-1]
-            self.emit(v, tri, v[tri][:, :, :2], np.full(len(v), 0.0 if (sup > 0 and up) else (0.5 if c > 0 else 0.0)), angle)
+            self.emit(v, tri, v[tri][:, :, :2], np.full(len(v), 0.0 if (sup > 0 and up) else (0.3 if c > 0 else 0.0)), angle)
         lo, hi = (z0 + c if back else z0), z1 - c
         for p, sg in zip(loops, sign):
             per = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1))])
@@ -533,7 +534,7 @@ class Kit:
             p = p[np.unique(np.linspace(0, len(p) - 1, max(3, int(len(p) * self.lv((1, 0.6, 0.35, 0.2, 0.1))))).astype(int))] if np.isscalar(r) else p
         rr = np.broadcast_to(r, (len(p),)).astype(float)
         length = np.linalg.norm(np.diff(p, axis=0), axis=1).sum()
-        if self.lv(self.KEEP_LENGTH) > length or self.lv(self.KEEP_WIDTH) > rr.max() * 2.2:
+        if not self.keep and (self.lv(self.KEEP_LENGTH) > length or self.lv(self.KEEP_WIDTH) > rr.max() * 2.2):
             return
         n = min(seg or 99, self.seg(rr.max(), 5, 24)) if self.d else seg or self.seg(rr.max(), 5, 24)
         d = np.gradient(p, axis=0) if len(p) > 2 else np.repeat([p[1] - p[0]], 2, 0)
@@ -737,8 +738,9 @@ def _corner_normals(t, start, order, fn, fa, cos_thr, chunk_of):
     return out
 
 
-def finalize(kit, ao_rays=48, ao_dist=5.0, occluder=None):
-    """Weld, shade and bake. Returns a dict of flat per-vertex arrays."""
+def finalize(kit, scene=None, ao_rays=48, ao_dist=5.0):
+    """Weld and shade. Returns a dict of flat per-vertex arrays; with a scene
+    from raycast.py also the occlusion, otherwise 1."""
     ch = kit.chunks
     off, vs, ts, chunk_of = 0, [], [], []
     for i, c in enumerate(ch):
@@ -784,39 +786,31 @@ def finalize(kit, ao_rays=48, ao_dist=5.0, occluder=None):
     r = rec[first]
     out = dict(pos=r[:, 0:3], nrm=r[:, 3:6], uv=r[:, 6:8], wear=r[:, 8], mat=r[:, 9], glow=r[:, 10], soot=r[:, 11], soil=r[:, 12],
                seed=r[:, 13], ja=r[:, 14].astype(int), jb=r[:, 15].astype(int), wb=r[:, 16], idx=inv.reshape(-1, 3).astype(np.uint32), bones=names)
-    tree = occluder or BVHTree.FromPolygons(V.tolist(), T_.tolist(), all_triangles=True)
-    out["tree"] = tree
-    out["ao"] = bake_ao(tree, out["pos"], out["nrm"], ao_rays, ao_dist)
+    out["chunk"] = C
+    out["share"] = {i: c["share"] for i, c in enumerate(ch)}
+    out["tan"] = tangents(out)
+    out["ao"] = scene.occlusion(out["pos"], out["nrm"], ao_rays, ao_dist) if scene else np.ones(len(r))
     return out
 
 
-def bake_ao(tree, pos, nrm, rays, dist):
-    """Cosine-weighted occlusion with distance falloff, 1 = open."""
-    i = np.arange(rays) + 0.5
-    r = np.sqrt(i / rays)
-    a = i * 2.399963229728653
-    d = np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - i / rays)], 1)
-    n = nrm
-    s = np.where(n[:, 2] >= 0, 1.0, -1.0)
-    k = -1.0 / (s + n[:, 2])
-    b = n[:, 0] * n[:, 1] * k
-    tx = np.stack([1 + s * n[:, 0] ** 2 * k, s * b, -s * n[:, 0]], 1)
-    ty = np.stack([b, s + n[:, 1] ** 2 * k, -n[:, 1]], 1)
-    out = np.zeros(len(pos))
-    ray_cast = tree.ray_cast
-    base = pos + n * 0.012
-    # Turn the pattern per vertex so banding becomes noise the shader hides.
-    turn = np.random.default_rng(3).random(len(pos)) * TAU
-    ct, st = np.cos(turn), np.sin(turn)
-    for v in range(len(pos)):
-        dx = d[:, 0] * ct[v] - d[:, 1] * st[v]
-        dy = d[:, 0] * st[v] + d[:, 1] * ct[v]
-        w = (np.outer(dx, tx[v]) + np.outer(dy, ty[v]) + np.outer(d[:, 2], n[v])).tolist()
-        o = base[v].tolist()
-        occ = 0.0
-        for q in w:
-            hit = ray_cast(o, q, dist)[3]
-            if hit is not None:
-                occ += 1.0 - (hit / dist) ** 0.7 * 0.85
-        out[v] = 1.0 - occ / rays
-    return out
+def tangents(m):
+    """Tangent (n, 4) along +u; w so that cross(normal, tangent) * w runs along
+    -v, the way Godot builds tangents itself."""
+    t, p, uv = m["idx"].astype(np.int64), m["pos"], m["uv"]
+    e1, e2 = p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]
+    d1, d2 = uv[t[:, 1]] - uv[t[:, 0]], uv[t[:, 2]] - uv[t[:, 0]]
+    det = d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]
+    sg = np.where(det < 0, -1.0, 1.0)[:, None]  # area weights: no division
+    du = (e1 * d2[:, 1:2] - e2 * d1[:, 1:2]) * sg
+    dv = (e2 * d1[:, 0:1] - e1 * d2[:, 0:1]) * sg
+    T_, B_ = np.zeros_like(p), np.zeros_like(p)
+    for c in range(3):
+        np.add.at(T_, t[:, c], du)
+        np.add.at(B_, t[:, c], dv)
+    n = m["nrm"]
+    T_ -= n * (T_ * n).sum(1, keepdims=True)
+    ln = np.linalg.norm(T_, axis=1, keepdims=True)
+    alt = np.cross(n, np.where(np.abs(n[:, 1:2]) < 0.9, (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)))
+    T_ = np.where(ln > 1e-9, T_ / np.maximum(ln, 1e-12), alt / np.linalg.norm(alt, axis=1, keepdims=True))
+    w = np.where((np.cross(n, T_) * -B_).sum(1) < 0, -1.0, 1.0)
+    return np.column_stack([T_, w])

@@ -13,6 +13,27 @@ Branch: `worktree-agent-a6b5032cc1c11c294` (based on 64a8efa).
 - Motion: compact `HarrowPose` simulated in physics ticks, blended per rendered frame, solved by `HarrowRig`.
   The emergence produces the same pose from progress, so handover is seamless.
 
+## Phones decide (lead, 22 Dec; ARCHITECTURE section 5)
+- Three visible machines with shadows on MEDIUM: 110 k triangles, 60 draws, 55 MB, script 0.6 ms per picture here
+  (one _process plus two _physics_process). Download share 30 MB for everything of ours, harrow.glb under 9 MB.
+- One machine: about 45 k nearest (parts within 60-80 m), 18 k to 250 m, 6 k to 700 m, 1.5 k beyond; shadows from
+  the 6 k level. The 346 k model is only the source for baking, it is not shipped.
+- No volumetric fog, SSAO, TAA, depth or screen reads at LOW/MEDIUM; brightness ends at 2.0, glow from 0.9; at most
+  8 spot lights per mesh, so only the lamps of the two nearest machines are real lights, others cone + ground patch.
+- Smoke: few large sprites with baked light direction, about 3 layers, limits follow Settings.gfx(&"particles"), fade
+  by height above ground. Thin parts at least a pixel wide or faded. Outline must read in black at 400 m (9 mm).
+- Commit after every step. Contact sheets about 1600 px. Send `main` one sheet with the cost lines when the phone
+  model stands in storm light, and one when the emergence runs 0 to 1.
+
+## Continue after the phone closed the game (lead, 22 Dec; ARCHITECTURE "Touch")
+- An event may start in the middle: emergence_started, then ONE emergence_phase_changed to the saved phase with
+  phase_time set. Everything is a function of event.phase, get_rise_progress(), phase_time and strikes_done.
+- A finished event goes straight to COMPLETE: open the ground, final crater, machine standing. The world saves no
+  craters. Several events may do this in one frame.
+- Override MachineProvider.save_state()/load_state(): per machine state, goal, weapon heat/cooldown, damage; plain
+  values, under 1 ms. load_state runs after the events: match by order, plant the feet again after moving.
+- Unit test wanted: event at 40 % rise, at COMPLETE, round trip of two machines with different states.
+
 ## Order of work (set by the lead)
 Art fixes -> effects -> EMERGENCE with ground and crater -> AI -> weapon -> sound. Commit after each step; send
 `main` one contact sheet path when the emergence runs from 0 to 1. Population is the inert default for now: test

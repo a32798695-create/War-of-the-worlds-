@@ -15,7 +15,7 @@ const SIXTH := PI / 3.0
 ## Folded blades hang this far below the ankle.
 const FOOT_HANG := 6.0
 ## Lowest point of the bell below the yoke at rest.
-const BELL_DROP := 19.9
+const BELL_DROP := 21.2
 
 var pose := HarrowPose.new()
 var steps: Array[HarrowStep] = [HarrowStep.new(), HarrowStep.new(), HarrowStep.new()]
@@ -61,11 +61,12 @@ var _since_lift := 10.0
 var _brake := 1.0
 var _obstacle := -INF
 var _obstacle_age := 1.0
+## Hinge-to-ankle distance of each leg on the ground.
+var _span := PackedFloat32Array([40.0, 40.0, 40.0])
 # Personality.
 var _stance := 0.0
 var _radius := PackedFloat32Array([0.0, 0.0, 0.0])
 var _pace := 1.0
-var _drop := 0.0
 var _shuffle := -1
 
 
@@ -74,7 +75,7 @@ func _init(config: HarrowConfig, rig: HarrowRig, seed_value: int) -> void:
 	_rig = rig
 	_leg_yaw = rig.leg_yaw
 	_rng.seed = seed_value
-	footing = HarrowFooting.new(config, seed_value)
+	footing = HarrowFooting.new(config, rig, seed_value)
 	_stance = rig.rest_height + _rng.randf_range(-0.8, 1.2)
 	_pace = _rng.randf_range(0.93, 1.08)
 	for i in LEGS:
@@ -88,9 +89,10 @@ func place(at: Vector3, heading: float) -> void:
 	face_yaw = heading
 	face_goal = heading
 	footing.refresh(at)
+	var middle := Vector3(at.x, Game.world.get_height(at.x, at.z) + _stance, at.z)
 	for i in LEGS:
 		var home := _home(i, center, yaw)
-		footing.choose(Vector3(home.x, Game.world.get_height(home.x, home.y), home.y), at, Vector3.INF, Vector3.INF)
+		footing.choose(Vector3(home.x, 0.0, home.y), middle, Vector3.INF, Vector3.INF)
 		steps[i].place(_foothold(footing.spot, footing.normal, center))
 	_settle()
 
@@ -224,8 +226,10 @@ func _schedule(dt: float) -> void:
 		var along := off.dot(go)
 		var aside := (off - go * along).length()
 		var far := 1.0 + (foot.distance_to(body) - 41.0) * 0.25
-		var need := maxf(maxf(-along / half, aside / (5.5 if moving else 4.4)), far)
-		strain = maxf(strain, maxf(maxf(-along / 13.0, aside / 10.0), far))
+		# A leg that is folding up under its hip on a slope wants to step soon.
+		var folded := 1.0 + (_rig.reach.x + 2.4 - _span[i]) * 0.3
+		var need := maxf(maxf(maxf(-along / half, aside / (5.5 if moving else 4.4)), far), folded)
+		strain = maxf(strain, maxf(maxf(-along / 13.0, aside / 10.0), maxf(far, folded)))
 		if need > worst and step.stance_time > 0.3:
 			worst = need
 			pick = i
@@ -265,15 +269,15 @@ func _begin_step(leg: int, speed: float, seconds: float) -> void:
 		_shuffle = -1
 	var other_a := steps[(leg + 1) % LEGS].to.origin
 	var other_b := steps[(leg + 2) % LEGS].to.origin
-	var middle := Vector3(ahead.x, 0.0, ahead.y)
+	var deck := Game.world.get_height(ahead.x, ahead.y) + _stance + _config.at(_config.gait_height, later)
+	var middle := Vector3(ahead.x, deck, ahead.y)
 	var from := step.foot.origin
-	var level := from.y - _rig.ankle_height
-	footing.choose(Vector3(wanted.x, level, wanted.y), middle, other_a, other_b)
+	footing.choose(Vector3(wanted.x, 0.0, wanted.y), middle, other_a, other_b)
 	var target := _foothold(footing.spot, footing.normal, ahead)
 	if footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG) > _config.highest_step:
 		# Too tall to step over in one go: take a shorter step on this side.
 		var short := wanted.lerp(Vector2(from.x, from.z), 0.55)
-		footing.choose(Vector3(short.x, level, short.y), middle, other_a, other_b)
+		footing.choose(Vector3(short.x, 0.0, short.y), middle, other_a, other_b)
 		target = _foothold(footing.spot, footing.normal, ahead)
 		footing.measure_climb(from, target.origin, _rig.ankle_height, FOOT_HANG)
 	var apex := clampf(footing.climb, _config.at(_config.gait_lift, speed), _config.highest_step)
@@ -329,6 +333,7 @@ func _carry_body(dt: float) -> void:
 		_obstacle = maxf(footing.highest_near(Vector3(body.x, 0.0, body.y), 8.0), footing.highest_near(Vector3(ahead.x, 0.0, ahead.y), 10.0))
 	var stand := ground + _stance + _config.at(_config.gait_height, speed) - crouch
 	stand = clampf(_obstacle + BELL_DROP + _config.bell_clearance, stand, maxf(stand, ground + _stance + _config.extra_height))
+	stand = minf(stand, _knee_ceiling())
 	# The deck rides up over a planted leg and sinks as the next one takes over.
 	var ride := 0.0
 	for step: HarrowStep in steps:
@@ -349,6 +354,46 @@ func _carry_body(dt: float) -> void:
 		lean += (Vector2(foot.x, foot.z) - body).normalized() * (1.0 - steps[i].weight) * 0.032
 	_tilt_velocity += ((lean.limit_length(_config.tilt_limit) - _tilt) * 7.8 - _tilt_velocity * 2.7) * dt
 	_tilt += _tilt_velocity * dt
+	_keep_reach()
+
+
+## Mechanical stops: no leg on the ground may fold or stretch past its travel, so
+## the deck gives way just far enough. Does nothing on ordinary ground.
+func _keep_reach() -> void:
+	for i in LEGS:
+		var step := steps[i]
+		if step.state == HarrowStep.State.SWINGING:
+			_span[i] = _rig.reach.y
+			continue
+		var gap := _rig.hinge_of(i, _deck(), step.foot.origin) - step.foot.origin
+		var span := gap.length()
+		_span[i] = span
+		var push := gap * (clampf(span, _rig.reach.x, _rig.reach.y) / span - 1.0)
+		if push == Vector3.ZERO:
+			continue
+		body += Vector2(push.x, push.z)
+		height += push.y
+		var way := push.normalized()
+		var into := minf(_body_velocity.x * way.x + _height_velocity * way.y + _body_velocity.y * way.z, 0.0)
+		_body_velocity -= Vector2(way.x, way.z) * into
+		_height_velocity -= way.y * into
+
+
+func _deck() -> Transform3D:
+	var up := Vector3(_tilt.x, 1.0, _tilt.y).normalized()
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, yaw), Vector3(body.x, height, body.y))
+
+
+## Highest the yoke may stand so that no femur sinks below the lowest femur
+## angle: the knees above the body are the machine's outline.
+func _knee_ceiling() -> float:
+	var top := INF
+	for step: HarrowStep in steps:
+		# A foot on its way down counts where it is going to stand.
+		var at := step.to.origin if step.state == HarrowStep.State.SWINGING and step.progress > 0.35 else step.foot.origin
+		var flat := Vector2(at.x, at.z).distance_to(body)
+		top = minf(top, at.y + _rig.highest_yoke(flat, _config.lowest_femur))
+	return top
 
 
 func _swing_bell(dt: float) -> void:
@@ -369,11 +414,10 @@ func _turn_ring(dt: float) -> void:
 
 # --- Output ------------------------------------------------------------------------
 func _write() -> void:
-	var up := Vector3(_tilt.x, 1.0, _tilt.y).normalized()
-	pose.yoke = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, yaw), Vector3(body.x, height, body.y))
+	pose.yoke = _deck()
 	for i in LEGS:
 		var step := steps[i]
-		pose.feet[i] = step.foot if step.state == HarrowStep.State.PLANTED else _clear_of_hip(step.foot)
+		pose.feet[i] = step.foot if step.state == HarrowStep.State.PLANTED else _clear_of_hip(i, step.foot)
 		pose.blades[i] = step.blades
 	pose.ring = face_yaw - yaw
 	pose.swing = _swing
@@ -381,16 +425,19 @@ func _write() -> void:
 
 ## A raised foot close under its hip would fold the leg past its limit: slide it
 ## outwards along the leg just enough. No effect near the ground.
-func _clear_of_hip(foot: Transform3D) -> Transform3D:
+func _clear_of_hip(leg: int, foot: Transform3D) -> Transform3D:
 	var out := Vector2(foot.origin.x, foot.origin.z) - body
 	var flat := out.length()
-	var fall := height + 0.4 - foot.origin.y
+	if flat < 0.1:
+		return foot
+	out /= flat
+	var hinge := _rig.hinge_of(leg, pose.yoke, foot.origin)
+	var fall := hinge.y - foot.origin.y
 	var need := sqrt(maxf(_rig.reach.x * _rig.reach.x - fall * fall, 0.0))
-	var reach := flat - 10.3
-	if need <= 0.0 or reach > need + 3.0 or flat < 0.1:
+	var reach := (foot.origin.x - hinge.x) * out.x + (foot.origin.z - hinge.z) * out.y
+	if need <= 0.0 or reach > need + 3.0:
 		return foot
 	var x := clampf(0.5 + 0.5 * (reach - need) / 3.0, 0.0, 1.0)
-	var pushed := lerpf(need, reach, x) + 3.0 * x * (1.0 - x)
-	var move := out / flat * (pushed - reach)
+	var move := out * (lerpf(need, reach, x) + 3.0 * x * (1.0 - x) - reach)
 	foot.origin += Vector3(move.x, 0.0, move.y)
 	return foot

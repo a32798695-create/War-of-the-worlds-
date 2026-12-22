@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://cuctli1dsje04"
-path.bptc="res://.godot/imported/harrow_layers_detail.jpg-15eb4f4dddbf9386a5fd8c0bcc6eff14.bptc.ctexarray"
+uid="uid://b8kcbckboqdgo"
+path.bptc="res://.godot/imported/harrow_bake.png-5381a0538123dec08a891cf5b0f24fac.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/tripod/harrow_layers_detail.jpg"
-dest_files=["res://.godot/imported/harrow_layers_detail.jpg-15eb4f4dddbf9386a5fd8c0bcc6eff14.bptc.ctexarray"]
+source_file="res://textures/tripod/harrow_bake.png"
+dest_files=["res://.godot/imported/harrow_bake.png-5381a0538123dec08a891cf5b0f24fac.bptc.ctexarray"]
 
 [params]
 
@@ -27,4 +27,4 @@ compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=1
-slices/vertical=6
+slices/vertical=2

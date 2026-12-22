@@ -12,10 +12,11 @@ const PARTS: PackedStringArray = ["Leg0", "Leg1", "Leg2", "Body"]
 const PART_BONES: PackedStringArray = ["shin_0", "shin_1", "shin_2", "bell"]
 
 @export var hull_material: ShaderMaterial
-## Distances where each part drops to levels 1, 2 and 3.
-@export var lod_distances := PackedFloat32Array([75.0, 210.0, 620.0])
-## Level used to cast shadows, always coarser than what is visible up close.
-@export var shadow_level := 1
+## Distances where each part drops to levels 1, 2 and 3. The nearest level is
+## the only one with a texture atlas; its relief fades out before 70 m.
+@export var lod_distances := PackedFloat32Array([70.0, 250.0, 700.0])
+## Finest level that casts shadows: a phone pays for every shadow pass.
+@export var shadow_level := 2
 
 var skeleton: Skeleton3D
 var material: ShaderMaterial
@@ -50,7 +51,7 @@ func setup() -> void:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mesh.layers = 1 << 3
 			mesh.visible = false
-			mesh.set_instance_shader_parameter(&"noise_offset", Vector3(p * 13.7, p * 4.1, p * -8.3))
+			mesh.set_instance_shader_parameter(&"part", Vector4(p * 13.7, p * 4.1, 0.0, 1.0 if p == 3 else 0.0))
 			var caster := MeshInstance3D.new()
 			caster.name = "%s_S%d" % [PARTS[p], l]
 			caster.mesh = mesh.mesh

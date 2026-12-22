@@ -173,10 +173,17 @@ def cage(k, x0, x1, half=0.4, depth=0.86):
 
 def landing(k, x):
     """Grated platform beside the ladder, level when the machine stands."""
-    if k.d:
+    if k.d >= 2.5:
         return
     with k.at(T(x, 0.0, -1.0), Rz(-H.REST_SHIN)):
         x0, x1, z0, z1 = -0.6, 0.6, -1.25, 0.25
+        if k.d >= 1:  # what a phone draws: a solid deck and one stout rail
+            with k.detail(0.5):
+                k.box(x1 - x0, 0.1, z1 - z0, 0.0, 0, 0, (z0 + z1) / 2)
+                k.tube([(x0, 1.0, z1), (x0, 1.0, z0), (x1, 1.0, z0), (x1, 1.0, z1)], 0.045, 3, caps=False)
+                for xx in (x0, x1):
+                    k.tube([(xx, 0, z0), (xx, 1.0, z0)], 0.045, 3, caps=False)
+            return
         for z in (z0, z1):
             k.box(x1 - x0, 0.1, 0.06, 0.0, 0, 0, z)
         for xx in (x0, x1):
@@ -239,7 +246,7 @@ def femur(k):
         side = np.array(list(map(tuple, bot[1:])) + end + list(map(tuple, top[:0:-1])) + hip)
         lo = lambda x: np.interp(x, bot[:, 0], bot[:, 1]) + 0.2
         hi = lambda x: np.interp(x, top[:, 0], top[:, 1]) - 0.2
-        holes = truss_holes([1.7, 3.5, 5.5, 7.5, 9.6, 11.6, 13.6, 15.5, 17.4, 19.2], lo, hi, 0.2) if k.d < 3 else []
+        holes = truss_holes([1.7, 3.5, 5.5, 7.5, 9.6, 11.6, 13.6, 15.5, 17.4, 19.2], lo, hi, 0.2)
         for s in (1, -1):
             zz = sorted((s * 0.9, s * 1.1))
             k.plate(side, *zz, 0.025, holes)
@@ -275,7 +282,7 @@ def femur(k):
                 path = fillet_path([(1.0, yy * 0.6, z), (2.2, yy, z), (13.8, yy, z), (14.6, yy * 0.3, z), (20.0, yy * 0.3, z)], 0.3)
                 k.tube(path, 0.085, 9)
         # Armour saddle: overlapping ceramic tiles, thick and chipped.
-        with k.use(mat=CERAMIC, soot=0.15):
+        with k.use(mat=CERAMIC, soot=0.15, keep=True):
             def saddle(x0, x1, lift, drop=0.62, half=1.46):
                 def f(u, v):
                     x = x0 + (x1 - x0) * u
@@ -289,7 +296,7 @@ def femur(k):
             for i, (a, b) in enumerate(((1.15, 3.12), (3.0, 5.02), (4.9, 6.92), (6.8, 8.8))):
                 saddle(a, b, 0.2)
         # Cheek plates over some of the bays.
-        with k.use(mat=CERAMIC, soot=0.12):
+        with k.use(mat=CERAMIC, soot=0.12, keep=True):
             for s in (1, -1):
                 for (x0, x1) in ((10.35, 12.75), (12.85, 15.3), (15.4, 17.9)):
                     q = [(x0, np.interp(x0, bot[:, 0], bot[:, 1]) + 0.32), (x1, np.interp(x1, bot[:, 0], bot[:, 1]) + 0.32),
@@ -381,8 +388,8 @@ def shin(k):
         side = round_poly(side, [0.35, 0.8, 1, 1, 1, 0.2, 0.2, 1, 1, 1, 0.8, 0.35], 2 if k.d < 2 else 1)
         yi = lambda x: np.interp(x, inner[:, 0], inner[:, 1])
         yo = lambda x: np.interp(x, outer[:, 0], outer[:, 1])
-        holes = [round_poly([(a, yi(a) + 0.36), (b, yi(b) + 0.36), (b, yo(b) - 0.36), (a, yo(a) - 0.36)], 0.42, 3) for a, b in ((2.1, 4.5), (5.0, 7.3), (7.8, 10.0), (10.5, 12.5), (13.0, 14.4))] if k.d < 3 else []
-        holes += [round_poly([(-3.0, -0.92), (-1.75, -1.0), (-1.75, 0.55), (-3.0, -0.12)], 0.2, 3)] if k.d < 3 else []
+        holes = [round_poly([(a, yi(a) + 0.36), (b, yi(b) + 0.36), (b, yo(b) - 0.36), (a, yo(a) - 0.36)], 0.42, 3) for a, b in ((2.1, 4.5), (5.0, 7.3), (7.8, 10.0), (10.5, 12.5), (13.0, 14.4))]
+        holes += [round_poly([(-3.0, -0.92), (-1.75, -1.0), (-1.75, 0.55), (-3.0, -0.12)], 0.2, 3)]
         for s in (1, -1):
             k.plate(side, *sorted((s * 0.52, s * 0.68)), 0.025, holes)
             k.plate(side, *sorted((s * 0.4, s * 0.8)), 0.03, [offset(side, 0.15)], sup=0.0)
@@ -394,7 +401,7 @@ def shin(k):
                     for y0, y1 in ((yi(a) + 0.3, yo(b) - 0.3), (yo(a) - 0.3, yi(b) + 0.3)):
                         k.tube([(a, y0, s * 0.6), (b, y1, s * 0.6)], 0.05, 6)
         # Knee barrel.
-        with k.at(T(0, 0, -0.88)):
+        with k.at(T(0, 0, -0.88)), k.use(keep=True):
             k.lathe([(0, 0), (1.44, 0), (1.44, 0.2), (1.3, 0.25), (1.3, 0.7), (1.4, 0.74), (1.4, 1.02), (1.3, 1.06), (1.3, 1.51), (1.44, 1.56), (1.44, 1.76), (0, 1.76)], 0.03)
         # Horn: pin for the knee pistons, tie plates between the cheeks.
         bx, by = -3.7, -0.55
@@ -403,7 +410,7 @@ def shin(k):
             k.plate(round_poly([(bx - 0.45, by - 0.45), (bx + 1.6, by - 0.5), (bx + 1.6, by + 0.55), (bx - 0.45, by + 0.42)], 0.35, 3), z - 0.07, z + 0.07, 0.02)
         k.box(0.5, 1.5, 1.0, 0.05, -1.4, 0.05, 0)
         # Thorn: the ceramic crest that finishes the knee.
-        with k.use(mat=CERAMIC, soot=0.25):
+        with k.use(mat=CERAMIC, soot=0.25, keep=True):
             p = np.array([(1.5, 1.62), (0.2, 2.2), (-1.6, 2.02), (-3.6, 1.3), (-5.2, 0.25), (-6.3, -0.75), (-5.0, -0.35), (-3.9, 0.12), (-2.0, 1.25), (0, 1.72)])
             k.plate(p[::-1], -0.3, 0.3, 0.06, sup=0.1)
             for s in (1, -1):
@@ -411,7 +418,7 @@ def shin(k):
                 k.plate(q[::-1], *sorted((s * 0.36, s * 0.52)), 0.03)
         k.bolts([(-3.4, 0.72, z) for z in (0.53, -0.53)][:1] + [(-1.0, 1.72, 0.53), (0.6, 1.78, 0.53)], (0, 0, 1), 0.07, washer=True)
         # Ceramic guards down the outer face of the girder.
-        with k.use(mat=CERAMIC, soot=0.1):
+        with k.use(mat=CERAMIC, soot=0.1, keep=True):
             def guard(x0, x1, y0, y1, half0, half1, bulge, thick=0.14, lift=0.12, nv=9):
                 def f(u, v):
                     x = x0 + (x1 - x0) * u
@@ -432,7 +439,7 @@ def shin(k):
         with k.use(mat=COPPER, soot=0.3), k.at(T(2.4, 0.1, 0), AZ):
             k.lathe([(0, 0), (0.26, 0.05), (0.34, 0.25), (0.34, 10.4), (0.26, 10.6), (0, 10.65)], 0.0)
         # Transition casting and flanges.
-        with k.at(T(14.2, 0, 0), AZ):
+        with k.at(T(14.2, 0, 0), AZ), k.use(keep=True):
             k.lathe([(0.4, 0), (0.78, 0.1), (1.12, 0.75), (1.12, 1.05), (1.26, 1.05), (1.26, 1.25), (1.26, 1.45), (1.0, 1.5), (0.86, 2.3), (0.8, 2.6)], 0.035, facets=None if k.d < 2 else 8)
             k.bolt_circle(1.45, 1.13, 18, 0.055)
         # Column: round core with four tapering fins.
@@ -462,7 +469,7 @@ def shin(k):
                     with k.at(Rx(a)):
                         k.plate(fin, -0.06, 0.06, 0.02, [round_poly([(q0 + 0.6, r0 + h * 0.25), (q1 - 0.6, r1 + h * 0.25), (q1 - 0.75, r1 + h * 0.72), (q0 + 0.75, r0 + h * 0.72)], 0.08, 2)] if (k.d == 0 and i % 2 and q1 - q0 > 2) else (), sup=0.0)
         # Long half shells over the outer side of the column.
-        with k.use(mat=CERAMIC, soot=0.06):
+        with k.use(mat=CERAMIC, soot=0.06, keep=True):
             for x0, x1 in ((16.4, 22.6), (22.4, 28.8), (28.6, 34.9)):
                 r0, r1 = np.interp((x0, x1), [16.4, 34.9], [1.46, 1.1])
 
@@ -494,8 +501,6 @@ def shin(k):
             cage(k, 2.6, 13.4)
             cage(k, 17.2, 25.2)
             cage(k, 26.6, 33.8)
-            for x in (15.6, 26.0, 34.7):
-                landing(k, x)
             with k.at(T(9.0, 0.0, 0.97), Rz(math.pi / 2)):
                 hatch(k, 0.55, 0.8)
             # Slack leads down the opposite flank, tied at every second band.
@@ -503,8 +508,10 @@ def shin(k):
                 f = np.linspace(0, 1, 9)
                 with k.use(mat=RUBBER):
                     k.tube(np.stack([x0 + (x1 - x0) * f, -0.25 - sag * 4 * f * (1 - f), 0 * f + (1.12 if x1 < 16 else 0.95)], 1), 0.034, 5, caps=False)
+        for x in (15.6, 26.0, 34.7):
+            landing(k, x)
         # Shock strut: polished tube between the column flange and the collar.
-        with k.at(AZ):
+        with k.at(AZ), k.use(keep=True):
             k.lathe([(0.66, 35.0), (0.98, 35.1), (0.98, 35.5), (0.82, 35.6), (0.82, 36.3), (0.92, 36.36), (0.92, 36.7), (0.62, 36.75)], 0.03)
             k.bolt_circle(35.5, 0.9, 14, 0.045)
             with k.use(mat=RUBBER, soot=0.2):
@@ -534,7 +541,7 @@ def shin(k):
 
 def ankle(k):
     with k.use(bone="collar", soot=0.12), k.at(MS):
-        with k.at(AZ):
+        with k.at(AZ), k.use(keep=True):
             k.lathe([(0.6, 37.95), (0.86, 38.0), (0.86, 38.35), (1.08, 38.4), (1.08, 38.75), (0.94, 38.85), (0.94, 40.6), (1.1, 40.7), (1.1, 41.1), (0.98, 41.2), (0.9, 41.9), (0.55, 42.15), (0, 42.15)], 0.035)
             k.bolt_circle(38.75, 1.0, 16, 0.045)
             k.bolt_circle(41.1, 1.03, 16, 0.045)
@@ -566,7 +573,7 @@ def ankle(k):
             with k.at(Ry(s * math.pi / 2), T(0, 0, 0.92)):
                 k.lathe([(0, 0), (0.46, 0), (0.46, 0.08), (0.3, 0.1), (0.26, 0.17), (0, 0.17)], 0.02)
                 k.bolt_circle(0.08, 0.38, 8, 0.032)
-        with k.at(Rx(-math.pi / 2)):  # local z = up
+        with k.at(Rx(-math.pi / 2)), k.use(keep=True):  # local z = up
             k.lathe([(0, -2.05), (0.42, -2.05), (0.72, -1.82), (0.86, -1.5), (0.95, -1.42), (0.95, -1.2), (1.22, -1.08), (1.22, -0.86), (1.05, -0.78), (0.8, -0.72), (0, -0.72)], 0.035)
             k.bolt_circle(-0.86, 1.12, 24, 0.045)
         for s in (1, -1):
@@ -576,7 +583,7 @@ def ankle(k):
                     with k.at(T(0, 0, off)):
                         k.plate(round_poly([(0.8, -1.05), (1.3, -1.0), (1.9, -0.5), (1.86, -0.18), (1.45, -0.12), (0.9, -0.7)], 0.16, 3), -0.075, 0.075, 0.018, sup=0)
         for yaw in BLADE_YAW:
-            with k.at(Ry(yaw)):
+            with k.at(Ry(yaw)), k.use(keep=True):
                 hx, hy = BLADE_HINGE
                 for off in (-0.62, 0.62):
                     with k.at(T(0, 0, off)):
@@ -651,8 +658,9 @@ def blade(k, name, yaw):
                 a, b = int(i1 * f0), int(i1 * f1)
                 l2, t2 = q[a:b + 1, :2] + up[a:b + 1] * (q[a:b + 1, 3:4] + 0.1), q[a:b + 1, :2] + up[a:b + 1] * (q[a:b + 1, 3:4] + hgt[a:b + 1, None] - 0.18)
                 holes.append(round_poly(np.concatenate([l2, t2[::-1]]), 0.12, 2))
-        with k.at(T(0, 0, 0.03)):
-            k.plate(outline, -0.13, 0.13, 0.03, holes, sup=0)
+        if i1 >= 3:
+            with k.at(T(0, 0, 0.03)):
+                k.plate(outline, -0.13, 0.13, 0.03, holes, sup=0)
         # Edge flange on the shank.
         if k.d < 2:
             fr = [np.block([[np.column_stack([(0, 0, 1), (*u, 0), (*t, 0)]), np.array((*p, 0.03))[:, None]], [np.zeros((1, 3)), 1]]) for p, u, t in zip(topc, up, tan)]
@@ -676,16 +684,69 @@ def smooth_interp(s, x, y):
 
 
 def build(k):
+    if k.d >= 3:
+        with k.use(keep=True):
+            distant(k, k.d < 4)
+        return
     coxa(k)
     femur(k)
     shin(k)
-    ankle(k)
-    for n, yaw in zip("abc", BLADE_YAW):
-        blade(k, n, yaw)
+    # People stand beside the foot, so the near level keeps more of it.
+    near = 2 <= k.d < 2.5
+    with k.detail(1.25 if near else k.d):
+        ankle(k)
+    with k.detail(1.0 if near else k.d):
+        for n, yaw in zip("abc", BLADE_YAW):
+            blade(k, n, yaw)
     piston(k, (*H.HIP_PISTON["a"], 0), (*H.HIP_PISTON["b"], 0), 0.4, 5.9, ("hip_barrel", "hip_rod"), (-0.72, 0.72), 6.3)
     piston(k, (*H.KNEE_PISTON["a"], 0), (*H.KNEE_PISTON["b"], 0), 0.36, 8.6, ("knee_barrel", "knee_rod"), (-0.6, 0.6), 8.6)
     for n, s in (("l", 1), ("r", -1)):
         ankle_piston(k, *ankle_pivots(s), s, n)
+
+
+def distant(k, fine):
+    """A leg beyond 250 m (fine) or 700 m: the outline and the two tones of the
+    armour, nowhere thinner than a pixel of a phone."""
+    turn = Ry(math.pi / 2)  # beam axis along the limb: width across, height in plane
+
+    def limb(stations, caps=(True, True)):
+        """(x along the limb, width, height, offset in the plane) per ring."""
+        k.beam([(0, w, h) for _, w, h, _ in stations], 0.0, 0.0, frames=[T(x, y, 0) @ turn for x, _, _, y in stations], caps=caps)
+    with k.use(bone="coxa", soot=0.4):
+        k.box(3.0, 3.6, 2.4, 0.0, H.HIP_R - 0.4, H.HIP_Y, 0)
+    with k.use(bone="femur", soot=0.35), k.at(MF):
+        limb([(-1.0, 2.4, 2.5, 0), (9.6, 2.7, 3.3, 0.1), (19.4, 2.5, 2.6, 0.1), (23.2, 2.9, 3.2, 0)] if fine else [(-1.0, 2.4, 2.5, 0), (9.6, 2.9, 3.5, 0.2), (23.4, 2.9, 3.6, 0)])
+        with k.use(mat=CERAMIC, soot=0.15):
+            if fine:
+                for x in (1.2, 3.1, 5.0, 6.9):
+                    limb([(x, 3.0, 0.5, 1.52 + x * 0.04), (x + 1.95, 3.0, 0.5, 1.36 + x * 0.04)])
+                for s in (1, -1):
+                    k.plate([(10.35, -1.2), (17.9, -0.95), (17.8, 0.95), (10.25, 1.3)], *sorted((s * 1.2, s * 1.4)), 0.0, sup=0, back=False)
+                with k.at(T(22, 0, -1.75)):
+                    k.lathe([(0, 0), (1.7, 0), (1.7, 3.5), (0, 3.5)], 0.0, facets=8)
+            else:
+                limb([(1.2, 3.1, 0.6, 1.5), (8.8, 3.1, 0.7, 1.95)])
+    with k.use(bone="shin", soot=0.25), k.at(MS):
+        limb([(-5.8, 0.7, 0.8, -0.4), (0, 2.4, 3.1, 0), (15, 1.8, 2.0, 0), (36, 1.6, 1.7, 0)])
+        with k.use(mat=CERAMIC, soot=0.1):
+            for a, b, w0, w1, y0, y1 in ((2.0, 8.2, 2.1, 1.9, 1.6, 1.3), (8.2, 14.6, 1.95, 1.8, 1.45, 1.1), (16.4, 22.6, 2.5, 2.3, 0.95, 0.85), (22.4, 28.8, 2.35, 2.1, 0.92, 0.8), (28.6, 34.9, 2.2, 1.9, 0.86, 0.72)) if fine else ((2.0, 34.0, 2.2, 1.9, 1.5, 0.95),):
+                limb([(a, w0, 0.7, y0), (b, w1, 0.6, y1)])
+    with k.use(bone="collar", mat=STEEL, soot=0.35), k.at(MS):
+        limb([(35.5, 1.5, 1.5, 0), (38.2, 1.6, 1.6, 0), (38.4, 2.2, 2.2, 0), (H.SHIN, 1.7, 1.7, 0)] if fine else [(35.5, 1.6, 1.6, 0), (H.SHIN, 1.9, 1.9, 0)], (False, False))
+    if fine:  # the cylinders show that it is hydraulics that lift the leg
+        for a, b, r, part in ((H.HIP_PISTON["a"], H.HIP_PISTON["b"], 0.95, "hip"), (H.KNEE_PISTON["a"], H.KNEE_PISTON["b"], 0.85, "knee")):
+            a, b = np.array((*a, 0.0)), np.array((*b, 0.0))
+            m = a + (b - a) * 0.72
+            for bone, p0, p1, w in ((part + "_barrel", a, m, r), (part + "_rod", m, b, r * 0.62)):
+                with k.use(bone=bone, mat=STEEL if bone.endswith("rod") else IRON), k.at(frame(p0, p1 - p0)):
+                    k.beam([(0, 1.9, w), (np.linalg.norm(p1 - p0), 1.9, w)], 0.0, 0.0, caps=(False, False))
+    with k.use(bone="foot", soot=0.1), k.at(T(*ANKLE)):
+        with k.at(Rx(-math.pi / 2)):
+            k.lathe([(0, -2.1), (1.0, -1.7), (1.35, -0.9), (1.1, 0.7), (0, 0.8)], 0.0, facets=6 if fine else 4)
+    for n, yaw in zip("abc", BLADE_YAW):
+        with k.use(bone="blade_" + n), k.at(T(*ANKLE), Ry(yaw), T(BLADE_HINGE[0], BLADE_HINGE[1], 0)):
+            st = [(-0.3, 0.2, 0.0, 1.2, 0.9), (1.4, 0.55, -0.12, 2.0, 1.1), (2.7, -0.35, -0.75, 2.2, 0.9), (3.6, -1.9, -1.2, 1.4, 0.6), (3.95, -3.3, -1.5, 0.3, 0.25)] if fine else [(-0.3, 0.2, 0.0, 1.2, 0.9), (2.4, 0.1, -0.6, 2.2, 0.9), (3.9, -3.2, -1.3, 0.4, 0.3)]
+            k.beam([(0, w, h) for *_, w, h in st], 0.0, 0.0, frames=[T(x, y, 0.1 * x) @ Rz(a) @ turn for x, y, a, _, _ in st])
 
 
 def ankle_piston(k, a, b, s, n):

@@ -263,7 +263,7 @@ def arm(k):
     inner = lambda f: np.array([np.interp(f, np.linspace(0, 1, n), a[:, i]) for i in (0, 1)])
     outer = lambda f: np.array([np.interp(1 - f, np.linspace(0, 1, n), b[:, i]) for i in (0, 1)])
     holes = []
-    if k.d < 3:
+    if True:
         for f0, f1 in ((0.1, 0.27), (0.33, 0.5), (0.56, 0.72)):
             q = [inner(f0), inner((f0 + f1) / 2), inner(f1), outer(f1), outer((f0 + f1) / 2), outer(f0)]
             c = np.mean(q, axis=0)
@@ -353,10 +353,18 @@ def stack(k, i):
     foot = 0.55 + 0.7 * bore
     neck = ln - 0.5 - 0.6 * bore
     rf, rn = rad(foot), rad(neck)
-    k.lathe([(0.0, 0), (rf * 0.5, 0), (rf * 0.5, 0.1), (rf * 0.44, 0.18), (rf, foot)], 0.0)
-    k.lathe([(rad(z), z) for z in np.linspace(foot, neck, 9 if i in FLARE else 5)], 0.0)
-    k.lathe([(rn, neck), (bore * 1.1, neck + 0.04), (bore * 1.1, ln - 0.42), (bore, ln - 0.38)], 0.0)
-    k.lathe([(bore, ln - 0.38), (bore, ln - 0.1), (bore * 1.16, ln), (bore * 1.1, ln + 0.02), (bore * 0.92, ln - 0.08), (bore * 0.9, ln - 1.4), (0, ln - 1.45)], 0.0)
+    if k.d >= 1:
+        # One closed skin per stack that survives every level: it is the outline.
+        n = int(round(k.lv((16, 12, 7, 5, 5)) + (2 if bore > 0.7 and k.d < 3 else 0)))
+        body = [(rad(z), z) for z in np.linspace(foot, neck, (5 if k.d < 3 else 3) if i in FLARE else 2)]
+        lip = [(bore * 1.1, neck + 0.04), (bore * 1.1, ln - 0.42), (bore, ln - 0.38), (bore * 1.16, ln)] if k.d < 2.5 else [(bore * 1.1, ln)]
+        with k.use(keep=True), k.detail(min(k.d, 2.0)):
+            k.lathe([(rf * 0.5, 0)] + body + lip + [(0, ln - 0.02)], 0.0, facets=n)
+    else:
+        k.lathe([(0.0, 0), (rf * 0.5, 0), (rf * 0.5, 0.1), (rf * 0.44, 0.18), (rf, foot)], 0.0)
+        k.lathe([(rad(z), z) for z in np.linspace(foot, neck, 9 if i in FLARE else 5)], 0.0)
+        k.lathe([(rn, neck), (bore * 1.1, neck + 0.04), (bore * 1.1, ln - 0.42), (bore, ln - 0.38)], 0.0)
+        k.lathe([(bore, ln - 0.38), (bore, ln - 0.1), (bore * 1.16, ln), (bore * 1.1, ln + 0.02), (bore * 0.92, ln - 0.08), (bore * 0.9, ln - 1.4), (0, ln - 1.45)], 0.0)
     with k.use(mat=IRON, soot=0.4):
         k.lathe([(0, 0), (rf * 0.98 + 0.1, 0), (rf * 0.98 + 0.1, 0.12), (rf * 0.55, 0.17)], 0.0)
         k.bolt_circle(0.12, rf * 0.84 + 0.04, max(6, int(rf * 14)), 0.045)
@@ -486,7 +494,69 @@ def lamp(k, n, side):
                     k.shell(f, 1.7, 1.6, 0.07, 7, 3, chips=0.12)
 
 
+def distant(k, fine):
+    """Everything but the bell beyond 250 m (fine) or 700 m: the outline, and no
+    part thinner than a pixel of a phone at that distance."""
+    y0 = H.STANCE
+    n = 24 if fine else 12
+    with k.use(bone="yoke", soot=0.45):
+        with k.at(UP):
+            k.lathe([(5.6, y0 - 1.6), (6.8, y0 - 1.55), (6.5, y0 - 0.9), (6.8, y0 - 0.2), (5.7, y0 - 0.1), (5.6, y0 - 1.6)] if fine else
+                    [(5.6, y0 - 1.7), (6.9, y0 - 1.6), (7.3, y0), (7.3, y0 + 0.9), (5.8, y0 + 1.5), (5.6, y0 - 1.7)], 0.0, facets=n)
+        for yaw in H.LEG_YAW:
+            with k.at(Ry(yaw)):
+                if not fine:
+                    k.box(3.6, 5.4, 3.0, 0.0, 7.7, H.HIP_Y, 0)
+                    continue
+                y = H.HIP_Y
+                for s in (1, -1):
+                    k.plate([(5.95, y0 - 2.1), (9.1, y - 2.62), (9.35, y - 1.6), (8.6, y + 0.4), (9.2, y + 2.6), (7.6, y + 2.6), (7.4, y - 0.9), (5.95, y0 - 0.9)], *sorted((s * 1.1, s * 1.55)), 0.0, sup=0)
+                for dy in (-2.33, 2.33):
+                    k.box(2.2, 0.5, 2.7, 0.0, 8.7, y + dy, 0)
+        for yaw in BAY_YAW:
+            with k.at(Ry(yaw)):
+                k.box(2.2, 3.4, 2.6, 0.0, 7.8, y0 - 0.7, 0) if not fine else k.box(1.5, 3.7, 1.5, 0.0, 8.0, y0 - 0.9, 0)
+                if fine:
+                    with k.use(mat=COPPER):
+                        for s in (1, -1):
+                            k.box(0.9, 0.9, 1.5, 0.0, 7.4, y0 - 0.95, s * 1.9)
+    with k.use(bone="ring", soot=0.45):
+        if fine:
+            with k.at(UP):
+                k.lathe([(5.9, H.RING_Y - 0.4), (7.15, H.RING_Y - 0.4), (7.15, H.RING_Y + 0.4), (6.4, H.RING_Y + 0.6)], 0.0, facets=n)
+                with k.use(mat=CERAMIC):
+                    k.lathe([(6.4, H.RING_Y + 0.6), (6.3, H.RING_Y + 1.1), (5.9, H.RING_Y + 1.5)], 0.0, facets=n)
+        for i in range(4):
+            with k.at(Ry(TAU * (i + 0.5) / 4)):
+                path = ((6.1, 32.2, 0.1), (5.75, 34.0, 0.45), (4.6, 35.2, 0.9), (1.2, 35.7, 1.45)) if fine else ((6.1, 32.2, 0.0), (5.2, 34.8, 0.7), (1.2, 35.7, 1.4))
+                k.beam([(0, 1.0 if fine else 1.3, 1.2)] * len(path), 0.0, 0.0, frames=[T(x, y, 0) @ Rz(a) @ UP for x, y, a in path], caps=(False, False))
+        with k.at(UP):
+            k.lathe([(0, 34.5), (1.6, 34.6), (1.6, 36.2), (4.2, 36.6), (4.2, 37.5), (0, 37.5)] if fine else [(0, 34.5), (1.6, 34.6), (4.2, 36.5), (4.2, 37.5), (0, 37.5)], 0.0, facets=8, start=TAU / 16)
+        with k.use(mat=COPPER):
+            for i, (_, _, bore, ln, _) in enumerate(H.PIPES):
+                q = max(bore, 0.42 if fine else 0.6) / bore
+                with k.at(pipe_frame(i)):
+                    if fine:
+                        k.lathe([(stack_radius(i, z) * q, z) for z in (0.0, ln * 0.5, ln * 0.88)] + [(bore * q * 1.14, ln * 0.9), (bore * q * 1.14, ln), (0, ln)], 0.0, facets=7)
+                    else:
+                        k.lathe([(bore * q * 0.8, 0), (bore * q * 1.1, ln), (0, ln)], 0.0, facets=5)
+    for n, side in (("a", 1), ("b", -1)):
+        with k.use(bone="lamp_%s_cart" % n, soot=0.4):
+            if fine:
+                k.box(1.0, 1.1, 1.5, 0.0, side * H.LAMP_R, H.LAMP_RAIL_Y - 0.3, 0)
+        with k.use(bone="lamp_%s_pod" % n, soot=0.4), k.at(T(side * H.LAMP_R, H.LAMP_Y, 0)):
+            k.box(1.6, 1.6, 1.7, 0.0)
+            with k.use(mat=LENS, glow=10 if n == "a" else 11, soot=0.0):
+                g = np.array([[(x, y, -0.88) for x in (0.7, -0.7)] for y in (-0.7, 0.7)])
+                k.grid(g, np.array([[(0, 0), (1, 0)], [(0, 1), (1, 1)]], float), None)
+    harrow_bell.distant(k, fine)
+
+
 def build(k):
+    if k.d >= 3:
+        with k.use(keep=True):
+            distant(k, k.d < 4)
+        return
     carriage(k)
     ring(k)
     pinions(k)

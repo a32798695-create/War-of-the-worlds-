@@ -17,6 +17,7 @@ var cost := 0.0
 var climb := 0.0
 
 var _config: HarrowConfig
+var _rig: HarrowRig
 ## [x, z, half_width, half_depth, yaw, top] * n around the machine.
 var _blockers := PackedFloat32Array()
 var _blockers_at := Vector3.INF
@@ -24,8 +25,9 @@ var _near := PackedInt32Array()
 var _phase := 0.0
 
 
-func _init(config: HarrowConfig, seed_value: int) -> void:
+func _init(config: HarrowConfig, rig: HarrowRig, seed_value: int) -> void:
 	_config = config
+	_rig = rig
 	_phase = fposmod(seed_value * 0.618, TAU)
 
 
@@ -47,8 +49,8 @@ static func distance_to_box(x: float, z: float, b: PackedFloat32Array, i: int) -
 	return minf(maxf(u, v), 0.0) + Vector2(maxf(u, 0.0), maxf(v, 0.0)).length()
 
 
-## Best foothold near `wanted`. center is where the yoke will be; other_a and
-## other_b are the feet to keep away from.
+## Best foothold near `wanted`. center is where the yoke will be, with the height
+## it wants to stand at; other_a and other_b are the feet to keep away from.
 func choose(wanted: Vector3, center: Vector3, other_a: Vector3, other_b: Vector3) -> void:
 	var step := _config.search_step
 	_collect(wanted, step * RINGS + 16.0)
@@ -101,9 +103,12 @@ func _try(at: Vector3, wanted: Vector3, center: Vector3, other_a: Vector3, other
 		score += 0.9 + depth * 0.7
 		if depth > _config.deepest_water:
 			score += 60.0
-	var drop := absf(y - wanted.y)
-	if drop > 9.0:
-		score += pow((drop - 9.0) / 4.0, 2.0)
+	# The yoke should reach its height over this foot with the knee still high
+	# (feet far downhill) and the leg not folded up (feet uphill).
+	var ankle := y + _rig.ankle_height
+	var off := maxf(center.y - ankle - _rig.highest_yoke(radius, _config.lowest_femur), ankle + _rig.lowest_yoke(radius) + 2.0 - center.y)
+	if off > 0.0:
+		score += off * off * 0.12
 	if score < cost:
 		cost = score
 		spot = Vector3(at.x, y, at.z)

@@ -35,6 +35,8 @@ extends Resource
 ## Share of the ground slope the deck follows, and the most it may lean, radians.
 @export var slope_follow := 0.28
 @export var tilt_limit := 0.12
+## Flattest a femur may lie, radians. Keeps every knee clearly above the yoke.
+@export var lowest_femur := 0.52
 ## Extra height available to clear roofs and tree tops, metres.
 @export var extra_height := 5.5
 ## Free room kept between the bell and whatever is under it.

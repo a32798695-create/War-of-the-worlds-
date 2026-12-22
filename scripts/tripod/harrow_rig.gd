@@ -143,6 +143,29 @@ func _read_leg_rest() -> void:
 		_ankle_rest_inv.append(_aim_basis(foot - top, tangent).inverse())
 
 
+## Height of the yoke over an ankle `flat` metres away from its axis at which the
+## femur stands exactly at `angle` radians.
+func highest_yoke(flat: float, angle: float) -> float:
+	var out := flat - _pin_r - _hinge_x - femur_length * cos(angle)
+	return sqrt(maxf(shin_length * shin_length - out * out, 1.0)) - femur_length * sin(angle) - _pin_y
+
+
+## Lowest the yoke may stand over an ankle `flat` metres away from its axis before
+## the leg is folded as far as it goes.
+func lowest_yoke(flat: float) -> float:
+	var h := flat - _pin_r - _hinge_x
+	return sqrt(maxf(reach.x * reach.x - h * h, 0.0)) - _pin_y
+
+
+## World position of a hip hinge for a yoke and an ankle: the coxa always faces
+## the ankle.
+func hinge_of(leg: int, yoke: Transform3D, ankle: Vector3) -> Vector3:
+	var frame := yoke.basis * _leg_basis[leg]
+	var pin := yoke.origin + frame * Vector3(_pin_r, _pin_y, 0.0)
+	var out := ankle - pin
+	return pin + (out - frame.y * out.dot(frame.y)).normalized() * _hinge_x
+
+
 static func _aim_basis(along: Vector3, side: Vector3) -> Basis:
 	var z := along.normalized()
 	var x := (side - z * side.dot(z)).normalized()

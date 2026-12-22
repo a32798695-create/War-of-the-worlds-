@@ -3,7 +3,7 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://dl1huoe76uem2"
-path.bptc="res://.godot/imported/harrow_layers_color.webp-d55f5f3ed0f0388fe3435d5b9650ff74.bptc.ctexarray"
+path.s3tc="res://.godot/imported/harrow_layers_color.webp-d55f5f3ed0f0388fe3435d5b9650ff74.s3tc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://textures/tripod/harrow_layers_color.webp"
-dest_files=["res://.godot/imported/harrow_layers_color.webp-d55f5f3ed0f0388fe3435d5b9650ff74.bptc.ctexarray"]
+dest_files=["res://.godot/imported/harrow_layers_color.webp-d55f5f3ed0f0388fe3435d5b9650ff74.s3tc.ctexarray"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -27,4 +27,4 @@ compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=1
-slices/vertical=6
+slices/vertical=4

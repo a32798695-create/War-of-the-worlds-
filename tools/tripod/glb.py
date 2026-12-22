@@ -41,8 +41,8 @@ class Glb:
 def write(path, joints, skins, meshes, nodes_in, material="Harrow"):
     """joints: [(name, origin xyz, yaw)] in rig space.
     skins: {name: [(joint name, bind origin)]}, bind origin in mesh space.
-    meshes: {name: arrays} with pos, nrm, uv, color (n,4), extra (n,6), ja, jb,
-    wb, idx. nodes_in: [(node name, mesh name, skin name)]."""
+    meshes: {name: arrays} with pos, nrm, tan (n,4), uv, uv2, color (n,4),
+    extra (n,6), ja, jb, wb, idx. nodes_in: [(node name, mesh name, skin name)]."""
     g = Glb()
     f32 = lambda a: np.asarray(a, np.float32)
     nodes = [{"name": "Rig", "children": list(range(1, len(joints) + 1))}]
@@ -67,7 +67,9 @@ def write(path, joints, skins, meshes, nodes_in, material="Harrow"):
         attr = {
             "POSITION": g.add(f32(m["pos"]), "VEC3", FLOAT, 34962, True),
             "NORMAL": g.add(np.pad(np.round(m["nrm"] * 32767), ((0, 0), (0, 1))).astype(np.int16), "VEC3", I16, 34962, normalized=True),
+            "TANGENT": g.add(np.round(m["tan"] * 32767).astype(np.int16), "VEC4", I16, 34962, normalized=True),
             "TEXCOORD_0": g.add(f32(m["uv"]), "VEC2", FLOAT, 34962),
+            "TEXCOORD_1": g.add(np.round(np.clip(m["uv2"], 0, 1) * 65535).astype(np.uint16), "VEC2", U16, 34962, normalized=True),
             "COLOR_0": g.add(np.round(np.clip(m["color"], 0, 1) * 255).astype(np.uint8), "VEC4", U8, 34962, normalized=True),
             "JOINTS_0": g.add(j, "VEC4", U8, 34962),
             "WEIGHTS_0": g.add(w, "VEC4", U8, 34962, normalized=True),
