@@ -23,6 +23,8 @@ var sweep_range := 75.0
 ## 0 dark .. 1 lit. Follows `lit` like a filament.
 var power := PackedFloat32Array([0.0, 0.0])
 var lit := false
+## Height of the ground where there is no world to ask, as in the menu.
+var floor_level := 0.0
 ## Where each beam meets the ground.
 var spots: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
@@ -136,7 +138,8 @@ func _reach(at: Vector3, aim: Vector3) -> float:
 	var far := 40.0
 	for k in 3:
 		var p := at + aim * far
-		far = clampf((at.y - Game.world.get_height(p.x, p.z)) / -aim.y, 5.0, _config.lamp_range)
+		var level := Game.world.get_height(p.x, p.z) if Game.world else floor_level
+		far = clampf((at.y - level) / -aim.y, 5.0, _config.lamp_range)
 	return far
 
 

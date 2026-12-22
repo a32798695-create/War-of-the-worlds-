@@ -426,27 +426,9 @@ func _write() -> void:
 	pose.yoke = _deck()
 	for i in LEGS:
 		var step := steps[i]
-		pose.feet[i] = step.foot if step.state == HarrowStep.State.PLANTED else _clear_of_hip(i, step.foot)
+		pose.feet[i] = step.foot
 		pose.blades[i] = step.blades
+		if step.state != HarrowStep.State.PLANTED:
+			pose.feet[i].origin = _rig.clear_of_hip(i, pose.yoke, step.foot.origin)
 	pose.ring = face_yaw - yaw
 	pose.swing = _swing
-
-
-## A raised foot close under its hip would fold the leg past its limit: slide it
-## outwards along the leg just enough. No effect near the ground.
-func _clear_of_hip(leg: int, foot: Transform3D) -> Transform3D:
-	var out := Vector2(foot.origin.x, foot.origin.z) - body
-	var flat := out.length()
-	if flat < 0.1:
-		return foot
-	out /= flat
-	var hinge := _rig.hinge_of(leg, pose.yoke, foot.origin)
-	var fall := hinge.y - foot.origin.y
-	var need := sqrt(maxf(_rig.reach.x * _rig.reach.x - fall * fall, 0.0))
-	var reach := (foot.origin.x - hinge.x) * out.x + (foot.origin.z - hinge.z) * out.y
-	if need <= 0.0 or reach > need + 3.0:
-		return foot
-	var x := clampf(0.5 + 0.5 * (reach - need) / 3.0, 0.0, 1.0)
-	var move := out * (lerpf(need, reach, x) + 3.0 * x * (1.0 - x) - reach)
-	foot.origin += Vector3(move.x, 0.0, move.y)
-	return foot
