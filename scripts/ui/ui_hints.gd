@@ -1,6 +1,9 @@
 class_name UiHints
 extends HBoxContainer
-## A line of button hints, e.g. [Enter] Choose  [Esc] Back.
+## A line of button hints, e.g. [Enter] Choose  [Esc] Back. Fingers need none, so
+## it is gone while the screen is touched.
+
+var _revision := -1
 
 
 ## entries: pairs of action and text.
@@ -20,3 +23,9 @@ func fill(entries: Array) -> void:
 		pair.add_child(UiKey.make(entry[0]))
 		pair.add_child(UiStyle.text(entry[1], &"UiSmall"))
 		add_child(pair)
+
+
+func _process(_delta: float) -> void:
+	if _revision != UiDevice.revision:
+		_revision = UiDevice.revision
+		visible = not UiDevice.is_touch()

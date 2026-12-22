@@ -33,7 +33,17 @@ var _leaving := false
 static func begin(tree: SceneTree, chapter: StringName) -> UiLoading:
 	var screen := UiLoading.new()
 	tree.root.add_child(screen)
-	screen._start(chapter)
+	screen._start(chapter, Game.start_session.bind(chapter))
+	return screen
+
+
+## The same for the day that was interrupted.
+static func resume(tree: SceneTree) -> UiLoading:
+	var screen := UiLoading.new()
+	tree.root.add_child(screen)
+	var state := SavedSession.read()
+	screen._start(StringName(state.get("chapter", "prologue")), Game.continue_session)
+	screen._time.text = UiHome.saved_moment(state).get_slice(", ", 1)
 	return screen
 
 
@@ -63,7 +73,7 @@ func _ready() -> void:
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(push)
 	_tip = UiStyle.text(TIPS.pick_random(), &"UiBody", true)
-	_tip.custom_minimum_size.x = 900.0
+	_tip.custom_minimum_size.x = 1200.0
 	_tip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_tip)
 	column.add_child(UiStyle.gap(24))
@@ -79,7 +89,8 @@ func _ready() -> void:
 	_root.modulate.a = 0.0
 
 
-func _start(chapter: StringName) -> void:
+func _start(chapter: StringName, then: Callable) -> void:
+	UiSafe.refresh(get_viewport(), true)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	for known in UiChapters.CHAPTERS:
 		if known.id == chapter:
@@ -88,7 +99,7 @@ func _start(chapter: StringName) -> void:
 	var fade := create_tween()
 	fade.tween_property(_root, "modulate:a", 1.0, UiStyle.seconds(&"slow"))
 	await fade.finished
-	Game.start_session(chapter)
+	then.call()
 
 
 func _on_progress(ratio: float, label: String) -> void:

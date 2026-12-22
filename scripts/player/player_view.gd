@@ -31,6 +31,7 @@ var _clock := 0.0
 var _shakes: Array[Dictionary] = []
 var _noise := FastNoiseLite.new()
 var _mouse := Vector2.ZERO
+var _finger := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -76,14 +77,26 @@ func shake(at: Vector3, strength: float, radius: float, duration: float) -> void
 		_shakes.append({"power": strength * near * near, "left": duration, "length": maxf(duration, 0.05), "seed": randf() * 1000.0})
 
 
+## Turn by an angle in degrees, as a finger does it: x to the right, y down.
+func drag(by: Vector2) -> void:
+	_finger += by
+
+
+## Move the glasses closer (up to 1) or wider (down to -1).
+func magnify(by: float) -> void:
+	magnification = clampf(magnification + by, 0.0, 1.0)
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_mouse += (event as InputEventMouseMotion).screen_relative
+	if event is InputEventMouseMotion:
+		# Fingers also arrive as a made-up mouse. They turn the view through drag().
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.device != InputEvent.DEVICE_ID_EMULATION:
+			_mouse += (event as InputEventMouseMotion).screen_relative
 	elif zoom > 0.5:
 		if event.is_action_pressed(&"zoom_in"):
-			magnification = minf(magnification + 0.12, 1.0)
+			magnify(0.12)
 		elif event.is_action_pressed(&"zoom_out"):
-			magnification = maxf(magnification - 0.12, 0.0)
+			magnify(-0.12)
 
 
 func _process(delta: float) -> void:
@@ -91,6 +104,7 @@ func _process(delta: float) -> void:
 	if body.can_move or raising_glasses:
 		_look(delta)
 	_mouse = Vector2.ZERO
+	_finger = Vector2.ZERO
 	_spring(delta)
 	_place(body.get_global_transform_interpolated().origin)
 	_fit_lens(delta)
@@ -103,7 +117,8 @@ func _look(delta: float) -> void:
 	var mouse := _mouse * deg_to_rad(float(Settings.get_value(&"controls", &"mouse_sensitivity"))) * 0.55
 	var stick := Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
 	stick *= stick.length() * float(Settings.get_value(&"controls", &"stick_sensitivity")) * delta
-	var turn := (mouse + stick) * slow
+	var finger := Vector2(deg_to_rad(_finger.x), deg_to_rad(_finger.y))
+	var turn := (mouse + stick + finger) * slow
 	if Settings.get_value(&"controls", &"invert_y"):
 		turn.y = -turn.y
 	yaw = wrapf(yaw - turn.x, -PI, PI)

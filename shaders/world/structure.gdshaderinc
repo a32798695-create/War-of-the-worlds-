@@ -1,0 +1,310 @@
+// Finishes of everything built: walls, windows with rooms behind them, signs, lamps,
+// weathering. Material codes match tools/world/kit/kernel.py. No more than seven texture
+// reads on any path.
+#ifndef STRUCTURE_BODY
+#define STRUCTURE_BODY
+
+#include "world_common.gdshaderinc"
+#include "structure_layers.gdshaderinc"
+
+uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
+uniform sampler2D sign_map : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+// 1 while the valley has power; windows and lamps go dark at 0.
+uniform float mains = 1.0;
+
+const int WALL_LAYER[16] = { 0, 1, 2, 3, 3, 5, 5, 5, 5, 5, 6, 6, 6, 6, 7, 5 };
+const vec3 WALL_TINT[16] = {
+	vec3(0.86, 0.84, 0.84), vec3(0.92, 0.90, 0.88), vec3(0.95), vec3(1.0, 0.98, 0.94), vec3(0.60, 0.61, 0.64), vec3(0.94, 0.94, 0.92), vec3(0.96, 0.85, 0.64), vec3(0.80, 0.56, 0.30),
+	vec3(0.50, 0.53, 0.53), vec3(0.80, 0.52, 0.42), vec3(0.95, 0.95, 0.93), vec3(0.42, 0.50, 0.37), vec3(0.30, 0.40, 0.48), vec3(0.42, 0.43, 0.42), vec3(0.55, 0.52, 0.50), vec3(0.62, 0.57, 0.47) };
+const int WALL2_LAYER[16] = { 2, 0, 2, 4, 4, 0, 0, 4, 4, 0, 0, 0, 0, 3, 3, 0 };
+const vec3 WALL2_TINT[16] = {
+	vec3(0.90), vec3(0.85), vec3(0.80), vec3(0.95), vec3(0.62), vec3(0.80), vec3(0.80), vec3(0.85), vec3(0.85), vec3(0.75), vec3(0.75), vec3(0.75), vec3(0.75), vec3(0.8), vec3(0.8), vec3(0.8) };
+const int ROOF_LAYER[5] = { 9, 8, 8, 8, 10 };
+const vec3 ROOF_TINT[5] = { vec3(0.92, 0.92, 0.94), vec3(0.88, 0.80, 0.78), vec3(0.50, 0.46, 0.46), vec3(0.52, 0.46, 0.42), vec3(0.80) };
+const vec3 TRIM_TINT[8] = { vec3(0.95), vec3(0.88, 0.80, 0.62), vec3(0.09, 0.16, 0.10), vec3(0.055), vec3(0.30, 0.38, 0.42), vec3(0.20, 0.11, 0.06), vec3(0.26, 0.05, 0.05), vec3(0.62, 0.64, 0.62) };
+const vec3 DOOR_TINT[12] = { vec3(0.07, 0.13, 0.09), vec3(0.30, 0.05, 0.05), vec3(0.05, 0.10, 0.20), vec3(0.05), vec3(0.22, 0.12, 0.06), vec3(0.70, 0.68, 0.62), vec3(0.32, 0.40, 0.36), vec3(0.42, 0.26, 0.06),
+	vec3(0.16, 0.22, 0.28), vec3(0.24, 0.14, 0.20), vec3(0.12, 0.24, 0.24), vec3(0.34, 0.20, 0.10) };
+const vec3 PAINT_TINT[12] = { vec3(0.42, 0.43, 0.44), vec3(0.055, 0.06, 0.065), vec3(0.62, 0.62, 0.60), vec3(0.24, 0.035, 0.03), vec3(0.045, 0.085, 0.17), vec3(0.06, 0.12, 0.09), vec3(0.28, 0.27, 0.22), vec3(0.16, 0.17, 0.19),
+	vec3(0.09, 0.17, 0.24), vec3(0.45, 0.36, 0.20), vec3(0.20, 0.10, 0.06), vec3(0.30, 0.33, 0.30) };
+const vec3 ACCENT_TINT[8] = { vec3(0.030, 0.085, 0.052), vec3(0.17, 0.026, 0.024), vec3(0.028, 0.055, 0.12), vec3(0.035), vec3(0.36, 0.28, 0.15), vec3(0.055, 0.105, 0.12), vec3(0.24, 0.225, 0.20), vec3(0.085, 0.030, 0.055) };
+
+float bar(float x, float at, float half_width, float aa) {
+	return 1.0 - smoothstep(half_width - aa * 0.5, half_width + aa * 0.5 + 1e-4, abs(x - at));
+}
+
+// What is behind a pane: a room seen in true perspective, curtains, a lamp at night.
+vec3 room_behind(vec2 p, vec2 size, vec3 ray, float seed, int kind, float lit) {
+	float r1 = fract(seed * 7.13);
+	float r2 = fract(seed * 13.7);
+	float r3 = fract(seed * 29.3);
+	vec3 room = kind == 1 ? vec3(size.x + 1.0, 3.0, 5.5) : (kind == 2 ? vec3(size.x + 9.0, 8.0, 12.0) : vec3(max(size.x + 1.2, 3.0), 2.6, 3.4));
+	// Pane space: x right, y up, z into the house; sill at 0.85 m.
+	float sill = kind == 1 ? 0.55 : 0.85;
+	vec3 o = vec3(p.x - size.x * 0.5 + (r1 - 0.5) * 0.6, size.y - p.y + sill, 0.0);
+	vec3 d = vec3(ray.x, ray.y, max(ray.z, 0.02));
+	vec3 t = vec3((sign(d.x) * room.x * 0.5 - o.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), ((d.y > 0.0 ? room.y : 0.0) - o.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), room.z / d.z);
+	float m = min(t.x, min(t.y, t.z));
+	vec3 at = o + d * m;
+	vec3 wall = mix(vec3(0.62, 0.56, 0.44), mix(vec3(0.42, 0.50, 0.48), vec3(0.58, 0.40, 0.34), r2), r3);
+	if (kind == 2) {
+		wall = vec3(0.20, 0.19, 0.17);
+	}
+	vec3 c = wall * 0.75;
+	if (m == t.y) {
+		c = d.y > 0.0 ? vec3(0.70) : vec3(0.24, 0.17, 0.11);
+	} else if (m == t.z) {
+		c = wall;
+		// Furniture against the back wall, a door, a picture.
+		float shelf = step(at.y, 0.9 + 1.0 * r1) * step(abs(at.x - (r2 - 0.5) * 1.6), 0.55 + 0.5 * r3);
+		c = mix(c, vec3(0.13, 0.09, 0.06) * (0.7 + 0.6 * step(0.5, fract(at.y * 2.6))), shelf);
+		vec2 q = abs(vec2(at.x + (r3 - 0.5) * 1.8, at.y - 1.6)) - vec2(0.28, 0.20);
+		c = mix(c, vec3(0.30, 0.32, 0.30), step(max(q.x, q.y), 0.0));
+	}
+	if (kind == 1) {
+		// Goods on display close to the glass.
+		vec3 near = o + d * (0.7 / d.z);
+		float cellx = floor(near.x * 3.0);
+		float tall = 0.75 + 0.75 * fract(sin(cellx * 12.7 + seed * 91.0) * 437.5);
+		float goods = step(near.y, tall) * step(abs(fract(near.x * 3.0) - 0.5), 0.40);
+		c = mix(c, 0.10 + 0.42 * fract(vec3(3.1, 7.7, 5.3) * (cellx * 0.37 + seed)), goods);
+	}
+	float falloff = 1.0 / (1.0 + 0.22 * m * m);
+	vec3 lamp = kind == 2 ? vec3(0.9, 0.85, 0.6) : mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.86, 0.62), r2);
+	float glow = 0.35 + 0.65 * smoothstep(2.4, 0.2, distance(at, vec3((r1 - 0.5) * 1.2, 2.1, room.z * 0.55)));
+	return c * mix(vec3(falloff * 0.55), lamp * glow * 2.2, lit);
+}
+
+struct Face {
+	vec3 albedo;
+	vec3 emission;
+	float roughness;
+	float metallic;
+	float specular;
+	float ao;
+	vec2 slope;
+	vec2 dux;
+	vec2 duy;
+};
+
+// Looks up a code. `look`: wall, roof, trim, door; `seed`: 0..1 per building.
+// `above`: height over the ground.
+Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed, vec3 wpos, vec3 wn, vec3 ray, vec2 dux, vec2 duy, float dist, float above) {
+	Face f;
+	f.emission = vec3(0.0);
+	f.metallic = 0.0;
+	f.specular = 0.4;
+	f.ao = tint.a;
+	f.slope = vec2(0.0);
+	f.dux = dux;
+	f.duy = duy;
+	float aa = max(length(dux), length(duy));
+	int trim = look.z & 7;
+	if (code == 40) {
+		vec2 size = max(tint.rg * 6.0, vec2(0.05));
+		int pattern = int(tint.b * 255.0 + 0.5);
+		float ws = fract(sin(dot(floor(wpos * 0.9 + wn * 0.7), vec3(12.99, 78.23, 37.72))) * 4375.85);
+		int kind = int(par + 0.5);
+		float awake = step(ws, kind == 1 ? 0.75 : (kind == 2 ? 0.6 : 0.52));
+		float lit = night_factor * mains * awake;
+		// Beyond a few houses a room is only a dark hole or a warm light.
+		vec3 c = dist < 60.0 ? room_behind(uv, size, ray, ws + seed, kind, lit) : mix(vec3(0.075, 0.07, 0.06), mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.86, 0.62), fract(ws * 13.7)) * 0.75, lit);
+		float veil = 0.0;
+		if (kind == 0) {
+			// Curtains at the sides, nets or blinds in some rooms.
+			float open = 0.10 + 0.30 * fract(ws * 5.7);
+			float x = abs(uv.x / size.x - 0.5) * 2.0;
+			float fold = 0.72 + 0.28 * sin(uv.x * 62.0 + sin(uv.y * 3.0) * 1.2);
+			float side = smoothstep(1.0 - open, 1.0 - open + 0.015, x);
+			vec3 cloth = mix(vec3(0.42, 0.36, 0.27), mix(vec3(0.30, 0.10, 0.08), vec3(0.17, 0.22, 0.26), fract(ws * 11.0)), fract(ws * 17.0)) * fold;
+			c = mix(c, cloth * (0.30 + 1.1 * lit), side);
+			veil = max(side, step(0.72, fract(ws * 23.0)) * step(size.y * 0.45, uv.y) * 0.85);
+			c = mix(c, vec3(0.52, 0.52, 0.49) * (0.5 + 0.9 * lit) * fold, (veil - side) * step(side, 0.5));
+		} else if (kind == 3) {
+			// Leaded church glass in small coloured quarries.
+			vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * uv * 6.5;
+			vec2 cell = floor(q);
+			float h = hash12(cell + floor(ws * 40.0));
+			vec2 e = abs(fract(q) - 0.5);
+			float lead = smoothstep(0.42 - aa * 4.0, 0.47, max(e.x, e.y));
+			vec3 pane = h < 0.22 ? vec3(0.16, 0.022, 0.020) : (h < 0.42 ? vec3(0.018, 0.045, 0.16) : (h < 0.54 ? vec3(0.15, 0.10, 0.018) : (h < 0.64 ? vec3(0.02, 0.09, 0.045) : vec3(0.10, 0.115, 0.10))));
+			c = mix(pane, vec3(0.012), lead);
+		} else if (kind == 4) {
+			// Greenhouse: leaves pressed against misted glass.
+			vec4 n = texture(macro_noise, uv / 1.7 + ws + ray.xy * 0.12);
+			vec4 n2 = texture(macro_noise, uv / 0.45 - ws + ray.xy * 0.3);
+			c = mix(vec3(0.16, 0.19, 0.15), vec3(0.028, 0.060, 0.018) * (0.5 + 1.6 * n2.g), smoothstep(0.35, 0.65, n.r * 0.7 + n2.r * 0.3 + uv.y / size.y * 0.25 - 0.1));
+		} else if (kind == 2) {
+			float grime = texture(macro_noise, uv / 2.3 + ws).g;
+			c = mix(c, vec3(0.20, 0.19, 0.16), 0.35 + 0.55 * grime);
+			vec2 pane = floor(uv / size * vec2(float(max(pattern & 7, 1)), float(max((pattern >> 3) & 7, 1))));
+			c = mix(c, vec3(0.012), step(0.90, hash12(pane + ws * 71.0)));
+		}
+		if (kind == 9) {
+			// Lamp glass of a vehicle.
+			f.albedo = vec3(0.55, 0.56, 0.54);
+			f.emission = vec3(0.0);
+			f.roughness = 0.08;
+			f.metallic = 0.5;
+			return f;
+		}
+		// Bars drawn in where they are not modelled.
+		int cols = pattern & 7;
+		int rows = (pattern >> 3) & 7;
+		float frame = 0.0;
+		if (cols > 0) {
+			vec2 e = min(uv, size - uv);
+			frame = 1.0 - smoothstep(0.055 - aa * 0.5, 0.055 + aa * 0.5, min(e.x, e.y));
+			vec2 cell = size / vec2(float(cols), float(max(rows, 1)));
+			vec2 g = abs(uv - round(uv / cell) * cell);
+			frame = max(frame, 1.0 - smoothstep(0.018 - aa * 0.5, 0.018 + aa * 0.5, min(g.x, g.y)));
+		}
+		f.albedo = c * 0.42;
+		f.emission = c * lit * 1.6;
+		f.roughness = 0.06;
+		f.specular = 1.0;
+		f.albedo = mix(f.albedo, TRIM_TINT[trim] * 0.75, frame);
+		f.emission *= 1.0 - frame;
+		f.roughness = mix(f.roughness, 0.6, frame);
+		f.specular = mix(f.specular, 0.4, frame);
+		// Old panes are never quite flat.
+		if (dist < 60.0) {
+			f.slope = (texture(macro_noise, uv * 0.35 + ws).rg - 0.5) * 0.05 * (1.0 - frame);
+		}
+		return f;
+	}
+	if (code == 41 || code == 46) {
+		vec3 c = code == 41 ? mix(vec3(1.0, 0.72, 0.40), tint.rgb * 2.0, 0.35) : vec3(1.0, 0.06, 0.03);
+		f.albedo = code == 41 ? vec3(0.70, 0.68, 0.60) : vec3(0.35, 0.03, 0.02);
+		f.emission = c * night_factor * mains * (code == 41 ? 7.0 : 4.0) * max(par, 0.15);
+		f.roughness = 0.35;
+		return f;
+	}
+	if (code == 42) {
+		int slot = int(par + 0.5);
+		// 128 strips, four columns. 100 and up: one of the shop names by seed; 128 and up:
+		// the second half of the sheet, street names and finger posts.
+		if (slot >= 128) {
+			slot -= 64;
+		} else if (slot >= 100) {
+			slot = int(fract(seed * 3.71 + float(slot - 100) * 0.381) * 31.99);
+		}
+		vec2 q = (vec2(float(slot & 3), float(slot >> 2)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 32.0);
+		f.albedo = textureGrad(sign_map, q, dux / vec2(4.0, 32.0), duy / vec2(4.0, 32.0)).rgb;
+		f.emission = f.albedo * night_factor * mains * 0.35;
+		f.roughness = 0.55;
+		return f;
+	}
+	if (code == 49) {
+		// White water racing down a face; uv.y runs along the flow.
+		vec4 a = texture(macro_noise, vec2(uv.x / 2.6, uv.y / 11.0 - TIME * 0.95));
+		vec4 b = texture(macro_noise, vec2(uv.x / 1.1 + 0.37, uv.y / 5.0 - TIME * 1.7));
+		float foam = smoothstep(0.28, 0.62, a.r * 0.6 + b.g * 0.55 + smoothstep(2.0, 12.0, uv.y) * 0.22);
+		f.albedo = mix(vec3(0.045, 0.06, 0.055), vec3(0.62, 0.66, 0.66), foam);
+		f.roughness = mix(0.08, 0.7, foam);
+		f.slope = (vec2(a.b, b.b) - 0.5) * 0.5;
+		return f;
+	}
+	if (code >= 43 && code <= 48) {
+		f.albedo = vec3(0.02);
+		f.roughness = 0.08;
+		f.specular = 0.7;
+		if (code == 44) {
+			f.albedo = vec3(0.62, 0.61, 0.58);
+			f.metallic = 0.95;
+			f.roughness = 0.24;
+		} else if (code == 45) {
+			f.albedo = vec3(0.022);
+			f.roughness = 0.85;
+			f.specular = 0.3;
+		} else if (code == 47) {
+			f.albedo = vec3(0.012);
+			f.roughness = 0.97;
+		} else if (code == 48) {
+			f.albedo = vec3(0.03, 0.04, 0.03);
+			f.roughness = 0.03;
+		}
+		return f;
+	}
+	int layer = code;
+	vec3 colour = tint.rgb * 2.0;
+	float gloss = 0.0;
+	if (code == 32) {
+		int w = look.x & 15;
+		layer = WALL_LAYER[w];
+		colour *= WALL_TINT[w];
+	} else if (code == 36) {
+		int w = look.x & 15;
+		layer = WALL2_LAYER[w];
+		colour *= WALL2_TINT[w];
+	} else if (code == 33) {
+		int r = min(look.y, 4);
+		layer = r == 4 && seed > 0.55 ? 11 : ROOF_LAYER[r];
+		colour *= ROOF_TINT[r];
+	} else if (code == 34) {
+		layer = S_PAINT_WOOD;
+		colour *= TRIM_TINT[trim];
+	} else if (code == 35) {
+		layer = S_PAINT_WOOD;
+		colour *= DOOR_TINT[look.w % 12];
+	} else if (code == 37) {
+		layer = S_PAINT_METAL;
+		colour *= PAINT_TINT[int(seed * 251.0) % 12] * 1.15;
+		gloss = 0.75;
+	} else if (code == 38) {
+		layer = S_PAINT_WOOD;
+		colour *= ACCENT_TINT[int(seed * 251.0) & 7];
+		gloss = 0.35;
+	}
+	Skin s = skin_grad(layer & 31, uv, dux, duy);
+	if (layer == 11) {
+		// Rust comes in drifts, not in every sheet alike.
+		vec4 drift = texture(macro_noise, vec2(wpos.x + wpos.z * 0.8, wpos.y * 1.1) / 7.3 + seed);
+		float k = smoothstep(0.34, 0.60, drift.r * 0.65 + s.height * 0.10 + drift.b * 0.25);
+		s.albedo = mix(vec3(0.30, 0.30, 0.295) * (0.75 + 0.5 * s.height), s.albedo, k);
+		s.roughness = mix(0.55, s.roughness, k);
+	}
+	vec4 big = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y * 1.3 + wpos.x * 0.2) / 13.0);
+	vec4 mid = texture(macro_noise, vec2(wpos.x - wpos.z, wpos.y * 1.1) / 3.7);
+	f.albedo = s.albedo * colour * (0.84 + 0.32 * big.r);
+	f.roughness = mix(s.roughness, 0.24, gloss);
+	f.specular = mix(0.4, 0.6, gloss);
+	f.slope = s.slope * smoothstep(0.03, 0.008, aa) * mix(1.0, 0.25, gloss);
+	f.ao *= mix(1.0, s.ao, 0.7);
+	if (layer == 10 || layer == 11 || layer == 19) {
+		f.metallic = 0.35 * (1.0 - smoothstep(0.5, 0.9, s.roughness));
+	}
+	// Weather: grime and moss near the ground, streaks from above, lichen on roofs.
+	bool wall = abs(wn.y) < 0.5;
+	if (code < 34 || code == 36) {
+		if (wall) {
+			float foot = smoothstep(0.9, 0.0, above + (mid.g - 0.5) * 0.7);
+			f.albedo *= mix(vec3(1.0), vec3(0.56, 0.58, 0.50), foot * 0.75);
+			float streak = smoothstep(0.55, 0.85, big.b * 0.55 + mid.a * 0.45);
+			f.albedo *= 1.0 - (layer == S_RENDER ? 0.10 : 0.18) * streak;
+		} else if (wn.y > 0.0 && layer != 22) {
+			float moss = smoothstep(0.52, 0.80, mid.b * 0.6 + big.g * 0.4) * (code == 33 ? 0.55 : 0.35);
+			f.albedo = mix(f.albedo, vec3(0.105, 0.115, 0.045), moss * (1.0 - 0.5 * s.height));
+		}
+	}
+	return f;
+}
+
+// Soot, embers and rain, the same for every structure.
+void finish_face(inout Face f, float burnt, vec3 wpos, vec3 wn, float above) {
+	vec2 hit = impact_at(wpos.xz);
+	float char_ = clamp(max(burnt, hit.r * smoothstep(9.0, 1.0, above)), 0.0, 1.0);
+	if (char_ > 0.01) {
+		vec4 n = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y) / 5.3);
+		float k = smoothstep(0.0, 0.7, char_ * 1.5 - n.r * 0.5);
+		f.albedo = mix(f.albedo, vec3(0.014, 0.012, 0.011), k * 0.94);
+		f.emission *= 1.0 - k;
+		f.roughness = mix(f.roughness, 0.95, k);
+		float ember = smoothstep(0.72, 0.9, n.b) * smoothstep(0.55, 1.0, burnt) * (0.6 + 0.4 * sin(TIME * 2.3 + n.g * 30.0));
+		f.emission += vec3(1.6, 0.32, 0.05) * ember;
+	}
+	float w = clamp(wetness, 0.0, 1.0);
+	float open = clamp(0.35 + wn.y * 0.65 + 0.15, 0.0, 1.0) * f.ao;
+	f.albedo *= mix(1.0, 0.62, w * open);
+	f.roughness = mix(f.roughness, f.roughness * 0.45, w * open);
+}
+#endif

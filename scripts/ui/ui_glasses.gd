@@ -7,7 +7,7 @@ extends Control
 const RIM: Shader = preload("res://scenes/ui/materials/glasses.gdshader")
 const STEPS: Array[int] = [1, 2, 5, 10, 20, 50]
 const MARKS := 4
-const LEAST_GAP := 34.0
+const LEAST_GAP := 56.0
 ## The hint about zooming comes up the first few times only.
 const HINTS := 3
 const HINT_SECONDS := 5.0
@@ -77,13 +77,13 @@ func _draw_scale() -> void:
 			break
 	var gap := step * mark
 	var ink := Color(0.01, 0.012, 0.015, 0.62)
-	var width := UiStyle.hair(self)
+	var width := UiStyle.hair(self) * 1.5
 	var reach := gap * MARKS
 	_scale.draw_line(middle - Vector2(reach, 0), middle - Vector2(gap * 0.5, 0), ink, width)
 	_scale.draw_line(middle + Vector2(gap * 0.5, 0), middle + Vector2(reach, 0), ink, width)
 	_scale.draw_line(middle - Vector2(0, gap * 0.5), middle - Vector2(0, reach), ink, width)
 	for i in range(1, MARKS + 1):
-		var long := 9.0 if i % 2 == 0 else 5.0
+		var long := 14.0 if i % 2 == 0 else 8.0
 		var out := i * gap
 		_scale.draw_line(middle + Vector2(out, -long), middle + Vector2(out, long), ink, width)
 		_scale.draw_line(middle + Vector2(-out, -long), middle + Vector2(-out, long), ink, width)

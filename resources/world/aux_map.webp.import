@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bulpmkd7msdum"
+path="res://.godot/imported/aux_map.webp-192cc7fcb3dfaa22001fdbdf3ad50187.image"
+
+[deps]
+
+source_file="res://resources/world/aux_map.webp"
+dest_files=["res://.godot/imported/aux_map.webp-192cc7fcb3dfaa22001fdbdf3ad50187.image"]
+
+[params]
+
