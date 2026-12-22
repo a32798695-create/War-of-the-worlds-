@@ -33,7 +33,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var speed := body.get_ground_speed()
-	var walking := body.is_on_floor() or body.swimming
+	var walking := body.has_footing() or body.swimming
 	var goal := clampf(speed / body.walk_speed, 0.0, 1.0) + 0.6 * smoothstep(body.walk_speed, body.run_speed, speed) if walking else 0.0
 	effort = lerpf(effort, goal, 1.0 - exp(-delta * 9.0))
 	if walking and speed > 0.35:

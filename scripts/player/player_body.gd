@@ -111,6 +111,11 @@ func get_ground_speed() -> float:
 	return Vector2(velocity.x, velocity.z).length()
 
 
+## On the ground, or on the way over an edge.
+func has_footing() -> bool:
+	return is_on_floor() or _carry > 0.0
+
+
 ## Put the player somewhere at rest, e.g. after being taken.
 func place(at: Vector3, yaw := NAN) -> void:
 	velocity = Vector3.ZERO
@@ -135,7 +140,7 @@ func _physics_process(delta: float) -> void:
 	_fall_speed = -velocity.y
 	if swimming or wish.length_squared() < 0.01:
 		_carry = 0.0
-	elif is_on_floor() or _carry > 0.0:
+	elif has_footing():
 		_step_up(delta)
 	floor_snap_length = 0.0 if _carry > 0.0 else _snap
 	move_and_slide()
@@ -227,7 +232,7 @@ func _walk(wish: Vector3, delta: float) -> void:
 	var goal := wish * speed
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var rate := air_acceleration
-	if is_on_floor() or _carry > 0.0:
+	if has_footing():
 		rate = acceleration if goal.length_squared() > flat.length_squared() * 0.8 else braking
 	flat = flat.move_toward(goal, rate * delta)
 	velocity.x = flat.x
