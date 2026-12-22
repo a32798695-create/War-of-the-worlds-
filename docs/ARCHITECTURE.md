@@ -278,6 +278,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
+| `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |
 | `tools/common/heavy.sh <cmd>` | Queue a CPU/RAM-heavy command. **Use for Blender, baking, erosion, encoding.** The scripts above already do. |
 
 The engine source of this exact version, with the full class reference, is in
