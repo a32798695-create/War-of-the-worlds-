@@ -2,6 +2,9 @@
 # Run a CPU- or RAM-heavy command (Blender, Godot rendering, imports, erosion)
 # in one of a few machine-wide slots, so parallel work does not overload the box.
 #   tools/common/heavy.sh <command> [args...]
+#
+# Only this wrapper holds the lock. The command runs without the lock's file
+# descriptor, so a process it leaves behind can never keep a slot busy.
 slots="${HEAVY_SLOTS:-2}"
 dir="${HEAVY_DIR:-/tmp/hollow_ground_locks}"
 mkdir -p "$dir"
@@ -9,8 +12,19 @@ while :; do
   for i in $(seq 1 "$slots"); do
     exec {fd}>"$dir/slot.$i"
     if flock -n "$fd"; then
-      "$@"
-      exit $?
+      # In the background so that a signal reaches the traps at once. <&0 keeps
+      # stdin, which bash would otherwise replace with /dev/null.
+      "$@" <&0 {fd}>&- &
+      child=$!
+      trap 'kill -TERM "$child" 2>/dev/null' TERM INT HUP
+      wait "$child"
+      code=$?
+      # A trapped signal ends wait early; stay until the command is really gone.
+      while kill -0 "$child" 2>/dev/null; do
+        wait "$child"
+        code=$?
+      done
+      exit "$code"
     fi
     exec {fd}>&-
   done
