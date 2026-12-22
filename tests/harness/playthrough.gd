@@ -23,6 +23,8 @@ var _side := 1.0
 var _heading := 0.0
 var _probe := 0.0
 var _stuck: PackedVector3Array = []
+## So many points at the start of the route lead between fences and need care.
+var _narrow := 0
 var _gave_up := 0
 var _taken := 0
 var _feeler := PhysicsShapeQueryParameters3D.new()
@@ -119,7 +121,7 @@ func _walk_to(place: Vector3, near: float, hurry: bool, until: Callable) -> bool
 		if _flat(here, place) <= near:
 			_let_go()
 			return true
-		while next < route.size() - 1 and _flat(here, route[next]) < 3.5:
+		while next < route.size() - 1 and _flat(here, route[next]) < (0.9 if next < _narrow else 3.5):
 			next += 1
 		var left := _flat(here, route[next])
 		for i in range(next + 1, route.size()):
@@ -157,8 +159,9 @@ func _walk_to(place: Vector3, near: float, hurry: bool, until: Callable) -> bool
 func _route(place: Vector3) -> PackedVector3Array:
 	var here := _player.global_position
 	var straight := _flat(here, place)
+	_narrow = 0
 	if straight < 45.0:
-		return PackedVector3Array([place])
+		return _around(here, place)
 	var road := Game.world.find_road_path(here, place)
 	var first := 0
 	# Join the road at its nearest point instead of walking back to its start.
@@ -171,9 +174,22 @@ func _route(place: Vector3) -> PackedVector3Array:
 	# Nobody follows a road that goes far round.
 	if road.is_empty() or length + _flat(here, road[first]) > straight * 2.2:
 		return PackedVector3Array([place])
-	var out := road.slice(first)
+	var out := _around(here, road[first])
+	out.append_array(road.slice(first + 1))
 	out.append(place)
 	return out
+
+
+## The way to a near place as somebody goes who sees the houses and fences. Only
+## settlements have a walking map; elsewhere it is a straight line.
+func _around(here: Vector3, place: Vector3) -> PackedVector3Array:
+	var map := _player.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(map) > 0:
+		var path := NavigationServer3D.map_get_path(map, here, place, true)
+		if path.size() > 1 and _flat(path[0], here) < 3.0 and _flat(path[-1], place) < 4.0:
+			_narrow = path.size() - 2
+			return path.slice(1)
+	return PackedVector3Array([place])
 
 
 func _steer(at: Vector3, delta: float) -> void:
