@@ -13,7 +13,7 @@ var _alpha := 0.0
 func _init() -> void:
 	theme_type_variation = &"UiPlate"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(620, 150)
+	custom_minimum_size = Vector2(840, 210)
 	modulate.a = 0.0
 
 
@@ -27,7 +27,8 @@ func _ready() -> void:
 	top.add_child(_place)
 	top.add_child(_value)
 	column.add_child(top)
-	_trace.custom_minimum_size = Vector2(580, 84)
+	_trace.custom_minimum_size = Vector2(790, 120)
+	_trace.line_width = 3.6
 	_trace.span = 4.0
 	column.add_child(_trace)
 

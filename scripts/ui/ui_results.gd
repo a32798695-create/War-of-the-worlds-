@@ -27,31 +27,31 @@ func _ready() -> void:
 	add_child(UiStyle.shade(0.85, 0.75))
 	var frame := UiFrame.make()
 	add_child(frame)
-	var page := UiStyle.column(&"m")
-	page.custom_minimum_size.x = 860.0
+	var page := UiStyle.column(&"s")
+	page.custom_minimum_size.x = 1180.0
 	page.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	frame.add_child(page)
-	page.add_child(UiStyle.gap(40))
+	page.add_child(UiStyle.gap(12))
 	_title = UiStyle.text("", &"UiHeading")
 	page.add_child(_title)
 	_words = UiStyle.text("", &"UiBody", true)
 	page.add_child(_words)
-	_trace.custom_minimum_size = Vector2(860, 80)
+	_trace.custom_minimum_size = Vector2(1180, 70)
 	_trace.unrest = 0.03
 	page.add_child(_trace)
 	_table = GridContainer.new()
 	_table.columns = 2
 	_table.add_theme_constant_override(&"h_separation", 60)
-	_table.add_theme_constant_override(&"v_separation", 10)
+	_table.add_theme_constant_override(&"v_separation", 2)
 	page.add_child(_table)
 	var push := UiStyle.gap(0)
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(push)
-	var list := UiStyle.column(&"xs")
-	list.custom_minimum_size.x = 520.0
-	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	list.add_child(UiEntry.make("Play this chapter again", func() -> void: UiLoading.begin(get_tree(), Game.chapter)))
-	list.add_child(UiEntry.make("Main menu", Game.return_to_menu))
+	var list := UiStyle.row(&"m")
+	for entry: Array in [["Play this chapter again", func() -> void: UiLoading.begin(get_tree(), Game.chapter)], ["Main menu", Game.return_to_menu]]:
+		var button := UiEntry.make(entry[0], entry[1])
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		list.add_child(button)
 	page.add_child(list)
 	page.add_child(UiHints.make([[&"ui_accept", "Choose"]]))
 
@@ -96,7 +96,7 @@ func _opened() -> void:
 	for row in rows(Game.stats, inside):
 		var name_ := UiStyle.text(row[0], &"UiBody")
 		name_.add_theme_color_override(&"font_color", UiStyle.color(&"dim"))
-		name_.custom_minimum_size.x = 380.0
+		name_.custom_minimum_size.x = 560.0
 		var value := UiStyle.text("", &"UiSubheading")
 		_table.add_child(name_)
 		_table.add_child(value)

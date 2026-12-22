@@ -14,7 +14,7 @@ var progress := 0.0:
 			progress = value
 			queue_redraw()
 
-const HEIGHT := 34.0
+const HEIGHT := 50.0
 
 var _label := ""
 var _revision := -1
@@ -36,7 +36,7 @@ func _process(_delta: float) -> void:
 		return
 	_revision = UiDevice.revision
 	_label = UiDevice.name_of(action)
-	custom_minimum_size = Vector2(maxf(UiStyle.text_width(&"label", _label) + 20.0, HEIGHT), HEIGHT)
+	custom_minimum_size = Vector2(maxf(UiStyle.text_width(&"label", _label) + 28.0, HEIGHT), HEIGHT)
 	queue_redraw()
 
 
@@ -46,7 +46,7 @@ func _draw() -> void:
 	draw_style_box(_cap(round_), box)
 	UiStyle.draw_text(self, &"label", Vector2(0, HEIGHT * 0.5), _label, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	if progress > 0.0:
-		draw_rect(Rect2(3, HEIGHT - 5, (size.x - 6.0) * progress, 3), UiStyle.color(&"accent"))
+		draw_rect(Rect2(4, HEIGHT - 7, (size.x - 8.0) * progress, 4), UiStyle.color(&"accent"))
 
 
 static func _cap(round_: bool) -> StyleBoxFlat:
@@ -54,6 +54,6 @@ static func _cap(round_: bool) -> StyleBoxFlat:
 	box.bg_color = UiStyle.color(&"ink", 0.72)
 	box.border_color = UiStyle.color(&"faint")
 	box.set_border_width_all(2)
-	box.set_corner_radius_all(17 if round_ else 5)
+	box.set_corner_radius_all(int(HEIGHT * 0.5) if round_ else 7)
 	box.anti_aliasing_size = 0.8
 	return box

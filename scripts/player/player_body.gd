@@ -186,7 +186,7 @@ func _choose_pace(wish: Vector3) -> void:
 		pace = Pace.CROUCH
 	elif _wants_run(wish):
 		pace = Pace.RUN
-	elif Input.is_action_pressed(&"stroll"):
+	elif Input.is_action_pressed(&"stroll") or wish.length() * walk_speed < stroll_speed:
 		pace = Pace.STROLL
 	else:
 		pace = Pace.WALK
@@ -196,7 +196,8 @@ var _run_held := false
 
 
 func _wants_run(wish: Vector3) -> bool:
-	if Settings.get_value(&"controls", &"toggle_sprint"):
+	# Under a thumb the stick itself says how long to run.
+	if Settings.get_value(&"controls", &"toggle_sprint") and not UiDevice.is_touch():
 		if Input.is_action_just_pressed(&"sprint"):
 			_run_held = not _run_held
 	else:
@@ -207,7 +208,7 @@ func _wants_run(wish: Vector3) -> bool:
 
 func _read_stance() -> void:
 	var wants := crouched
-	if Settings.get_value(&"controls", &"toggle_crouch"):
+	if Settings.get_value(&"controls", &"toggle_crouch") or UiDevice.is_touch():
 		if Input.is_action_just_pressed(&"crouch"):
 			wants = not crouched
 	else:
@@ -222,7 +223,10 @@ func _read_stance() -> void:
 
 
 func _walk(wish: Vector3, delta: float) -> void:
-	var speed: float = [0.0, stroll_speed, walk_speed, run_speed, crouch_speed, 0.0][pace]
+	var speed: float = [0.0, walk_speed, walk_speed, run_speed, crouch_speed, 0.0][pace]
+	if pace == Pace.STROLL:
+		# A stick pushed only half way strolls as well, without a jump in speed.
+		wish = wish.limit_length(stroll_speed / walk_speed)
 	speed *= lerpf(1.0, 0.42, smoothstep(0.25, 1.2, water_depth))
 	if is_on_floor():
 		# Climbing costs speed; going down gives a little back.

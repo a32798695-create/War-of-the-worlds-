@@ -3,14 +3,22 @@ extends CanvasLayer
 ## Everything drawn over the game while it is played, and the pages that open on
 ## top of it: map, pause, the choice after being taken, results, photo mode.
 
-const BAND := 1880.0
+## Widest picture whose corners are still used.
+const BAND := 2520.0
+## Room at the bottom for the lines about breath and being seen.
+const FOOT := 128.0
 
 var stack := UiStack.new()
 var knowledge := UiKnowledge.new()
 var objective := UiObjective.new()
 
 var _face := Control.new()
-var _band := Control.new()
+## What to do, who is left, and quiet notes. On the side of the walking thumb,
+## where the upper part of the picture is free.
+var _told := UiStyle.column(&"m")
+## Where to look: compass, urgent notices, the gauge while it is read.
+var _ahead := UiStyle.column(&"m")
+var _messages := UiMessages.new()
 var _glasses := UiGlasses.new()
 var _compass := UiCompass.new()
 var _meters := UiMeters.new()
@@ -24,8 +32,12 @@ var _pause := UiPause.new()
 var _capture := UiCapture.new()
 var _results := UiResults.new()
 var _photo := UiPhoto.new()
+var _question := UiQuestion.new()
+var _touch := UiTouch.new()
+var _lessons := UiLessons.new()
 
 var _player: PlayerBody
+var _fitted := Vector3i(-1, -1, -1)
 var _slow := 0.0
 var _ended := false
 
@@ -38,25 +50,26 @@ func _ready() -> void:
 	add_child(_face)
 	_face.add_child(_glasses)
 	_face.add_child(_meters)
-	_face.add_child(_band)
-	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_messages)
+	for part: Control in [objective, _people, _messages.notes]:
+		_told.add_child(part)
+	for part: Control in [_compass, _messages.urgent, _reading]:
+		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_ahead.add_child(part)
+	for part: Control in [_told, _ahead, _messages.captions, _prompt, _supplies]:
+		_face.add_child(part)
 	_face.resized.connect(_fit)
-	_put(_compass, Vector2(0.5, 0.0), Vector2(0.5, 0.0), Vector2(0, 26))
-	_put(objective, Vector2.ZERO, Vector2.ZERO, Vector2(0, 40))
-	_put(_people, Vector2(1, 0), Vector2(1, 0), Vector2(0, 40))
-	_put(_prompt, Vector2(0.5, 0.62), Vector2(0.5, 0.0), Vector2.ZERO)
-	_put(_supplies, Vector2.ONE, Vector2.ONE, Vector2(0, -44))
-	_put(_reading, Vector2(0.5, 1.0), Vector2(0.5, 1.0), Vector2(0, -120))
-	var messages := UiMessages.new()
-	_band.add_child(messages)
 	stack.idle_mouse = Input.MOUSE_MODE_CAPTURED
+	_touch.theme = UiStyle.THEME
+	add_child(_touch)
+	_touch.add_child(_lessons)
 	add_child(stack)
 	add_child(_debug)
 	_map.setup(knowledge, objective)
 	_pause.chosen.connect(_on_pause_choice)
 	_capture.chosen.connect(_on_capture_choice)
 	_photo.setup(_face)
-	stack.keep([_map, _pause, _pause.settings, _capture, _results, _photo])
+	stack.keep([_map, _pause, _pause.settings, _capture, _results, _photo, _question])
 	stack.depth_changed.connect(_on_depth_changed)
 	Events.player_spawned.connect(_meet)
 	Events.session_ending.connect(_on_session_ending)
@@ -70,27 +83,68 @@ func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-## Anchor a part inside the band. corner is where on the part the anchor holds.
-func _put(part: Control, anchor: Vector2, corner: Vector2, offset: Vector2) -> void:
-	_band.add_child(part)
-	part.anchor_left = anchor.x
-	part.anchor_right = anchor.x
-	part.anchor_top = anchor.y
-	part.anchor_bottom = anchor.y
-	part.grow_horizontal = Control.GROW_DIRECTION_BOTH if corner.x == 0.5 else (Control.GROW_DIRECTION_BEGIN if corner.x > 0.5 else Control.GROW_DIRECTION_END)
-	part.grow_vertical = Control.GROW_DIRECTION_BEGIN if corner.y > 0.5 else Control.GROW_DIRECTION_END
-	var least := part.get_combined_minimum_size()
-	part.offset_left = offset.x - least.x * corner.x
-	part.offset_right = offset.x + least.x * (1.0 - corner.x)
-	part.offset_top = offset.y - least.y * corner.y
-	part.offset_bottom = offset.y + least.y * (1.0 - corner.y)
+## A phone takes the screen away without asking, and its back gesture stands for
+## the Escape key.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			step_away()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			go_back()
 
 
-## Keep the corners within reach of the eye on very wide screens.
+## The player looks elsewhere: take the fingers off and let the world wait.
+func step_away() -> void:
+	_touch.let_go()
+	if _ended or not Game.is_in_session() or get_tree().paused:
+		return
+	if stack.top() == _map:
+		stack.pop()
+	if stack.depth() == 0:
+		stack.push(_pause)
+
+
+func go_back() -> void:
+	if stack.top():
+		stack.top().cancel()
+	elif not _ended and Game.is_in_session():
+		stack.push(_pause)
+
+
+## Everything stays on the free part of the glass, and on very wide screens within
+## reach of the eye. Under left-handed fingers the sides swap.
 func _fit() -> void:
-	var wide := minf(_face.size.x - 2.0 * UiStyle.space(&"edge") * 0.8, BAND)
-	_band.position = Vector2((_face.size.x - wide) * 0.5, 0.0)
-	_band.size = Vector2(wide, _face.size.y)
+	var area := UiSafe.area(_face.size)
+	var edge := 24.0 if UiDevice.is_touch() else UiStyle.space(&"edge") * 0.75
+	var spare := maxf(area.size.x - BAND, 0.0) * 0.5
+	area = area.grow_individual(-edge - spare, -20.0, -edge - spare, 0.0)
+	var middle := _face.size.x * 0.5
+	var wide := _compass.get_combined_minimum_size().x
+	var column := minf(middle - wide * 0.5 - area.position.x - 24.0, 720.0)
+	var mirrored := UiDevice.is_touch() and bool(Settings.get_value(&"controls", &"left_handed"))
+	_told.position = Vector2(area.end.x - column if mirrored else area.position.x, area.position.y + 12.0)
+	_told.size = Vector2(column, 0.0)
+	objective.widest = column
+	_messages.note_width = column - 24.0
+	_ahead.position = Vector2(middle - 520.0, area.position.y)
+	_ahead.size = Vector2(1040.0, 0.0)
+	# Captions keep clear of the thumbs on both sides.
+	_messages.caption_width = clampf(_face.size.x - 1000.0, 920.0, 1280.0)
+	var captions := _messages.captions
+	captions.position = Vector2(middle - _messages.caption_width * 0.5 - 40.0, area.end.y - FOOT - 400.0)
+	captions.size = Vector2(_messages.caption_width + 80.0, 400.0)
+	_prompt.position = Vector2(middle - 500.0, _face.size.y * 0.62)
+	_prompt.size = Vector2(1000.0, 60.0)
+	var least := _supplies.get_combined_minimum_size()
+	_supplies.position = area.end - least - Vector2(0.0, 24.0)
+	_supplies.size = least
+
+
+func _keep_fitted() -> void:
+	var now := Vector3i(UiDevice.revision, UiSafe.revision, int(Settings.get_value(&"controls", &"left_handed")))
+	if now != _fitted:
+		_fitted = now
+		_fit()
 
 
 func _meet(player: Node3D) -> void:
@@ -98,6 +152,8 @@ func _meet(player: Node3D) -> void:
 	if _player == null:
 		return
 	_supplies.watch(_player.tools)
+	_touch.watch(_player)
+	_lessons.watch(_player, _touch)
 	_player.exposure.taken.connect(_on_taken)
 
 
@@ -107,8 +163,13 @@ func _process(delta: float) -> void:
 	knowledge.update(delta)
 	if _player == null:
 		return
+	_keep_fitted()
 	# Nothing to read while the light takes over.
 	_face.modulate.a = move_toward(_face.modulate.a, 0.0 if _player.exposure.is_taken else 1.0, delta * 1.8)
+	_touch.open = _may_touch()
+	# The touch controls say the same things on their buttons.
+	_supplies.visible = not UiDevice.is_touch()
+	_prompt.visible = not UiDevice.is_touch()
 	_meters.stamina = _player.stamina
 	_meters.winded = _player.winded
 	_meters.exposure = _player.exposure.ratio
@@ -199,6 +260,11 @@ static func skip_ahead() -> void:
 		event.skip_to((event.phase + 1) as EmergenceEvent.Phase)
 
 
+## The thumbs steer only while no page is open and the player can act.
+func _may_touch() -> bool:
+	return stack.depth() == 0 and not _ended and _player != null and not _player.exposure.is_taken and Game.is_in_session()
+
+
 func _on_depth_changed(_depth: int) -> void:
 	var page := stack.top()
 	# The map is read while the world goes on; every other page stops it.
@@ -206,6 +272,7 @@ func _on_depth_changed(_depth: int) -> void:
 	if _player:
 		_player.can_move = page == null and not _player.exposure.is_taken
 	_face.visible = page == null
+	_touch.open = _may_touch()
 
 
 func _on_pause_choice(id: StringName) -> void:
@@ -224,12 +291,12 @@ func _on_pause_choice(id: StringName) -> void:
 			stack.pop()
 			skip_ahead()
 		&"restart":
-			get_tree().paused = false
-			UiLoading.begin(get_tree(), Game.chapter)
+			_question.ask("Start this chapter again?", "What you have done since it began is lost.", "Go on", "Start again",
+					func() -> void: UiLoading.begin(get_tree(), Game.chapter))
+			stack.push(_question)
 		&"leave":
-			get_tree().paused = false
-			Game.end_session(&"quit")
-			Game.return_to_menu()
+			_question.ask("Leave for the main menu?", "The day is kept. You can go on with it later.", "Stay", "Leave", Game.return_to_menu)
+			stack.push(_question)
 
 
 func _on_taken() -> void:
@@ -250,7 +317,7 @@ func _on_capture_choice(id: StringName) -> void:
 
 
 func _on_session_ending() -> void:
-	if _ended or Game.outcome == &"quit":
+	if _ended:
 		return
 	_ended = true
 	stack.clear()

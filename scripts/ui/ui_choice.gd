@@ -61,7 +61,7 @@ func _draw_value(area: Rect2, tint: Color) -> void:
 	if options.size() < 3:
 		return
 	# Where in the list this option stands.
-	var wide := minf(18.0, (area.size.x - 90.0) / options.size() - 4.0)
-	var left := area.get_center().x - (wide + 4.0) * options.size() * 0.5
+	var wide := minf(34.0, (area.size.x - 160.0) / options.size() - 6.0)
+	var left := area.get_center().x - (wide + 6.0) * options.size() * 0.5
 	for i in options.size():
-		draw_rect(Rect2(left + i * (wide + 4.0), area.end.y - 9.0, wide, 2.0), UiStyle.color(&"accent", 0.9) if i == index else UiStyle.color(&"line"))
+		draw_rect(Rect2(left + i * (wide + 6.0), area.end.y - 32.0, wide, 4.0), UiStyle.color(&"accent", 0.9) if i == index else UiStyle.color(&"line"))

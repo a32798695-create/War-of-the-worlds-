@@ -1,7 +1,7 @@
 class_name UiPeople
 extends VBoxContainer
-## How many are still in the valley, at the upper right. Stays away while there
-## is nobody to count, and before anything has happened to them.
+## How many are still in the valley, below the goal. Stays away while there is
+## nobody to count, and before anything has happened to them.
 
 var _remaining: Label
 var _detail: Label
@@ -14,16 +14,15 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	alignment = BoxContainer.ALIGNMENT_BEGIN
 	add_theme_constant_override(&"separation", 0)
-	custom_minimum_size.x = 420.0
 	modulate.a = 0.0
+	visible = false
 
 
 func _ready() -> void:
 	_remaining = UiStyle.text("", &"UiSubheading")
 	_detail = UiStyle.text("", &"UiSmall")
 	for label: Label in [_remaining, _detail]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		add_child(label)
+		add_child(UiStyle.halo(label, 0.6))
 
 
 static func grouped(number: int) -> String:
@@ -55,3 +54,5 @@ func _process(delta: float) -> void:
 			_remaining.text = words
 	_shown -= delta
 	modulate.a = move_toward(modulate.a, 0.0 if not anyone else (1.0 if _shown > 0.0 else 0.55), delta * 1.6)
+	visible = modulate.a > 0.0
+	_detail.visible = _shown > 0.0

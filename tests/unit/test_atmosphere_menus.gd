@@ -53,7 +53,7 @@ func test_main_menu_pages() -> void:
 	check(entries.size() >= 5, "Play, Settings, Controls, Credits, Exit")
 	for node: Node in entries:
 		var entry := node as UiEntry
-		if entry.caption.contains("Exit") or entry.caption.contains("Quit"):
+		if entry.caption.contains("Exit") or not entry.is_visible_in_tree():
 			continue
 		entry.grab_focus()
 		await tap(&"ui_accept")

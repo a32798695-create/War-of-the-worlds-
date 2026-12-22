@@ -136,11 +136,13 @@ func set_goal(id: StringName) -> void:
 	Events.objective_changed.emit(title, detail)
 
 
-## Put names and keys into a line.
+## Put names into a line, and the key of an action where there is one: under
+## fingers its button says what it does.
 func fill(text: String) -> String:
 	var values := {"town": _town(), "exit": _exit_name()}
 	for action: StringName in [&"shout", &"flare", &"map"]:
-		values[action] = "[%s]" % UiDevice.name_of(action)
+		var key := UiDevice.name_of(action)
+		values[action] = "" if key.is_empty() else " [%s]" % key
 	return text.format(values)
 
 

@@ -19,6 +19,10 @@ extends Button
 		detail = value
 		_measure()
 @export var style: StringName = &"entry"
+## Stays lit while it has the focus also under fingers: one of a list to pick from.
+@export var is_pick := false
+## A frame around it and the words in the middle: the one thing to do on a page.
+@export var framed := false
 ## Dark letters, for the page that stands on white light.
 @export var on_light := false
 
@@ -40,7 +44,7 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_entered.connect(func() -> void:
-		if not disabled:
+		if not disabled and focus_mode != Control.FOCUS_NONE:
 			grab_focus())
 	focus_entered.connect(func() -> void: Sfx.play_ui(&"ui_hover"))
 	pressed.connect(func() -> void:
@@ -52,12 +56,14 @@ func _measure() -> void:
 	var wide := UiStyle.text_width(style, caption) + 70.0
 	if not note.is_empty():
 		wide += UiStyle.text_width(&"label", note) + 30.0
-	custom_minimum_size = Vector2(wide, UiStyle.font_size(style) + (24.0 if detail.is_empty() else 54.0))
+	custom_minimum_size = Vector2(maxf(wide, custom_minimum_size.x), maxf(UiStyle.space(&"entry"), UiStyle.font_size(style) + (24.0 if detail.is_empty() else 74.0)))
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
-	var goal := 1.0 if has_focus() and not disabled else 0.0
+	# A finger leaves no highlight behind: only what it holds, or what it picked.
+	var on := has_focus() if is_pick or not UiDevice.is_touch() else is_pressed()
+	var goal := 1.0 if on and not disabled else 0.0
 	var speed := delta / UiStyle.seconds(&"fast")
 	var lit := move_toward(_lit, goal, speed)
 	var press := move_toward(_press, 0.0, delta * 4.0)
@@ -70,19 +76,27 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var ease_ := 1.0 - pow(1.0 - _lit, 3.0)
 	var accent := UiStyle.color(&"accent")
+	if framed:
+		var box := Rect2(Vector2(2, 12), size - Vector2(4, 24))
+		draw_rect(box, Color(UiStyle.color(&"ink"), 0.55))
+		draw_rect(box, Color(accent, 0.22 * ease_ + 0.3 * _press))
+		draw_rect(box, accent, false, 3.0)
+		UiStyle.draw_text(self, style, Vector2(0, size.y * 0.5), caption, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		return
 	if ease_ > 0.0:
 		UiStyle.draw_wash(self, Rect2(0, 0, size.x * 0.85, size.y), Color(accent, (0.34 if on_light else 0.17) * ease_ + 0.3 * _press))
 		var tall := size.y * ease_
-		draw_rect(Rect2(0, (size.y - tall) * 0.5, 4, tall), accent)
-	var tint := UiStyle.color(&"dim").lerp(UiStyle.color(&"paper"), ease_)
+		draw_rect(Rect2(0, (size.y - tall) * 0.5, 6, tall), accent)
+	var rest := UiStyle.color(&"paper", 0.92) if UiDevice.is_touch() and not is_pick else UiStyle.color(&"dim")
+	var tint := rest.lerp(UiStyle.color(&"paper"), ease_)
 	if on_light:
 		tint = UiStyle.color(&"ink", 0.55 + 0.45 * ease_)
 	if disabled:
 		tint = UiStyle.color(&"faint")
 	var x := 22.0 + 12.0 * ease_
-	var middle := size.y * 0.5 if detail.is_empty() else UiStyle.font_size(style) * 0.5 + 10.0
+	var middle := size.y * 0.5 if detail.is_empty() else size.y * 0.5 - 24.0
 	UiStyle.draw_text(self, style, Vector2(x, middle), caption, tint)
 	if not detail.is_empty():
-		UiStyle.draw_text(self, &"small", Vector2(x, size.y - 23.0), detail, Color(tint, 0.62 + 0.2 * ease_))
+		UiStyle.draw_text(self, &"small", Vector2(x, size.y * 0.5 + 32.0), detail, Color(tint, 0.66 + 0.2 * ease_))
 	if not note.is_empty():
 		UiStyle.draw_text(self, &"label", Vector2(0, middle), note, Color(tint, 0.6 + 0.4 * ease_), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 20.0)

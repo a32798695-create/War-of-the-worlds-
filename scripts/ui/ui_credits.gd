@@ -22,24 +22,42 @@ Some small handling sounds are layered with recordings from the SFX Kit by Wyzow
 Every place and person in the Corrow Valley is invented. The voices on the radio speak no language.
 Full sources and licences are listed with the game's files."""
 
+var _scroll := UiScroll.new()
+
 
 func _ready() -> void:
 	add_child(UiStyle.shade(0.80, 0.90))
 	var frame := UiFrame.make()
 	add_child(frame)
-	var page := UiStyle.column(&"m")
+	var page := UiStyle.column(&"s")
 	page.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	page.custom_minimum_size.x = 1040.0
+	page.custom_minimum_size.x = 1480.0
 	frame.add_child(page)
-	page.add_child(UiStyle.text("Credits", &"UiHeading"))
+	page.add_child(UiHeader.make("Credits", cancel))
+	_scroll.focus_mode = Control.FOCUS_ALL
+	page.add_child(_scroll)
 	var words := RichTextLabel.new()
 	words.bbcode_enabled = true
 	words.text = TEXT
-	words.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	words.fit_content = true
+	words.scroll_active = false
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.mouse_filter = Control.MOUSE_FILTER_PASS
 	words.focus_mode = Control.FOCUS_NONE
-	page.add_child(words)
-	var back := UiEntry.make("Back", cancel)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	page.add_child(back)
+	_scroll.add_child(words)
 	page.add_child(UiHints.make([[&"ui_cancel", "Back"]]))
+
+
+func _first_focus() -> Control:
+	return _scroll
+
+
+func _opened() -> void:
+	_scroll.scroll_vertical = 0
+
+
+## Keys and stick read on without a bar to grab.
+func _process(delta: float) -> void:
+	super(delta)
+	if is_open and not is_covered:
+		_scroll.scroll_vertical += roundi(Input.get_axis(&"ui_up", &"ui_down") * delta * 900.0)
