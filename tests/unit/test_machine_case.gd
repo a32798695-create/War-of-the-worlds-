@@ -106,3 +106,21 @@ func gap_under_feet(machine: Harrow) -> float:
 		var sole := foot.origin - foot.basis.y * machine.rig.ankle_height
 		worst = maxf(worst, absf(sole.y - Game.world.get_height(sole.x, sole.z)))
 	return worst
+
+
+## Let a machine live for some seconds without waiting for them. extra is called
+## before every tick, e.g. to steer by hand.
+func simulate(machine: Harrow, seconds: float, extra := Callable()) -> void:
+	for k in int(seconds * 60.0):
+		if extra.is_valid():
+			extra.call(STEP)
+		machine._physics_process(STEP)
+		director._physics_process(STEP)
+		if k % 6 == 5:
+			machine._process(STEP * 6.0)
+			director.get_nav().finish_work()
+
+
+func wait_for_path(nav: MachineNav, ticket: int) -> void:
+	nav.finish_work()
+	check(nav.has(ticket), "the path has been worked out")

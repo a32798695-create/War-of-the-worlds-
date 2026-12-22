@@ -4,7 +4,7 @@
 
 models/tripod/emergence_ground.glb   meshes Near and Far (slabs, shaft, furrows,
                                      turf plates, debris) and Marks (flat grid)
-textures/tripod/emergence_marks.png  100 x 100 m around the site, turned with it
+textures/tripod/emergence_marks.png  120 x 120 m around the site, turned with it
     R  nearness to a fissure, 1 in its middle .. 0 at MARK_WIDTH
     G  when that fissure opens, 0 centre .. 1 far end
     B  nearness to a fused streak left by lightning
@@ -38,7 +38,7 @@ EDGE = 24.9
 LEG_YAW = (math.pi / 2, -math.pi * 5 / 6, -math.pi / 6)
 REACH = 46.0
 BURST = (31.0, 39.5, 48.0)  # HarrowRise.BURST
-MARK_SIZE, MARK_SPAN, MARK_WIDTH = 1024, 100.0, 1.4
+MARK_SIZE, MARK_SPAN, MARK_WIDTH = 1024, 120.0, 1.4
 FALL, RIM, SHAFT, FURROW, PLATE, DEBRIS, RUBBLE, FLAKE = range(8)
 
 
@@ -276,7 +276,9 @@ def ground(fine):
                 when = 18.5 + rng.uniform(0, 7.0)
             else:
                 when = 24.0 + rng.uniform(0, 11.0)
-            k.piece(c, when, seed, FALL, rng.uniform(0.14, 0.34), rng.uniform(-0.7, 0.7), thick)
+            # The burst in the middle throws slabs up before they fall in.
+            launch = rng.uniform(8.5, 13.0) if r < 12.5 and not by_leg and rng.random() < 0.62 else 0.0
+            k.piece(c, when, seed, FALL, rng.uniform(0.14, 0.34), launch, thick)
         else:
             up = rng.random() < 0.62
             k.piece(c, 17.0 + rng.uniform(0, 22), seed, RIM, rng.uniform(0.26, 0.85) if up else -rng.uniform(0.15, 0.5), rng.uniform(0.3, 1.5) if up else -rng.uniform(0.1, 0.9), thick)
@@ -378,6 +380,25 @@ def ground(fine):
             k.piece(o, BURST[i] - 0.25 + rng.uniform(0, 0.4), rng.random(), PLATE, math.atan2(t[1], t[0]) + math.pi, rng.uniform(0.75, 1.45), 0)
             slab(k, shape, rng.uniform(0.4, 0.7), rng, False, (0.9, 0.8))
 
+    # Whole plates of ground thrown clear of the hole: the silhouettes one sees from
+    # the street. They come to rest around the crater.
+    for j in range(20 if fine else 12):
+        b = TAU * (j + rng.uniform(-0.4, 0.4)) / (20 if fine else 12)
+        q = np.array([math.cos(b), math.sin(b)]) * rng.uniform(23.0, 41.0)
+        size = rng.uniform(1.9, 4.2)
+        flight = rng.uniform(2.2, 3.2)
+        leg = angle_to_leg(q)
+        burst = [15.4, 17.0, 19.2, 22.6, 26.0][j % 5] + rng.uniform(-0.3, 0.9)
+        if leg is not None and leg[2] < 6 and leg[1] > 30:
+            burst = BURST[leg[0]] + rng.uniform(0.0, 0.5)
+        k.piece(q, burst, rng.random(), DEBRIS, rng.uniform(3.0, 13.0), flight, size * 0.5)
+        n = rng.integers(5, 8)
+        a0 = rng.random() * TAU
+        w = size * 0.5 * rng.uniform(0.7, 1.15, n)
+        o = np.column_stack([np.cos(a0 - TAU * np.arange(n) / n) * w, np.sin(a0 - TAU * np.arange(n) / n) * w])
+        if turn(o[1] - o[0], o[2] - o[0]) < 0:
+            o = o[::-1]
+        slab(k, o, size * rng.uniform(0.22, 0.38), rng, False, (0.9, 0.72))
     # Loose clods and stones that fly and stay around the rim.
     for j in range(76 if fine else 16):
         size = 0.32 + 1.5 * rng.random() ** 3 if fine else rng.uniform(1.0, 1.8)
@@ -389,7 +410,7 @@ def ground(fine):
             when = BURST[leg[0]] + rng.uniform(0.3, 1.4)
         else:
             when = rng.choice([rng.uniform(15, 34), rng.uniform(56, 88)])
-        k.piece(q, when, rng.random(), DEBRIS, min(r * 0.55, 17.0), rng.uniform(1.3, 2.4), size)
+        k.piece(q, when, rng.random(), DEBRIS, min(r * 0.55, 17.0), rng.uniform(1.4, 2.9), size)
         lump(k, size, rng, flat=size > 0.75)
     # What the shaft has swallowed comes to rest in the crater.
     for j in range(26 if fine else 6):
@@ -417,22 +438,30 @@ def ground(fine):
     return m, edges
 
 
-def grid(span=48.0, step=2.0):
-    """Flat grid on the lattice of the terrain, split along the same diagonal."""
-    n = int(span / step)
+def grid(near=48.0, far=60.0):
+    """Flat grid on the lattice of the terrain, split along the same diagonal. Beyond
+    `near` only burnt grass is drawn, there cells of 4 m are enough."""
     k = Kit()
     ids, pos, idx = {}, [], []
 
     def at(x, z):
         if (x, z) not in ids:
             ids[(x, z)] = len(pos)
-            pos.append((x * step, 0.0, z * step))
+            pos.append((x, 0.0, z))
         return ids[(x, z)]
+
+    def cell(x, z, w):
+        a, b, c, d = at(x, z), at(x + w, z), at(x, z + w), at(x + w, z + w)
+        idx.extend([(a, b, d), (a, d, c)])
+    n = int(far / 4)
     for z in range(-n, n):
         for x in range(-n, n):
-            if math.hypot(x + 0.5, z + 0.5) * step < span:
-                a, b, c, d = at(x, z), at(x + 1, z), at(x, z + 1), at(x + 1, z + 1)
-                idx += [(a, b, d), (a, d, c)]
+            r = math.hypot(x + 0.5, z + 0.5) * 4
+            if r < near:
+                for i in range(4):
+                    cell(x * 4 + 2 * (i % 2), z * 4 + 2 * (i // 2), 2)
+            elif r < far:
+                cell(x * 4, z * 4, 4)
     pos = np.array(pos)
     k.add(pos, (0, 1, 0), pos[:, [0, 2]], (1, 1, 0, 0), idx)
     m = k.arrays()
@@ -472,7 +501,7 @@ class Lines:
 def marks(edges):
     rng = np.random.default_rng(4)
     crack, streak = Lines(MARK_WIDTH), Lines(0.62)
-    order = lambda q: np.linalg.norm(q) / 48.0
+    order = lambda q: min(np.linalg.norm(q) / 48.0, 1.0)
 
     def path(points, strength, taper=1.0):
         n = len(points) - 1
@@ -507,7 +536,7 @@ def marks(edges):
             wander(d * q, math.atan2(d[1], d[0]) + rng.choice([-1, 1]) * rng.uniform(0.6, 1.3), rng.uniform(2, 7), 0.6, 0.3, 1)
     for j in range(17):
         a = TAU * (j + rng.uniform(-0.35, 0.35)) / 17
-        wander(np.array([math.cos(a), math.sin(a)]) * 22.5, a + rng.normal(0, 0.2), rng.uniform(5, 19), rng.uniform(0.55, 0.9), 0.32, 2)
+        wander(np.array([math.cos(a), math.sin(a)]) * 22.5, a + rng.normal(0, 0.2), rng.uniform(5, 28), rng.uniform(0.55, 0.9), 0.32, 2)
 
     def bolt(a, heading, length, value, width):
         """Fused glass: the branching mark a strike burns into the ground."""

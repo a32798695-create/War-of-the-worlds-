@@ -38,6 +38,11 @@ func refresh(center: Vector3) -> void:
 		_blockers = Game.world.get_blockers(center, 105.0)
 
 
+## Buildings within about 100 m of the machine, as get_blockers() of the world.
+func get_blockers() -> PackedFloat32Array:
+	return _blockers
+
+
 ## Distance from a point to a building outline, negative inside.
 static func distance_to_box(x: float, z: float, b: PackedFloat32Array, i: int) -> float:
 	var dx := x - b[i]
