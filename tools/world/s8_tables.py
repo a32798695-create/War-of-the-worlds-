@@ -18,7 +18,7 @@ RUNS = {"panel": 1.83, "hedge_low": 2.0, "picket": 2.0, "wall_stone": 3.0, "wall
         "wire": 3.0, "hedge_field": 3.0, "wall_field": 3.0, "guardrail": 4.0, "track": 5.0, "mesh_fence": 3.0}
 RUN_NAMES = list(RUNS)
 TREES = ["oak", "beech", "maple", "birch", "ash", "lime", "poplar", "willow", "pine", "spruce", "larch", "hawthorn", "apple", "ornamental", "sapling", "conifer_small", "yew", "dead", "dead_fallen",
-         "shrub_round", "shrub_flower", "shrub_rose", "shrub_wild", "shrub_box", "bramble", "gorse", "fern", "stump"]
+         "shrub_round", "shrub_flower", "shrub_rose", "shrub_wild", "shrub_box", "bramble", "gorse", "fern", "stump", "oak_wood", "beech_wood", "spruce_wood"]
 
 
 def chunk_of(x, z):
@@ -372,9 +372,8 @@ def main():
     meta["run_names"] = RUN_NAMES
     T = [(x, z, TREES.index(k), s) for x, z, k, s in list(P["trees"]) + hedge_trees]
     T = np.array(T, np.float32)
-    t, st, _ = by_chunk(T, chunk_of(T[:, 0], T[:, 1]))
-    A.update(tree_data=t, tree_start=st)
-    meta["tree_names"] = TREES
+    np.save(cache_path("s8_trees.npy"), T)  # merged with the woods in s10_trees.py
+    np.save(cache_path("s8_runs.npy"), r)
     A["wire_data"], A["wire_start"] = wires(P, h)
     A["road_points"], A["road_edges"], A["road_cost"] = road_graph(net)
     A["deck_points"], meta["decks"] = decks(net)

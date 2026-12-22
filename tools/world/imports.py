@@ -67,7 +67,9 @@ FILES = {
     "textures/world/ground_albedo.webp": (ARRAY, dict(h=4, v=4)), "textures/world/ground_normal.webp": (ARRAY, dict(h=4, v=4)),
     "textures/world/valley_far.webp": (TEXTURE, dict(border="false")), "textures/world/macro_noise.png": (TEXTURE, dict(border="false")),
     "textures/world/ripples.png": (TEXTURE, dict(normal=1)), "textures/world/structure_albedo.webp": (ARRAY, dict(h=4, v=8)), "textures/world/structure_normal.webp": (ARRAY, dict(h=4, v=8)),
-    "textures/world/signs.webp": (TEXTURE, dict()),
+    "textures/world/signs.webp": (TEXTURE, dict()), "textures/world/foliage_albedo.webp": (TEXTURE, dict()), "textures/world/foliage_normal.webp": (TEXTURE, dict()),
+    "textures/world/bark_albedo.webp": (ARRAY, dict(h=1, v=4)), "textures/world/bark_normal.webp": (ARRAY, dict(h=1, v=4)),
+    "textures/world/tree_far_albedo.webp": (TEXTURE, dict()), "textures/world/tree_far_normal.webp": (TEXTURE, dict()),
 }
 
 

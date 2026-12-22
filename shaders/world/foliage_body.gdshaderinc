@@ -1,0 +1,93 @@
+// Vertex and fragment stage of trees, plants and hedges. The including shader defines one of
+//   TREE    single instances; fade into the far pictures at `swap_distance`
+//   PLANT   MultiMesh; INSTANCE_CUSTOM: random number, crushed, unused, unused
+//   HEDGE   MultiMesh pieces along +X that are bent over the ground
+#include "world_common.gdshaderinc"
+#include "foliage.gdshaderinc"
+
+uniform float swap_distance = 130.0;
+uniform float plant_reach = 80.0;
+uniform float burnt = 0.0;
+
+varying flat float code;
+varying flat float seed;
+varying flat float fade;
+varying vec3 crown_n;
+
+void vertex() {
+	code = UV2.x;
+	fade = 0.0;
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 w;
+	float flutter = COLOR.a > 0.5 ? 1.0 - fract(UV.y * 4.0 - 0.001) : 0.0;
+#ifdef HEDGE
+	seed = INSTANCE_CUSTOM.x;
+	float crushed = INSTANCE_CUSTOM.y;
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX.x, 0.0, VERTEX.z, 1.0)).xyz;
+	// No two metres of hedge are equally tall or thick.
+	float grow = 0.90 + 0.22 * sin(at.x * 0.31 + sin(at.z * 0.23) * 2.0) * sin(at.z * 0.37 + 1.3);
+	float up = VERTEX.y * grow;
+	if (crushed > 0.0) {
+		vec3 side = normalize((MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+		at += side * VERTEX.y * crushed * (seed - 0.5) * 1.4;
+		up *= mix(1.0, 0.18, crushed);
+	}
+	vec3 root = vec3(at.x, terrain_exact(at.xz) + (scar_count > 0 ? scar_height(at.xz) : 0.0), at.z);
+	w = root + vec3(0.0, up, 0.0);
+	seed = fract(seed * 0.35 + 0.30);
+	w = plant_sway(w, root, 2.4, COLOR.b, UV2.y, flutter, seed);
+	if (scar_count > 0 && scar_mask(root.xz) > 0.7) {
+		w = root;
+	}
+#else
+	vec3 root = MODEL_MATRIX[3].xyz;
+	seed = hash12(root.xz);
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef TREE
+	float d = distance(root.xz, focus_position.xz);
+	fade = smoothstep(swap_distance - 16.0, swap_distance, d);
+	// Autumn: some trees have shed more than others.
+	float keep = (code >= 107.0 && code < 109.0) || code == 111.0 ? 1.0 : 0.62 + 0.45 * fract(seed * 5.3);
+	keep *= 1.0 - 0.75 * burnt;
+	if (COLOR.a > 0.5 && COLOR.g > keep) {
+		w = root;
+	} else {
+		w = plant_sway(w, root, 18.0, COLOR.b, UV2.y, flutter, seed);
+	}
+#else
+	float d = distance(root.xz, focus_position.xz);
+	float shrink = 1.0 - smoothstep(plant_reach * (0.70 + 0.2 * seed), plant_reach * (0.80 + 0.2 * seed), d);
+	float crushed = INSTANCE_CUSTOM.y;
+	w = root + (w - root) * shrink * vec3(1.0 + 0.4 * crushed, 1.0 - 0.85 * crushed, 1.0 + 0.4 * crushed);
+	w = plant_sway(w, root, 2.0, COLOR.b, UV2.y, flutter, seed);
+	// Stalks part around whoever walks through them.
+	vec2 away = w.xz - focus_position.xz;
+	float near = 1.0 - smoothstep(0.25, 0.95, length(away));
+	w.xz += normalize(away + vec2(0.001)) * near * 0.45 * clamp((w.y - root.y) * 1.2, 0.0, 1.0);
+#endif
+#endif
+	crown_n = (VIEW_MATRIX * vec4(n, 0.0)).xyz;
+	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
+	NORMAL = crown_n;
+}
+
+void fragment() {
+	float noise = screen_noise(FRAGCOORD.xy);
+	if (noise < fade) {
+		discard;
+	}
+	Leaf l = read_leaf(code, UV, COLOR, seed, noise, burnt);
+	vec3 n = normalize(crown_n);
+	bool leaf = COLOR.a > 0.5;
+	NORMAL = bend_normal(n, dFdx(VERTEX), dFdy(VERTEX), dFdx(UV), dFdy(UV), l.slope * (leaf ? 0.55 : 1.0));
+	if (!leaf && !FRONT_FACING && code > 7.5) {
+		NORMAL = normalize(NORMAL + VIEW * 0.6);
+	}
+	float wet = clamp(wetness, 0.0, 1.0);
+	ALBEDO = l.albedo * mix(1.0, l.ao, 0.55) * mix(1.0, 0.72, wet);
+	BACKLIGHT = l.through * 0.85 * l.ao;
+	ROUGHNESS = mix(l.roughness, l.roughness * 0.55, wet);
+	SPECULAR = leaf ? 0.25 : 0.35;
+	AO = l.ao;
+	AO_LIGHT_AFFECT = 0.45;
+}

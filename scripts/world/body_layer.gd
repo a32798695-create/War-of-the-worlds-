@@ -58,7 +58,7 @@ func build(key: int) -> Variant:
 	_collect_buildings(at, out)
 	_collect_runs(key, out)
 	if world.forest != null:
-		out.trunks = world.forest.trunks(key)
+		out.trunks = world.forest.trunks(key, world.damage.cell(key).trees)
 	return out
 
 

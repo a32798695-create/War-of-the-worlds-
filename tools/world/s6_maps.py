@@ -168,7 +168,8 @@ def far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water):
     fir_share = np.clip(fir_share, 0, 1)
     top = (broad * (1 - fir_share) + fir * fir_share) * (0.80 + 0.55 * crown[..., None])
     cover = smoothstep(0.02, 0.30, forest)[..., None]
-    c = c * (1 - cover) + top * cover
+    # Crowns are painted tree by tree in s10_trees.py; here only the shade between them.
+    c = c * (1 - 0.85 * cover) + top * 0.42 * 0.85 * cover
     # Tracks, roads.
     for d, col, edge in ((soft, (0.235, 0.195, 0.135), 0.8), (paved, (0.105, 0.105, 0.108), 1.0)):
         q = smoothstep(edge, -0.6, d)[..., None]
@@ -267,6 +268,8 @@ def main():
     a, b, w, grass, dry = control(land, h, slope, forest, soft, paved, F, field)
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0
     grass[water > h] *= 0.0
+    # 1.2 m marks standing maize for the plant layers.
+    grass[(land == MAIZE) & (grass >= 0) & (soft > 0.6) & (paved > 1.0)] = 1.2
     raster("control", np.dstack([a | (b << 4), steps(w, 17), steps((soft + 2) / 8, 52), steps((np.minimum(paved, 11.9) + 4) / 16, 52)]), "RGBA")
     tall = np.where(land == CONIFER, 21.0, np.where(land == MIXED, 18.0, 15.5)).astype(np.float32)
     canopy = smoothstep(0.02, 0.35, forest) * tall * (0.9 + 0.25 * grid_noise(1 / 60, 2, seed=900))
@@ -279,9 +282,7 @@ def main():
     raster("land", land.astype(np.uint8), "L")
     raster("biome", biomes(land, h, wet, forest, town), "L")
     far = far_colours(a, b, w, dry, land, h, canopy, forest, soft, paved, water)
-    q = os.path.join(ROOT, "textures/world/valley_far.webp")
-    Image.fromarray((far * 255 + 0.5).astype(np.uint8)).save(q, quality=82, method=5)
-    log("valley_far.webp", round(os.path.getsize(q) / 1e6, 2), "MB")
+    save("s6_far", far.astype(np.float16))
     tiles, data = detail_tiles(net, P["drives"], P["patches"])
     np.savez(cache_path("s6_tiles.npz"), tiles=tiles, data=data)
     log("detail tiles:", len(tiles))

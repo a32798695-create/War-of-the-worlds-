@@ -30,6 +30,8 @@ var casts: Array[bool] = []
 var resident: Array[bool] = []
 var run_names: Array[String] = []
 var run_meshes: Array[ArrayMesh] = []
+## True for hedges, which wear the foliage material.
+var run_leafy: Array[bool] = []
 
 
 ## Worker thread.
@@ -54,9 +56,12 @@ func load_all(data: WorldData) -> void:
 		casts.append(building or not NO_SHADOW.has(name))
 		resident.append(RESIDENT.has(name))
 	var runs := load(DIR + "runs.res") as WorldMeshLibrary
+	var plants := load(VegForest.PLANTS) as WorldMeshLibrary
 	for entry: Variant in data.tables["run_names"]:
 		run_names.append(str(entry))
-		run_meshes.append(runs.meshes.get(str(entry), runs.meshes.get(StringName(str(entry)))) as ArrayMesh)
+		var leafy := str(entry).begins_with("hedge")
+		run_leafy.append(leafy)
+		run_meshes.append(plants.mesh(StringName(str(entry) + "_0")) if leafy else runs.mesh(StringName(str(entry))))
 
 
 func mesh_for(kind: int, seed_: int) -> ArrayMesh:

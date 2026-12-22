@@ -136,7 +136,6 @@ func commit(key: int, payload: Variant, until: int) -> bool:
 	var kit := world.kit
 	while c.done < p.meshes.size():
 		if (c.done & 7) == 7 and Time.get_ticks_usec() > until:
-			c.done += 0
 			return false
 		c.objects.append(_place(p, c.done, kit))
 		c.done += 1
@@ -184,7 +183,7 @@ func _place_runs(p: Payload, c: Cell, i: int) -> void:
 	RenderingServer.multimesh_set_custom_aabb(mm, p.box)
 	var rid := RenderingServer.instance_create2(mm, _scenario)
 	RenderingServer.instance_set_custom_aabb(rid, p.box)
-	RenderingServer.instance_geometry_set_material_override(rid, world.materials.run.get_rid())
+	RenderingServer.instance_geometry_set_material_override(rid, (world.materials.hedge if world.kit.run_leafy[kind] else world.materials.run).get_rid())
 	var thin := NEAR_RUNS.has(name)
 	RenderingServer.instance_geometry_set_cast_shadows_setting(rid, RenderingServer.SHADOW_CASTING_SETTING_OFF if name in ["wire", "chain", "mesh_fence", "track"] else RenderingServer.SHADOW_CASTING_SETTING_ON)
 	if thin:

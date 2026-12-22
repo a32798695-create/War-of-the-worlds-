@@ -94,6 +94,20 @@ func biome_at(x: float, z: float) -> int:
 	return biome[clampi(int((z + HALF) / 8.0), 0, 1023) * 1024 + clampi(int((x + HALF) / 8.0), 0, 1023)]
 
 
+## Grass height in metres; 1.2 marks standing maize.
+func grass_at(x: float, z: float) -> float:
+	var c := clampi(int((x + HALF) / 4.0 + 0.5), 0, 2047)
+	var r := clampi(int((z + HALF) / 4.0 + 0.5), 0, 2047)
+	return aux[(r * 2048 + c) * 4] * (1.2 / 255.0)
+
+
+## Direction of crop rows in radians.
+func row_angle_at(x: float, z: float) -> float:
+	var c := clampi(int((x + HALF) / 4.0 + 0.5), 0, 2047)
+	var r := clampi(int((z + HALF) / 4.0 + 0.5), 0, 2047)
+	return aux[(r * 2048 + c) * 4 + 2] * (PI / 255.0)
+
+
 ## Tree canopy height over the ground in metres (0 in the open).
 func canopy_at(x: float, z: float) -> float:
 	var c := clampi(int((x + HALF) / 4.0 + 0.5), 0, 2047)

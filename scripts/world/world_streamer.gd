@@ -8,7 +8,7 @@ extends Node
 
 @export var slice_usec := 900
 ## While the ground near the focus is still missing, speed matters more than smoothness.
-@export var burst_usec := 9000
+@export var burst_usec := 30000
 @export var max_jobs := 3
 @export var step := 8.0
 

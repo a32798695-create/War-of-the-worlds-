@@ -51,7 +51,7 @@ func _tables() -> void:
 		out.data[key] = meta[key]
 	for key: String in _header["arrays"]:
 		out.data[key] = _read(key)
-	var path := "res://resources/world/valley_tables.res"
+	var path := str(meta.get("target", "res://resources/world/valley_tables.res"))
 	var error := ResourceSaver.save(out, path, ResourceSaver.FLAG_COMPRESS)
 	print("PACK %s %s %.2f MB" % [path, error_string(error), FileAccess.get_file_as_bytes(path).size() / 1e6])
 

@@ -14,6 +14,13 @@ var structure: ShaderMaterial
 var prop: ShaderMaterial
 var run: ShaderMaterial
 var wire: ShaderMaterial
+var tree: ShaderMaterial
+var tree_burnt: ShaderMaterial
+var plant: ShaderMaterial
+var hedge: ShaderMaterial
+var impostor: ShaderMaterial
+var maize: ShaderMaterial
+var boulder: ShaderMaterial
 var all: Array[ShaderMaterial] = []
 
 var _textures: Dictionary[StringName, Texture] = {}
@@ -25,6 +32,9 @@ func load_all(data: WorldData) -> void:
 	_textures.merge({
 		&"ground_albedo": load(TEX + "ground_albedo.webp"), &"ground_normal": load(TEX + "ground_normal.webp"),
 		&"far_map": load(TEX + "valley_far.webp"), &"ripple_map": load(TEX + "ripples.png"),
+		&"foliage_albedo": load(TEX + "foliage_albedo.webp"), &"foliage_normal": load(TEX + "foliage_normal.webp"),
+		&"bark_albedo": load(TEX + "bark_albedo.webp"), &"bark_normal": load(TEX + "bark_normal.webp"),
+		&"tree_far_albedo": load(TEX + "tree_far_albedo.webp"), &"tree_far_normal": load(TEX + "tree_far_normal.webp"),
 		&"control_map": ImageTexture.create_from_image(data.control_image), &"aux_map": ImageTexture.create_from_image(data.aux_image),
 	})
 	terrain = create("terrain")
@@ -34,6 +44,14 @@ func load_all(data: WorldData) -> void:
 	water = create("water")
 	run = create("run")
 	wire = create("wire")
+	tree = create("tree")
+	tree_burnt = create("tree")
+	tree_burnt.set_shader_parameter(&"burnt", 1.0)
+	plant = create("plant")
+	hedge = create("hedge")
+	impostor = create("impostor")
+	maize = create("maize")
+	boulder = create("boulder")
 
 
 ## The part that buildings and props need; also used alone by the model gallery.

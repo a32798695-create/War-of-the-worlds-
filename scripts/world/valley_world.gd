@@ -13,7 +13,7 @@ var ground := WorldGround.new()
 var places := WorldPlaces.new()
 var roads := WorldRoadNet.new()
 var damage := WorldDamage.new()
-var forest: VegForest
+var forest := VegForest.new()
 var terrain: TerrainRenderer
 var ground_meshes: WorldGroundMeshes
 var spans: WorldSpans
@@ -22,6 +22,13 @@ var streamer: WorldStreamer
 var structures: StructureLayer
 var bodies: BodyLayer
 var navigation: NavLayer
+var trees: TreeLayer
+var far_trees: FarTreeLayer
+var undergrowth: ScatterLayer
+var rocks: ScatterLayer
+var crops: CropLayer
+var rules: VegRules
+var grass: GrassField
 ## Scales how far small things are drawn (graphics setting "view_distance").
 var detail_scale := 1.0
 
@@ -49,6 +56,7 @@ func prepare() -> void:
 	Events.loading_progress.emit(0.45, "Raising the towns")
 	await _in_worker(func() -> void:
 		kit.load_all(data)
+		forest.load_all(data)
 		spans.load_all(data))
 	scars.setup(materials)
 	Events.loading_progress.emit(0.65, "Naming the streets")
@@ -85,10 +93,56 @@ func _assemble() -> void:
 	streamer.add_layer(bodies)
 	streamer.add_layer(structures)
 	streamer.add_layer(navigation)
+	_assemble_plants()
 	Events.settings_changed.connect(_on_settings_changed)
 	_apply_settings()
 	_ready_to_stream = true
 	terrain.follow(Vector3(0, 0, 600), true)
+
+
+func _assemble_plants() -> void:
+	trees = TreeLayer.new(self)
+	far_trees = FarTreeLayer.new(self)
+	crops = CropLayer.new(self)
+	rules = VegRules.new(self)
+	undergrowth = ScatterLayer.new(self)
+	undergrowth.cell = 32.0
+	undergrowth.reach = 78.0
+	undergrowth.slack = 16.0
+	undergrowth.priority = 1.8
+	undergrowth.material = materials.plant
+	undergrowth.rule = rules.plant
+	undergrowth.sizes = VegRules.SIZES
+	undergrowth.models = _models([VegForest.PLANTS, VegForest.TREES], VegRules.PLANTS)
+	rocks = ScatterLayer.new(self)
+	rocks.cell = 128.0
+	rocks.reach = 420.0
+	rocks.priority = 2.2
+	rocks.spacing = 6.0
+	rocks.sink = 0.10
+	rocks.casts = true
+	rocks.material = materials.boulder
+	rocks.rule = rules.rock
+	rocks.sizes = VegRules.ROCK_SIZES
+	rocks.models = _models(["res://models/world/veg/rocks.res"], VegRules.ROCKS)
+	for layer: WorldLayer in [trees, far_trees, crops, undergrowth, rocks]:
+		streamer.add_layer(layer)
+	grass = GrassField.new()
+	grass.name = "Grass"
+	add_child(grass)
+	grass.setup(self)
+
+
+func _models(libraries: Array[String], wanted: Array[String]) -> Array[ArrayMesh]:
+	var out: Array[ArrayMesh] = []
+	for name_ in wanted:
+		var mesh: ArrayMesh = null
+		for path in libraries:
+			if mesh == null:
+				mesh = (load(path) as WorldMeshLibrary).mesh(StringName(name_))
+		assert(mesh != null, "no model for " + name_)
+		out.append(mesh)
+	return out
 
 
 ## Runs heavy loading beside the main loop so the loading screen keeps moving.
@@ -154,6 +208,7 @@ func _process(delta: float) -> void:
 	terrain.follow(at)
 	scars.follow(at)
 	streamer.follow(at, delta)
+	grass.follow(at)
 	lamps.follow(at, delta)
 
 
@@ -189,6 +244,22 @@ func _apply_settings() -> void:
 		detail_scale = scale_
 		structures.reach = 448.0 * clampf(scale_, 0.75, 1.2)
 		streamer.reload(structures)
+	var lush := float(Settings.gfx(&"vegetation"))
+	var swap := roundf(130.0 * clampf(0.45 + 0.55 * view, 0.62, 1.25))
+	if not is_equal_approx(swap, trees.swap):
+		trees.set_swap(swap)
+		streamer.reload(trees)
+	var horizon := 1280.0 * clampf(view, 0.6, 1.25)
+	far_trees.reach = horizon + 30.0
+	materials.broadcast(&"swap_distance", swap)
+	materials.broadcast(&"far_start", horizon - 200.0)
+	materials.broadcast(&"far_end", horizon)
+	materials.terrain.set_shader_parameter(&"canopy_start", horizon - 330.0)
+	materials.terrain.set_shader_parameter(&"canopy_end", horizon - 20.0)
+	undergrowth.amount = clampf(0.35 + 0.65 * lush, 0.0, 1.0)
+	undergrowth.reach = 78.0 * clampf(lush, 0.6, 1.15)
+	materials.plant.set_shader_parameter(&"plant_reach", undergrowth.reach + 4.0)
+	grass.apply_settings()
 	for layer in streamer.layers:
 		layer.apply_settings()
 
