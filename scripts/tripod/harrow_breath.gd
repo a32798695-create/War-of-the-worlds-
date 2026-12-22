@@ -30,7 +30,8 @@ func _init(config: HarrowConfig, seed_value: int) -> void:
 	_clock = _rng.randf() * 100.0
 
 
-func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harrow.Tier) -> void:
+## age draws smoke that left the stacks that many seconds ago.
+func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harrow.Tier, age := 0.0) -> void:
 	_clock += dt
 	if smoke <= 0.0:
 		return
@@ -49,7 +50,7 @@ func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harr
 		var stack := _rng.randi() % STACKS
 		var at := rig.bone_transform(_CAPS[stack])
 		var push := at.basis.y * _rng.randf_range(2.4, 4.0) * (1.0 + agitation)
-		fx.puff(fx.crown_smoke, at.origin, push, ground, bulk * lerpf(0.8, 1.25, agitation) * _rng.randf_range(0.75, 1.15))
+		fx.puff(fx.crown_smoke, at.origin, push, ground, bulk * lerpf(0.8, 1.25, agitation) * _rng.randf_range(0.75, 1.15), age)
 	if tier != Harrow.Tier.NEAR:
 		return
 	_vent_due -= dt * (1.0 + agitation)

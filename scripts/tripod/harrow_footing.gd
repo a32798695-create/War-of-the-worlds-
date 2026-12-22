@@ -66,6 +66,12 @@ func choose(wanted: Vector3, center: Vector3, other_a: Vector3, other_b: Vector3
 			return
 
 
+## Nearest free and solid ground to a point, without a machine around it.
+func clear_spot(wanted: Vector3) -> Vector3:
+	choose(wanted, Vector3.INF, Vector3.INF, Vector3.INF)
+	return spot if cost < INF else Vector3(wanted.x, Game.world.get_height(wanted.x, wanted.z), wanted.z)
+
+
 func _collect(at: Vector3, radius: float) -> void:
 	_near.clear()
 	for i in range(0, _blockers.size(), 6):
@@ -85,7 +91,8 @@ func _try(at: Vector3, wanted: Vector3, center: Vector3, other_a: Vector3, other
 			return
 		if d < _config.wall_margin:
 			score += pow((_config.wall_margin - d) / 1.7, 2.0)
-	var radius := sqrt(_flat_squared(at, center))
+	var with_machine := center != Vector3.INF
+	var radius := sqrt(_flat_squared(at, center)) if with_machine else 30.0
 	if radius < 15.0 or radius > 44.0:
 		score += 6.0
 	score += _crowding(at, other_a) + _crowding(at, other_b)
@@ -106,7 +113,7 @@ func _try(at: Vector3, wanted: Vector3, center: Vector3, other_a: Vector3, other
 	# The yoke should reach its height over this foot with the knee still high
 	# (feet far downhill) and the leg not folded up (feet uphill).
 	var ankle := y + _rig.ankle_height
-	var off := maxf(center.y - ankle - _rig.highest_yoke(radius, _config.lowest_femur), ankle + _rig.lowest_yoke(radius) + 2.0 - center.y)
+	var off := 0.0 if not with_machine else maxf(center.y - ankle - _rig.highest_yoke(radius, _config.lowest_femur), ankle + _rig.lowest_yoke(radius) + 2.0 - center.y)
 	if off > 0.0:
 		score += off * off * 0.12
 	if score < cost:
@@ -121,6 +128,8 @@ static func _flat_squared(a: Vector3, b: Vector3) -> float:
 
 ## Penalty for landing on top of another foot.
 static func _crowding(at: Vector3, other: Vector3) -> float:
+	if other == Vector3.INF:
+		return 0.0
 	var gap := 12.0 - sqrt(_flat_squared(at, other))
 	return gap * gap / 9.0 if gap > 0.0 else 0.0
 

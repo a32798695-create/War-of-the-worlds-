@@ -13,7 +13,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, shado
 uniform sampler2D puffs : filter_linear_mipmap, repeat_disable;
 uniform float clock = 0.0;
 uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.05);
-uniform vec3 furnace : source_color = vec3(0.16, 0.48, 1.0);
+uniform vec3 furnace : source_color = vec3(0.42, 0.64, 0.90);
 
 varying flat vec4 tint;
 varying flat vec2 turn;
@@ -21,6 +21,7 @@ varying flat vec3 heat;
 varying float wear;
 varying float over_ground;
 varying vec3 relief;
+varying flat float old;
 
 void vertex() {
 	vec4 when = MODEL_MATRIX[2];
@@ -52,7 +53,8 @@ void vertex() {
 	tint = COLOR;
 	tint.a *= smoothstep(0.0, 0.1, t) * near * (1.0 - t * t);
 	// Thin parts dissolve first, so a cloud breaks up instead of fading like glass.
-	wear = 0.75 * t * t;
+	wear = 0.55 * t * t;
+	old = smoothstep(0.0, 0.75, t);
 	float glow = floor(abs(INSTANCE_CUSTOM.w)) * 0.125 * exp(-7.0 * t);
 	heat = (INSTANCE_CUSTOM.w < 0.0 ? furnace : ember) * glow;
 }
@@ -60,10 +62,15 @@ void vertex() {
 void fragment() {
 	vec4 billow = texture(puffs, UV);
 	relief = billow.rgb;
-	ALBEDO = tint.rgb;
+	// Lit crowns over dark undersides, whatever the light. Old smoke mixes with air
+	// and turns grey.
+	float grey = dot(tint.rgb, vec3(0.3, 0.5, 0.2));
+	ALBEDO = mix(tint.rgb, vec3(grey * 1.15 + 0.012), old * 0.62) * (0.42 + 0.85 * billow.b);
 	EMISSION = heat * (1.15 - billow.b) * (1.15 - billow.b) * billow.a;
 	ROUGHNESS = 1.0;
-	ALPHA = clamp((billow.a - wear) / (1.0 - wear), 0.0, 1.0) * tint.a * clamp(over_ground, 0.0, 1.0);
+	// Density falls off smoothly: thick only in the heart of a billow.
+	float thick = clamp((billow.a - wear) / (1.0 - wear), 0.0, 1.0);
+	ALPHA = thick * thick * (3.0 - 2.0 * thick) * mix(0.55, 1.0, thick) * tint.a * clamp(over_ground, 0.0, 1.0);
 }
 
 void light() {

@@ -1,0 +1,28 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/machine_emergence.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/tripod/machine_ground.gd" id="2"]
+[ext_resource type="PackedScene" path="res://models/tripod/emergence_ground.glb" id="3"]
+[ext_resource type="Material" path="res://materials/tripod/emergence_ground.tres" id="4"]
+[ext_resource type="Material" path="res://materials/tripod/emergence_marks.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/tripod/emergence_beats.tres" id="6"]
+
+[node name="Emergence" type="Node3D"]
+script = ExtResource("1")
+beats = ExtResource("6")
+
+[node name="Ground" type="Node3D" parent="."]
+script = ExtResource("2")
+ground_material = ExtResource("4")
+marks_material = ExtResource("5")
+
+[node name="Model" parent="Ground" instance=ExtResource("3")]
+
+[node name="Light" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -14, 0)
+visible = false
+light_color = Color(0.36, 0.62, 1, 1)
+light_energy = 0.0
+light_specular = 0.6
+omni_range = 52.0
+omni_attenuation = 1.3

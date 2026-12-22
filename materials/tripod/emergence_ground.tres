@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=6 format=3]
+
+[ext_resource type="Shader" path="res://shaders/tripod/emergence_ground.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://textures/tripod/emergence_marks.png" id="2"]
+[ext_resource type="Texture2D" path="res://textures/tripod/machine_noise.png" id="3"]
+[ext_resource type="Texture2DArray" path="res://textures/tripod/harrow_layers_color.webp" id="4"]
+[ext_resource type="Texture2DArray" path="res://textures/tripod/harrow_layers_detail.png" id="5"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/marks_map = ExtResource("2")
+shader_parameter/noise_map = ExtResource("3")
+shader_parameter/ground_albedo = ExtResource("4")
+shader_parameter/ground_normal = ExtResource("5")

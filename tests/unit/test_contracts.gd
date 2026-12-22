@@ -20,6 +20,24 @@ func test_stage_world_queries() -> void:
 	check(stage.has_line_of_sight(Vector3(-90, 13, -60), Vector3(-90, 13, -120)), "gaps between houses are clear")
 
 
+func test_a_closed_hole_makes_room_for_the_next() -> void:
+	var stage := StageWorld.new()
+	add_child(stage)
+	var ids: Array[int] = []
+	for i in 4:
+		ids.append(stage.open_ground(Vector3(200 + i * 60, 0, 300), 20.0))
+	check_eq(stage.open_ground(Vector3(-300, 0, 300), 20.0), -1, "four holes at once are the most")
+	stage.set_crater(ids[1], 5.0, 0.0)
+	var low := stage.get_height(260, 300)
+	stage.close_ground(ids[1])
+	check_near(stage.get_height(260, 300), low, 0.001, "the crater stays")
+	var fifth := stage.open_ground(Vector3(-300, 0, 300), 20.0)
+	check(fifth >= 0 and not ids.has(fifth), "a new hole with an id of its own")
+	await wait_physics(3)
+	var hit := stage.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(260, 90, 300), Vector3(260, -40, 300)))
+	check(not hit.is_empty() and absf((hit["position"] as Vector3).y - low) < 1.5, "one can stand in it")
+
+
 func test_walk_graph() -> void:
 	var graph := WalkGraph.new()
 	for i in 10:

@@ -18,7 +18,9 @@ var _houses := PackedFloat32Array()
 var _doors := PackedVector3Array()
 var _spots: Array[SocialSpot] = []
 var _craters: Dictionary[int, Vector4] = {}
-var _next_hole := 0
+## Hole slots in use: crater id -> index in HOLES.
+var _open: Dictionary[int, int] = {}
+var _ground_parts: Array[Node] = []
 const HOLES: Array[StringName] = [&"ground_hole_a", &"ground_hole_b", &"ground_hole_c", &"ground_hole_d"]
 
 
@@ -32,6 +34,11 @@ func _ready() -> void:
 	_build_ground()
 	_build_houses()
 	Events.world_ready.emit()
+
+
+func _exit_tree() -> void:
+	for slot: int in _open.values():
+		RenderingServer.global_shader_parameter_set(HOLES[slot], Vector4.ZERO)
 
 
 func get_half_extent() -> float:
@@ -133,13 +140,29 @@ func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
 
 
 func open_ground(center: Vector3, radius: float) -> int:
-	if _next_hole >= HOLES.size():
-		return -1
-	var id := _next_hole
-	_next_hole += 1
-	_craters[id] = Vector4(center.x, center.z, radius, 0.0)
-	RenderingServer.global_shader_parameter_set(HOLES[id], Vector4(center.x, center.z, radius, 0.0))
-	return id
+	for slot in HOLES.size():
+		if _open.values().has(slot):
+			continue
+		var id := _craters.size()
+		_open[id] = slot
+		_craters[id] = Vector4(center.x, center.z, radius, 0.0)
+		RenderingServer.global_shader_parameter_set(HOLES[slot], Vector4(center.x, center.z, radius, 0.0))
+		return id
+	return -1
+
+
+## The slot is free again; the crater stays in the heights and in the picture.
+func close_ground(id: int) -> void:
+	if not _open.has(id):
+		return
+	RenderingServer.global_shader_parameter_set(HOLES[_open[id]], Vector4.ZERO)
+	_open.erase(id)
+	if _ground_parts.is_empty():
+		return
+	for part in _ground_parts:
+		part.queue_free()
+	_ground_parts.clear()
+	_build_ground.call_deferred()
 
 
 func set_crater(id: int, depth: float, _rim: float) -> void:
@@ -201,6 +224,8 @@ func _layout() -> void:
 
 
 func _build_ground() -> void:
+	if not _ground_parts.is_empty():
+		return
 	var count := int(HALF * 2.0 / STEP) + 1
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -211,7 +236,7 @@ func _build_ground() -> void:
 		for ix in count:
 			var x := -HALF + ix * STEP
 			var z := -HALF + iz * STEP
-			var y := _base_height(x, z)
+			var y := get_height(x, z)
 			vertices.append(Vector3(x, y, z))
 			heights.append(y)
 			normals.append(get_normal(x, z))
@@ -244,6 +269,7 @@ func _build_ground() -> void:
 	collision.scale = Vector3(STEP, 1.0, STEP)
 	body.add_child(collision)
 	add_child(body)
+	_ground_parts = [ground, body]
 
 
 func _build_houses() -> void:
