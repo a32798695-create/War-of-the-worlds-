@@ -165,6 +165,10 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 	return true
 
 
+func has_cell(key: int) -> bool:
+	return _regions.has(key)
+
+
 func drop(key: int) -> void:
 	if _regions.has(key):
 		NavigationServer3D.free_rid(_regions[key])
