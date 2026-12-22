@@ -1,0 +1,129 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/interface/hover.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/interface/press.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/interface/back.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/interface/slide.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/interface/open.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/interface/start.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/interface/notice.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/interface/urgent.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/interface/objective.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/interface/reject.ogg" id="s10"]
+
+[sub_resource type="Resource" id="ui_hover"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_press"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s2")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_back"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s3")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_slide"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s4")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s5")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_start"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s6")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_notice"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s7")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_urgent"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s8")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_objective"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s9")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[sub_resource type="Resource" id="ui_reject"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s10")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.5
+pitch_jitter = 0.015
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"ui_hover": SubResource("ui_hover"),
+&"ui_press": SubResource("ui_press"),
+&"ui_back": SubResource("ui_back"),
+&"ui_slide": SubResource("ui_slide"),
+&"ui_open": SubResource("ui_open"),
+&"ui_start": SubResource("ui_start"),
+&"ui_notice": SubResource("ui_notice"),
+&"ui_urgent": SubResource("ui_urgent"),
+&"ui_objective": SubResource("ui_objective"),
+&"ui_reject": SubResource("ui_reject")
+})

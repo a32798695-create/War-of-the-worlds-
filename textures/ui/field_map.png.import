@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://babmm2ugageph"
+path="res://.godot/imported/field_map.png-e14d755effe6f6491a203ac4b6563e88.image"
+
+[deps]
+
+source_file="res://textures/ui/field_map.png"
+dest_files=["res://.godot/imported/field_map.png-e14d755effe6f6491a203ac4b6563e88.image"]
+
+[params]
+

@@ -1,7 +1,7 @@
 # Shared settings for the command-line tools. Source this file.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GODOT="${GODOT:-godot}"
-# Software Vulkan, so the real Forward+ renderer runs without a GPU.
+# Software Vulkan, so the real renderer runs without a GPU.
 if [ -f /usr/share/vulkan/icd.d/lvp_icd.json ]; then
   export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}"
 fi

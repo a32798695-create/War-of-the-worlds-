@@ -7,7 +7,9 @@ extends Node
 ##   --shots=/abs/file.json    list of shots, or a single shot from
 ##   --cam=x,y,z --look=x,y,z [--fov=60] [--name=shot]
 ##   --out=/abs/dir            output folder
-##   --quality=0..3            Settings preset (default 2, High)
+##   --quality=0..3            Settings preset (default 1, Medium: the phone the
+##                             budgets are written for)
+##   --touch                   behave like a phone: touch controls on screen
 ##
 ## Shot keys: name, cam [x,y,z], look [x,y,z], fov, frames (rendered before the
 ## capture, default 10), advance (seconds simulated first without rendering),
@@ -23,12 +25,14 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--"):
-			_options[argument.trim_prefix("--").get_slice("=", 0)] = argument.substr(argument.find("=") + 1)
+			_options[argument.trim_prefix("--").get_slice("=", 0)] = argument.get_slice("=", 0) if not argument.contains("=") else argument.substr(argument.find("=") + 1)
 	_run.call_deferred()
 
 
 func _run() -> void:
-	Settings.set_quality(int(_options.get("quality", "2")) as Settings.Quality)
+	Settings.set_quality(int(_options.get("quality", "1")) as Settings.Quality)
+	# Software rendering is slow; the governor would shrink every picture.
+	Settings.set_value(&"graphics", &"auto_resolution", false)
 	var path: String = _options.get("scene", Game.SESSION_SCENE)
 	Game.chapter = StringName(_options.get("chapter", "free_roam"))
 	var packed := load(path) as PackedScene
@@ -64,7 +68,6 @@ func _add_daylight() -> void:
 	environment.sky = Sky.new()
 	environment.sky.sky_material = ProceduralSkyMaterial.new()
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
-	environment.ssao_enabled = true
 	environment.glow_enabled = true
 	var holder := WorldEnvironment.new()
 	holder.environment = environment
@@ -130,11 +133,15 @@ func _take(shot: Dictionary) -> void:
 	RenderingServer.render_loop_enabled = false
 	var file := "%s/%s.png" % [_options.get("out", OS.get_user_data_dir()), shot.get("name", "shot")]
 	image.save_png(file)
-	print("SHOT %s  draws=%d prims=%.2fM vram=%.0fMB" % [
-		file,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0])
+	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var triangles := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0
+	var memory := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
+	var view := get_viewport()
+	print("SHOT %s  draws=%d prims=%.2fM vram=%.0fMB  (shadows: %d draws, %.2fM)  %s" % [
+		file, draws, triangles, memory,
+		view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000000.0,
+		PhoneBudget.verdict(int(_options.get("quality", "1")), draws, triangles, memory)])
 
 
 func _vector(a: Array) -> Vector3:

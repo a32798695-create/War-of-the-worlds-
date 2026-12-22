@@ -1,0 +1,583 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=204 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/player/cloth_1.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/player/cloth_2.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/player/cloth_3.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/player/cloth_4.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/player/jump_1.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/player/jump_2.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/player/jump_3.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/player/jump_4.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/player/land_1.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/player/land_2.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/player/land_3.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/player/land_4.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/player/land_hard_1.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/player/land_hard_2.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/player/heartbeat.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/player/light_on.ogg" id="s16"]
+[ext_resource type="AudioStream" path="res://audio/player/light_off.ogg" id="s17"]
+[ext_resource type="AudioStream" path="res://audio/player/glasses_up.ogg" id="s18"]
+[ext_resource type="AudioStream" path="res://audio/player/pick_up.ogg" id="s19"]
+[ext_resource type="AudioStream" path="res://audio/player/map_open.ogg" id="s20"]
+[ext_resource type="AudioStream" path="res://audio/player/map_close.ogg" id="s21"]
+[ext_resource type="AudioStream" path="res://audio/player/flare_ignite.ogg" id="s22"]
+[ext_resource type="AudioStream" path="res://audio/player/flare_loop.ogg" id="s23"]
+[ext_resource type="AudioStream" path="res://audio/player/flare_throw.ogg" id="s24"]
+[ext_resource type="AudioStream" path="res://audio/player/shout_1.ogg" id="s25"]
+[ext_resource type="AudioStream" path="res://audio/player/shout_2.ogg" id="s26"]
+[ext_resource type="AudioStream" path="res://audio/player/shout_3.ogg" id="s27"]
+[ext_resource type="AudioStream" path="res://audio/player/shout_4.ogg" id="s28"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_in_1.ogg" id="s29"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_in_2.ogg" id="s30"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_in_3.ogg" id="s31"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_in_4.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_out_1.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_out_2.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_out_3.ogg" id="s35"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_calm_out_4.ogg" id="s36"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_in_1.ogg" id="s37"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_in_2.ogg" id="s38"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_in_3.ogg" id="s39"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_in_4.ogg" id="s40"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_out_1.ogg" id="s41"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_out_2.ogg" id="s42"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_out_3.ogg" id="s43"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_run_out_4.ogg" id="s44"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_in_1.ogg" id="s45"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_in_2.ogg" id="s46"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_in_3.ogg" id="s47"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_in_4.ogg" id="s48"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_out_1.ogg" id="s49"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_out_2.ogg" id="s50"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_out_3.ogg" id="s51"]
+[ext_resource type="AudioStream" path="res://audio/player/breath_tired_out_4.ogg" id="s52"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_1.ogg" id="s53"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_2.ogg" id="s54"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_3.ogg" id="s55"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_4.ogg" id="s56"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_5.ogg" id="s57"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_6.ogg" id="s58"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_grass_7.ogg" id="s59"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_1.ogg" id="s60"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_2.ogg" id="s61"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_3.ogg" id="s62"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_4.ogg" id="s63"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_5.ogg" id="s64"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_6.ogg" id="s65"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_grass_7.ogg" id="s66"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_1.ogg" id="s67"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_2.ogg" id="s68"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_3.ogg" id="s69"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_4.ogg" id="s70"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_5.ogg" id="s71"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_6.ogg" id="s72"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_dirt_7.ogg" id="s73"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_1.ogg" id="s74"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_2.ogg" id="s75"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_3.ogg" id="s76"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_4.ogg" id="s77"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_5.ogg" id="s78"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_6.ogg" id="s79"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_dirt_7.ogg" id="s80"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_1.ogg" id="s81"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_2.ogg" id="s82"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_3.ogg" id="s83"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_4.ogg" id="s84"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_5.ogg" id="s85"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_6.ogg" id="s86"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_gravel_7.ogg" id="s87"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_1.ogg" id="s88"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_2.ogg" id="s89"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_3.ogg" id="s90"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_4.ogg" id="s91"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_5.ogg" id="s92"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_6.ogg" id="s93"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_gravel_7.ogg" id="s94"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_1.ogg" id="s95"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_2.ogg" id="s96"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_3.ogg" id="s97"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_4.ogg" id="s98"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_5.ogg" id="s99"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_6.ogg" id="s100"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_asphalt_7.ogg" id="s101"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_1.ogg" id="s102"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_2.ogg" id="s103"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_3.ogg" id="s104"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_4.ogg" id="s105"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_5.ogg" id="s106"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_6.ogg" id="s107"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_asphalt_7.ogg" id="s108"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_1.ogg" id="s109"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_2.ogg" id="s110"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_3.ogg" id="s111"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_4.ogg" id="s112"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_5.ogg" id="s113"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_6.ogg" id="s114"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_concrete_7.ogg" id="s115"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_1.ogg" id="s116"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_2.ogg" id="s117"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_3.ogg" id="s118"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_4.ogg" id="s119"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_5.ogg" id="s120"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_6.ogg" id="s121"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_concrete_7.ogg" id="s122"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_1.ogg" id="s123"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_2.ogg" id="s124"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_3.ogg" id="s125"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_4.ogg" id="s126"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_5.ogg" id="s127"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_6.ogg" id="s128"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_wood_7.ogg" id="s129"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_1.ogg" id="s130"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_2.ogg" id="s131"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_3.ogg" id="s132"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_4.ogg" id="s133"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_5.ogg" id="s134"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_6.ogg" id="s135"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_wood_7.ogg" id="s136"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_1.ogg" id="s137"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_2.ogg" id="s138"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_3.ogg" id="s139"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_4.ogg" id="s140"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_5.ogg" id="s141"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_6.ogg" id="s142"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_forest_7.ogg" id="s143"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_1.ogg" id="s144"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_2.ogg" id="s145"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_3.ogg" id="s146"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_4.ogg" id="s147"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_5.ogg" id="s148"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_6.ogg" id="s149"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_forest_7.ogg" id="s150"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_1.ogg" id="s151"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_2.ogg" id="s152"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_3.ogg" id="s153"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_4.ogg" id="s154"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_5.ogg" id="s155"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_6.ogg" id="s156"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_water_7.ogg" id="s157"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_1.ogg" id="s158"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_2.ogg" id="s159"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_3.ogg" id="s160"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_4.ogg" id="s161"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_5.ogg" id="s162"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_6.ogg" id="s163"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_water_7.ogg" id="s164"]
+
+[sub_resource type="Resource" id="cloth"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 12.0
+
+[sub_resource type="Resource" id="jump"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 3.0
+max_distance = 20.0
+
+[sub_resource type="Resource" id="land"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 3.0
+max_distance = 30.0
+
+[sub_resource type="Resource" id="land_hard"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s13"), ExtResource("s14")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 4.0
+max_distance = 40.0
+
+[sub_resource type="Resource" id="heartbeat"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s15")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 0.3
+pitch_jitter = 0.02
+max_voices = 2
+
+[sub_resource type="Resource" id="flashlight_on"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s16")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="flashlight_off"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s17")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="binoculars"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s18")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="pick_up"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s19")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="map_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s20")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="map_close"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s21")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="flare_ignite"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s22")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 14.0
+max_distance = 260.0
+caption = "[a flare catches]"
+
+[sub_resource type="Resource" id="flare_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s23")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 9.0
+max_distance = 160.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="flare_throw"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s24")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 15.0
+
+[sub_resource type="Resource" id="player_shout"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s25"), ExtResource("s26"), ExtResource("s27"), ExtResource("s28")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 14.0
+max_distance = 300.0
+pitch_jitter = 0.03
+
+[sub_resource type="Resource" id="breath_calm_in"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s29"), ExtResource("s30"), ExtResource("s31"), ExtResource("s32")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 1.5
+
+[sub_resource type="Resource" id="breath_calm_out"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s33"), ExtResource("s34"), ExtResource("s35"), ExtResource("s36")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 1.5
+
+[sub_resource type="Resource" id="breath_run_in"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s37"), ExtResource("s38"), ExtResource("s39"), ExtResource("s40")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 1.5
+
+[sub_resource type="Resource" id="breath_run_out"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s41"), ExtResource("s42"), ExtResource("s43"), ExtResource("s44")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 1.5
+
+[sub_resource type="Resource" id="breath_tired_in"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s45"), ExtResource("s46"), ExtResource("s47"), ExtResource("s48")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 1.5
+
+[sub_resource type="Resource" id="breath_tired_out"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s49"), ExtResource("s50"), ExtResource("s51"), ExtResource("s52")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 10.0
+volume_jitter_db = 1.5
+
+[sub_resource type="Resource" id="footstep_grass"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s53"), ExtResource("s54"), ExtResource("s55"), ExtResource("s56"), ExtResource("s57"), ExtResource("s58"), ExtResource("s59")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_grass"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s60"), ExtResource("s61"), ExtResource("s62"), ExtResource("s63"), ExtResource("s64"), ExtResource("s65"), ExtResource("s66")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_dirt"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s67"), ExtResource("s68"), ExtResource("s69"), ExtResource("s70"), ExtResource("s71"), ExtResource("s72"), ExtResource("s73")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_dirt"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s74"), ExtResource("s75"), ExtResource("s76"), ExtResource("s77"), ExtResource("s78"), ExtResource("s79"), ExtResource("s80")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_gravel"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s81"), ExtResource("s82"), ExtResource("s83"), ExtResource("s84"), ExtResource("s85"), ExtResource("s86"), ExtResource("s87")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_gravel"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s88"), ExtResource("s89"), ExtResource("s90"), ExtResource("s91"), ExtResource("s92"), ExtResource("s93"), ExtResource("s94")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_asphalt"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s95"), ExtResource("s96"), ExtResource("s97"), ExtResource("s98"), ExtResource("s99"), ExtResource("s100"), ExtResource("s101")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_asphalt"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s102"), ExtResource("s103"), ExtResource("s104"), ExtResource("s105"), ExtResource("s106"), ExtResource("s107"), ExtResource("s108")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_concrete"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s109"), ExtResource("s110"), ExtResource("s111"), ExtResource("s112"), ExtResource("s113"), ExtResource("s114"), ExtResource("s115")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_concrete"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s116"), ExtResource("s117"), ExtResource("s118"), ExtResource("s119"), ExtResource("s120"), ExtResource("s121"), ExtResource("s122")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_wood"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s123"), ExtResource("s124"), ExtResource("s125"), ExtResource("s126"), ExtResource("s127"), ExtResource("s128"), ExtResource("s129")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_wood"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s130"), ExtResource("s131"), ExtResource("s132"), ExtResource("s133"), ExtResource("s134"), ExtResource("s135"), ExtResource("s136")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_forest"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s137"), ExtResource("s138"), ExtResource("s139"), ExtResource("s140"), ExtResource("s141"), ExtResource("s142"), ExtResource("s143")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_forest"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s144"), ExtResource("s145"), ExtResource("s146"), ExtResource("s147"), ExtResource("s148"), ExtResource("s149"), ExtResource("s150")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_water"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s151"), ExtResource("s152"), ExtResource("s153"), ExtResource("s154"), ExtResource("s155"), ExtResource("s156"), ExtResource("s157")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_water"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s158"), ExtResource("s159"), ExtResource("s160"), ExtResource("s161"), ExtResource("s162"), ExtResource("s163"), ExtResource("s164")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"cloth": SubResource("cloth"),
+&"jump": SubResource("jump"),
+&"land": SubResource("land"),
+&"land_hard": SubResource("land_hard"),
+&"heartbeat": SubResource("heartbeat"),
+&"flashlight_on": SubResource("flashlight_on"),
+&"flashlight_off": SubResource("flashlight_off"),
+&"binoculars": SubResource("binoculars"),
+&"pick_up": SubResource("pick_up"),
+&"map_open": SubResource("map_open"),
+&"map_close": SubResource("map_close"),
+&"flare_ignite": SubResource("flare_ignite"),
+&"flare_loop": SubResource("flare_loop"),
+&"flare_throw": SubResource("flare_throw"),
+&"player_shout": SubResource("player_shout"),
+&"breath_calm_in": SubResource("breath_calm_in"),
+&"breath_calm_out": SubResource("breath_calm_out"),
+&"breath_run_in": SubResource("breath_run_in"),
+&"breath_run_out": SubResource("breath_run_out"),
+&"breath_tired_in": SubResource("breath_tired_in"),
+&"breath_tired_out": SubResource("breath_tired_out"),
+&"footstep_grass": SubResource("footstep_grass"),
+&"run_grass": SubResource("run_grass"),
+&"footstep_dirt": SubResource("footstep_dirt"),
+&"run_dirt": SubResource("run_dirt"),
+&"footstep_gravel": SubResource("footstep_gravel"),
+&"run_gravel": SubResource("run_gravel"),
+&"footstep_asphalt": SubResource("footstep_asphalt"),
+&"run_asphalt": SubResource("run_asphalt"),
+&"footstep_concrete": SubResource("footstep_concrete"),
+&"run_concrete": SubResource("run_concrete"),
+&"footstep_wood": SubResource("footstep_wood"),
+&"run_wood": SubResource("run_wood"),
+&"footstep_forest": SubResource("footstep_forest"),
+&"run_forest": SubResource("run_forest"),
+&"footstep_water": SubResource("footstep_water"),
+&"run_water": SubResource("run_water")
+})
