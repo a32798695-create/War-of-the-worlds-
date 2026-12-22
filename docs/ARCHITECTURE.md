@@ -98,6 +98,21 @@ glowing cracks, heave, opening, debris, crater, machine, rumble) = machine team.
 Reactions of people = human team. Terrain hole and lasting crater = world team,
 through `open_ground / set_crater / close_ground`.
 
+### Player (what other systems may rely on)
+`Game.player` is a `CharacterBody3D` in group `player`. It implements
+`get_detectability() -> float` (0 hidden .. 1 obvious; from stance, movement, light,
+cover, flashlight), `expose(amount: float, source: Node3D)` (beam or near-miss
+exposure; the player owns the meter, recovery, and emits `Events.player_captured`
+at 1.0), and `get_eye_position() -> Vector3`. Machines call these; always guard with
+`has_method`. Shouting emits `Events.player_rallied` and calls
+`Game.population.rally()`. Flares emit `Events.player_flare_landed`; machines turn
+to look at them.
+
+### Menu backdrop
+The machine team delivers `scenes/tripod/harrow_display.tscn`: the full model on its
+feet with idle motion, lamps and slits lit, no AI, no `Game` dependency. The menu
+shows it.
+
 ### Shader globals (declared in project.godot)
 Written by atmosphere: `wind_direction` vec2, `wind_strength` 0..1.5, `wind_phase`
 (accumulated, use this to scroll so gusts never jump), `wetness`, `rain_amount`,
@@ -131,7 +146,7 @@ a change elsewhere, message `main` with the exact change; do not work around it.
 | 1 World | `scripts/world/` `scenes/world/` `models/world/` `materials/world/` `textures/world/` `shaders/world/` `resources/world/` `tools/world/` |
 | 2 Machine | `scripts/tripod/` `scenes/tripod/` `models/tripod/` `materials/tripod/` `textures/tripod/` `shaders/tripod/` `effects/tripod/` `animations/tripod/` `audio/tripod/` `audio/banks/tripod.tres` `resources/tripod/` `tools/tripod/` |
 | 3 Humans | `scripts/humans/` `scenes/humans/` `models/humans/` `materials/humans/` `textures/humans/` `shaders/humans/` `effects/humans/` `animations/humans/` `resources/humans/` `tools/humans/` |
-| 4 Atmosphere, audio, UI, player | `scripts/systems/` `scripts/ui/` `scripts/player/` `scenes/environment/` `scenes/ui/` `scenes/player/` `scenes/main/story_director.tscn` `shaders/weather/` `shaders/post/` `effects/weather/` `textures/{sky,ui,effects}/` `audio/` (except tripod) `resources/{weather,ui}/` `tools/audio/` |
+| 4 Atmosphere, audio, UI, player | `default_bus_layout.tres` `scripts/systems/` `scripts/ui/` `scripts/player/` `scenes/environment/` `scenes/ui/` `scenes/player/` `scenes/main/story_director.tscn` `shaders/weather/` `shaders/post/` `effects/weather/` `textures/{sky,ui,effects}/` `audio/` (except tripod) `resources/{weather,ui}/` `tools/audio/` |
 
 Everyone: tests in `tests/unit/test_<area>_*.gd`, notes in `docs/progress/<area>.md`,
 sources and licences in `docs/credits/<area>.md`. Areas: `world`, `machine`, `humans`,
