@@ -19,6 +19,6 @@ void vertex() {
 
 void fragment() {
 	float a = texture(splash, vec2((UV.x + frame) * 0.25, UV.y)).a;
-	ALBEDO = light;
+	ALBEDO = light / EXPOSURE;
 	ALPHA = a * opacity * fade;
 }

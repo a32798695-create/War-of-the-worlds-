@@ -20,7 +20,7 @@ void fragment() {
 	vec2 uv = vec2(UV.x * tiles.x, v * tiles.y - scroll);
 	float drops = dot(texture(streaks, uv).rgb, mask);
 	drops += dot(texture(streaks, uv * vec2(1.7, 0.83) + vec2(0.31, -scroll * 0.13)).rgb, mask) * 0.6;
-	ALBEDO = light;
+	ALBEDO = light / EXPOSURE;
 	ALPHA = clamp(drops * smoothstep(0.0, 0.5, amount) * opacity, 0.0, 1.0)
 			* smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.72, 1.0, v));
 }

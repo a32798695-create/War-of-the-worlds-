@@ -10,7 +10,9 @@ uniform float strength = 0.0;
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world.y = land_height(world.xz, world.y) + 0.15;
+	// Far ground is drawn with larger cells, so this net has to follow them.
+	float far = distance(MODEL_MATRIX[3].xz, CAMERA_POSITION_WORLD.xz);
+	world.y = land_height_at(world.xz, world.y, far < 64.0 ? 1 : 2 << int(log2(far / 64.0))) + 0.15 + far * 0.0008;
 	// A little towards the eye, so it never fights with the ground it lies on.
 	POSITION = PROJECTION_MATRIX * vec4((VIEW_MATRIX * vec4(world, 1.0)).xyz * 0.997, 1.0);
 }
@@ -18,5 +20,5 @@ void vertex() {
 void fragment() {
 	float r = length(UV * 2.0 - 1.0);
 	float rim = max(1.0 - r, 0.0);
-	ALBEDO = color * strength * rim * rim * (0.10 + 1.0 / (1.0 + r * r * 90.0));
+	ALBEDO = color * strength * rim * rim * (0.10 + 1.0 / (1.0 + r * r * 90.0)) / EXPOSURE;
 }

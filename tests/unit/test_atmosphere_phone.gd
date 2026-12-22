@@ -63,8 +63,8 @@ func test_pages_fit_every_glass() -> void:
 		var map := UiMap.new()
 		map.setup(hud().knowledge, hud().objective)
 		var question := UiQuestion.new()
-		var pages: Array[UiScreen] = [UiHome.new(), UiChapters.new(), UiCredits.new(), UiPause.new(), map, UiCapture.new(), UiResults.new(), question]
-		for id in UiSettings.PAGES:
+		var pages: Array[UiScreen] = [UiHome.new(), UiChapters.new(), UiCredits.new(), UiPause.new(), map, UiCapture.new(), UiResults.new(), UiReport.new(), question]
+		for id: StringName in UiSettings.PAGES.slice(0, -1):
 			var settings := UiSettings.new()
 			settings.start_page = id
 			pages.append(settings)

@@ -81,13 +81,14 @@ glow_intensity = 0.35
 glow_strength = 1.0
 glow_bloom = 0.0
 glow_blend_mode = 1
-glow_hdr_threshold = 1.2
+glow_hdr_threshold = 0.9
 glow_hdr_scale = 2.0
-glow_hdr_luminance_cap = 24.0
 fog_enabled = true
 fog_aerial_perspective = 1.0
 fog_sky_affect = 0.0
 adjustment_enabled = true
+
+[sub_resource type="CameraAttributesPractical" id="eye"]
 
 [sub_resource type="ShaderMaterial" id="lens_material"]
 shader = ExtResource("25")
@@ -239,6 +240,7 @@ sky_mode = 1
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="Lighting"]
 environment = SubResource("environment")
+camera_attributes = SubResource("eye")
 
 [node name="SkyDome" type="Node" parent="."]
 script = ExtResource("3")

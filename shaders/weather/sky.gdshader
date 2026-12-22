@@ -45,6 +45,8 @@ uniform float flash_in_core = 0.0;
 uniform vec3 ground_color = vec3(0.08, 0.08, 0.06);
 // Under closed cloud the air shows filtered sunlight, not the blue of the sky.
 uniform float air_grey = 0.0;
+// What the engine multiplies the sky with, see WeatherLighting.exposure.
+uniform float exposure = 1.0;
 
 const float SUN_RADIUS = 0.0062;
 const float MOON_RADIUS = 0.0135;
@@ -264,5 +266,10 @@ void sky() {
 
 	// Below the horizon the haze carries on, then the ground.
 	color = mix(color, color * 0.55 + ground_color, below);
+	if (AT_CUBEMAP_PASS) {
+		// The engine exposes this picture when it draws it and again when it lights
+		// the land with it.
+		color /= exposure;
+	}
 	COLOR = min(color, vec3(900.0));
 }
