@@ -8,6 +8,12 @@ const HARROW := preload("res://scenes/tripod/harrow.tscn")
 ## Distances from the viewer where machines drop to the cheaper tiers.
 @export var middle_distance := 260.0
 @export var far_distance := 800.0
+## Lamps of this many machines are true light sources: a phone lights one mesh
+## with eight spot lights at most.
+@export var lit_machines := 2
+@export var lit_distance := 420.0
+
+@onready var fx := $MachineFx as MachineFx
 
 var _machines: Array[Node3D] = []
 var _focus: Node3D
@@ -43,6 +49,7 @@ func set_focus(node: Node3D) -> void:
 
 func _create() -> Harrow:
 	var machine := HARROW.instantiate() as Harrow
+	machine.fx = fx
 	machine.seed_value = _next_seed
 	machine.name = "Harrow%d" % _next_seed
 	_next_seed += 13
@@ -52,7 +59,11 @@ func _create() -> Harrow:
 
 func _process(_delta: float) -> void:
 	var eye := Game.get_focus_position()
+	var lit := 0
 	for machine: Harrow in _machines:
 		var d := eye.distance_to(machine.global_position + Vector3.UP * 25.0)
+		machine.real_lamps = d < lit_distance and lit < lit_machines
+		if machine.real_lamps:
+			lit += 1
 		machine.tier = Harrow.Tier.NEAR if d < middle_distance else (Harrow.Tier.MIDDLE if d < far_distance else Harrow.Tier.FAR)
 		machine.model.update_lod(eye)

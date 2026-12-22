@@ -60,10 +60,22 @@ extends Resource
 @export var highest_step := 15.0
 
 @export_group("Lamps")
+## Fastest gimbal turn, rad/s, and how quickly it builds up. The carts on the
+## rail follow more slowly.
 @export var lamp_rate := 0.62
-@export var lamp_acceleration := 1.1
-@export var lamp_range := 420.0
-@export var lamp_energy := 60.0
+@export var lamp_acceleration := 0.9
+@export var cart_rate := 0.22
+@export var lamp_color := Color(1.0, 0.60, 0.22)
+## Longest visible beam, metres, and half its opening angle, radians.
+@export var beam_length := 170.0
+@export var beam_spread := 0.095
+## The real light behind a beam: reach in metres and strength.
+@export var lamp_range := 190.0
+@export var lamp_energy := 26.0
+
+@export_group("Crown")
+## Puffs of smoke per second at rest and when furious.
+@export var smoke_rate := Vector2(3.2, 6.5)
 
 @export_group("Weapon")
 @export var weapon_range := 210.0
