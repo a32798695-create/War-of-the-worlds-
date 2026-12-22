@@ -39,5 +39,5 @@ void fragment() {
 	float glow = pow(max(1.0 - x, 0.0), 2.6);
 	float pulse = 0.72 + 0.55 * pow(0.5 + 0.5 * sin(metres * 0.33 - clock * 38.0), 6.0);
 	vec3 light = sheath * glow * (0.45 + 0.9 * boil) * pulse + vec3(0.72, 0.88, 1.0) * core * 1.5;
-	ALBEDO = min(dither(light * power * smoothstep(1.5, 8.0, far), FRAGCOORD.xy), vec3(2.0));
+	ALBEDO = min(dither(light * power * smoothstep(1.5, 8.0, far), FRAGCOORD.xy), vec3(2.0)) / EXPOSURE;
 }

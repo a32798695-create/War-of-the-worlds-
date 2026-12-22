@@ -317,12 +317,12 @@ func _update_globals() -> void:
 	RenderingServer.global_shader_parameter_set(&"rain_amount", look.rain)
 	RenderingServer.global_shader_parameter_set(&"storm_darkness", storm.gloom)
 	RenderingServer.global_shader_parameter_set(&"storm_yellow", clampf(storm.yellow, 0.0, 1.0))
-	RenderingServer.global_shader_parameter_set(&"night_factor", maxf(lighting.night, storm.gloom * 0.8) * power_left())
+	RenderingServer.global_shader_parameter_set(&"night_factor", maxf(lighting.night, storm.gloom * 0.8) * get_power())
 
 
 ## Electricity in the valley, 1 on .. 0 off. The strikes make it dip more and
 ## more, and the last one takes it for good.
-func power_left() -> float:
+func get_power() -> float:
 	var event := Emergence.primary
 	if event == null or event.phase < EmergenceEvent.Phase.LIGHTNING or event.phase == EmergenceEvent.Phase.CANCELLED:
 		return 1.0

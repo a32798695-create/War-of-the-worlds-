@@ -25,6 +25,6 @@ void fragment() {
 	float k = smoothstep(0.0, 0.45, body + (n * 0.7 + n2 * 0.5 - 0.62) * (0.6 + 0.9 * up));
 	k *= smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.55, 1.0, age));
 	vec3 hot = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.18), smoothstep(0.25, 0.95, k));
-	ALBEDO = hot * k * 2.6;
+	ALBEDO = hot * k * 2.6 / EXPOSURE;
 	ALPHA = k;
 }
