@@ -74,6 +74,7 @@ def grid_mesh(name, xs, ys, z, colors, material):
     me.update(calc_edges=True)
     layer = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
     layer.data.foreach_set("color", colors.reshape(-1, 4).astype(np.float32).ravel())
+    me.color_attributes.active_color = layer
     me.materials.append(material)
     me.polygons.foreach_set("use_smooth", np.ones(len(faces), dtype=bool))
     o = bpy.data.objects.new(name, me)
@@ -82,12 +83,13 @@ def grid_mesh(name, xs, ys, z, colors, material):
 
 
 def field():
-    """Ground in rings that grow wider with distance, dense where the eye rests."""
+    """Ground in front of the camera, in rings that grow wider with distance. There
+    is nothing behind it: a phone draws all of this in every picture."""
     props.reset()
-    radii = np.concatenate([np.linspace(0.6, 9, 40), np.geomspace(9.3, 3600, 190)])
-    # More points across the view than behind it.
-    t = np.linspace(-1, 1, 361)
-    angles = math.pi * (0.55 * t + 0.45 * t ** 3)
+    radii = np.concatenate([np.linspace(0.6, 9, 26), np.geomspace(9.35, 3600, 96)])
+    # Most points where the ruts of the track run into the distance.
+    t = np.linspace(-1, 1, 129)
+    angles = math.radians(-3) + math.radians(74) * (0.28 * t + 0.72 * t ** 3)
     rr, aa = np.meshgrid(radii, angles, indexing="ij")
     x, y = np.sin(aa) * rr, np.cos(aa) * rr
     z = height(x, y)
@@ -332,35 +334,43 @@ def tree(name, seed, tall, leafy):
 
 
 def tuft():
-    """Three clumps of long autumn grass; the field scatters thousands."""
+    """Clumps of long autumn grass; the field scatters thousands. The first two stand
+    near the camera. The third is for the distance: few blades, wide enough to
+    cover a pixel there."""
     props.reset()
     straw = props.material("straw", (0.24, 0.20, 0.09), 0.9, 0, 0, plain=True)
     for index in range(3):
         rng = np.random.default_rng(60 + index)
+        far = index == 2
+        rows = 2 if far else 3
         verts, faces, colors = [], [], []
-        for _ in range(11):
+        for _ in range(6 if far else 11):
             a, r = rng.uniform(0, 2 * math.pi), abs(rng.normal(0, 0.10))
             foot = Vector((math.cos(a) * r, math.sin(a) * r, -0.03))
             tall, bend = rng.uniform(0.32, 0.78), rng.uniform(0.10, 0.42)
             out = Vector((math.cos(a + rng.normal(0, 0.6)), math.sin(a + rng.normal(0, 0.6)), 0))
-            side = out.cross(Vector((0, 0, 1))) * rng.uniform(0.0035, 0.0065)
+            side = out.cross(Vector((0, 0, 1))) * (rng.uniform(0.013, 0.021) if far else rng.uniform(0.0035, 0.0065))
             tint = rng.random()
             base = len(verts)
-            for k in range(4):
-                t = k / 3
+            for k in range(rows + 1):
+                t = k / rows
                 p = foot + Vector((0, 0, tall * (t - 0.16 * t * t))) + out * bend * t * t * tall
                 w = (1 - t) ** 0.7
-                if k < 3:
+                if k < rows:
                     verts += [tuple(p - side * w), tuple(p + side * w)]
                     colors += [(t, tint, 0, 1)] * 2
                 else:
                     verts.append(tuple(p))
                     colors.append((1, tint, 0, 1))
-            faces += [(base, base + 1, base + 3, base + 2), (base + 2, base + 3, base + 5, base + 4), (base + 4, base + 5, base + 6)]
+            for k in range(rows - 1):
+                i = base + k * 2
+                faces.append((i, i + 1, i + 3, i + 2))
+            faces.append((base + rows * 2 - 2, base + rows * 2 - 1, base + rows * 2))
         me = bpy.data.meshes.new(f"Tuft{index}")
         me.from_pydata(verts, [], faces)
         layer = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
         layer.data.foreach_set("color", np.array(colors, dtype=np.float32).ravel())
+        me.color_attributes.active_color = layer
         me.normals_split_custom_set_from_vertices([(0, 0, 1)] * len(verts))
         me.materials.append(straw)
         bpy.context.collection.objects.link(bpy.data.objects.new(f"Tuft{index}", me))
