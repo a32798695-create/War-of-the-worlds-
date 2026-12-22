@@ -409,7 +409,7 @@ def ground(fine):
             wide, half = rng.uniform(0.7, 1.6), rng.uniform(0.6, 1.3)
             o = (a_ + b_) / 2 + nrm2 * wide
             shape = np.array([o - t * half, o - t * half * 0.8 - nrm2 * wide * 0.9, o + t * half * 0.9 - nrm2 * wide, o + t * half])
-            k.piece(o, 3 + 22 * smooth(0, 21, np.linalg.norm(o)) + rng.uniform(-2, 1), rng.random(), FLAKE, math.atan2(t[1], t[0]) + (0 if turn(t, nrm2) < 0 else math.pi), rng.uniform(0.15, 0.5), 0)
+            k.piece(o, 3 + 22 * smooth(0, 21, np.linalg.norm(o)) + rng.uniform(-2, 1), rng.random(), FLAKE, math.atan2(t[1], t[0]) + (0 if turn(t, nrm2) > 0 else math.pi), rng.uniform(0.15, 0.5), 0)
             area = turn(shape[1] - shape[0], shape[2] - shape[0])
             slab(k, shape if area > 0 else shape[::-1], rng.uniform(0.22, 0.4), rng, False, (0.92, 0.85))
     m = k.arrays()
@@ -492,8 +492,11 @@ def marks(edges):
                 wander(points[-1], heading + rng.choice([-1, 1]) * rng.uniform(0.45, 1.0), (length - done) * rng.uniform(0.35, 0.7), strength * 0.7, turn, branch - 1)
         path(points, strength, 0.25)
     for e in edges.values():
-        r = np.linalg.norm(e.mean(0))
-        path(e, rng.uniform(0.55, 1.0) if r < 20 else rng.uniform(0.4, 0.8))
+        # What pushes from below tears the ground from the centre outwards; the cracks
+        # across that direction are finer and open later.
+        mid, way = e.mean(0), e[-1] - e[0]
+        radial = abs(mid @ way) / max(np.linalg.norm(mid) * np.linalg.norm(way), 1e-6)
+        path(e, (0.36 + 0.64 * radial ** 1.6) * rng.uniform(0.78, 1.04))
     for i in range(3):  # the three legs lie under these
         d = leg_dir(i)
         side = np.array([-d[1], d[0]])
@@ -542,7 +545,7 @@ def write(path, meshes):
             "TEXCOORD_2": f(m["c0"][:, :2], "VEC2"), "TEXCOORD_3": f(m["c0"][:, 2:], "VEC2"),
             "TEXCOORD_4": f(m["c1"][:, :2], "VEC2"), "TEXCOORD_5": f(m["c1"][:, 2:], "VEC2"),
         }
-        idx = m["idx"].ravel()
+        idx = m["idx"][:, ::-1].ravel()  # glTF fronts turn the other way
         idx = g.add(idx.astype(np.uint32), "SCALAR", U32, 34963) if len(m["pos"]) > 65535 else g.add(idx.astype(np.uint16), "SCALAR", U16, 34963)
         out.append({"name": name, "primitives": [{"attributes": attr, "indices": idx, "material": 0}]})
         nodes.append({"name": name, "mesh": len(out) - 1})
@@ -559,8 +562,21 @@ def write(path, meshes):
     print("%s  %.2f MB" % (path, os.path.getsize(path) / 1e6))
 
 
+def beats(m):
+    """When and where slabs fall, for the dust, the sounds and the shaking."""
+    fall = m["c1"][:, 0] == FALL
+    rows = np.unique(np.round(np.column_stack([m["c0"][fall, 2], m["c0"][fall, 0], m["c0"][fall, 1], m["c1"][fall, 3]]), 3), axis=0)
+    path = os.path.join(ROOT, "resources", "tripod", "emergence_beats.tres")
+    with open(path, "w") as f:
+        f.write('[gd_resource type="Resource" script_class="MachineBeats" load_steps=2 format=3]\n\n')
+        f.write('[ext_resource type="Script" path="res://scripts/tripod/machine_beats.gd" id="1"]\n\n[resource]\nscript = ExtResource("1")\n')
+        f.write("falls = PackedFloat32Array(%s)\n" % ", ".join("%g" % v for v in rows.ravel()))
+    print("%d slabs fall between %.1f and %.1f s" % (len(rows), rows[0, 0], rows[-1, 0]))
+
+
 if __name__ == "__main__":
     near, lines = ground(True)
     far, _ = ground(False)
     write(os.path.join(ROOT, "models", "tripod", "emergence_ground.glb"), {"Near": near, "Far": far, "Marks": grid()})
     marks(lines)
+    beats(near)

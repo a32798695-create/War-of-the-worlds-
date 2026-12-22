@@ -44,37 +44,48 @@ var stands: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY, Tr
 var _out: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _heights := PackedFloat32Array()
 var _slopes := PackedFloat32Array()
+var _stance := 0.0
+var _footing: HarrowFooting
 
 
-## height is how tall the machine stands on level ground.
-func _init(rig: HarrowRig, site: Vector3, yaw: float, height: float, seed_value: int) -> void:
+## stance is how high the yoke of this machine stands over its feet.
+func _init(rig: HarrowRig, site: Vector3, yaw: float, stance: float, seed_value: int) -> void:
 	_rig = rig
 	_site = site
 	_yaw = yaw
+	_stance = stance
 	_seed = seed_value * 0.77
 	_heights = _HEIGHTS.duplicate()
-	_heights[-1] = height
-	_heights[-2] = height + 0.15
-	_heights[-3] = height - 1.6
-	_slopes = _monotone(_TIMES, _heights)
-	_find_ground()
-
-
-## Ground under the bites and the final stance: solid, free of buildings, and far
-## enough from the crater.
-func _find_ground() -> void:
-	var footing := HarrowFooting.new(HarrowConfig.new(), _rig, int(_seed))
-	footing.refresh(_site)
+	_footing = HarrowFooting.new(HarrowConfig.new(), _rig, int(_seed))
+	_footing.refresh(_site)
 	for i in LEGS:
-		var a := _rig.leg_yaw[i] + _yaw
-		var out := Vector3(cos(a), 0.0, -sin(a))
-		bites[i] = _foothold(footing, out, REACH)
-		stands[i] = _foothold(footing, out, STAND_RADIUS)
+		bites[i] = _foothold(_direction(i), REACH)
 		_out[i] = ((bites[i].origin - _site) * Vector3(1.0, 0.0, 1.0)).normalized()
+	find_stands()
 
 
-func _foothold(footing: HarrowFooting, out: Vector3, radius: float) -> Transform3D:
-	var spot := footing.clear_spot(_site + out * radius)
+## Ground under the final stance. To be called again once the crater has its final
+## rim, long before the first foot steps in.
+func find_stands() -> void:
+	var level := 0.0
+	for i in LEGS:
+		stands[i] = _foothold(_direction(i), STAND_RADIUS)
+		level += (stands[i].origin.y - stands[i].basis.y.y * _rig.ankle_height - _site.y) / LEGS
+	var top := level + _stance
+	_heights[-1] = top
+	_heights[-2] = top + 0.15
+	_heights[-3] = top - 1.6
+	_slopes = _monotone(_TIMES, _heights)
+
+
+func _direction(leg: int) -> Vector3:
+	var a := _rig.leg_yaw[leg] + _yaw
+	return Vector3(cos(a), 0.0, -sin(a))
+
+
+## Solid ground, free of buildings, near a point on a leg's line.
+func _foothold(out: Vector3, radius: float) -> Transform3D:
+	var spot := _footing.clear_spot(_site + out * radius)
 	var up := Vector3.UP.lerp(Game.world.get_normal(spot.x, spot.z), 0.75).normalized()
 	var x := (out - up * out.dot(up)).normalized()
 	return Transform3D(Basis(x, up, x.cross(up)), spot + up * _rig.ankle_height)

@@ -4,6 +4,7 @@ extends MachineProvider
 ## queries.
 
 const HARROW := preload("res://scenes/tripod/harrow.tscn")
+const EMERGENCE := preload("res://scenes/tripod/emergence.tscn")
 
 ## Distances from the viewer where machines drop to the cheaper tiers.
 @export var middle_distance := 260.0
@@ -16,8 +17,15 @@ const HARROW := preload("res://scenes/tripod/harrow.tscn")
 @onready var fx := $MachineFx as MachineFx
 
 var _machines: Array[Node3D] = []
+## Emergences by the id of their event. They stay as the crater they leave.
+var _emergences: Dictionary[int, MachineEmergence] = {}
 var _focus: Node3D
 var _next_seed := 7
+
+
+func _ready() -> void:
+	Events.emergence_started.connect(_on_emergence_started)
+	Events.emergence_phase_changed.connect(_on_emergence_phase_changed)
 
 
 func get_machines() -> Array[Node3D]:
@@ -41,6 +49,35 @@ func spawn_machine(at: Vector3, yaw := 0.0) -> Node3D:
 	_machines.append(machine)
 	Events.machine_spawned.emit(machine)
 	return machine
+
+
+func _on_emergence_started(event: EmergenceEvent) -> void:
+	var emergence := EMERGENCE.instantiate() as MachineEmergence
+	emergence.name = "Emergence%d" % event.id
+	emergence.event = event
+	emergence.fx = fx
+	emergence.machine = _create()
+	emergence.machine.visible = false
+	emergence.stood_up.connect(_on_stood_up)
+	_emergences[event.id] = emergence
+	add_child(emergence)
+
+
+func _on_emergence_phase_changed(event: EmergenceEvent, phase: EmergenceEvent.Phase, _previous: EmergenceEvent.Phase) -> void:
+	var emergence: MachineEmergence = _emergences.get(event.id)
+	if emergence == null:
+		return
+	if phase == EmergenceEvent.Phase.COMPLETE:
+		emergence.finish()
+	elif phase == EmergenceEvent.Phase.CANCELLED:
+		_emergences.erase(event.id)
+		emergence.machine.queue_free()
+		emergence.queue_free()
+
+
+func _on_stood_up(machine: Harrow) -> void:
+	_machines.append(machine)
+	Events.machine_spawned.emit(machine)
 
 
 func set_focus(node: Node3D) -> void:

@@ -2,10 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://dns0yio2xweak"
+path="res://.godot/imported/wet.webp-f250cc82b29b4b439316594b712f00a3.image"
 
 [deps]
 
 source_file="res://resources/world/wet.webp"
+dest_files=["res://.godot/imported/wet.webp-f250cc82b29b4b439316594b712f00a3.image"]
 
 [params]
 
