@@ -18,7 +18,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.92, 1.75, 0)
 visible = false
 light_color = Color(1, 0.6, 0.18, 1)
 light_energy = 9.0
-light_volumetric_fog_energy = 3.0
 omni_range = 26.0
 
 [node name="Body" type="StaticBody3D" parent="."]

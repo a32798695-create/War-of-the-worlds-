@@ -14,6 +14,8 @@ echo "== copying the committed project"
 git -C "$src" checkout -q -f --detach "$(git -C "$ROOT" rev-parse HEAD)"
 sed -i 's#^textures/vram_compression/import_s3tc_bptc=true#textures/vram_compression/import_s3tc_bptc=false\ntextures/vram_compression/import_etc2_astc=true#' "$src/project.godot"
 grep -q '^textures/vram_compression/import_etc2_astc=true' "$src/project.godot"
+# The test report of the game names the exact version it comes from.
+sed -i "s#^\(config/version=\"[^\"]*\)\"#\1-$(git -C "$src" rev-parse --short HEAD)\"#" "$src/project.godot"
 
 echo "== storing textures for phones"
 log="$work/import.log"

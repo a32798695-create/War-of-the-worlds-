@@ -29,6 +29,8 @@ var outcome: StringName = &""
 var stats: Dictionary = {}
 ## Keeps the frame rate steady by changing the 3D resolution.
 var governor := FrameGovernor.new()
+## How the game ran on this device, for testers to copy.
+var report := PlayReport.new()
 ## The saved session that the next one continues, or empty.
 var resume_state: Dictionary = {}
 ## Sessions started by a player are saved while they run; tests and tools are not.
@@ -50,6 +52,9 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	governor.name = "Governor"
 	add_child(governor)
+	report.name = "Report"
+	add_child(report)
+	add_child(SoundGuard.new())
 
 
 func _exit_tree() -> void:

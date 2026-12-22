@@ -14,7 +14,6 @@ haze = 2.0
 cloud_visibility = 16000.0
 land_visibility = 4200.0
 mist = 0.2
-near_fog = 0.0014
 sunlight = 0.05
 sky_gain = 0.72
 ambient = 1.15

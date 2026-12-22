@@ -36,6 +36,7 @@ var grass: GrassField
 var viewer := WorldViewer.new()
 var far_town: WorldFarTown
 var impacts: WorldImpacts
+var memory: WorldMemory
 ## Where the picture is taken from. The focus is what the scenery is loaded around.
 var eye := Vector3.ZERO
 
@@ -111,6 +112,7 @@ func _assemble() -> void:
 	streamer.add_layer(structures)
 	streamer.add_layer(navigation)
 	await _assemble_plants()
+	memory = WorldMemory.new(self)
 	impacts = WorldImpacts.new()
 	impacts.name = "Impacts"
 	add_child(impacts)
@@ -372,3 +374,14 @@ func close_ground(id: int) -> void:
 func apply_impact(position_: Vector3, radius: float, strength: float, kind: StringName) -> void:
 	if _ready_to_stream:
 		impacts.apply(position_, radius, strength, kind)
+
+
+## Everything that was knocked over, crushed or burnt, the marks on the ground and the fires
+## that still burn; a few kilobytes at most. Craters come back with the events.
+func save_state() -> Dictionary:
+	return memory.save() if _ready_to_stream else {}
+
+
+func load_state(state: Dictionary) -> void:
+	if _ready_to_stream and not state.is_empty():
+		memory.restore(state)
