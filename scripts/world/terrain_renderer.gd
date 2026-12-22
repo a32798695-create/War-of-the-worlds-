@@ -8,6 +8,7 @@ extends ViewLayer
 const SEGMENTS := 16
 const LEAF := 32.0
 const LEVELS := 8
+const SLICES := 16
 ## The shader has gone over to the next level completely at this share of its distance.
 const MORPHED := 0.94
 ## How far the camera may move before the patches follow.
@@ -39,7 +40,7 @@ func _init(p_world: ValleyWorld) -> void:
 	var scenario := world.get_world_3d().scenario
 	var mesh := patch(SEGMENTS)
 	_near = WorldDrawList.new(scenario, mesh, world.materials.terrain, 1)
-	_ring = WorldSectors.new(scenario, mesh, world.materials.terrain, 1)
+	_ring = WorldSectors.new(scenario, mesh, world.materials.terrain, 1, SLICES)
 	_holed = WorldDrawList.new(scenario, mesh, world.materials.terrain_holed, 1)
 	world.scars.ground_changed.connect(func(_at: Vector3, _radius: float) -> void: dirty = true)
 

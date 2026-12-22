@@ -119,6 +119,7 @@ func _put(key: int, p: StructureBuilder.Payload) -> void:
 	c.fine = not _is_near(key, c)
 	_set_level(key, c)
 	world.state_map.set_cell(key, true)
+	world.far_town.renew()
 	_last = Vector3(INF, 0, INF)
 
 
@@ -144,6 +145,7 @@ func drop(key: int) -> void:
 	cells.erase(key)
 	_stale.erase(key)
 	world.state_map.set_cell(key, false)
+	world.far_town.renew()
 	for row in c.rows:
 		_release(row)
 	_free(c)

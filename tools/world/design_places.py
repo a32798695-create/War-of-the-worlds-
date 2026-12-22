@@ -15,8 +15,8 @@ SETTLEMENTS = [
 
 # Where the ground may open. The first is the Market Green. x, z, clear radius
 EMERGENCE = [
-    ("Market Green", 0, 600, 56), ("Slag Field", 3190, 120, 58), ("Weir Meadow", 740, -850, 54), ("The Listeners", -1640, 2870, 60),
-    ("Dunmoor Common", 2830, -1390, 54), ("Tarrow Leas", 2470, 2650, 54), ("Ganton Floor", -2312, -1762, 47),
+    ("Market Green", 0, 600, 56), ("Slag Field", 3190, 120, 58), ("Weir Meadow", 740, -850, 54), ("The Listeners", -1735, 2832, 60),
+    ("Dunmoor Common", 2830, -1390, 54), ("Tarrow Leas", 2280, 2860, 54), ("Ganton Floor", -2312, -1762, 47),
     ("Isley Foot", -170, -1980, 54), ("Hollis Field", -820, 1110, 54), ("Hanger Field", 3590, 2370, 54),
     ("South Meadows", 430, 2900, 54), ("Beck Pasture", -1130, -480, 54),
 ]

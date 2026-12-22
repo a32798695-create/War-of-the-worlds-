@@ -5,7 +5,11 @@ extends Node3D
 
 const BRIDGES := "res://models/world/kit/bridges.res"
 const DECKS := "res://models/world/ground/decks.res"
-const TILE := 512.0
+const TILE := 256.0
+const SIDE := 32
+## Added to the key of tiles with the thick wires of the pylons.
+const THICK := 1024
+const THICK_REACH := 1300.0
 const MAST_REACH := 3600.0
 ## The object that carries the thin wires.
 const POLE := "pole_wood"
@@ -63,9 +67,16 @@ func build(world: ValleyWorld) -> void:
 	_build_masts(world, scenario)
 	_world = world
 	for tile: WireTile in _wires.values():
-		tile.rid = _add(tile.mesh.get_rid(), Transform3D.IDENTITY, world.materials.wire, scenario, 1500.0 if tile.thick else 640.0, false)
+		tile.rid = _add(tile.mesh.get_rid(), Transform3D.IDENTITY, world.materials.wire, scenario, THICK_REACH, false)
 	set_process(false)
 	_build_collision(world)
+
+
+## The thin wires end where the shader has let them fade away.
+func apply_settings() -> void:
+	for tile: WireTile in _wires.values():
+		if not tile.thick:
+			RenderingServer.instance_geometry_set_visibility_range(tile.rid, 0.0, _world.levels.wire + TILE * 0.72, 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
 
 
 func _build_masts(world: ValleyWorld, scenario: RID) -> void:
@@ -91,18 +102,18 @@ func _add(mesh: RID, at: Transform3D, material: ShaderMaterial, scenario: RID, f
 	return rid
 
 
-## One mesh of hanging ribbons per 512 m tile and thickness.
+## One mesh of hanging ribbons per 256 m tile and thickness.
 func _build_wires(data: WorldData) -> void:
 	var rows: PackedFloat32Array = data.tables["wire_data"]
 	for o in range(0, rows.size(), 8):
 		var x := (rows[o] + rows[o + 3]) * 0.5
 		var z := (rows[o + 2] + rows[o + 5]) * 0.5
-		var key := int((z + WorldData.HALF) / TILE) * 16 + int((x + WorldData.HALF) / TILE)
+		var key := int((z + WorldData.HALF) / TILE) * SIDE + int((x + WorldData.HALF) / TILE)
 		if rows[o + 7] > 0.015:
-			key += 256
+			key += THICK
 		if not _wires.has(key):
 			_wires[key] = WireTile.new()
-			_wires[key].thick = key >= 256
+			_wires[key].thick = key >= THICK
 		_wires[key].rows.append(o)
 	for key in _wires:
 		_wires[key].mesh = _weave(data, _wires[key], {})
@@ -116,7 +127,7 @@ func _weave(data: WorldData, tile: WireTile, loose: Dictionary[int, PackedVector
 	var edge := PackedVector2Array()
 	var info := PackedVector2Array()
 	var index := PackedInt32Array()
-	var parts := 14 if tile.thick else 9
+	var parts := 10 if tile.thick else 6
 	for o in tile.rows:
 		var a := Vector3(rows[o], rows[o + 1], rows[o + 2])
 		var b := Vector3(rows[o + 3], rows[o + 4], rows[o + 5])
@@ -195,7 +206,7 @@ func _loosen(p: Pull, changed: Dictionary[int, bool]) -> void:
 	var move := p.to * p.from.affine_inverse()
 	var foot := p.from.origin
 	for key in _wires:
-		if key >= 256 or absf(key % 16 * TILE - WorldData.HALF + TILE * 0.5 - foot.x) > TILE * 0.5 + 60.0 or absf(key / 16 * TILE - WorldData.HALF + TILE * 0.5 - foot.z) > TILE * 0.5 + 60.0:
+		if key >= THICK or absf(key % SIDE * TILE - WorldData.HALF + TILE * 0.5 - foot.x) > TILE * 0.5 + 60.0 or absf(key / SIDE * TILE - WorldData.HALF + TILE * 0.5 - foot.z) > TILE * 0.5 + 60.0:
 			continue
 		for o in _wires[key].rows:
 			for k: int in [0, 3]:

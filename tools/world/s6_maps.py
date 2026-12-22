@@ -163,12 +163,15 @@ def far_ground(h, water):
     return out[::8, ::8]
 
 
-def levels_of_water(water):
-    """Mean level of the wet cells in every 8 m cell, 0 where there is none."""
-    has = water > -1000
+def write_water(water, h):
+    """Mean level of the wet cells in every 8 m cell (0 where there is none) and one bit per
+    wet 2 m cell. Water that lies deep under the ground, beside a higher stream, is left out."""
+    has = (water > -1000) & (water > h - 0.8)
     n = has.reshape(1024, 4, 1024, 4).sum((1, 3))
     s = np.where(has, water, 0).astype(np.float64).reshape(1024, 4, 1024, 4).sum((1, 3))
-    return np.where(n > 0, s / np.maximum(n, 1), 0), np.packbits(has, axis=1, bitorder="little")
+    level = np.where(n > 0, s / np.maximum(n, 1), 0)
+    u16("water", np.where(level > 0, (level - H_LOW) / H_RANGE * 65535, 0))
+    raster("wet", np.packbits(has, axis=1, bitorder="little"), "L")
 
 
 # Seen from afar: asphalt, pavement, gravel, concrete, track.
@@ -308,10 +311,7 @@ def main():
     save("s6_height", h)
     u16("height", (h - H_LOW) / H_RANGE * 65535)
     u16("far_height", (far_ground(h, water) - H_LOW) / H_RANGE * 65535)
-    # The water sheet reaches a little under its banks; dry land is 0.
-    level, wet_bits = levels_of_water(water)
-    u16("water", np.where(level > 0, (level - H_LOW) / H_RANGE * 65535, 0))
-    raster("wet", wet_bits, "L")
+    write_water(water, h)
     land = margins(land, field)
     a, b, w, grass, dry = control(land, h, slope, forest, soft, paved, F, field)
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0

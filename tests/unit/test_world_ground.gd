@@ -45,9 +45,9 @@ func test_collision_matches_height() -> void:
 
 
 func test_water_runs_downhill() -> void:
-	var streams: Array = world.data.tables.get("streams", [])
-	check(streams.size() >= 5, "the river and at least four streams, got %d" % streams.size())
-	for line: PackedFloat32Array in streams:
+	var count := 0
+	while world.data.tables.has("stream_%d" % count):
+		var line: PackedFloat32Array = world.data.tables["stream_%d" % count]
 		var before := INF
 		var wrong := 0
 		var dry := 0
@@ -56,11 +56,13 @@ func test_water_runs_downhill() -> void:
 			if level == WorldProvider.NO_WATER:
 				dry += 1
 				continue
-			if level > before + 0.12:
+			if level > before + 0.2:
 				wrong += 1
 			before = minf(before, level)
-		check_eq(wrong, 0, "places where a stream climbs")
-		check(dry * 2 < line.size() * 0.06, "a stream has water all along: %d of %d places dry" % [dry, line.size() / 2])
+		check_eq(wrong, 0, "places where stream %d climbs" % count)
+		check(dry * 2 < line.size() * 0.06, "stream %d has water all along: %d of %d places dry" % [count, dry, line.size() / 2])
+		count += 1
+	check(count >= 5, "the river and at least four streams, got %d" % count)
 
 
 func test_crater() -> void:

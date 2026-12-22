@@ -4,9 +4,9 @@ extends WorldCase
 
 func test_state_survives_saving() -> void:
 	check(await go(-150, 480), "the street is ready")
-	# A walk through a street and a wood, with the beam on.
+	# A walk down a street with gardens and through a wood, with the beam on.
 	for i in 40:
-		var p := Vector2(-90.0 - i * 2.6, 560.0 - i * 2.9)
+		var p := Vector2(-54.0 - i * 6.0, 556.0 - i * 4.6)
 		world.apply_impact(Vector3(p.x, world.get_height(p.x, p.y), p.y), 1.8, 1.0, &"foot")
 		if i % 3 == 0:
 			world.apply_impact(Vector3(p.x + 14.0, world.get_height(p.x + 14.0, p.y) + 1.0, p.y), 1.2, 1.0, &"beam")
@@ -34,7 +34,7 @@ func test_state_survives_saving() -> void:
 	var tree: int = (state["trees"] as PackedInt32Array)[0]
 	var key := world.trees.damage_key(tree)
 	check(other.damage.cell(key).trees.has(tree), "a felled tree stays down")
-	check_near(other.scars.press_at(-90.0, 560.0), world.scars.press_at(-90.0, 560.0), 0.02, "footprints are back")
+	check_near(other.scars.press_at(-54.0, 556.0), world.scars.press_at(-54.0, 556.0), 0.02, "footprints are back")
 	other.load_state({})
 	other.load_state({"map": 1})
 	check(other.damage.cell(key).trees.has(tree), "an empty or foreign state changes nothing")

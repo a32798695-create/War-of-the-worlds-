@@ -35,17 +35,18 @@ def bin_wheeled(k):
 
 
 def gate_small(k):
-    """Iron garden gate between two posts."""
+    """Iron garden gate between two posts, left open."""
     for x in (-0.55, 0.55):
         k.box(x - 0.06, x + 0.06, -0.2, 1.15, -0.06, 0.06, "timber", skip="b")
         if k.lod == 0:
             k.box(x - 0.08, x + 0.08, 1.15, 1.2, -0.08, 0.08, "timber")
-    for y in (0.12, 0.88):
-        k.box(-0.47, 0.47, y, y + 0.04, -0.012, 0.012, "TRIM")
-    n = {0: 9, 1: 5}.get(k.lod, 3)
-    for i in range(n):
-        x = -0.45 + 0.9 * i / (n - 1)
-        k.box(x - 0.01, x + 0.01, 0.1, 1.0 - 0.12 * abs(x) ** 0.5, -0.01, 0.01, "TRIM", skip="b")
+    with k.at(-0.48, 0, 0, 1.25):
+        for y in (0.12, 0.88):
+            k.box(0.01, 0.95, y, y + 0.04, -0.012, 0.012, "TRIM")
+        n = {0: 9, 1: 5}.get(k.lod, 3)
+        for i in range(n):
+            x = -0.45 + 0.9 * i / (n - 1)
+            k.box(x + 0.47, x + 0.49, 0.1, 1.0 - 0.12 * abs(x) ** 0.5, -0.01, 0.01, "TRIM", skip="b")
 
 
 def lamp_street(k):
@@ -318,17 +319,18 @@ def water_trough(k):
 
 
 def gate_field(k):
-    """Five-bar field gate, 3.4 m, shut."""
+    """Five-bar field gate, 3.4 m, left open."""
     w = 1.75
     for x in (-w, w):
         k.box(x - 0.09, x + 0.09, -0.4, 1.35, -0.09, 0.09, "timber", skip="b")
-    for i in range(5):
-        y = 0.18 + i * 0.235
-        k.box(-w + 0.12, w - 0.12, y - 0.04, y + 0.04, -0.015, 0.015, "timber")
-    for x in (-w + 0.15, 0.0, w - 0.15):
-        k.box(x - 0.04, x + 0.04, 0.14, 1.18, 0.015, 0.045, "timber")
-    if k.lod < 2:
-        k.beam((-w + 0.15, 0.18, 0.03), (0.6, 1.12, 0.03), 0.07, 0.025, "timber", up=Z_)
+    with k.at(-w, 0, 0, 1.12):
+        for i in range(5):
+            y = 0.18 + i * 0.235
+            k.box(0.12, 2 * w - 0.12, y - 0.04, y + 0.04, -0.015, 0.015, "timber")
+        for x in (0.15, w, 2 * w - 0.15):
+            k.box(x - 0.04, x + 0.04, 0.14, 1.18, 0.015, 0.045, "timber")
+        if k.lod < 2:
+            k.beam((0.15, 0.18, 0.03), (w + 0.6, 1.12, 0.03), 0.07, 0.025, "timber", up=Z_)
 
 
 def heap(k, r, h, code, seed, sx=1.0, sz=1.0, lumps=(), rough=0.12):

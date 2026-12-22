@@ -15,8 +15,9 @@ def surface(pos, idx, nrm=None, uv=None, uv2=None, col=None, lods=(), material=0
                 uv2=None if uv2 is None else np.asarray(uv2, np.float32), col=None if col is None else np.asarray(col, np.uint8).reshape(n, 4), lods=[(float(e), np.asarray(i, np.int32).ravel()) for e, i in lods], material=int(material))
 
 
-def write(name, meshes, target, compress=True):
-    """meshes: {key: [surface, ...]}. target: res:// path of the library to create."""
+def write(name, meshes, target, compress=True, store=False):
+    """meshes: {key: [surface, ...]}. target: res:// path of the library to create. store: one
+    surface each, kept packed until needed (WorldMeshStore)."""
     arrays, index = {}, []
     cols = {k: [] for k in ("pos", "nrm", "uv", "uv2", "col", "idx")}
     at = dict.fromkeys(cols, 0)
@@ -41,7 +42,7 @@ def write(name, meshes, target, compress=True):
     for k, v in cols.items():
         if v:
             arrays[k] = np.concatenate(v)
-    write_pack(cache_path(name + ".pack"), arrays, dict(meshes=index, target=target, compress=compress), level=3)
+    write_pack(cache_path(name + ".pack"), arrays, dict(meshes=index, target=target, compress=compress, store=store), level=3)
     run_pack("meshes", name)
 
 

@@ -85,6 +85,21 @@ func _collect_buildings(at: Vector2, out: Payload) -> void:
 
 
 func _collect_runs(key: int, out: Payload) -> void:
+	var runs := solid_runs(key)
+	for o in range(0, runs.size(), 8):
+		var a := Vector3(runs[o], runs[o + 1], runs[o + 2])
+		var b := Vector3(runs[o + 3], runs[o + 4], runs[o + 5])
+		var tall := runs[o + 7]
+		var x := (b - a).normalized()
+		var z := x.cross(Vector3.UP).normalized()
+		out.boxes.append(Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5 + Vector3.UP * (tall * 0.5 - 0.2)))
+		out.halves.append(Vector3(a.distance_to(b) * 0.5 + 0.02, tall * 0.5 + 0.2, runs[o + 6]))
+
+
+## Fences, walls and hedges of a cell that stop a person and still stand: both ends on the
+## ground, half thickness, height. Safe to call from any thread.
+func solid_runs(key: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
 	var t := world.data.tables
 	var rows: PackedFloat32Array = t["run_data"]
 	var start: PackedInt32Array = t["run_start"]
@@ -100,12 +115,8 @@ func _collect_runs(key: int, out: Payload) -> void:
 		var along := Vector3(cos(rows[o + 3]), 0, -sin(rows[o + 3]))
 		var a := Vector3(rows[o + 1], 0, rows[o + 2])
 		var b := a + along * length
-		a.y = world.data.ground(a.x, a.z)
-		b.y = world.data.ground(b.x, b.z)
-		var x := (b - a).normalized()
-		var z := x.cross(Vector3.UP).normalized()
-		out.boxes.append(Transform3D(Basis(x, z.cross(x), z), (a + b) * 0.5 + Vector3.UP * (size.y * 0.5 - 0.2)))
-		out.halves.append(Vector3(a.distance_to(b) * 0.5 + 0.02, size.y * 0.5 + 0.2, size.x))
+		out.append_array([a.x, world.data.ground(a.x, a.z), a.z, b.x, world.data.ground(b.x, b.z), b.z, size.x, size.y])
+	return out
 
 
 ## Heights of a cell; with `old` given only the points inside `area` are taken anew.
