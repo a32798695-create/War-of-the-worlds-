@@ -1,34 +1,50 @@
 class_name TreeLayer
-extends WorldLayer
-## Trees and shrubs near the focus as single renderer instances (equal ones are batched),
-## each with its own level of detail. They fade into the pictures of FarTreeLayer.
+extends ViewLayer
+## Trees and garden shrubs around the viewer: two levels of models close by, a picture per
+## tree up to the ring where FarWoods takes over, and a picture turned to the sun for the
+## shadow of every tree near by. All levels cross-fade in the shaders by the distance from
+## the camera; the sets gathered here only have to contain whatever may be visible.
 
 const FALL_SECONDS := 1.9
-
-class Payload:
-	var rows := PackedInt32Array()
-	var meshes: Array[RID] = []
-	var places: Array[Transform3D] = []
-	var burns := PackedFloat32Array()
+## A felled tree stays a single object this long after it has come to rest.
+const REST_SECONDS := 1.0
+## Trees that may still come into a level before the sets are gathered again.
+const SLACK := 4.0
+const BLANK := 16
 
 class Cell:
-	var rows := PackedInt32Array()
-	var items: Array[RID] = []
+	extends RefCounted
+	var trees := PackedInt32Array()
+	var at := PackedVector3Array()
+	var model := PackedInt32Array()
+	## One row per tree: for the models, and for the picture (nothing when it has none).
+	var rows := PackedFloat32Array()
+	var cards := PackedFloat32Array()
+	## The pictures without gaps.
+	var ring := PackedFloat32Array()
+	var box := AABB()
 
 class Fall:
 	var rid: RID
+	var row := 0
+	var key := 0
 	var from: Transform3D
 	var axis: Vector3
 	var time := 0.0
-	var angle := PI * 0.5
+	var down := false
 
 var world: ValleyWorld
-var swap := 130.0
-var cells: Dictionary[int, Cell] = {}
 
-var _pool: Array[RID] = []
-var _scenario := RID()
+## Draw lists per model and level, made when first needed.
+var _lists: Array[WorldDrawList] = []
+var _cards: WorldDrawList
+var _ring: WorldSectors
+var _shadows: WorldDrawList
+var _near: Array[Cell] = []
 var _falls: Array[Fall] = []
+var _falling: Dictionary[int, bool] = {}
+var _lock := Mutex.new()
+var _scenario := RID()
 
 
 func _init(p_world: ValleyWorld) -> void:
@@ -36,14 +52,29 @@ func _init(p_world: ValleyWorld) -> void:
 	cell = VegForest.CELL
 	priority = 0.9
 	essential = true
+	slack = 30.0
 	_scenario = world.get_world_3d().scenario
-	set_swap(swap)
+	_lists.resize(world.forest.models.size() * 2)
+	var card := card_mesh()
+	_cards = WorldDrawList.new(_scenario, card, world.materials.impostor)
+	_ring = WorldSectors.new(_scenario, card, world.materials.impostor)
+	_shadows = WorldDrawList.new(_scenario, card, world.materials.impostor_shadow, WorldDrawList.GREEN, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
 
-func set_swap(distance: float) -> void:
-	swap = distance
-	reach = swap + 8.0
-	slack = 26.0
+## One metre square that stands on its lower edge.
+static func card_mesh() -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0), Vector3(-0.5, 1, 0), Vector3(0.5, 1, 0)])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 1, 3, 2])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func apply_settings() -> void:
+	reach = world.levels.tree_ring + 14.0
+	dirty = true
 
 
 func wants(key: int) -> bool:
@@ -52,21 +83,104 @@ func wants(key: int) -> bool:
 
 func build(key: int) -> Variant:
 	var forest := world.forest
-	var out := Payload.new()
+	var out := Cell.new()
+	var low := INF
+	var high := -INF
+	var blank := PackedFloat32Array()
+	blank.resize(BLANK)
 	var hurt := world.damage.cell(_wide(key)).trees
+	_lock.lock()
+	var falling := _falling.duplicate()
+	_lock.unlock()
 	for i in range(forest.start[key], forest.start[key + 1]):
-		var mesh := forest.mesh_of(i)
-		if mesh == null:
+		if falling.has(i):
 			continue
 		var place := forest.stand(i)
-		if hurt.has(i):
-			place = lying(place, hurt[i], 1.0)
-		out.rows.append(i)
-		out.meshes.append(mesh.get_rid())
-		out.places.append(place)
-		out.burns.append(hurt[i].y if hurt.has(i) else 0.0)
+		var o := place.origin
+		var state: Vector3 = hurt.get(i, Vector3.ZERO)
+		var fallen := state.x != 0.0 or state.z != 0.0
+		if fallen:
+			place = lying(place, state, 1.0)
+		var b := place.basis
+		out.trees.append(i)
+		out.at.append(o)
+		out.model.append(forest.model_of(i))
+		out.rows.append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, place.origin.y, b.x.z, b.y.z, b.z.z, o.z, 0.0, state.y, 0.0, 0.0]))
+		var far := forest.far_row[forest.kind_of(i)]
+		if far < 0 or fallen:
+			out.cards.append_array(blank)
+		else:
+			var card := PackedFloat32Array([1, 0, 0, o.x, 0, 1, 0, o.y + 0.04, 0, 0, 1, o.z, far, forest.turn_of(i), state.y, forest.size_of(i)])
+			out.cards.append_array(card)
+			out.ring.append_array(card)
+		low = minf(low, o.y)
+		high = maxf(high, o.y)
+	var at := corner(key)
+	out.box = AABB(Vector3(at.x - 9.0, minf(low, 1000.0) - 2.0, at.y - 9.0), Vector3(cell + 18.0, maxf(high - low, 0.0) + 28.0, cell + 18.0))
 	return out
 
+
+# --- Worker: gathering ---------------------------------------------------------------------------------
+
+func gather_ring(view: WorldView) -> void:
+	var levels := world.levels
+	_near.clear()
+	_ring.begin(view.eye)
+	var shade := PackedFloat32Array()
+	var box := AABB()
+	for key in snapshot:
+		var c := snapshot[key] as Cell
+		var far := gap(view.eye, corner(key), cell)
+		if far < levels.tree_mid + WorldViewer.RING_STEP + SLACK:
+			_near.append(c)
+		elif far < levels.tree_ring + WorldViewer.RING_STEP:
+			_ring.add(c.ring, c.box)
+		if far < levels.tree_shadow + WorldViewer.RING_STEP and not c.ring.is_empty():
+			box = c.box if shade.is_empty() else box.merge(c.box)
+			shade.append_array(c.ring)
+	_ring.finish()
+	_shadows.put(shade, box)
+
+
+func gather_view(view: WorldView) -> void:
+	var levels := world.levels
+	var near_to := pow(levels.tree_near + SLACK, 2.0)
+	var mid_from := pow(maxf(levels.tree_near - WorldMaterials.TREE_FADE - SLACK, 0.0), 2.0)
+	var mid_to := pow(levels.tree_mid + SLACK, 2.0)
+	var card_from := pow(levels.tree_mid - WorldMaterials.TREE_FADE - SLACK, 2.0)
+	var sets: Array[PackedFloat32Array] = []
+	sets.resize(_lists.size())
+	var cards := PackedFloat32Array()
+	var eye := view.eye
+	for c in _near:
+		if not view.sees(c.box.get_center(), c.box.size.length() * 0.5):
+			continue
+		for i in c.at.size():
+			var p := c.at[i]
+			if not view.sees(Vector3(p.x, p.y + 9.0, p.z), 12.0):
+				continue
+			var d := eye.distance_squared_to(p)
+			var o := i * WorldDrawList.WIDTH
+			if d < mid_to and c.model[i] >= 0:
+				var row := c.rows.slice(o, o + WorldDrawList.WIDTH)
+				if d < near_to:
+					sets[c.model[i] * 2].append_array(row)
+				if d > mid_from:
+					sets[c.model[i] * 2 + 1].append_array(row)
+			if d > card_from:
+				cards.append_array(c.cards.slice(o, o + WorldDrawList.WIDTH))
+	var wide := levels.tree_mid + cell * 1.5
+	var box := AABB(eye - Vector3(wide, 90.0, wide), Vector3(wide * 2.0, 160.0, wide * 2.0))
+	for i in sets.size():
+		if _lists[i] == null:
+			if sets[i].is_empty():
+				continue
+			_lists[i] = WorldDrawList.new(_scenario, world.forest.models[i / 2][i % 2] as ArrayMesh, world.materials.tree if i % 2 == 0 else world.materials.tree_mid)
+		_lists[i].put(sets[i], box)
+	_cards.put(cards, box)
+
+
+# --- Damage ----------------------------------------------------------------------------------------------
 
 ## Damage is kept by 128 m cell.
 func _wide(key: int) -> int:
@@ -75,8 +189,12 @@ func _wide(key: int) -> int:
 
 ## Cell of WorldDamage that a tree belongs to.
 func damage_key(row: int) -> int:
+	return _wide(_cell_of(row))
+
+
+func _cell_of(row: int) -> int:
 	var at := world.forest.spot(row)
-	return _wide(world.forest.cell_of(at.x, at.y))
+	return world.forest.cell_of(at.x, at.y)
 
 
 ## Transform of a tree that has fallen toward (hurt.x, hurt.z); amount 0..1.
@@ -89,89 +207,35 @@ static func lying(place: Transform3D, hurt: Vector3, amount: float) -> Transform
 	return Transform3D(turn * place.basis, place.origin + Vector3.UP * 0.25 * amount)
 
 
-func commit(key: int, payload: Variant, until: int) -> bool:
-	var p := payload as Payload
-	var c: Cell = cells.get(key)
-	if c == null:
-		c = Cell.new()
-		c.rows = p.rows
-		cells[key] = c
-	while c.items.size() < p.rows.size():
-		var i := c.items.size()
-		if (i & 7) == 7 and Time.get_ticks_usec() > until:
-			return false
-		c.items.append(_place(p.rows[i], p.meshes[i], p.places[i], p.burns[i]))
-	return true
-
-
-func _place(row: int, mesh: RID, place: Transform3D, burn: float) -> RID:
-	var rid: RID
-	if _pool.is_empty():
-		rid = RenderingServer.instance_create2(mesh, _scenario)
-		RenderingServer.instance_set_layer_mask(rid, 1 << 1)
-		RenderingServer.instance_set_extra_visibility_margin(rid, 1.5)
-	else:
-		rid = _pool.pop_back()
-		RenderingServer.instance_set_base(rid, mesh)
-		RenderingServer.instance_set_scenario(rid, _scenario)
-	RenderingServer.instance_set_transform(rid, place)
-	RenderingServer.instance_geometry_set_material_override(rid, (world.materials.tree_burnt if burn > 0.3 else world.materials.tree).get_rid())
-	var far := world.forest.far_row[world.forest.kind_of(row)] >= 0
-	RenderingServer.instance_geometry_set_visibility_range(rid, 0.0, swap + 14.0 if far else minf(VegForest.SHRUB_REACH, swap + 14.0), 0.0, 0.0, RenderingServer.VISIBILITY_RANGE_FADE_DISABLED)
-	return rid
-
-
-func drop(key: int) -> void:
-	var c: Cell = cells.get(key)
-	if c == null:
-		return
-	cells.erase(key)
-	for rid in c.items:
-		for k in range(_falls.size() - 1, -1, -1):
-			if _falls[k].rid == rid:
-				_falls.remove_at(k)
-		if _pool.size() < 1500:
-			RenderingServer.instance_set_scenario(rid, RID())
-			_pool.append(rid)
-		else:
-			RenderingServer.free_rid(rid)
-
-
-func release() -> void:
-	for rid in _pool:
-		RenderingServer.free_rid(rid)
-	_pool.clear()
-	_falls.clear()
-
-
-func instance_of(row: int) -> RID:
-	var at := world.forest.spot(row)
-	var c: Cell = cells.get(world.forest.cell_of(at.x, at.y))
-	if c == null:
-		return RID()
-	var i := c.rows.bsearch(row)
-	return c.items[i] if i < c.items.size() and c.rows[i] == row else RID()
-
-
-## A tree starts to fall toward `push`; big ones take longer.
+## A tree starts to fall toward `push`. While it moves it is an object of its own.
 func fell(row: int, push: Vector3) -> void:
-	var rid := instance_of(row)
-	if not rid.is_valid():
+	var key := _cell_of(row)
+	var model := world.forest.model_of(row)
+	if not cells.has(key) or model < 0 or _falling.has(row):
 		return
 	var f := Fall.new()
-	f.rid = rid
+	f.row = row
+	f.key = key
 	f.from = world.forest.stand(row)
 	f.axis = push
+	f.rid = RenderingServer.instance_create2((world.forest.models[model][0] as ArrayMesh).get_rid(), _scenario)
+	RenderingServer.instance_set_layer_mask(f.rid, WorldDrawList.GREEN)
+	RenderingServer.instance_set_transform(f.rid, f.from)
+	RenderingServer.instance_geometry_set_material_override(f.rid, world.materials.tree_alone.get_rid())
 	_falls.append(f)
+	_lock.lock()
+	_falling[row] = true
+	_lock.unlock()
+	renew(key)
 
 
+## A tree has caught fire; WorldDamage already knows.
 func scorch(row: int) -> void:
-	var rid := instance_of(row)
-	if rid.is_valid():
-		RenderingServer.instance_geometry_set_material_override(rid, world.materials.tree_burnt.get_rid())
+	renew(_cell_of(row))
 
 
-func update(_focus: Vector3, delta: float) -> void:
+func update(focus: Vector3, delta: float) -> void:
+	super.update(focus, delta)
 	for k in range(_falls.size() - 1, -1, -1):
 		var f := _falls[k]
 		f.time += delta
@@ -181,7 +245,29 @@ func update(_focus: Vector3, delta: float) -> void:
 		if t >= 1.0:
 			var b := (f.time - FALL_SECONDS) / 0.6
 			amount = 1.0 - 0.035 * sin(minf(b, 1.0) * PI)
-			if b >= 1.0:
-				amount = 1.0
+			if b >= 1.0 and not f.down:
+				f.down = true
+				_lock.lock()
+				_falling.erase(f.row)
+				_lock.unlock()
+				renew(f.key)
+			if f.time > FALL_SECONDS + 0.6 + REST_SECONDS:
+				RenderingServer.free_rid(f.rid)
 				_falls.remove_at(k)
+				continue
 		RenderingServer.instance_set_transform(f.rid, lying(f.from, f.axis, amount))
+
+
+func release() -> void:
+	super.release()
+	for f in _falls:
+		RenderingServer.free_rid(f.rid)
+	_falls.clear()
+	for list in _lists:
+		if list != null:
+			list.free_all()
+	_lists.clear()
+	_near.clear()
+	_cards.free_all()
+	_shadows.free_all()
+	_ring.free_all()

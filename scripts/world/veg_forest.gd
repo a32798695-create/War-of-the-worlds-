@@ -18,17 +18,25 @@ const FAR: Array[String] = [
 	"oak", "beech", "maple", "birch", "ash", "lime", "poplar", "willow", "pine", "spruce", "larch", "hawthorn", "apple", "ornamental", "sapling", "conifer_small", "yew", "dead",
 	"oak_wood", "beech_wood", "spruce_wood",
 ]
-## How far shrubs are drawn; trees go on as pictures.
-const SHRUB_REACH := 150.0
+const LEVELS := 2
 
 var place := PackedInt32Array()
 var look := PackedByteArray()
 var start := PackedInt32Array()
+## First tree of a cell that belongs to a stretch of wood (see FarWoods); single ones come first.
+var split := PackedInt32Array()
+## Woods as 32 m squares, in order of 256 m tiles: place like above, picture, width * 4, height * 10.
+var wood_place := PackedInt32Array()
+var wood_look := PackedByteArray()
+var wood_start := PackedInt32Array()
 var kinds: Array[String] = []
+## Every model: its two levels, finest first.
+var models: Array[Array] = []
 ## Per kind.
-var meshes: Array[Array] = []
 var trunk := PackedFloat32Array()
 var far_row := PackedInt32Array()
+var _first := PackedInt32Array()
+var _shapes := PackedInt32Array()
 
 var _data: WorldData
 
@@ -40,21 +48,28 @@ func load_all(data: WorldData) -> void:
 	place = table["place"]
 	look = table["look"]
 	start = table["start"]
-	var trees := load(TREES) as WorldMeshLibrary
-	var plants := load(PLANTS) as WorldMeshLibrary
+	split = table["split"]
+	wood_place = table["wood_place"]
+	wood_look = table["wood_look"]
+	wood_start = table["wood_start"]
+	var libraries: Array[WorldMeshLibrary] = [load(TREES) as WorldMeshLibrary, load(PLANTS) as WorldMeshLibrary]
 	for entry: Variant in table["kinds"]:
 		var name := str(entry)
 		kinds.append(name)
-		var list: Array[ArrayMesh] = []
-		for v in 3:
-			var mesh := trees.mesh(StringName("%s_%d" % [name, v]))
-			if mesh == null:
-				mesh = plants.mesh(StringName("%s_%d" % [name, v]))
-			if mesh != null:
-				list.append(mesh)
-		if list.is_empty():
+		_first.append(models.size())
+		for library in libraries:
+			for v in 3:
+				var levels: Array[ArrayMesh] = []
+				for level in LEVELS:
+					# Trees keep their finest level in a file of its own.
+					var mesh := library.mesh(StringName("%s_%d:%d" % [name, v, level + (1 if library == libraries[0] else 0)]))
+					if mesh != null:
+						levels.append(mesh)
+				if levels.size() == LEVELS:
+					models.append(levels)
+		_shapes.append(models.size() - _first[-1])
+		if _shapes[-1] == 0:
 			push_warning("No model for the plant '%s'" % name)
-		meshes.append(list)
 		trunk.append(TRUNK.get(name, 0.0))
 		far_row.append(FAR.find(name))
 
@@ -81,9 +96,10 @@ func turn_of(i: int) -> float:
 	return ((place[i] * 73856093) & 0xffff) / 65536.0
 
 
-func mesh_of(i: int) -> ArrayMesh:
-	var list := meshes[look[i * 2]]
-	return null if list.is_empty() else list[((place[i] * 19349663) >> 7 & 0xff) % list.size()] as ArrayMesh
+## Index into `models`, or -1.
+func model_of(i: int) -> int:
+	var kind := look[i * 2]
+	return -1 if _shapes[kind] == 0 else _first[kind] + ((place[i] * 19349663) >> 7 & 0xff) % _shapes[kind]
 
 
 ## Standing transform. A plant on a slope is set a little deeper.
