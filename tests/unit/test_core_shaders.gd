@@ -11,8 +11,6 @@ const COPIES: Array[String] = ["hint_screen_texture", "hint_depth_texture", "hin
 ## Shaders that do not follow this yet. The list may only get shorter.
 const NOT_YET: Array[String] = [
 	"res://shaders/world/water.gdshader", "res://shaders/world/smoke.gdshader",
-	"res://shaders/weather/dust_puff.gdshader", "res://shaders/weather/valley_mist.gdshader",
-	"res://shaders/weather/rain_sheet.gdshader", "res://shaders/weather/glow.gdshader",
 ]
 
 var _include := RegEx.create_from_string("#include\\s+\"([^\"]+)\"")
