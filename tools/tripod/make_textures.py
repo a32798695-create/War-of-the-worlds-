@@ -265,8 +265,8 @@ def main():
     with ThreadPoolExecutor(2) as ex:
         list(ex.map(run, LAYERS))
     data = [np.load(os.path.join(CACHE, "layer_%s.npz" % n)) for n, _ in LAYERS]
-    Image.fromarray(np.concatenate([d["a"] for d in data]), "RGBA").save(os.path.join(OUT, "harrow_layers_color.webp"), quality=82, alpha_quality=80, method=4)
-    Image.fromarray(np.concatenate([d["b"] for d in data])).save(os.path.join(OUT, "harrow_layers_detail.jpg"), quality=86, subsampling=0)
+    Image.fromarray(np.concatenate([d["a"] for d in data]), "RGBA").save(os.path.join(OUT, "harrow_layers_color.webp"), quality=76, alpha_quality=76, method=5)
+    Image.fromarray(np.concatenate([d["b"] for d in data])).save(os.path.join(OUT, "harrow_layers_detail.jpg"), quality=81, subsampling=0)
     noise_map()
     # Preview: every layer with simple lighting, for review only.
     tiles = []

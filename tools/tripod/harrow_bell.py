@@ -211,14 +211,14 @@ def shutter(k, i):
         strips = ((-2 * OCT, -OCT), (-OCT, OCT), (OCT, 2 * OCT))
         for a, b in strips:
             pad = 0.012
-            k.shell(lambda u, v, a=a, b=b: petal_point(a + pad * (a < -OCT - 0.01) + (b - a - pad) * v, u, -0.1), 6.2, 3.0, 0.1, 5, 2, c=0.02, sup=0)
+            k.shell(lambda u, v, a=a, b=b: petal_point(a + pad * (a < -OCT - 0.01) + (b - a - pad) * v, u, -0.1), 6.2, 3.0, 0.1, 4, 2, c=0.0, sup=0)
         for s0, s1 in ((0.05, 0.36), (0.375, 0.68), (0.695, 0.93)):
             for a, b in strips:
                 wide = b - a > OCT * 1.5
                 m = (0.17 if wide else 0.12) * (1 + 1.6 * s0)
                 aa, bb = (a + m * 0.35, b - m * 0.35) if wide else ((a + 0.04, b - m * 0.3) if a < 0 else (a + m * 0.3, b - 0.04))
                 with k.use(mat=CERAMIC, soot=0.12 + 0.25 * s0):
-                    k.shell(lambda u, v, aa=aa, bb=bb, s0=s0, s1=s1: petal_point(aa + (bb - aa) * v, s0 + (s1 - s0) * u, 0.05), 2.0, 3.4 * (1 - s0 * 0.7) * (1 if wide else 0.5), 0.13, 3, 3, chips=0.2, back=False)
+                    k.shell(lambda u, v, aa=aa, bb=bb, s0=s0, s1=s1: petal_point(aa + (bb - aa) * v, s0 + (s1 - s0) * u, 0.05), 2.0, 3.4 * (1 - s0 * 0.7) * (1 if wide else 0.5), 0.13, 2, 2, chips=0.2, back=False)
         # Ribs: outside along the folds, inside along the middle.
         ss = np.linspace(0.0, 0.985, 9 if k.d < 2 else 5)
         for psi in (-OCT, OCT):

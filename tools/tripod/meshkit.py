@@ -219,6 +219,10 @@ class Kit:
         self.weights = None  # f(points in rig space) -> (bone_b, weight_b)
         self.chunks = []
         self.dropped = False
+        # Parts above this height are never closer than a dozen metres to
+        # anybody: they get simpler fasteners and fewer segments.
+        self.far_y = 13.0
+        self.far = False
 
     # --- state ---------------------------------------------------------------
     @contextmanager
@@ -250,9 +254,13 @@ class Kit:
         yield self
         self.dropped = old
 
+    def _place(self, p):
+        """Note whether local point p sits high up, for the primitive being built."""
+        self.far = float(self.M[1, :3] @ np.asarray(p, float) + self.M[1, 3]) > self.far_y
+
     def seg(self, r, lo=6, hi=48):
         """Circle segments for a radius at this detail level."""
-        n = int(round(np.interp(r, (0.03, 0.12, 0.5, 1.5, 7.0), (5, 7, 13, 22, 60))))
+        n = int(round(np.interp(r, (0.03, 0.12, 0.5, 1.5, 7.0), (5, 6, 10, 18, 52) if self.far else (5, 7, 13, 22, 60))))
         n = max(lo, min(hi if r < 3 else 96, n))
         return max(4 if self.d >= 3 else 5, int(n * (1.0, 0.52, 0.36, 0.22)[self.d] + 0.5))
 
@@ -328,6 +336,7 @@ class Kit:
         """Extruded outline with chamfered edges, along local +Z."""
         c = min(c, 0.45 * abs(z1 - z0))
         outline = ccw(outline)
+        self._place((*outline.mean(0), (z0 + z1) * 0.5))
         ext = np.ptp(outline, axis=0)
         width = abs(area2(outline)) * 0.5 / max(ext.max(), 1e-6)
         if holes and self.d >= 1:  # drop windows too small to read
@@ -336,10 +345,15 @@ class Kit:
         sign = [1.0] + [-1.0] * len(holes)
         if self.d >= 2:
             c = 0.0
-        if self.d >= 1 or width < 0.55:
+        if self.d >= 1 or self.far or width < 0.55:
             sup = 0.0
-        if self.d == 1 and width < 0.8:
+        if width < (0.35 if self.far else 0.0, 0.8)[min(self.d, 1)]:
             c = 0.0
+        if holes and (self.far or self.d):  # thin frames around windows
+            solid = abs(area2(outline)) - sum(abs(area2(ccw(h))) for h in holes)
+            around = sum(np.linalg.norm(np.roll(l, -1, 0) - l, axis=1).sum() for l in loops)
+            if solid / around < 0.3:
+                c = 0.0
         with self.part(ext.max(), max(width, abs(z1 - z0))):
             self._plate(loops, sign, z0, z1, c, sup, back, angle)
 
@@ -352,7 +366,7 @@ class Kit:
             for p, sg in zip(loops, sign):
                 rows, hs, wear = [offset(p, 0.0)], [z_face - s * c], [1.0]
                 if c > 0:
-                    rows.append(offset(p, sg * c)); hs.append(z_face); wear.append(1.0)
+                    rows.append(offset(p, sg * c)); hs.append(z_face); wear.append(1.0 if sup > 0 and up else 0.5)
                 if sup > 0 and up:
                     rows.append(offset(p, sg * (c + sup))); hs.append(z_face); wear.append(0.0)
                 tops.append(rows[-1])
@@ -366,12 +380,12 @@ class Kit:
             v = np.column_stack([pts, np.full(len(pts), z_face)])
             if not up:
                 tri = tri[:, ::-1]
-            self.emit(v, tri, v[tri][:, :, :2], np.full(len(v), 0.0 if (sup > 0 and up) else (1.0 if c > 0 else 0.0)), angle)
+            self.emit(v, tri, v[tri][:, :, :2], np.full(len(v), 0.0 if (sup > 0 and up) else (0.5 if c > 0 else 0.0)), angle)
         lo, hi = (z0 + c if back else z0), z1 - c
         for p, sg in zip(loops, sign):
             per = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1))])
             zs, ws = [lo, hi], [1.0 if back else 0.0, 1.0]
-            if self.d == 0 and hi - lo > 0.5:
+            if self.d == 0 and hi - lo > (1.2 if self.far else 0.5):
                 zs, ws = [lo, lo + 0.12, hi - 0.12, hi], [ws[0], 0.0, 0.0, 1.0]
             g = np.stack([np.column_stack([p, np.full(len(p), z)]) for z in zs])
             uv = np.stack(np.meshgrid(per, zs), -1)
@@ -383,7 +397,8 @@ class Kit:
         e = sorted((sx, sy, sz))
         if e[0] < 0.6:
             sup = 0.0
-        if e[2] < 0.55 or e[0] < 0.06:  # hand-sized: a hard edge is enough
+        self._place((x, y, z))
+        if e[2] < (0.8 if self.far else 0.55) or e[0] < (0.1 if self.far else 0.06):  # hand-sized: a hard edge is enough
             c = 0.0
         with self.at(T(x, y, z)), self.part(e[2], e[1]):
             self.beam([(-sz / 2, sx, sy), (sz / 2, sx, sy)], min(c, 0.3 * min(m, sz)), min(sup, 0.2 * m))
@@ -452,8 +467,11 @@ class Kit:
         if self.d >= 2:
             c = 0.0
         size = np.ptp(prof, axis=0)
+        self._place((0, 0, prof[:, 1].mean()))
+        if self.far:
+            sup = 0.0
         e = sorted((prof[:, 0].max() * 2, prof[:, 0].max() * 2 if prof[:, 0].min() < 0.05 else size[0] * 2, size[1]))
-        if prof[:, 0].max() < (0.3, 0.9)[min(self.d, 1)]:
+        if prof[:, 0].max() < (0.5 if self.far else 0.3, 0.9)[min(self.d, 1)]:
             c = 0.0
         with self.part(e[2], e[1]):
             self._lathe(prof, c, sup, seg, arc, start, angle, facets)
@@ -493,6 +511,11 @@ class Kit:
     def tube(self, path, r, seg=None, caps=True, tile=1.0):
         """Round pipe along a 3D polyline. r is a number or one per point."""
         p = np.asarray(path, float)
+        self._place(p.mean(0))
+        if self.far and np.max(r) < 0.075:
+            seg = min(seg or 4, 4)
+        if self.far and self.d == 0 and len(p) > 12 and np.isscalar(r):
+            p = p[np.unique(np.linspace(0, len(p) - 1, int(len(p) * 0.72)).astype(int))]
         if self.d >= 1 and len(p) > 4:
             p = p[np.unique(np.linspace(0, len(p) - 1, max(3, int(len(p) * (1, 0.6, 0.35, 0.2)[self.d]))).astype(int))] if np.isscalar(r) else p
         rr = np.broadcast_to(r, (len(p),)).astype(float)
@@ -530,6 +553,8 @@ class Kit:
     def shell(self, f, lu, lv, thick, nu=4, nv=4, c=0.03, sup=0.12, chips=0.0, back=True):
         """Curved armour plate over a surface f(u, v) -> points, u and v in 0..1.
         lu, lv are its rough side lengths in metres. chips roughens the rim."""
+        mid = np.asarray(f(np.array([[0.5]]), np.array([[0.5]])), float).reshape(-1, 3)[0]
+        self._place(mid)
         if self.d >= 2:
             c, back = 0.0, False
         if self.d >= 1:
@@ -585,26 +610,30 @@ class Kit:
     # --- fasteners and small parts -------------------------------------------------
     def bolts(self, pts, normals, r=0.07, h=None, washer=False, least=0):
         """Hexagon heads. Skipped above the detail level `least`."""
-        if self.d > least:
+        if self.d > least or len(pts) == 0:
             return
         h = h or r * 0.85
+        pts = np.asarray(pts, float).reshape(-1, 3)
+        self._place(pts.mean(0))
         n = np.broadcast_to(np.asarray(normals, float), (len(pts), 3))
-        a = np.arange(6) * TAU / 6
+        c = 5 if self.far else 6
+        a = np.arange(c) * TAU / c
         hexa = np.stack([np.cos(a), np.sin(a)], 1)
-        small = r < 0.055
-        rows = [np.column_stack([hexa * r, np.zeros(6)]), np.column_stack([hexa * r, np.full(6, h * 0.72)]),
-                np.column_stack([hexa * r * 0.8, np.full(6, h)])]
+        small = r < (0.1 if self.far else 0.055)
+        washer = washer and not (self.far and r < 0.08)
+        rows = [np.column_stack([hexa * r, np.zeros(c)]), np.column_stack([hexa * r, np.full(c, h * 0.72)]),
+                np.column_stack([hexa * r * 0.8, np.full(c, h)])]
         if small:
-            rows = [rows[0], np.column_stack([hexa * r * 0.92, np.full(6, h)])]
+            rows = [rows[0], np.column_stack([hexa * r * 0.86, np.full(c, h)])]
         base = np.concatenate(rows)
         t = []
         for k in range(len(rows) - 1):
-            for j in range(6):
-                a0, a1 = k * 6 + j, k * 6 + (j + 1) % 6
-                t += [(a0, a1, a1 + 6), (a0, a1 + 6, a0 + 6)]
-        q = len(base) - 6
-        t += [(q, q + 1, q + 2), (q, q + 2, q + 3), (q, q + 3, q + 4), (q, q + 4, q + 5)]
-        wear = np.array([0.2] * 6 + [0.8] * 6 if small else [0.2] * 6 + [1.0] * 6 + [0.7] * 6)
+            for j in range(c):
+                a0, a1 = k * c + j, k * c + (j + 1) % c
+                t += [(a0, a1, a1 + c), (a0, a1 + c, a0 + c)]
+        q = len(base) - c
+        t += [(q, q + j, q + j + 1) for j in range(1, c - 1)]
+        wear = np.array([0.2] * c + [0.8] * c if small else [0.2] * c + [1.0] * c + [0.7] * c)
         if washer:
             b = np.arange(8) * TAU / 8
             ring = np.stack([np.cos(b), np.sin(b)], 1) * r * 1.65

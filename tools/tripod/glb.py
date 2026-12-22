@@ -4,7 +4,10 @@ import struct
 
 import numpy as np
 
-FLOAT, U8, U16, U32 = 5126, 5121, 5123, 5125
+FLOAT, I16, U8, U16, U32 = 5126, 5122, 5121, 5123, 5125
+# Extra channels travel as 16-bit fractions; harrow_hull.gdshader undoes this.
+EXTRA_SCALE = np.array([64.0, 64.0, 128.0, 128.0, 128.0, 1.0])
+EXTRA_BIAS = np.array([1.0, 1.0, 64.0, 64.0, 64.0, 0.0])
 
 
 class Glb:
@@ -19,6 +22,9 @@ class Glb:
         view = {"buffer": 0, "byteOffset": len(self.bin), "byteLength": a.nbytes}
         if target:
             view["target"] = target
+        width = {"VEC2": 2, "VEC3": 3, "VEC4": 4}.get(kind, 0) * a.itemsize
+        if target == 34962 and width != a.itemsize * a.shape[1]:
+            view["byteStride"] = a.itemsize * a.shape[1]  # padded rows
         self.bin += a.tobytes()
         self.views.append(view)
         acc = {"bufferView": len(self.views) - 1, "componentType": ctype, "count": len(a), "type": kind}
@@ -60,14 +66,15 @@ def write(path, joints, skins, meshes, nodes_in, material="Harrow"):
         w[:, 0] = 255 - w[:, 1]
         attr = {
             "POSITION": g.add(f32(m["pos"]), "VEC3", FLOAT, 34962, True),
-            "NORMAL": g.add(f32(m["nrm"]), "VEC3", FLOAT, 34962),
+            "NORMAL": g.add(np.pad(np.round(m["nrm"] * 32767), ((0, 0), (0, 1))).astype(np.int16), "VEC3", I16, 34962, normalized=True),
             "TEXCOORD_0": g.add(f32(m["uv"]), "VEC2", FLOAT, 34962),
             "COLOR_0": g.add(np.round(np.clip(m["color"], 0, 1) * 255).astype(np.uint8), "VEC4", U8, 34962, normalized=True),
             "JOINTS_0": g.add(j, "VEC4", U8, 34962),
             "WEIGHTS_0": g.add(w, "VEC4", U8, 34962, normalized=True),
         }
+        extra = np.round(np.clip((m["extra"] + EXTRA_BIAS) / EXTRA_SCALE, 0, 1) * 65535).astype(np.uint16)
         for i in range(3):  # sets 2..4 arrive in Godot as CUSTOM0.xy, .zw, CUSTOM1.xy
-            attr["TEXCOORD_%d" % (i + 2)] = g.add(f32(m["extra"][:, i * 2:i * 2 + 2]), "VEC2", FLOAT, 34962)
+            attr["TEXCOORD_%d" % (i + 2)] = g.add(extra[:, i * 2:i * 2 + 2], "VEC2", U16, 34962, normalized=True)
         idx = m["idx"].ravel()
         idx = g.add(idx.astype(np.uint32), "SCALAR", U32, 34963) if n > 65535 else g.add(idx.astype(np.uint16), "SCALAR", U16, 34963)
         mesh_id[name] = len(out_meshes)
@@ -76,6 +83,7 @@ def write(path, joints, skins, meshes, nodes_in, material="Harrow"):
         nodes.append({"name": name, "mesh": mesh_id[mesh], "skin": skin_id[skin]})
     doc = {
         "asset": {"version": "2.0", "generator": "Hollow Ground tools/tripod"},
+        "extensionsUsed": ["KHR_mesh_quantization"],
         "scene": 0, "scenes": [{"nodes": [0] + list(range(len(joints) + 1, len(nodes)))}],
         "nodes": nodes, "meshes": out_meshes, "skins": out_skins, "materials": [{"name": material}],
         "accessors": g.accessors, "bufferViews": g.views, "buffers": [{"byteLength": len(g.bin)}],

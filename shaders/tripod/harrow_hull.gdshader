@@ -7,6 +7,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // CUSTOM0  x layer (0 iron, 1 ceramic, 2 copper, 3 cable, 4 soil, 5 steel,
 //          6 glow, 7 lamp glass), y glow group, zw rest position x, y
 // CUSTOM1  x rest position z, y random per part
+// Layer, group and position are packed into 0..1, see EXTRA_* in glb.py.
 
 #include "res://shaders/tripod/machine_common.gdshaderinc"
 
@@ -31,6 +32,8 @@ uniform vec4 heat = vec4(0.0);
 uniform vec3 slit_color : source_color = vec3(0.22, 0.52, 1.0);
 uniform vec3 lamp_color : source_color = vec3(1.0, 0.74, 0.40);
 uniform float glow_energy = 9.0;
+/// World position of the burning emitter: lights the inside of the bell.
+uniform vec3 emitter_position = vec3(0.0, -1000.0, 0.0);
 
 instance uniform vec3 noise_offset = vec3(0.0);
 
@@ -42,9 +45,9 @@ varying vec3 v_world_normal;
 varying vec3 v_world;
 
 void vertex() {
-	v_layer = int(CUSTOM0.x + 0.5);
-	v_glow = int(floor(CUSTOM0.y + 0.5));
-	v_rest = vec3(CUSTOM0.zw, CUSTOM1.x) + noise_offset;
+	v_layer = int(CUSTOM0.x * 64.0 - 0.5);
+	v_glow = int(CUSTOM0.y * 64.0 + 0.5) - 1;
+	v_rest = vec3(CUSTOM0.zw, CUSTOM1.x) * 128.0 - 64.0 + noise_offset;
 	v_seed = CUSTOM1.y;
 	v_world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -169,7 +172,10 @@ void fragment() {
 		AO = occlusion * mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, d.b), 0.7);
 		AO_LIGHT_AFFECT = 0.35;
 		NORMAL_MAP = vec3(bump * normal_strength * 0.5 + 0.5, 1.0);
-		// Parts near the emitter pick up its colour even without a light probe.
-		EMISSION = slit_color * heat.y * smoothstep(9.0, 1.0, distance(v_rest - noise_offset, vec3(0.0, 13.5, 0.0))) * albedo * 1.5;
+		// Whatever faces the burning emitter is lit by it, also without a real light.
+		vec3 to_core = emitter_position - v_world;
+		float reach = dot(to_core, to_core);
+		float lit = max(dot(n_world, to_core), 0.0) / sqrt(max(reach, 0.01)) / (1.0 + reach * 0.12);
+		EMISSION = slit_color * heat.x * lit * (albedo + 0.03) * occlusion * 5.0;
 	}
 }
