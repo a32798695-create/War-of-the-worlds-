@@ -1,0 +1,105 @@
+class_name UiStyle
+extends RefCounted
+## Typed access to resources/ui/theme.tres, plus the few pieces every screen
+## builds. Nothing in the interface picks its own font, colour or timing.
+
+const THEME: Theme = preload("res://resources/ui/theme.tres")
+
+
+static func color(name: StringName, alpha := -1.0) -> Color:
+	var c := THEME.get_color(name, &"Palette")
+	return Color(c, alpha) if alpha >= 0.0 else c
+
+
+static func space(name: StringName) -> int:
+	return THEME.get_constant(name, &"Space")
+
+
+static func seconds(name: StringName) -> float:
+	return THEME.get_constant(name, &"Motion") / 1000.0
+
+
+## Distance in pixels that things travel while they fade in.
+static func travel() -> float:
+	return THEME.get_constant(&"travel", &"Motion")
+
+
+static func font(name: StringName) -> Font:
+	return THEME.get_font(name, &"Type")
+
+
+static func font_size(name: StringName) -> int:
+	return THEME.get_font_size(name, &"Type")
+
+
+## A label in one of the styles: &"UiHeading", &"UiBody", &"UiSmall" and so on.
+static func text(content: String, variation: StringName, wrap := false) -> Label:
+	var label := Label.new()
+	label.text = content
+	label.theme_type_variation = variation
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+
+static func column(gap: StringName) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override(&"separation", space(gap))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
+
+
+static func row(gap: StringName) -> HBoxContainer:
+	var box := HBoxContainer.new()
+	box.add_theme_constant_override(&"separation", space(gap))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
+
+
+static func gap(height: float) -> Control:
+	var empty := Control.new()
+	empty.custom_minimum_size = Vector2(0, height)
+	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return empty
+
+
+## Dark ground behind a page of text: dense at the left, gone at `width` of the
+## screen, so the scene behind stays in view.
+static func shade(width: float, strength: float) -> TextureRect:
+	var ink := color(&"ink")
+	var colors := Gradient.new()
+	colors.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
+	colors.colors = PackedColorArray([Color(ink, strength), Color(ink, strength * 0.86), Color(ink, 0.0)])
+	var picture := GradientTexture2D.new()
+	picture.gradient = colors
+	picture.width = 512
+	picture.height = 4
+	var rect := TextureRect.new()
+	rect.texture = picture
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	rect.anchor_right = width
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+## Fill for a wash that runs out sideways: strongest at the left edge.
+static func draw_wash(on: Control, area: Rect2, tint: Color) -> void:
+	var clear := Color(tint, 0.0)
+	on.draw_polygon(
+			PackedVector2Array([area.position, Vector2(area.end.x, area.position.y), area.end, Vector2(area.position.x, area.end.y)]),
+			PackedColorArray([tint, clear, clear, tint]))
+
+
+## Text with its middle on `y`.
+static func draw_text(on: Control, style: StringName, at: Vector2, content: String, tint: Color,
+		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	var face := font(style)
+	var height := font_size(style)
+	var baseline := at.y + (face.get_ascent(height) - face.get_descent(height)) * 0.5
+	on.draw_string(face, Vector2(at.x, baseline), content, align, width, height, tint)
+
+
+static func text_width(style: StringName, content: String) -> float:
+	return font(style).get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size(style)).x

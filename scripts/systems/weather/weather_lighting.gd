@@ -12,6 +12,13 @@ const SUN_POWER := 8.0
 ## Moonlight relative to sunlight. Far brighter than life, so nights can be read.
 const MOON_POWER := 0.030
 const LUMA := Vector3(0.2126, 0.7152, 0.0722)
+## Soft light from above under a closed deck, relative to what the open sky
+## would give. It keeps ground and walls apart when nothing else has direction.
+const DECK_LIGHT := 0.40
+## Share of all daylight that gets through ordinary closed cloud.
+const DECK_PASSES := 0.34
+const SULPHUR := Color(1.0, 0.74, 0.27)
+const FIRE := Color(1.0, 0.36, 0.13)
 
 @export var sun: DirectionalLight3D
 @export var moon: DirectionalLight3D
@@ -33,6 +40,8 @@ var ambient_high := Color.BLACK
 var ambient_low := Color.BLACK
 var air_tint := Color.WHITE
 var air_grey := 0.0
+## Radiance of fog, mist and rain lit from all sides.
+var air_light := Color.BLACK
 var sun_disc := Color.BLACK
 var high_light := Color.BLACK
 var high_ambient := Color.BLACK
@@ -88,17 +97,22 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 	var through := look.sunlight * (1.0 - smoothstep(0.22, 0.66, storm.cover))
 	_set_light(sun, sun_direction, direct * through * cloud_shadow, 0.02)
 	_set_light(moon, moon_direction, by_moon * through * cloud_shadow, 0.002)
-	_update_heart(storm, eye)
 
 	var sky_e := TABLE.sample(sun_elevation, SkyTable.Column.SKY_ON_GROUND) * SUN_POWER
 	sky_e += TABLE.sample(moon_elevation, SkyTable.Column.SKY_ON_GROUND) * SUN_POWER * moon_gain * Color(0.72, 0.86, 1.12)
 	sky_e += Color(0.0011, 0.0015, 0.0026) * night
+	# Closed cloud turns sun and sky together into even, nearly white light.
+	var closed := smoothstep(0.78, 1.15, look.coverage) * (1.0 - smoothstep(0.2, 0.7, storm.cover))
+	var falling := (direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0)) * PI + sky_e
+	sky_e = sky_e.lerp(Color(0.95, 0.985, 1.03) * _luma(falling) * DECK_PASSES, closed)
 	sky_e *= look.sky_gain * look.tint * (1.0 - 0.62 * storm.blackness)
+	air_light = sky_e * (1.0 / PI)
 	_update_cloud_light(look, storm, sky_e, direct * through + by_moon * through)
 	# What an open sky would give at this hour decides how far the eye opens up.
 	var open := direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0) + sky_e * (1.0 / PI / maxf(look.sky_gain, 0.05))
 	_adaptation = clampf(pow(1.05 / maxf(_luma(open), 0.0001), 0.36), 0.92, 3.4)
 	_update_environment(look, storm, sky_e)
+	_update_heart(storm, eye, sky_e)
 
 	var lit := (direct * through * maxf(sun_direction.y, 0.0) + sky_e * (1.0 / PI))
 	var level := _luma(lit)
@@ -127,7 +141,7 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	var bounce := (on_land * maxf(open_direction.y, 0.0) + sky_e * (1.0 / PI)) * Color(0.10, 0.11, 0.08)
 	ambient_low = bounce + strip * lerpf(0.02, 0.055, shut)
 	air_tint = Color.WHITE.lerp(Color(0.50, 0.56, 0.64), shut)
-	air_grey = 0.75 * shut
+	air_grey = maxf(0.75 * shut, 0.78 * smoothstep(0.78, 1.15, look.coverage))
 	sun_disc = TABLE.sample(sun_elevation, SkyTable.Column.SUN_GROUND) * SUN_POWER * 55.0 * look.sky_gain
 	high_light = _calm_red(TABLE.sample(sun_elevation, SkyTable.Column.SUN_HIGH) * SUN_POWER) * look.sky_gain * 1.4
 	high_ambient = sky_e * (0.55 / PI)
@@ -135,9 +149,11 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 
 func _update_environment(look: WeatherLook, storm: WeatherStorm, sky_e: Color) -> void:
 	_environment.background_energy_multiplier = 1.0
-	_environment.ambient_light_energy = look.ambient
+	# With the sun on the horizon the eye lives on the light of the sky.
+	var low_sun := (1.0 - smoothstep(deg_to_rad(3.0), deg_to_rad(16.0), sun_elevation)) * (1.0 - night * 0.6)
+	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0))
 	_environment.fog_density = log(2.0) / look.land_visibility
-	_environment.fog_light_color = _to_srgb(sky_e * (1.0 / PI))
+	_environment.fog_light_color = _to_srgb(air_light)
 	_environment.fog_sun_scatter = 0.10 * look.haze * look.sunlight
 	_environment.volumetric_fog_density = look.near_fog
 	_environment.volumetric_fog_albedo = Color(0.92, 0.94, 0.97).lerp(Color(0.72, 0.62, 0.48), storm.dust * 0.6)
@@ -147,12 +163,34 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, sky_e: Color) -
 	_environment.tonemap_exposure = look.exposure * _adaptation * _brightness
 
 
-## The yellow light has a direction and throws long, soft shadows.
-func _update_heart(storm: WeatherStorm, eye: Vector3) -> void:
+## The engine scales only flat fill light; light taken from the sky picture keeps
+## its own strength. What a look asks for beyond that is added as flat colour.
+func _set_fill(amount: float) -> void:
+	var share := 1.0 / sqrt(amount)
+	_environment.ambient_light_sky_contribution = share
+	var fill := ambient_high * ((amount - share) / maxf(1.0 - share, 0.0001))
+	var energy := maxf(maxf(fill.r, maxf(fill.g, fill.b)), 0.0001)
+	_environment.ambient_light_color = _to_srgb(fill / energy)
+	_environment.ambient_light_energy = energy if share < 0.999 else 0.0
+
+
+## Light that falls from the storm itself: slate from the closed deck, sulphur
+## from the vortex, then fire thrown back by the lowest cloud. One light carries
+## all three, so its colour and direction drift instead of switching.
+func _update_heart(storm: WeatherStorm, eye: Vector3, sky_e: Color) -> void:
 	var from := storm.center + Vector3.UP * 980.0 - eye
 	var distance := from.length()
-	var strength := storm.yellow / (1.0 + pow(distance / 2100.0, 2.0))
-	_set_light(heart, from / maxf(distance, 1.0), Color(1.0, 0.70, 0.17) * strength * 0.34, 0.01)
+	var shut := smoothstep(0.35, 0.9, storm.cover)
+	var deck := Color(0.80, 0.92, 1.10) * _luma(sky_e) * DECK_LIGHT * shut
+	var glow := SULPHUR * storm.yellow * 0.20 / (1.0 + pow(distance / 2100.0, 2.0))
+	glow += FIRE * storm.ember * 0.085 / (1.0 + pow(distance / 1500.0, 2.0))
+	var total := deck + glow
+	var pale := Vector3(sun_direction.x, 0.0, sun_direction.z).normalized()
+	var above := (Vector3.UP + pale * 0.45).normalized()
+	var turn := _luma(glow) / maxf(_luma(total), 0.0001)
+	_set_light(heart, above.slerp(from / maxf(distance, 1.0), turn), total, 0.004)
+	# One set of shadows is enough while the sun still shows.
+	heart.shadow_enabled = not sun.visible and not moon.visible
 
 
 func _set_light(light: DirectionalLight3D, towards: Vector3, color: Color, threshold: float) -> void:
@@ -170,7 +208,7 @@ func _set_light(light: DirectionalLight3D, towards: Vector3, color: Color, thres
 static func _calm_red(c: Color) -> Color:
 	var level := _luma(c)
 	var purity := clampf(1.0 - c.g / maxf(c.r, 0.0001), 0.0, 1.0)
-	return c.lerp(Color(1.55, 0.86, 0.52) * level, 0.62 * smoothstep(0.35, 0.95, purity))
+	return c.lerp(Color(1.50, 0.88, 0.55) * level, 0.72 * smoothstep(0.35, 0.95, purity))
 
 
 static func _to_srgb(color: Color) -> Color:

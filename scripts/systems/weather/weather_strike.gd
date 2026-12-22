@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Strength of a stroke falls to a third in this many seconds.
 const STROKE_DECAY := 0.030
-const LIGHT_DECAY := 0.052
+const LIGHT_DECAY := 0.034
 ## The discharge climbs back up the channel in this time, moving its light.
 const CLIMB := 0.075
 
@@ -29,8 +29,8 @@ static func create(p_bolt: WeatherBolt, p_power: float, seed_value: int, p_gentl
 	if not p_gentle:
 		var at := 0.0
 		for i in int(rng.randf_range(1.6, 3.2) + p_power * 2.2):
-			at += rng.randf_range(0.045, 0.125)
-			strike.strokes.append(Vector2(at, rng.randf_range(0.35, 0.95)))
+			at += rng.randf_range(0.055, 0.150)
+			strike.strokes.append(Vector2(at, rng.randf_range(0.30, 0.90)))
 	strike.length = strike.strokes[-1].x + 0.95
 	return strike
 
@@ -54,7 +54,7 @@ func current() -> float:
 func light() -> float:
 	if gentle:
 		return 0.16 * _pulse()
-	var total := 0.05 * exp(-age / 0.30)
+	var total := 0.035 * exp(-age / 0.34)
 	for stroke: Vector2 in strokes:
 		if age >= stroke.x:
 			total += stroke.y * exp(-(age - stroke.x) / LIGHT_DECAY)

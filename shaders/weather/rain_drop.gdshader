@@ -13,10 +13,9 @@ void vertex() {
 	vec3 side = normalize(cross(axis, to_eye));
 	float size = length(MODEL_MATRIX[1].xyz);
 	float away = length(to_eye);
-	float width = max(VERTEX.x * size, 0.0);
 	vec3 world = MODEL_MATRIX[3].xyz + axis * VERTEX.y * size + side * VERTEX.x * size * max(1.0, away * 0.22);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
-	shown *= smoothstep(0.35, 1.2, away) / max(1.0, away * 0.10);
+	shown *= smoothstep(1.1, 2.8, away) / max(1.0, away * 0.10);
 }
 
 void fragment() {

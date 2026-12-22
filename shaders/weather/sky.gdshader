@@ -39,6 +39,8 @@ uniform vec3 flash_color = vec3(0.72, 0.82, 1.0);
 // 1 when the flash is inside the storm core the dome was drawn for.
 uniform float flash_in_core = 0.0;
 uniform vec3 ground_color = vec3(0.08, 0.08, 0.06);
+// Under closed cloud the air shows filtered sunlight, not the blue of the sky.
+uniform float air_grey = 0.0;
 
 const float SUN_RADIUS = 0.0062;
 const float MOON_RADIUS = 0.0135;
@@ -146,6 +148,7 @@ void sky() {
 	vec3 dir = EYEDIR;
 	vec3 up_dir = normalize(vec3(dir.x, max(dir.y, 0.0012), dir.z));
 	vec3 sky_color = clear_sky(up_dir);
+	sky_color = mix(sky_color, vec3(dot(sky_color, vec3(0.2126, 0.7152, 0.0722))), air_grey);
 	vec3 color = sky_color;
 	float below = smoothstep(0.0, -0.10, dir.y);
 

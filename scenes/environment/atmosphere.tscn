@@ -1,4 +1,4 @@
-[gd_scene load_steps=52 format=3]
+[gd_scene load_steps=57 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/weather/atmosphere.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/weather/weather_lighting.gd" id="2"]
@@ -27,6 +27,16 @@
 [ext_resource type="Script" path="res://scripts/systems/weather/weather_lens.gd" id="24"]
 [ext_resource type="Shader" path="res://shaders/post/lens.gdshader" id="25"]
 [ext_resource type="Script" path="res://scripts/systems/weather/weather_thunder.gd" id="26"]
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_mist.gd" id="27"]
+[ext_resource type="Shader" path="res://shaders/weather/valley_mist.gdshader" id="28"]
+[ext_resource type="Texture2D" path="res://textures/sky/cloud_map.png" id="29"]
+
+[sub_resource type="ShaderMaterial" id="mist_material"]
+render_priority = -100
+shader = ExtResource("28")
+shader_parameter/banks = ExtResource("29")
+
+[sub_resource type="QuadMesh" id="mist_mesh"]
 
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("4")
@@ -209,7 +219,7 @@ shader_parameter/near_fade = 30.0
 
 [sub_resource type="QuadMesh" id="wall_mesh"]
 
-[node name="Atmosphere" type="Node3D" node_paths=PackedStringArray("lighting", "dome", "lightning", "air", "thunder", "lens")]
+[node name="Atmosphere" type="Node3D" node_paths=PackedStringArray("lighting", "dome", "lightning", "air", "thunder", "lens", "mist")]
 script = ExtResource("1")
 lighting = NodePath("Lighting")
 dome = NodePath("SkyDome")
@@ -217,6 +227,7 @@ lightning = NodePath("Lightning")
 air = NodePath("Air")
 thunder = NodePath("Thunder")
 lens = NodePath("Lens")
+mist = NodePath("Mist")
 
 [node name="Lighting" type="Node3D" parent="." node_paths=PackedStringArray("sun", "moon", "heart", "holder")]
 script = ExtResource("2")
@@ -255,8 +266,8 @@ sky_mode = 1
 
 [node name="Heart" type="DirectionalLight3D" parent="Lighting"]
 visible = false
-light_specular = 0.4
-light_angular_distance = 4.0
+light_specular = 0.25
+light_angular_distance = 9.0
 shadow_enabled = true
 shadow_bias = 0.06
 shadow_normal_bias = 1.8
@@ -283,7 +294,7 @@ impact = NodePath("Impact")
 
 [node name="FlashLight" type="DirectionalLight3D" parent="Lightning"]
 visible = false
-light_color = Color(0.82, 0.89, 1, 1)
+light_color = Color(0.7, 0.81, 1, 1)
 light_energy = 4.0
 light_specular = 0.7
 light_volumetric_fog_energy = 1.4
@@ -299,7 +310,7 @@ sky_mode = 1
 
 [node name="GroundLight" type="OmniLight3D" parent="Lightning"]
 visible = false
-light_color = Color(0.8, 0.88, 1, 1)
+light_color = Color(0.7, 0.82, 1, 1)
 light_energy = 20.0
 light_volumetric_fog_energy = 2.0
 omni_range = 420.0
@@ -414,6 +425,14 @@ draw_pass_1 = SubResource("wall_mesh")
 size = Vector3(56, 40, 56)
 resolution = 2
 heightfield_mask = 1
+
+[node name="Mist" type="MeshInstance3D" parent="."]
+material_override = SubResource("mist_material")
+custom_aabb = AABB(-20000, -20000, -20000, 40000, 40000, 40000)
+cast_shadow = 0
+layers = 16
+mesh = SubResource("mist_mesh")
+script = ExtResource("27")
 
 [node name="Thunder" type="Node" parent="."]
 script = ExtResource("26")

@@ -4,17 +4,17 @@
 
 [resource]
 script = ExtResource("1")
-coverage = 0.95
+coverage = 1.35
 cloud_type = 0.0
 cloud_base = 520.0
 cloud_thickness = 700.0
-cloud_density = 0.7
-cirrus = 0.3
+cloud_density = 0.9
+cirrus = 0.0
 haze = 5.0
 cloud_visibility = 3500.0
 land_visibility = 170.0
 mist = 1.0
-near_fog = 0.011
+near_fog = 0.009
 sunlight = 0.16
 sky_gain = 0.86
 ambient = 1.1

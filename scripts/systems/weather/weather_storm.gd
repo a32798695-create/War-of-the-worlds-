@@ -40,8 +40,15 @@ var from := Vector2(-0.93, -0.36)
 ## Seconds since the first machine stood up.
 var invasion_time := 0.0
 
+## The values that make up a sky, for gliding between two staged moments.
+const VALUES: Array[StringName] = [
+	&"cover", &"core", &"lowering", &"yellow", &"ember", &"gloom", &"aftermath", &"spin_speed",
+	&"wind", &"rain", &"leaves", &"dust", &"dust_wall", &"hush", &"blackness"]
+
 var _remote: EmergenceEvent
 var _moving_to := Vector3.INF
+var _staged: WeatherStorm
+var _glide := 0.0
 
 
 ## Read the running events and set every value. Returns true when the values
@@ -49,12 +56,27 @@ var _moving_to := Vector3.INF
 func update(delta: float) -> bool:
 	var before := cover + yellow + ember + aftermath
 	var primary := Emergence.primary
-	if primary == null or primary.phase == EmergenceEvent.Phase.PENDING or primary.phase == EmergenceEvent.Phase.CANCELLED:
+	if _staged:
+		var share := 1.0 - exp(-delta / maxf(_glide, 0.001))
+		for name: StringName in VALUES:
+			set(name, lerpf(get(name), _staged.get(name), share))
+		center = _staged.center
+	elif primary == null or primary.phase == EmergenceEvent.Phase.PENDING or primary.phase == EmergenceEvent.Phase.CANCELLED:
 		_clear()
 	else:
-		_primary(primary, delta)
+		_follow(primary.phase, primary.get_phase_progress(), primary.strikes_done, primary.position(), delta)
 	spin = fposmod(spin + spin_speed * delta, TAU)
 	return absf(cover + yellow + ember + aftermath - before) > 0.25
+
+
+## Hold the sky of one moment of an emergence without any event, for the menu.
+## Values glide there within about `seconds`. Change what stage() returns to
+## depart from the story's own sky.
+func stage(phase: int, progress: float, position: Vector3, seconds := 0.0) -> WeatherStorm:
+	_staged = WeatherStorm.new()
+	_staged._follow(phase, progress, int(EmergenceProfile.STRIKE_COUNT * progress), position, 0.0)
+	_glide = seconds
+	return _staged
 
 
 func is_active() -> bool:
@@ -92,17 +114,16 @@ func _clear() -> void:
 	_moving_to = Vector3.INF
 
 
-func _primary(event: EmergenceEvent, delta: float) -> void:
-	var p := event.get_phase_progress()
+func _follow(phase: int, p: float, strikes: int, position: Vector3, delta: float) -> void:
 	aftermath = 0.0
 	ember = 0.0
 	dust_wall = 0.0
 	hush = 0.0
 	rain = 0.0
 	blackness = 0.0
-	match event.phase:
+	match phase:
 		EmergenceEvent.Phase.DARK_CLOUDS:
-			center = event.position()
+			center = position
 			cover = smoothstep(0.0, 0.92, p)
 			core = 0.65 * smoothstep(0.40, 1.0, p)
 			lowering = 0.35 * smoothstep(0.55, 1.0, p)
@@ -113,7 +134,7 @@ func _primary(event: EmergenceEvent, delta: float) -> void:
 			leaves = smoothstep(0.18, 0.8, p)
 			dust = 0.85 * smoothstep(0.3, 1.0, p)
 		EmergenceEvent.Phase.YELLOW_CLOUDS:
-			center = event.position()
+			center = position
 			cover = 1.0
 			core = lerpf(0.65, 1.0, smoothstep(0.0, 0.7, p))
 			lowering = lerpf(0.35, 0.85, smoothstep(0.1, 1.0, p))
@@ -125,8 +146,8 @@ func _primary(event: EmergenceEvent, delta: float) -> void:
 			dust = lerpf(0.85, 0.7, p)
 		EmergenceEvent.Phase.LIGHTNING:
 			# Strikes, not seconds, drive the build-up.
-			var s := float(event.strikes_done) / EmergenceProfile.STRIKE_COUNT
-			center = event.position()
+			var s := float(strikes) / EmergenceProfile.STRIKE_COUNT
+			center = position
 			cover = 1.0
 			core = 1.0
 			lowering = lerpf(0.85, 1.0, p)
@@ -138,7 +159,7 @@ func _primary(event: EmergenceEvent, delta: float) -> void:
 			dust = lerpf(0.7, 0.95, s)
 			rain = 0.10 * smoothstep(0.5, 1.0, p)
 		EmergenceEvent.Phase.WAIT:
-			center = event.position()
+			center = position
 			cover = 1.0
 			core = 1.0
 			lowering = lerpf(1.0, 0.8, p)
@@ -153,7 +174,7 @@ func _primary(event: EmergenceEvent, delta: float) -> void:
 			# The cloud lets go after the last strike, then even the rain stops.
 			rain = lerpf(0.1, 0.5, smoothstep(0.02, 0.10, p)) * (1.0 - smoothstep(0.36, 0.62, p))
 		EmergenceEvent.Phase.EMERGENCE:
-			center = event.position()
+			center = position
 			cover = 1.0
 			core = lerpf(1.0, 0.8, p)
 			lowering = lerpf(0.8, 0.5, p)

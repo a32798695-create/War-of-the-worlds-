@@ -58,7 +58,7 @@ uniform vec3 ambient_high = vec3(0.3, 0.4, 0.6);
 uniform vec3 ambient_low = vec3(0.12, 0.12, 0.1);
 uniform vec3 air_tint = vec3(1.0);
 uniform float air_grey = 0.0;
-uniform vec3 yellow_light = vec3(0.56, 0.41, 0.022);
+uniform vec3 yellow_light = vec3(0.44, 0.315, 0.017);
 uniform vec3 ember_light = vec3(0.42, 0.075, 0.006);
 uniform float black_albedo = 0.55;
 
@@ -95,7 +95,11 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 		// Sheets: smooth noise between two level surfaces.
 		float k = h / (0.55 + 0.45 * map.b);
 		if (k < 1.0) {
-			float n = textureLod(shape_noise, at / vec3(7800.0, 6200.0, 7800.0), level(foot, 61.0)).g;
+			// Flat layers: the pattern changes six times faster upwards than
+			// sideways, or every gap would hang down like a curtain.
+			float n = textureLod(shape_noise, at / vec3(7800.0, 1250.0, 7800.0), level(foot, 24.0)).g;
+			float torn = textureLod(shape_noise, at.zyx / vec3(2100.0, 620.0, 2100.0), level(foot, 14.0)).r;
+			n = n * 0.68 + torn * 0.32;
 			float profile = smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.6, 1.0, k));
 			sheet = saturate_((n - 1.0 + amount * profile) / 0.62);
 			if (fine && sheet > 0.0) {
@@ -111,15 +115,19 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 		float mass = saturate_((column.r - 1.06 + amount) / 0.55);
 		if (mass > 0.0) {
 			float top = sqrt(mass) * (0.14 + 0.44 * amount * (0.25 + 0.75 * map.b));
-			float room = top - h;
 			vec4 shape = textureLod(shape_noise, at / vec3(2300.0, 2100.0, 2300.0), level(foot, 17.0));
-			room += (shape.r * 0.55 + shape.b * 0.45 - 0.52) * 0.20 * smoothstep(0.0, 0.08, h);
-			if (fine && room > -0.10) {
+			h -= max(shape.g - 0.35, 0.0) * 0.085;
+			float room = top - h;
+			// The outline of the base is broken up as well, or a cloud overhead
+			// would look like a balloon.
+			room += (shape.r * 0.55 + shape.b * 0.45 - 0.52) * mix(0.24, 0.34, smoothstep(0.0, 0.08, h));
+			if (fine && room > -0.14) {
 				float billow = textureLod(detail_noise, at / 640.0, level(foot, 13.0)).r;
 				float small = textureLod(detail_noise, at.zyx / 215.0, level(foot, 4.5)).r;
 				float thread = textureLod(detail_noise, at / 1100.0, level(foot, 23.0)).g;
 				float push = (billow - 0.60) * 0.19 + (small - 0.55) * 0.075;
-				room += mix((thread - 0.7) * 0.10, push, smoothstep(0.02, 0.10, h));
+				room += mix((thread - 0.7) * 0.10 + push * 1.15, push, smoothstep(0.02, 0.10, h));
+				h -= (billow - 0.5) * 0.045;
 			}
 			heaped = saturate_(room / 0.07) * smoothstep(0.0, 0.035, h);
 			heaped *= 0.35 + 0.65 * smoothstep(0.0, 0.35, h);
@@ -134,19 +142,21 @@ struct Storm {
 };
 
 // Share of the sky the storm has taken above a point, 0..1.
-float storm_presence(vec2 rel) {
+float storm_presence(vec2 rel, float height) {
 	if (storm_cover <= 0.0) {
 		return 0.0;
 	}
 	vec4 map = textureLod(cloud_map, (rel + storm_center.xz) / 17000.0 + vec2(0.37, 0.11), 0.0);
 	float ragged = (map.r - 0.5) * 2600.0 + (map.g - 0.5) * 900.0;
+	// The anvil runs ahead of the base.
+	ragged += (height - 1300.0) * 0.9;
 	// A front that sweeps in from one side, then stands around the centre.
 	float along = dot(rel, storm_from);
 	float front = mix(storm_radius * 1.25, -storm_radius * 1.35, storm_cover);
 	float swept = smoothstep(-900.0, 900.0, along - front + ragged);
 	float inside = 1.0 - smoothstep(-1500.0, 1300.0, length(rel) - storm_radius + ragged * 1.4);
 	// The first dark masses gather over the site itself.
-	float seed = (1.0 - smoothstep(0.2, 1.0, length(rel) / (400.0 + 7000.0 * storm_cover) + ragged * 0.0002)) * smoothstep(0.02, 0.25, storm_cover);
+	float seed = (1.0 - smoothstep(0.2, 1.0, length(rel) / (400.0 + 7000.0 * storm_cover) + ragged * -0.0002)) * smoothstep(0.02, 0.25, storm_cover);
 	return max(swept * inside, seed);
 }
 
@@ -208,13 +218,13 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 
 	// Dark cloud: solid low down, opening into gaps between the turning arms.
 	float n = mix(bulk.r * 0.55 + bulk.g * 0.45, arms.g * 0.72 + bulk.r * 0.28, clamp(wide * 1.15, 0.0, 0.9));
-	float fill = mix(0.62, 1.12, smoothstep(0.1, 0.9, presence)) - 0.36 * wide * min(storm_yellow, 1.0) * smoothstep(0.02, 0.35, h);
+	float fill = mix(0.16, 1.12, smoothstep(0.0, 0.85, presence)) - 0.36 * wide * min(storm_yellow, 1.0) * smoothstep(0.02, 0.35, h);
 	float black = saturate_((n - 1.0 + fill * body) / 0.30);
 
 	// The eye: a ragged throat above the site, wider with height.
 	float throat = EYE_RADIUS * (0.55 + 0.45 * storm_lowering) * (1.0 + h * 1.6) + (arms.r - 0.5) * 300.0 + relief * 0.5;
 	black *= mix(1.0, smoothstep(throat * 0.72, throat * 1.12, r), storm_core);
-	s.black += black * presence * 0.024;
+	s.black += black * smoothstep(0.0, 0.3, presence) * 0.024;
 
 	// Sulphur cloud fills the throat and shows through the gaps above it.
 	if (storm_yellow > 0.0) {
@@ -235,7 +245,7 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 
 // Extinction at a point: x everyday cloud, y storm cloud, z sulphur cloud.
 vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm) {
-	float presence = any_storm ? storm_presence(p.xz - storm_center.xz) : 0.0;
+	float presence = any_storm ? storm_presence(p.xz - storm_center.xz, altitude - storm_center.y) : 0.0;
 	vec3 found = vec3(0.0);
 	if (presence < 1.0) {
 		found.x = fair_cloud(p, altitude, foot, true) * (1.0 - presence);
@@ -343,7 +353,7 @@ void blit() {
 		float fair = found.x;
 		Storm s = Storm(found.y, found.z);
 		vec2 rel = p.xz - storm_center.xz;
-		float presence = any_storm ? storm_presence(rel) : 0.0;
+		float presence = any_storm ? storm_presence(rel, altitude - storm_center.y) : 0.0;
 
 		float key_depth = depth_along(p, altitude, key_direction, 55.0, light_steps, presence, foot);
 		float up_depth = depth_along(p, altitude, vec3(0.0, 1.0, 0.0), 170.0, 2, presence, foot);
@@ -400,10 +410,13 @@ void blit() {
 	if (rain_shafts > 0.0) {
 		float reach = min(shell_distance(mu, eye_altitude, low), 14000.0);
 		float wet = 0.0;
-		for (int i = 0; i < 4; i++) {
-			vec3 p = eye + dir * reach * (float(i) + 0.35 + 0.5 * dither) / 4.0;
-			vec2 q = (p.xz - drift * 0.6) / 9000.0;
-			wet += smoothstep(0.35, 0.95, textureLod(cloud_map, q, 0.0).g * 0.6 + textureLod(cloud_map, q * 0.31, 0.0).b * 0.5);
+		for (int i = 0; i < 8; i++) {
+			float along = (float(i) + 0.2 + 0.6 * dither) / 8.0;
+			vec3 p = eye + dir * reach * along;
+			// The wind carries falling rain sideways.
+			vec2 q = (p.xz - drift * 0.6 + normalize(storm_from + vec2(0.001)) * p.y * 0.9) / 9000.0;
+			float spread = 1.0 + 2.5 * along;
+			wet += 0.22 + 0.32 * smoothstep(0.25, 1.05, textureLod(cloud_map, q, spread).g * 0.6 + textureLod(cloud_map, q * 0.31, spread).b * 0.5);
 		}
 		float veil = 1.0 - exp(-wet * 0.25 * reach * 0.00026 * rain_shafts);
 		vec3 curtain = air * 0.55 + ambient_low * 0.5;

@@ -129,10 +129,10 @@ func _light(at: Vector3, strength: float) -> void:
 		return
 	var away := at - Game.get_focus_position()
 	var distance := maxf(away.length(), 1.0)
-	flash_light.light_energy = 5.2 * strength / (1.0 + 0.35 * strength) / (1.0 + pow(distance / 1000.0, 2.0))
+	flash_light.light_energy = 2.3 * strength / (1.0 + 0.45 * strength) / (1.0 + pow(distance / 900.0, 2.0))
 	flash_light.basis = Basis.looking_at(-away / distance, Vector3.UP if absf(away.y / distance) < 0.98 else Vector3.RIGHT)
 	ground_light.global_position = Vector3(at.x, lerpf(ground_light.global_position.y, at.y, 0.5), at.z)
-	ground_light.light_energy = 24.0 * strength
+	ground_light.light_energy = 15.0 * strength
 
 
 func _on_emergence_strike(event: EmergenceEvent, index: int, total: int, position: Vector3) -> void:

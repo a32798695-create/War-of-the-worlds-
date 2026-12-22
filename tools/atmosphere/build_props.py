@@ -154,8 +154,8 @@ def finish(objects, name, unwrap=1.0):
     return o
 
 
-def export(name):
-    path = os.path.join(OUT, name + ".glb")
+def export(name, folder=OUT):
+    path = os.path.join(folder, name + ".glb")
     # Modelled with Z up and the business end towards +Y, which glTF turns into -Z.
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True, export_image_format="AUTO", export_tangents=False)
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)
@@ -294,6 +294,7 @@ def gauge():
     export("gauge")
 
 
-os.makedirs(OUT, exist_ok=True)
-for make in (lamp, glasses, flare, supply_box, gauge):
-    make()
+if __name__ == "__main__":
+    os.makedirs(OUT, exist_ok=True)
+    for make in (lamp, glasses, flare, supply_box, gauge):
+        make()

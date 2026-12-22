@@ -25,9 +25,11 @@ const HIGH_WIND := 1.7
 @export var air: WeatherAir
 @export var thunder: WeatherThunder
 @export var lens: WeatherLens
+@export var mist: WeatherMist
 @export var start_look: StringName = &"fair"
-## Run the clock without a session, for the menu and for tests.
 @export var clock_scale := 1.0
+## Mist beyond what the weather brings, 0..1. The menu likes some.
+@export_range(0.0, 1.0) var extra_mist := 0.0
 
 var wind := WeatherWind.new()
 var storm := WeatherStorm.new()
@@ -149,6 +151,7 @@ func _process(delta: float) -> void:
 	lighting.update(hours, look, storm, _shadow, eye)
 	_update_sky(eye, delta)
 	air.update(delta, look, storm, wind, _rain_light(), lightning.flash.w, eye)
+	mist.update(delta, look.mist + extra_mist, storm, lighting, wind.strength, hours, _drift, eye)
 	_update_reflections()
 	_update_globals()
 
@@ -161,6 +164,11 @@ func _blend_looks(delta: float) -> void:
 		if t >= 1.0:
 			_blend_length = 0.0
 	look.set_mix(_base, LOOKS[&"storm"], storm.gloom)
+	# The storm swallows ordinary clouds; they do not change shape for it.
+	look.cloud_base = _base.cloud_base
+	look.cloud_thickness = _base.cloud_thickness
+	look.cloud_type = _base.cloud_type
+	look.coverage = _base.coverage
 	if storm.aftermath > 0.0:
 		look.set_mix(look, LOOKS[&"unnatural"], storm.aftermath)
 	if storm.is_active():
@@ -206,7 +214,7 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	var shared: Dictionary[StringName, Variant] = {
 		&"sun_direction": l.sun_direction, &"sun_slice": slice, &"moon_direction": l.moon_direction,
 		&"moon_slice": moon_slice, &"moon_gain": l.moon_gain, &"haze": look.haze,
-		&"sky_tint": _v(tint), &"storm_center": storm.center, &"storm_core": storm.core,
+		&"sky_tint": _v(tint), &"air_grey": l.air_grey, &"storm_center": storm.center, &"storm_core": storm.core,
 	}
 	for key: StringName in shared:
 		_sky.set_shader_parameter(key, shared[key])
@@ -218,7 +226,7 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 		&"storm_from": storm.from.normalized(), &"storm_cover": storm.cover, &"storm_lowering": storm.lowering,
 		&"storm_yellow": storm.yellow, &"storm_ember": storm.ember,
 		&"key_direction": l.key_direction, &"key_light": _v(l.key_light), &"ambient_high": _v(l.ambient_high),
-		&"ambient_low": _v(l.ambient_low), &"air_tint": _v(l.air_tint), &"air_grey": l.air_grey,
+		&"ambient_low": _v(l.ambient_low), &"air_tint": _v(l.air_tint),
 	}, true)
 	var signature := PackedFloat32Array([
 		hours * 0.6, look.coverage * 0.5, storm.cover, storm.yellow * 0.6, storm.ember * 0.6, storm.core * 0.6])
@@ -261,7 +269,7 @@ func _update_reflections() -> void:
 
 ## Rain shows the light of the whole sky behind it.
 func _rain_light() -> Color:
-	return lighting.ambient_high * 0.9 + lighting.ambient_low * 1.4
+	return lighting.air_light * 0.95 + lighting.ambient_low * 1.2
 
 
 ## 1 when the brightest bolt stands in the vortex the clouds were drawn around.
