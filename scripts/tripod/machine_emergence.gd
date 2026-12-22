@@ -8,7 +8,8 @@ extends Node3D
 ## when the clock passes them, and smoke that should already hang in the air when an
 ## event is entered in the middle is spawned with an age.
 
-signal stood_up(machine: Harrow)
+## lived is true when the last seconds were really played, not skipped.
+signal stood_up(machine: Harrow, lived: bool)
 
 ## Seconds of smoke to make up for when a moment is entered directly.
 const PREWARM := 13.0
@@ -16,7 +17,7 @@ const WAIT := EmergenceProfile.WAIT_SECONDS
 const FAR := 1500.0
 
 enum Beat { TREMOR, KNOCK, FALL, BURST, SLAM, HAUL, FREE, LIFT, LAND, SLIT, LAMP }
-enum Stream { WISP, JET, COLUMN, EMBER, SPILL, VEIL }
+enum Stream { WISP, JET, COLUMN, EMBER, SPILL, VEIL, PLUME }
 
 @export var beats: MachineBeats
 
@@ -35,7 +36,7 @@ var _rng := RandomNumberGenerator.new()
 ## Beats as (seconds, kind, which), in order.
 var _plan: Array[Vector3] = []
 var _next := 0
-var _due := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _due := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 var _seconds := -INF
 var _tone := Color(0.17, 0.12, 0.08)
 var _rumble: AudioStreamPlayer3D
@@ -115,6 +116,7 @@ func _process(delta: float) -> void:
 func finish() -> void:
 	if _done:
 		return
+	var lived := _seconds > HarrowRise.SECONDS - 1.0
 	show_moment(HarrowRise.SECONDS, 0.0)
 	_done = true
 	set_process(false)
@@ -128,7 +130,7 @@ func finish() -> void:
 	machine.lamps.reset(event.site.yaw)
 	machine.lamps.light_now()
 	machine.start_from(pose)
-	stood_up.emit(machine)
+	stood_up.emit(machine, lived)
 
 
 ## Show the ground and the machine as they are at a moment.
@@ -297,12 +299,15 @@ func _fall(i: int, age: float) -> void:
 func _burst(leg: int, age: float) -> void:
 	var spot := rise.bites[leg].origin
 	spot.y -= machine.rig.ankle_height
-	for k in int(46.0 * fx.share()):
+	for k in int(64.0 * fx.share()):
 		var out := _around()
-		fx.chunk(spot + out * _rng.randf_range(0.2, 2.6), out * _rng.randf_range(1.5, 8.0) + Vector3.UP * _rng.randf_range(6.0, 17.0), 0.12 + 1.0 * pow(_rng.randf(), 3.0), _tone, spot.y, _rng.randf_range(6.0, 11.0), 0.2, age)
-	for k in int(ceilf(15.0 * fx.share())):
+		fx.chunk(spot + out * _rng.randf_range(0.2, 2.6), out * _rng.randf_range(0.8, 7.0) + Vector3.UP * _rng.randf_range(8.0, 23.0), 0.2 + 1.7 * pow(_rng.randf(), 3.0), _tone, spot.y, _rng.randf_range(7.0, 12.0), 0.2, age)
+	for k in int(ceilf(10.0 * fx.share())):
 		var out := _around()
-		fx.puff(fx.dust, spot + out * _rng.randf_range(0.5, 2.5), out * _rng.randf_range(2.0, 6.0) + Vector3.UP * _rng.randf_range(3.0, 12.0), spot.y - 0.3, _rng.randf_range(1.1, 1.9), age)
+		fx.puff(fx.dust, spot + out * _rng.randf_range(0.5, 2.5), out * _rng.randf_range(3.0, 7.0) + Vector3.UP * _rng.randf_range(2.0, 6.0), spot.y - 0.3, _rng.randf_range(1.1, 1.9), age)
+	# The fountain: a narrow jet of earth and steam, far above the roofs.
+	for k in int(ceilf(12.0 * fx.share())):
+		fx.puff(fx.pit_dust, spot + _around() * 0.8, _around() * _rng.randf_range(0.0, 1.6) + Vector3.UP * lerpf(8.0, 30.0, k / (12.0 * fx.share())), spot.y - 0.3, _rng.randf_range(0.45, 0.8), age, 0.95)
 	if age < 0.5:
 		Events.camera_shake.emit(spot, 1.0, 240.0, 1.5)
 		Events.ground_impact.emit(spot, 7.0, 1.0)
@@ -323,11 +328,12 @@ func _shed(count: int, age: float) -> void:
 ## Smoke, dust, sparks and falling earth that never stop for long.
 func _pour(t: float) -> void:
 	_stream(Stream.WISP, 0.5 * smoothstep(-178.0, -150.0, t) * (1.0 - smoothstep(-9.0, -5.0, t)) if t < 0.0 else 0.0, t)
-	_stream(Stream.JET, 3.4 * smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(20.0, 34.0, t)), t)
-	_stream(Stream.COLUMN, (3.6 * smoothstep(13.0, 24.0, t) - 2.2 * smoothstep(46.0, 80.0, t)) * (1.0 - smoothstep(86.0, 112.0, t)), t)
+	_stream(Stream.JET, 3.0 * smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(20.0, 34.0, t)), t)
+	_stream(Stream.COLUMN, (2.6 * smoothstep(12.0, 22.0, t) - 1.4 * smoothstep(46.0, 80.0, t)) * (1.0 - smoothstep(90.0, 114.0, t)), t)
+	_stream(Stream.PLUME, (1.9 * smoothstep(3.0, 16.0, t) - 0.9 * smoothstep(50.0, 78.0, t)) * (1.0 - smoothstep(84.0, 108.0, t)), t)
 	_stream(Stream.EMBER, 9.0 * smoothstep(1.0, 9.0, t) * (1.0 - smoothstep(40.0, 70.0, t)), t)
 	_stream(Stream.SPILL, 22.0 * smoothstep(52.0, 60.0, t) * (1.0 - smoothstep(84.0, 112.0, t)), t)
-	_stream(Stream.VEIL, 2.2 * smoothstep(50.0, 58.0, t) * (1.0 - smoothstep(88.0, 108.0, t)), t)
+	_stream(Stream.VEIL, 1.8 * smoothstep(50.0, 58.0, t) * (1.0 - smoothstep(88.0, 108.0, t)), t)
 
 
 func _stream(kind: Stream, rate: float, now: float) -> void:
@@ -350,6 +356,11 @@ func _emit(kind: Stream, age: float, when: float) -> void:
 		Stream.COLUMN:
 			var at := site + _around() * 12.0 * sqrt(_rng.randf()) + Vector3.DOWN * 3.0
 			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.42 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))
+		Stream.PLUME:
+			# The pillar one sees over the roofs: few, large, slow, taller by the second.
+			var grown := smoothstep(3.0, 26.0, when)
+			var at := site + _around() * 9.0 * sqrt(_rng.randf()) + Vector3.UP * 2.0
+			fx.puff(fx.pit_dust, at, _around() + Vector3.UP * lerpf(9.0, 24.0, grown) * _rng.randf_range(0.7, 1.15), site.y - 1.0, lerpf(0.8, 1.7, grown), age, 0.85, -0.5 * MachineGround.light_below(when) * _rng.randf_range(0.5, 1.0))
 		Stream.EMBER:
 			if age < 0.5:
 				fx.spark(_spot(1.0, 22.0), Vector3(_rng.randfn(), _rng.randf_range(4.0, 12.0), _rng.randfn()), 0.05, Color(1.0, 0.42, 0.10) * _rng.randf_range(0.6, 1.6), _rng.randf_range(1.2, 3.0), 2.0, 0.8)

@@ -75,7 +75,7 @@ extends Resource
 
 @export_group("Crown")
 ## Puffs of smoke per second at rest and when furious.
-@export var smoke_rate := Vector2(3.2, 6.5)
+@export var smoke_rate := Vector2(4.2, 7.5)
 
 @export_group("Weapon")
 @export var weapon_range := 210.0

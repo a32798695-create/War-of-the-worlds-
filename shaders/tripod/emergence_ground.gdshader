@@ -6,7 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 // documents the vertex data:
 // CUSTOM0  pivot x, pivot z, time or strike, random 0..1
 // CUSTOM1  kind, and by kind
-//   0 FALL    how fast it tips, twist, thickness
+//   0 FALL    how fast it tips, speed at which the burst throws it up, thickness
 //   1 RIM     final tilt (+ inner side up), lift, thickness
 //   2 SHAFT   radius in the final crater, roughness, 0 rim .. 1 bottom;
 //             pivot is the direction here
@@ -107,11 +107,12 @@ void vertex() {
 		vec3 hinge = vec3(pivot.x, -0.5 * more.z, pivot.y);
 		if (kind == 0) {
 			float fall = max(s, 0.0);
-			lean -= more.x * fall * fall;
-			twist = more.y * fall * 0.4;
-			drop = 0.22 * fall * fall + 4.2 * pow(max(fall - 0.9, 0.0), 2.0);
+			bool thrown = more.y > 0.0;
+			lean -= thrown ? (random - 0.35) * 3.4 * fall : more.x * fall * fall;
+			twist = (random - 0.5) * fall * (thrown ? 2.2 : 0.5);
+			drop = thrown ? 4.9 * fall * fall - more.y * fall : 0.22 * fall * fall + 4.2 * pow(max(fall - 0.9, 0.0), 2.0);
 			gone = drop > 46.0 || now < -300.0;
-			pivot -= dir * min(fall * 0.55, 3.0);
+			pivot += dir * (thrown ? fall * 1.4 * (random - 0.4) : -min(fall * 0.55, 3.0));
 		} else {
 			float k = lurch(s, 1.5);
 			lean += more.x * k;
@@ -172,8 +173,11 @@ void vertex() {
 	if (kind > 1) {
 		col.b = 0.0;
 	}
-	v_top = NORMAL.y > 0.99 && kind != 5 && kind != 6 ? 1.0 : 0.0;
+	v_top = NORMAL.y > 0.99 && COLOR.g > 0.5 ? 1.0 : 0.0;
 	v_random = random;
+	if (kind == 5) {
+		v_rest.xz += pivot;
+	}
 	v_color = col;
 	v_normal = (MODEL_MATRIX * vec4(n, 0.0)).xyz;
 	// The furnace below shines on whatever faces down the shaft.

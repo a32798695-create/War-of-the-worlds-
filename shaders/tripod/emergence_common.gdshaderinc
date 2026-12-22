@@ -55,7 +55,7 @@ float scorch(vec2 at, vec4 near_crack) {
 	float lobe = textureLod(noise_map, vec2(around, 0.37), 3.0).r;
 	vec2 tongue = texture(noise_map, at * 0.061).rg;
 	float grain = texture(noise_map, at * 0.29).g;
-	float reach = mix(5.0, 39.0, pow(clamp(strikes / 26.0, 0.0, 1.0), 0.7)) * (0.45 + 1.05 * lobe);
+	float reach = mix(5.0, 47.0, pow(clamp(strikes / 26.0, 0.0, 1.0), 0.7)) * (0.55 + 0.90 * lobe);
 	float burn = 1.18 - length(at) / reach + (tongue.x - 0.5) * 1.15 + (tongue.y - 0.5) * 0.45;
 	// Arms of burnt grass follow the open cracks beyond the rest.
 	burn = max(burn, near_crack.z * 1.25 - 0.25 + (tongue.x - 0.5) * 0.6);
@@ -66,7 +66,7 @@ float scorch(vec2 at, vec4 near_crack) {
 // Fissures and fused streaks at a point of the site: x open gap, y fire inside,
 // z charred soil beside it, w fused glass.
 vec4 crack_state(vec2 at, out float glass_heat) {
-	vec4 m = texture(marks_map, at / 100.0 + 0.5);
+	vec4 m = texture(marks_map, at / 120.0 + 0.5);
 	float behind = front - m.g;
 	float width = smoothstep(0.0, 0.08, behind) * (0.12 + 0.33 * clamp(behind * 2.2, 0.0, 1.0));
 	float inside = (m.r - 1.0 + width) / max(width, 0.01);
