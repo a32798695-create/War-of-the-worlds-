@@ -7,8 +7,10 @@ extends Node
 ## more than `slice_usec` here once the surroundings are in place.
 
 @export var slice_usec := 900
-## While the ground near the focus is still missing, speed matters more than smoothness.
+## At the start and after a jump, speed matters more than smoothness.
 @export var burst_usec := 30000
+## A focus that moves further than this in one frame has jumped. Metres.
+@export var jump := 250.0
 @export var max_jobs := 3
 @export var step := 8.0
 
@@ -23,11 +25,13 @@ var layers: Array[WorldLayer] = []
 var focus := Vector3(INF, 0, INF)
 
 var _last := Vector3(INF, 0, INF)
+var _jumped_at := 0
 var _queue: Array[Job] = []
 var _running: Array[Job] = []
 var _waiting: Array[Job] = []
 var _dropping: Array[Job] = []
-var _settled := false
+## True once everything around the focus is in place after the start or a jump.
+var settled := false
 
 
 func add_layer(layer: WorldLayer) -> void:
@@ -38,6 +42,9 @@ func _exit_tree() -> void:
 	for job in _running:
 		WorkerThreadPool.wait_for_task_completion(job.task)
 	_running.clear()
+	for job in _dropping:
+		job.layer.drop(job.key)
+	_dropping.clear()
 	for layer in layers:
 		for key: int in layer.state.keys():
 			if layer.state[key] == WorldLayer.READY or layer.state[key] == WorldLayer.WAITING:
@@ -50,6 +57,9 @@ func _exit_tree() -> void:
 
 ## Called every frame with the position of the focus.
 func follow(at: Vector3, delta: float) -> void:
+	if not focus.is_finite() or Vector2(at.x - focus.x, at.z - focus.z).length_squared() > jump * jump:
+		settled = false
+		_jumped_at = Time.get_ticks_msec()
 	focus = at
 	if Vector2(at.x - _last.x, at.z - _last.z).length_squared() > step * step:
 		_last = at
@@ -57,9 +67,9 @@ func follow(at: Vector3, delta: float) -> void:
 	_collect()
 	_start()
 	var now := Time.get_ticks_usec()
-	_commit(now + (slice_usec if _settled else burst_usec))
-	if not _settled:
-		_settled = is_ready_at(at, 130.0)
+	_commit(now + (slice_usec if settled else burst_usec))
+	if not settled:
+		settled = (pending() == 0 and is_ready_at(at, 130.0)) or Time.get_ticks_msec() - _jumped_at > 30000
 	for layer in layers:
 		layer.update(at, delta)
 

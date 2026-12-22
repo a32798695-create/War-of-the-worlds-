@@ -69,13 +69,14 @@ Leaf read_leaf(float code, vec2 uv, vec4 info, float seed, float noise, float bu
 	if (info.a > 0.5) {
 		vec4 c = texture(foliage_albedo, uv);
 		float level = textureQueryLod(foliage_albedo, uv).x;
-		float a = c.a * (1.0 + max(level, 0.0) * 0.30);
+		bool clump = code > 115.5;
+		float a = c.a * (1.0 + max(level, 0.0) * (clump ? 0.14 : 0.30));
 		if (a < 0.30 + 0.25 * noise) {
 			discard;
 		}
 		vec4 n = texture(foliage_normal, uv);
 		float cell = mod(code - 100.0, 16.0);
-		vec3 tint = plant_tint(seed, cell) * (0.82 + 0.36 * fract(info.g * 7.3));
+		vec3 tint = plant_tint(seed, cell) * mix(1.0, 0.72 + 0.56 * fract(info.g * 7.3), clump ? 0.35 : 0.65);
 		l.albedo = c.rgb * tint;
 		l.slope = n.rg * 2.0 - 1.0;
 		l.through = l.albedo * n.b;
@@ -93,7 +94,7 @@ Leaf read_leaf(float code, vec2 uv, vec4 info, float seed, float noise, float bu
 		l.ao *= n.b;
 		l.albedo = mix(l.albedo, vec3(0.016, 0.014, 0.013) * (0.6 + c.a), burnt);
 	} else {
-		l.albedo = PLAIN[clamp(int(code) - 8, 0, 15)] * (0.75 + 0.5 * info.g) * (0.85 + 0.30 * fract(seed * 31.0));
+		l.albedo = PLAIN[clamp(int(code + 0.5) - 8, 0, 15)] * (0.75 + 0.5 * info.g) * (0.85 + 0.30 * fract(seed * 31.0));
 		l.through = code < 22.5 ? l.albedo * 0.7 : vec3(0.0);
 		l.roughness = 0.75;
 		l.albedo = mix(l.albedo, vec3(0.018, 0.015, 0.012), burnt);

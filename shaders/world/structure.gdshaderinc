@@ -176,12 +176,15 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 	}
 	if (code == 42) {
 		int slot = int(par + 0.5);
-		// 64 strips, four columns of sixteen. 100 and up: one of the shop names by seed.
-		if (slot >= 100) {
+		// 128 strips, four columns. 100 and up: one of the shop names by seed; 128 and up:
+		// the second half of the sheet, street names and finger posts.
+		if (slot >= 128) {
+			slot -= 64;
+		} else if (slot >= 100) {
 			slot = int(fract(seed * 3.71 + float(slot - 100) * 0.381) * 31.99);
 		}
-		vec2 q = (vec2(float(slot & 3), float(slot >> 2)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 16.0);
-		f.albedo = textureGrad(sign_map, q, dux / vec2(4.0, 16.0), duy / vec2(4.0, 16.0)).rgb;
+		vec2 q = (vec2(float(slot & 3), float(slot >> 2)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 32.0);
+		f.albedo = textureGrad(sign_map, q, dux / vec2(4.0, 32.0), duy / vec2(4.0, 32.0)).rgb;
 		f.emission = f.albedo * night_factor * mains * 0.35;
 		f.roughness = 0.55;
 		return f;

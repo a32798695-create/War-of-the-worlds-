@@ -232,7 +232,10 @@ func set_focus(node: Node3D) -> void:
 
 
 func is_ready_at(at: Vector3, radius := 100.0) -> bool:
-	return _ready_to_stream and streamer.is_ready_at(at, radius)
+	if not _ready_to_stream or not streamer.is_ready_at(at, radius):
+		return false
+	# After the start or a jump the distance has to be there as well, or the first view is bare.
+	return streamer.settled or Vector2(at.x - streamer.focus.x, at.z - streamer.focus.z).length() > streamer.jump
 
 
 func _on_cell_changed(key: int, loaded: bool) -> void:

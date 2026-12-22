@@ -26,7 +26,7 @@ func setup(p_world: ValleyWorld) -> void:
 	world = p_world
 	_scenario = world.get_world_3d().scenario
 	var library := load(MESHES) as WorldMeshLibrary
-	for spec: Array in [["near", 8.0], ["middle", 8.0], ["far", 16.0]]:
+	for spec: Array in [["near", 4.0], ["middle", 8.0], ["far", 16.0]]:
 		var ring := Ring.new()
 		ring.size = spec[1]
 		ring.mesh = library.mesh(StringName(spec[0]))
@@ -39,7 +39,7 @@ func setup(p_world: ValleyWorld) -> void:
 func apply_settings() -> void:
 	var amount := float(Settings.gfx(&"vegetation"))
 	var k := clampf(0.55 + 0.45 * amount, 0.6, 1.15)
-	var bands: Array[Vector4] = [Vector4(-9, -8, 10.0 * k, 17.0 * k), Vector4(9.0 * k, 15.0 * k, 34.0 * k, 50.0 * k), Vector4(32.0 * k, 46.0 * k, 90.0 * k, 135.0 * k)]
+	var bands: Array[Vector4] = [Vector4(-9, -8, 7.0 * k, 12.5 * k), Vector4(6.5 * k, 11.5 * k, 27.0 * k, 39.0 * k), Vector4(26.0 * k, 37.0 * k, 78.0 * k, 118.0 * k)]
 	for i in rings.size():
 		rings[i].from = maxf(bands[i].x, 0.0)
 		rings[i].to = bands[i].w

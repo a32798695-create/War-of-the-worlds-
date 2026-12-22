@@ -4,7 +4,7 @@ extends Node
 ## something rises out of the ground. Everything is written to WorldDamage, so it is still
 ## there when the place is streamed out and in again.
 
-const TALL: Array[String] = ["lamp_street", "lamp_old", "sign_street", "sign_road", "sign_bus", "signal_post", "flagpole"]
+const TALL: Array[String] = ["lamp_street", "lamp_old", "sign_street", "sign_road", "sign_arm", "sign_bus", "signal_post", "flagpole"]
 const VEHICLES: Array[String] = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat"]
 ## Fence kinds of stone: broken down but not flattened.
 const STONE: Array[String] = ["wall_stone", "wall_low", "wall_brick", "wall_field"]

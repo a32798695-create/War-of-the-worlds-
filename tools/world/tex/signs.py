@@ -1,4 +1,5 @@
-"""Lettering for shops, streets and works: 64 strips of 4:1 on one 2048 px sheet.
+"""Lettering for shops, streets and works: 128 strips of 4:1 on one 2048 x 4096 px sheet.
+0-31 shops, 32-63 houses and works, from 64 street names and finger posts (design_places).
 Our own invented names, set in OFL typefaces (see docs/credits/world.md).
 
   python -I signs.py <font folder> <output.webp>"""
@@ -8,6 +9,9 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from design_places import FINGER_SIGNS, STREET_SIGNS  # noqa: E402
 
 FONTS = sys.argv[1]
 W, H = 512, 128
@@ -49,9 +53,10 @@ def fit(draw, text, fam, box_w, size, style="normal"):
     return f, l, t, r - l, b - t
 
 
-sheet = Image.new("RGB", (W * 4, H * 16))
+PLATES = [(n.upper(), "", "white", INK, SANS) for n in STREET_SIGNS] + [(f[0], "", "white", INK, SANS) for f in FINGER_SIGNS]
+sheet = Image.new("RGB", (W * 4, H * 32))
 rng = np.random.default_rng(3)
-for i, (title, sub, back, ink, fam) in enumerate(SHOPS + REST):
+for i, (title, sub, back, ink, fam) in enumerate(SHOPS + REST + PLATES):
     im = Image.new("RGB", (W * 2, H * 2), DARK.get(back, back))
     d = ImageDraw.Draw(im)
     if title == "stripes":
@@ -83,4 +88,4 @@ for i, (title, sub, back, ink, fam) in enumerate(SHOPS + REST):
     a = np.where((chip > 0.965)[..., None], np.array([0.50, 0.46, 0.40]), a)
     sheet.paste(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)), (i % 4 * W, i // 4 * H))
 sheet.save(sys.argv[2], quality=88, method=5)
-print("signs", len(SHOPS + REST), os.path.getsize(sys.argv[2]) // 1024, "KB")
+print("signs", len(SHOPS + REST + PLATES), os.path.getsize(sys.argv[2]) // 1024, "KB")

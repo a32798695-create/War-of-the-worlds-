@@ -64,7 +64,7 @@ def basis(yaw, tilt=None):
     return np.column_stack([x, y, z])
 
 
-TILTED = {"car", "van", "pickup", "truck", "tractor", "trailer", "bale_round", "bale_square", "barrels", "crates", "pallet_stack", "log_pile", "muck_heap", "coal_heap", "scrap_heap", "gravel_heap", "container",
+TILTED = {"car", "van", "bus", "pickup", "truck", "tractor", "trailer", "bale_round", "bale_square", "barrels", "crates", "pallet_stack", "log_pile", "muck_heap", "coal_heap", "scrap_heap", "gravel_heap", "container",
           "bench", "gravestone", "water_trough", "hay_feeder", "plough_tool", "car_wreck", "beam_stack", "pipe_stack", "steel_coils", "cable_drums"}
 
 
@@ -316,7 +316,7 @@ def blockers(P):
         c, s = np.cos(b["yaw"]), np.sin(b["yaw"])
         for cx, cz, hw, hd, top in cat.B[b["type"]]["boxes"]:
             rows.append((b["x"] + cx * c + cz * s, b["z"] - cx * s + cz * c, hw, hd, b["yaw"], b["y"] + top))
-    size = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
+    size = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "bus": (1.25, 4.8, 3.0), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
             "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5)}
     for name, x, z, yaw, *_ in P["props"]:
         if name in size:

@@ -214,7 +214,7 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
     if extra is not None:
         cells[rng.random(n) < extra[1]] = CELLS.index(extra[0])
     if clump is not None:
-        even = ends[spread_out(sk.pos[ends], max(int(counts[0] * 0.30 * clump[1]), 5))]
+        even = ends[spread_out(sk.pos[ends], max(int(counts[0] * 0.40 * clump[1]), 5))]
         out_c = unit(sk.pos[even] - plant.center)
         cells = np.resize(cells, max(len(cells), len(even)))
     for lod, count in enumerate(counts):
@@ -225,7 +225,7 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         if clump is None:
             continue
         # Clumps: a few fill the crown up close, further away they are all of it.
-        share, grow = ((0.17, 0.92), (0.30, 1.0), (0.19, 1.22), (0.095, 1.62))[lod]
+        share, grow = ((0.17, 0.92), (0.40, 0.92), (0.24, 1.18), (0.115, 1.62))[lod]
         m = min(max(int(counts[0] * share * clump[1]), 5), len(even))
         q = slice(0, m)
         s = size * clump[0] * grow * jitter[q]
@@ -236,7 +236,7 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         face = unit(np.where(flat, out_c[q] * 0.9 + np.array([0, 0.35, 0]) + rng_c.normal(0, 0.42, (m, 3)), rng_c.normal(0, 1, (m, 3)) * np.array([1.0, 0.65, 1.0])))
         across = unit(across - face * (across * face).sum(1, keepdims=True))
         at = sk.pos[even[q]] - (out_c[q] * s[:, None] * 0.10 if lod else out_c[q] * 0.35)
-        plant.cards(lod, at - across * s[:, None] * 0.5, across, face, s, s, cells[q] + CLUMP, light(at) * (0.80 if lod == 0 else 1.0), sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=crown, folded=lod < 2)
+        plant.cards(lod, at - across * s[:, None] * 0.5, across, face, s, s, cells[q] + CLUMP, light(at) * (0.80 if lod == 0 else 1.0), sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=max(crown, 0.88) if lod else crown, folded=lod < 1)
 
 
 def broadleaf(seed, height, base, radius, shape, trunk_r, cell, bark, counts, size, points=950, step=0.36, influence=3.2, kill=0.75, leader=0.45, power=1.75, tip=0.007, wobble=0.10, lift=0.03, jitter=0.12, lobes=0.28, droop=0.15, spread=0.6, low=0.38, lean=0.03, extra=None, max_load=3, aspect=1.0, fold=0.35, thresholds=None, stems=1, hollow=0.45, clump=(2.0, 1.0)):

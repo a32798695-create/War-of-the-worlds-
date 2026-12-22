@@ -1,6 +1,7 @@
 """Stage 5: towns, villages, farms, works. Fills streets with buildings, gardens and
 street furniture and levels the ground under them. Output: s5_height, s5_land and
 s5_places.pkl (buildings, props, trees, fences, paving, plots)."""
+import heapq
 import pickle
 
 import numpy as np
@@ -233,8 +234,8 @@ def fennick():
     special("gasholder", 238, 1026, 0.0, "works", "Fennick", push=(1, 0), relief=5)
     special("workshop", 128, 1024, (150, 1050), "works", "Fennick", push=(-1, -0.6), relief=3)
     special("rail_halt", 262, 1112, 0.10, "brick", "Fennick", push=(0, -0.5), relief=3)
-    special("mill_a", 432, 730, np.pi / 2, "brick", "Fennick", push=(0.6, 0), relief=5)
-    special("warehouse_a", 436, 812, np.pi / 2, "brick", "Fennick", push=(-0.6, 0), relief=5)
+    special("mill_a", 480, 726, 0.0, "brick", "Fennick", push=(0, 0.6), relief=5)
+    special("warehouse_a", 492, 804, 0.3, "brick", "Fennick", push=(-0.6, 0), relief=5)
     special("warehouse_a", 356, 926, 2.3, "works", "Fennick", push=(0.7, 0.7), relief=5)
     special("warehouse_b", 90, 1090, 0.42, "works", "Fennick", push=(0, 0.8), relief=5)
     ring = lambda q: q - g
@@ -463,9 +464,9 @@ def dam():
         down = -down
     p = c + down * 78 + a * 34
     yaw = float(np.arctan2(-down[0], -down[1]))
-    for k in range(40):
+    for turn, k in ((turn, k) for k in range(12) for turn in (0.0, -0.45, -0.9)):
         q = p + down * k * 1.2
-        if S.put("powerhouse", q[0], q[1], yaw + np.pi, "works", place="Isley Dam", relief=9, wet=0.5, road=0.3):
+        if S.put("powerhouse", q[0], q[1], yaw + np.pi + turn, "works", place="Isley Dam", relief=9, wet=0.5, road=0.3):
             break
     else:
         log("no room for the powerhouse")
@@ -661,7 +662,7 @@ def ruins():
         S.put("standing_stone", -1640 + 27 * np.cos(a), 2820 + 27 * np.sin(a), float(np.arctan2(np.cos(a), np.sin(a))) + r.normal(0, 0.1), "moor", place="The Listeners", check=False)
     for name, x, z, zone in (("radio_mast", -3440, 52, "works"), ("fire_tower", -2700, -760, "board"), ("ruin_chapel", 3420, 2620, "old"), ("ruin_barn", 1540, 3260, "farm"), ("ruin_house", -3180, 1100, "old"),
                              ("ruin_cottage", -960, -1900, "moor"), ("ruin_barn", -3300, 2900, "farm"), ("windpump", -2050, 3300, "farm"), ("windpump", -3000, 2350, "farm"), ("ruin_cottage", 3080, -2560, "moor"),
-                             ("boathouse", 130, -2360, "board"), ("fire_tower", 3420, 1560, "board"), ("ruin_house", 2020, 3420, "old"), ("cottage_b", -1180, -2960, "moor"), ("nissen", 3560, -420, "works")):
+                             ("boathouse", 102, -2260, "board"), ("fire_tower", 3420, 1560, "board"), ("ruin_house", 2020, 3420, "old"), ("cottage_b", -1180, -2960, "moor"), ("nissen", 3560, -420, "works")):
         for i in range(300):
             q = 5 * np.sqrt(i)
             px, pz = x + q * np.cos(i * 2.4), z + q * np.sin(i * 2.4)
@@ -728,6 +729,11 @@ def furniture():
                         b = q + n * (road["half"] + 0.5) + t * 3.4
                         S.prop("sign_bus", b[0], b[1], float(np.arctan2(n[0], n[1])), ground="walk" if foot else "terrain")
                         stops += 1
+                        # Some with a bus waiting.
+                        if stops % 4 == 1:
+                            a = q + n * (road["half"] - 1.35) - t * 5.0
+                            S.props = [o for o in S.props if o[0] not in ("car", "van", "pickup") or np.hypot(o[1] - a[0], o[2] - a[1]) > 9.5]
+                            S.prop("bus", a[0], a[1], float(np.arctan2(-t[0], -t[1])) + (np.pi if sd < 0 else 0))
                         break
         # Telegraph poles on one side of country roads.
         if kind in ("lane", "country", "main"):
@@ -744,20 +750,95 @@ def furniture():
                     run = []
                 elif not ok:
                     run = []
-    # Street names at corners, road signs at bigger junctions.
-    for i, node in enumerate(S.net["nodes"]):
-        near = [(road, k) for road in S.net["roads"] for k, v in road["nodes"].items() if v == i]
-        ks = {road["kind"] for road, _ in near}
-        if len(near) < 2 or not ks & {"street", "main", "country", "high_street", "lane"}:
-            continue
-        road, k = near[int(r.integers(0, len(near)))]
-        s = float(np.clip(k * 2.0 + (12 if k * 2.0 < road["_s"][-1] / 2 else -12), 2, road["_s"][-1] - 2))
-        q, t, n = frame(road, s, 1)
-        foot = FOOT.get(road["kind"], 0.0)
-        p = q + n * (road["half"] + (0.4 if foot else 1.1))
-        if sample(S.paved, [p[0]], [p[1]])[0] > -foot - 0.05 and road["kind"] not in ("rail", "siding", "highway", "slip"):
-            S.prop("sign_road" if ks & {"main", "country", "lane"} else "sign_street", p[0], p[1], float(np.arctan2(-t[0], -t[1])), ground="walk" if foot else "terrain")
     log("bus stops:", stops)
+    signs()
+
+
+def signs():
+    """Street names at the corners, finger posts at junctions outside."""
+    skip = ("rail", "siding", "path", "highway", "slip")
+    nodes = S.net["nodes"]
+    graph = {i: [] for i in range(len(nodes))}
+    for road in S.net["roads"]:
+        if road["kind"] in ("rail", "siding", "path"):
+            continue
+        ks = sorted(road["nodes"])
+        for i, j in zip(ks[:-1], ks[1:]):
+            u, v = road["nodes"][i], road["nodes"][j]
+            graph[u].append((v, (j - i) * 2.0))
+            graph[v].append((u, (j - i) * 2.0))
+    for u, v in S.net["links"]:
+        d = float(np.hypot(nodes[u][0] - nodes[v][0], nodes[u][1] - nodes[v][1]))
+        graph[u].append((v, d))
+        graph[v].append((u, d))
+    # Distance from every node to every place, by road.
+    ways = []
+    for _, x, z in dp.FINGER_SIGNS:
+        start = min((i for i in graph if graph[i]), key=lambda i: np.hypot(nodes[i][0] - x, nodes[i][1] - z))
+        dist, heap = {start: 0.0}, [(0.0, start)]
+        while heap:
+            d, i = heapq.heappop(heap)
+            if d > dist[i]:
+                continue
+            for j, l in graph[i]:
+                if d + l < dist.get(j, 1e9):
+                    dist[j] = d + l
+                    heapq.heappush(heap, (d + l, j))
+        ways.append(dist)
+    free = lambda q, foot: sample(S.paved, [q[0]], [q[1]])[0] > -foot - 0.05 and S.occ[S._cells([q[0]], [q[1]])][0] != BUILT
+    plates = posts = 0
+    for i in range(len(nodes)):
+        near = [(road, k) for road in S.net["roads"] for k, v in road["nodes"].items() if v == i and road["kind"] not in skip]
+        if len(near) < 2:
+            continue
+        for road, k in near:
+            if road["kind"] not in ("street", "high_street"):
+                continue
+            end = road["_s"][-1]
+            s = float(np.clip(k * 2.0 + (11 if k * 2.0 < end / 2 else -11), 2, end - 2))
+            for sd in (1, -1):
+                q, t, n = frame(road, s, sd)
+                foot = FOOT[road["kind"]]
+                at = q + n * (road["half"] + foot - 0.22)
+                if free(at, foot):
+                    S.prop("sign_street", at[0], at[1], float(np.arctan2(n[0], n[1])), variant=dp.STREET_SIGNS.index(road["name"]), ground="walk")
+                    plates += 1
+                    break
+        if len(near) + sum(0 < k < len(r["p"]) - 1 for r, k in near) < 3 or not {r["kind"] for r, _ in near} & {"main", "country", "lane"}:
+            continue
+        # Every road leaving the junction, and the nearest places down that way.
+        arms = []
+        for road, k in near:
+            ks = sorted(road["nodes"])
+            for step in (-1, 1):
+                j = ks.index(k) + step
+                if not 0 <= j < len(ks):
+                    continue
+                other, l = road["nodes"][ks[j]], abs(ks[j] - k) * 2.0
+                u, v = road["p"][k], road["p"][int(np.clip(k + step * 12, 0, len(road["p"]) - 1))]
+                for place, dist in enumerate(ways):
+                    if i in dist and other in dist and dist[i] > 420 and abs(dist[other] + l - dist[i]) < 1.0:
+                        arms.append((dist[i], place, (v - u) / max(np.hypot(*(v - u)), 0.1), (id(road), step)))
+        arms.sort(key=lambda a: a[0])
+        first = [n_ for n_, a in enumerate(arms) if a[3] not in [b[3] for b in arms[:n_]]]
+        arms = [arms[n_] for n_ in (first + [n_ for n_ in range(len(arms)) if n_ not in first])[:3]]
+        done = False
+        for road, k in near:
+            for back in (9, -9, 15, -15):
+                s = float(np.clip(k * 2.0 + back, 1, road["_s"][-1] - 1))
+                for sd in (1, -1):
+                    q, t, n = frame(road, s, sd)
+                    foot = FOOT.get(road["kind"], 0.0)
+                    at = q + n * (road["half"] + (0.45 if foot else 1.2))
+                    if done or not arms or not free(at, foot):
+                        continue
+                    ground = "walk" if foot else "terrain"
+                    S.prop("sign_road", at[0], at[1], 0.0, variant=0, ground=ground)
+                    for level, (_, place, d, _) in enumerate(sorted(arms, key=lambda a: a[0])):
+                        S.prop("sign_arm", at[0], at[1], float(np.arctan2(-d[1], d[0])), variant=place * 3 + level, ground=ground)
+                    posts += 1
+                    done = True
+    log("name plates:", plates, "finger posts:", posts)
 
 
 def power():

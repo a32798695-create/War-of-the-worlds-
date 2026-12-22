@@ -17,7 +17,7 @@ from common import ROOT, cache_path, log  # noqa: E402
 PX = 512
 CELLS = ["oak", "beech", "maple", "birch", "ash", "lime", "willow", "pine", "spruce", "larch", "hawthorn", "box", "fern", "bramble", "bare", "gorse"]
 # Sprays per clump, their length relative to the clump, how much they hang.
-SHAPE = {"birch": (26, 0.42, 0.55), "willow": (24, 0.46, 0.9), "pine": (22, 0.40, -0.3), "spruce": (24, 0.42, 0.1), "larch": (26, 0.42, 0.1), "bare": (16, 0.50, 0.0), "ash": (18, 0.44, 0.1), "maple": (22, 0.42, 0.1), "hawthorn": (28, 0.40, 0.0), "box": (28, 0.40, 0.0)}
+SHAPE = {"birch": (23, 0.40, 0.55), "willow": (24, 0.44, 0.9), "pine": (22, 0.38, -0.3), "spruce": (24, 0.42, 0.1), "larch": (26, 0.42, 0.1), "bare": (16, 0.50, 0.0), "ash": (17, 0.42, 0.1), "maple": (21, 0.40, 0.1), "hawthorn": (25, 0.38, 0.0), "box": (27, 0.38, 0.0)}
 
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
@@ -26,21 +26,23 @@ srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9)
 def clump(name, alb, nrm, seed):
     """One cell at twice the size. Returns colour (linear), normal xyz, cover, through, rough."""
     rng = np.random.default_rng(seed)
-    n, length, hang = SHAPE.get(name, (25, 0.42, 0.1))
+    n, length, hang = SHAPE.get(name, (21, 0.40, 0.1))
     S = PX * 2
     a = alb[..., 3]
     src = np.dstack([lin(alb[..., :3]) * a[..., None], (nrm[..., 0] * 2 - 1) * a, (nrm[..., 1] * 2 - 1) * a, nrm[..., 2] * a, nrm[..., 3] * a, a])
     col, nn = np.zeros((S, S, 3), np.float32), np.zeros((S, S, 2), np.float32)
     rest, cov = np.zeros((S, S, 2), np.float32), np.zeros((S, S), np.float32)
-    k1 = rng.uniform(0, 6.28)
+    k1, k2 = rng.uniform(0, 6.28, 2)
     # From the back (outer ring, shaded) to the front (middle, lit).
     for i in range(n):
         t = i / (n - 1)
-        # A ragged ring of sprays that point outward, then a loose heap in the middle.
-        ring = i < n * 0.52
-        th = 2 * np.pi * (i * 0.381966 + rng.uniform(-0.05, 0.05)) if ring else rng.uniform(0, 2 * np.pi)
-        limit = 0.50 * (0.93 + 0.07 * np.sin(2 * th + k1)) * (rng.uniform(0.70, 1.0) if ring else rng.uniform(0.35, 0.72))
-        l = length * rng.uniform(0.85, 1.15) * (1.12 if ring else 0.95)
+        # Ragged arms of sprays that point outward, then a loose heap in the middle. Gaps
+        # stay open: a crown is a heap of small bunches, not of plates.
+        ring = i < n * 0.60
+        th = 2 * np.pi * (i * 0.381966 + rng.uniform(-0.07, 0.07)) if ring else rng.uniform(0, 2 * np.pi)
+        arm = 0.80 + 0.20 * np.sin(3 * th + k1) * np.sin(2 * th + k2)
+        limit = 0.50 * arm * (rng.uniform(0.62, 1.0) if ring else rng.uniform(0.30, 0.62))
+        l = length * rng.uniform(0.70, 1.10) * (1.0 if ring else 0.88)
         # Direction of the spray: outward, bent up or down; y points down in the image.
         d = np.array([np.cos(th), np.sin(th) + hang * 0.6]) + rng.normal(0, 0.22 if ring else 0.6, 2)
         d /= np.linalg.norm(d) + 1e-6
@@ -63,9 +65,10 @@ def clump(name, alb, nrm, seed):
         la = np.clip(layer[..., 7:8], 0, 1)
         w = (slice(lo[1], hi[1]), slice(lo[0], hi[0]))
         # The spray in front throws a soft shadow on those behind it.
-        shadow = 1 - 0.55 * np.clip(gaussian_filter(np.roll(la[..., 0], (9, 3), (0, 1)), 7), 0, 1)[..., None]
+        shadow = 1 - 0.68 * np.clip(gaussian_filter(np.roll(la[..., 0], (16, 5), (0, 1)), 12), 0, 1)[..., None]
         col[w] *= shadow
-        tone = (0.50 + 0.50 * t ** 0.8) * rng.uniform(0.84, 1.16)
+        # Light at the tips, dark toward the twig.
+        tone = ((0.55 + 0.45 * t ** 0.8) * rng.uniform(0.72, 1.18) * np.clip(0.52 + 0.72 * along, 0.4, 1.2))[..., None]
         # Rotate the spray's normal with it; in the cell x is right and y is up (= along d).
         nx, ny = layer[..., 3], layer[..., 4]
         wx = nx * side[0] + ny * d[0]

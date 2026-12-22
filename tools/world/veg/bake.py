@@ -128,9 +128,9 @@ def maize_patch(size=8.0, row=0.8, step=0.22):
 
 def bake_grass():
     out = {
-        "near": [grass_patch(8.0, 125, 3, 0.0062, 1, 9)],
-        "middle": [grass_patch(8.0, 42, 2, 0.0130, 2, 7)],
-        "far": [grass_patch(16.0, 8.5, 1, 0.034, 3, 4)],
+        "near": [grass_patch(4.0, 180, 3, 0.0072, 1, 9)],
+        "middle": [grass_patch(8.0, 50, 2, 0.0130, 2, 7)],
+        "far": [grass_patch(16.0, 8.0, 1, 0.038, 3, 4)],
         "maize": [maize_patch()],
     }
     write("grass", out, "res://models/world/veg/grass.res")

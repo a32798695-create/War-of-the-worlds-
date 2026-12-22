@@ -78,18 +78,30 @@ void fragment() {
 	if (noise < fade) {
 		discard;
 	}
+	bool leaf = COLOR.a > 0.5;
+	if (leaf) {
+		// Cards seen from the edge would show as slivers.
+		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW));
+		if (facing < (code > 115.5 ? 0.10 + 0.22 * noise : 0.02 + 0.10 * noise)) {
+			discard;
+		}
+	}
 	Leaf l = read_leaf(code, UV, COLOR, seed, noise, burnt);
 	vec3 n = normalize(crown_n);
-	bool leaf = COLOR.a > 0.5;
 	NORMAL = bend_normal(n, dFdx(VERTEX), dFdy(VERTEX), dFdx(UV), dFdy(UV), l.slope * (leaf ? 0.55 : 1.0));
 	if (!leaf && !FRONT_FACING && code > 7.5) {
 		NORMAL = normalize(NORMAL + VIEW * 0.6);
 	}
+	if (leaf) {
+		// Leaves pass on the light that falls on them from above.
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, 0.55, 0.0, 0.0)).xyz);
+		l.ao = mix(l.ao, 1.0, 0.30);
+	}
 	// Light glancing off the far side of a crown would flare white.
 	NORMAL = normalize(NORMAL + VIEW * max(0.35 - dot(NORMAL, VIEW), 0.0));
 	float wet = clamp(wetness, 0.0, 1.0);
-	ALBEDO = l.albedo * mix(1.0, l.ao, 0.55) * mix(1.0, 0.72, wet);
-	BACKLIGHT = l.through * 0.85 * l.ao;
+	ALBEDO = l.albedo * mix(1.0, l.ao, 0.45) * mix(1.0, 0.72, wet);
+	BACKLIGHT = l.through * l.ao;
 	ROUGHNESS = mix(l.roughness, l.roughness * 0.55, wet);
 	SPECULAR = leaf ? 0.12 + 0.25 * wet : 0.30;
 	AO = l.ao;

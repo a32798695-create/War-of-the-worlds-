@@ -49,7 +49,8 @@ void vertex() {
 	float height = tall * (0.45 + 0.85 * COLOR.g) * keep;
 	vec2 heading = vec2(cos(COLOR.b * 6.2831853), sin(COLOR.b * 6.2831853));
 	float lean = 0.30 + 0.75 * fract(COLOR.b * 7.7);
-	float width = UV2.y * 0.01;
+	// Never much thinner than a pixel: far blades stand for whole tufts.
+	float width = max(UV2.y * 0.01, d * 0.00085);
 	bool crop = id == 8 || id == 14;
 	if (crop) {
 		// Drilled in rows.
@@ -111,12 +112,12 @@ void vertex() {
 
 void fragment() {
 	float wet = clamp(wetness, 0.0, 1.0);
-	float shade = mix(0.42, 1.0, smoothstep(0.0, 0.65, along));
-	ALBEDO = tone * shade * (0.90 + 0.10 * abs(wide)) * mix(1.0, 0.70, wet);
-	BACKLIGHT = tone * along * 0.75;
+	float shade = mix(0.66, 1.0, smoothstep(0.0, 0.6, along));
+	ALBEDO = tone * shade * (0.88 + 0.12 * abs(wide)) * mix(1.0, 0.70, wet);
+	BACKLIGHT = tone * (0.35 + 0.65 * along);
 	NORMAL = normalize(NORMAL);
 	ROUGHNESS = mix(0.72, 0.38, wet);
-	SPECULAR = 0.22;
+	SPECULAR = 0.12 + 0.2 * wet;
 	AO = shade;
-	AO_LIGHT_AFFECT = 0.4;
+	AO_LIGHT_AFFECT = 0.2;
 }

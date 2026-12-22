@@ -1,4 +1,5 @@
 """Street furniture, farm and works clutter, masts."""
+from design_places import FINGER_SIGNS, STREET_SIGNS
 from industry import *
 
 Z_ = np.array([0, 0, 1.0])
@@ -142,21 +143,28 @@ def gravestone(k):
 
 
 def sign_road(k):
-    """Finger post at a junction."""
+    """Post at a junction; its fingers are objects of their own (sign_arm)."""
     pole(k, 0, 0, -0.3, 2.7, 0.045, "TRIM")
-    for y, a, slot in ((2.35, 0.0, 49), (2.05, 1.9, 51), (1.75, 3.6, 52)):
-        with k.at(0, y, 0, a):
-            k.box(0.02, 1.12, 0.0, 0.26, -0.014, 0.014, "TRIM")
-            for s in (-1, 1):
-                q = [(1.10, 0.005, -0.018), (0.04, 0.005, -0.018), (0.04, 0.255, -0.018), (1.10, 0.255, -0.018)] if s < 0 else [(0.04, 0.005, 0.018), (1.10, 0.005, 0.018), (1.10, 0.255, 0.018), (0.04, 0.255, 0.018)]
-                k.face(q, "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=slot)
     k.lathe([(0.08, 2.7), (0.08, 2.78), (0.0, 2.84)], 8 if k.lod < 2 else 4, "TRIM")
 
 
-def sign_street(k):
+def sign_arm(k, place, level):
+    """One finger along +X, at one of three heights. The foot of the post is the origin."""
+    with k.at(0, 2.38 - level * 0.30, 0):
+        tip = [(0.02, 0.0), (1.10, 0.0), (1.24, 0.13), (1.10, 0.26), (0.02, 0.26)]
+        for z in (-0.014, 0.014):
+            k.face([(x, y, z) for x, y in (tip if z > 0 else tip[::-1])], "TRIM")
+        for a, b in zip(tip, tip[1:] + tip[:1]):
+            k.face([(a[0], a[1], -0.014), (b[0], b[1], -0.014), (b[0], b[1], 0.014), (a[0], a[1], 0.014)], "TRIM")
+        for s in (-1, 1):
+            q = [(1.08, 0.015, -0.018), (0.05, 0.015, -0.018), (0.05, 0.245, -0.018), (1.08, 0.245, -0.018)] if s < 0 else [(0.05, 0.015, 0.018), (1.08, 0.015, 0.018), (1.08, 0.245, 0.018), (0.05, 0.245, 0.018)]
+            k.face(q, "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=128 + len(STREET_SIGNS) + place)
+
+
+def sign_street(k, name=0):
     for x in (-0.52, 0.52):
         k.box(x - 0.03, x + 0.03, -0.3, 0.72, -0.03, 0.03, "TRIM", skip="b")
-    board(k, 1.12, 0.28, 0.42, -0.04, 57)
+    board(k, 1.12, 0.28, 0.42, -0.04, 128 + name)
 
 
 def sign_bus(k):
@@ -560,7 +568,9 @@ def pylon(k):
 
 
 ALL = dict(bin_wheeled=bin_wheeled, gate_small=gate_small, lamp_street=lamp_street, lamp_old=lamp_old, washing_line=washing_line, bale_round=bale_round, bale_square=bale_square, litter_bin=litter_bin, gravestone=gravestone, sign_road=sign_road,
-           sign_street=sign_street, sign_bus=sign_bus, sign_board=sign_board, barrels=barrels, pallet_stack=pallet_stack, crates=crates, bollard=bollard, bench=bench, container=container, steel_coils=steel_coils, junction_box=junction_box,
+           sign_bus=sign_bus, sign_board=sign_board, barrels=barrels, pallet_stack=pallet_stack, crates=crates, bollard=bollard, bench=bench, container=container, steel_coils=steel_coils, junction_box=junction_box,
            water_trough=water_trough, gate_field=gate_field, muck_heap=muck_heap, coal_heap=coal_heap, gravel_heap=gravel_heap, scrap_heap=scrap_heap, beam_stack=beam_stack, pipe_stack=pipe_stack, cable_drums=cable_drums, log_pile=log_pile,
            post_box=post_box, hay_feeder=hay_feeder, plough_tool=plough_tool, platform=platform, lychgate=lychgate, pole_wood=pole_wood, pylon=pylon)
 OPTIONS = dict(pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
+ALL.update({f"sign_street_{i}": lambda k, i=i: sign_street(k, i) for i in range(len(STREET_SIGNS))})
+ALL.update({f"sign_arm_{p * 3 + l}": lambda k, p=p, l=l: sign_arm(k, p, l) for p in range(len(FINGER_SIGNS)) for l in range(3)})

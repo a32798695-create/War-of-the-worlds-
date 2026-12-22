@@ -47,5 +47,17 @@ VIEWPOINTS = [
     ("Skarrow Keep", -640, 1330, 20, 640), ("Hanger Top", 3560, 1760, 2400, 1900), ("Harl Edge", -2560, -2960, -1500, -1500),
     ("Quarry Lip", -2330, -1905, -2300, -1700), ("Moor Edge", 3080, -1300, 2300, -400), ("Works Bank", 2380, 640, 2760, 230),
 ]
+# Name plates: strips 64 and up of signs.webp, in this order. Places last.
+STREET_SIGNS = [
+    "Crossing Street", "Market Ring", "High Street", "Chapel Rise", "North Row", "Abbot Street", "Mill Lane", "Orchard Road", "Bell Lane", "Chandler Street",
+    "Quay Street", "Weaver Street", "Foundry Row", "Cooper Street", "Tanner Street", "School Lane", "Priory Street", "Barley Street", "Malt Street", "Hill Road",
+    "West Crescent", "Garth Close", "Station Road", "Eastbank", "Eastbank South", "Fernside", "Ferry Lane", "Tow Street", "Lock Street", "Eel Street", "Bridge End",
+    "Copper Lane", "Upper Copper Lane", "Wheel Street", "Beck Side", "Moor Street", "Church Path", "Kessler Row", "Ingot Street", "Anvil Street",
+]
+FINGER_SIGNS = [
+    ("Fennick", 0, 600), ("Pell Crossing", 1010, -690), ("Orin's Mill", -1452, -250), ("Dunmoor", 2600, -1500), ("Low Tarrow", 2300, 2310), ("Kessler Works", 2620, 300),
+    ("Ganton Quarry", -2320, -1720), ("Isley Dam", 300, -1985), ("Corrow Halt", 262, 1093), ("Trunk Road", 3960, 1206),
+]
+
 PLAYER_START = ("Chapel Rise", -214, 424, 0, 604)
 MENU_VIEW = ("Menu", -196, 452, 20, 610)
