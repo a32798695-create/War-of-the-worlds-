@@ -86,6 +86,21 @@ func set_lamp(on: bool) -> void:
 	lamp_switched.emit(on)
 
 
+func save_state() -> Dictionary:
+	return {"flares": flares, "cells": cells, "water": water, "charge": charge, "lamp": light_on, "refreshed": _refreshed_for}
+
+
+func load_state(state: Dictionary) -> void:
+	flares = state.get("flares", flares)
+	cells = state.get("cells", cells)
+	water = state.get("water", water)
+	charge = state.get("charge", charge)
+	_refreshed_for = state.get("refreshed", 0.0)
+	light_on = state.get("lamp", false)
+	supplies_changed.emit()
+	lamp_switched.emit(light_on)
+
+
 ## The hand follows the eyes a little late, so the beam swings like a real one.
 func _shine(delta: float) -> void:
 	global_position = view.global_position

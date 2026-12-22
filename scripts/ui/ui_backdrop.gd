@@ -3,13 +3,16 @@ extends Node3D
 ## The valley behind the main menu: one place above Fennick, shown under the sky
 ## of whichever chapter the player is looking at. The camera breathes and leans a
 ## little towards the pointer.
+##
+## Everything here together, with its shadows but without the machine, stays below
+## 0.4 million triangles on a phone.
 
 ## Lightning struck; power 0..1 for the pen line under the title.
 signal thundered(power: float)
 
 const DISPLAY := "res://scenes/tripod/harrow_display.tscn"
-const TUFTS := 9000
-const TUFT_REACH := 62.0
+## Clumps of grass by model: how many, and from where to where they stand (metres).
+const TUFTS: Array[Array] = [[1500, 1.5, 17.0], [1500, 1.5, 17.0], [4800, 14.0, 62.0]]
 ## Where the storm turns, far enough ahead to stand inside the picture.
 const STORM := Vector3(860.0, 0.0, -2050.0)
 ## The sky for each page. phase and progress of an emergence, hour, everyday
@@ -115,7 +118,7 @@ func _process(delta: float) -> void:
 func _move_camera(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var pointer := Vector2.ZERO
-	if not UiDevice.is_pad():
+	if not UiDevice.is_pad() and not UiDevice.is_touch():
 		pointer = ((get_viewport().get_mouse_position() / view) * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	_lean = _lean.lerp(pointer, 1.0 - exp(-delta * 2.0))
 	var drift := Vector3(sin(_clock * 0.071) * 0.55, sin(_clock * 0.113) * 0.07, cos(_clock * 0.053) * 0.5)
@@ -137,7 +140,8 @@ func _map_at(x: float, z: float) -> Color:
 	return field_map.get_pixel(clampi(int((x + 64.0) / 128.0 * n), 0, n - 1), clampi(int(-z / 128.0 * n), 0, n - 1))
 
 
-## Scatter the long grass, dense in front of the camera and thinner behind.
+## Scatter the long grass, dense in front of the camera and thinner behind. The
+## last model is the simple one for the distance.
 func _plant() -> void:
 	var source := tuft_model.instantiate()
 	var meshes: Array[Mesh] = []
@@ -156,16 +160,16 @@ func _plant() -> void:
 		crowd.transform_format = MultiMesh.TRANSFORM_3D
 		crowd.use_custom_data = true
 		crowd.mesh = meshes[k]
-		crowd.instance_count = roundi(TUFTS * clampf(float(Settings.gfx(&"vegetation")), 0.2, 1.3) / meshes.size())
+		crowd.instance_count = roundi(TUFTS[k][0] * clampf(float(Settings.gfx(&"vegetation")), 0.2, 1.3))
 		for i in crowd.instance_count:
-			crowd.set_instance_transform(i, _spot(dice))
+			crowd.set_instance_transform(i, _spot(dice, TUFTS[k][1], TUFTS[k][2]))
 			crowd.set_instance_custom_data(i, Color(dice.randf(), 0, 0))
 		holders[k].multimesh = crowd
 
 
-func _spot(dice: RandomNumberGenerator) -> Transform3D:
+func _spot(dice: RandomNumberGenerator, from: float, to: float) -> Transform3D:
 	for attempt in 12:
-		var away := 1.5 + (TUFT_REACH - 1.5) * pow(dice.randf(), 1.55)
+		var away := from + (to - from) * pow(dice.randf(), 1.3)
 		var bearing := dice.randf_range(-0.86, 0.86)
 		var at := Vector3(sin(bearing) * away, 0.0, -cos(bearing) * away)
 		var grows := _map_at(at.x, at.z).b

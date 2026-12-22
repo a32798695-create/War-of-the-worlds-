@@ -44,6 +44,21 @@ func get_source() -> Vector3:
 	return _by.global_position if ratio > 0.0 and _quiet < 1.0 and is_instance_valid(_by) else Vector3.INF
 
 
+func save_state() -> Dictionary:
+	return {"ratio": ratio, "taken": is_taken, "times": times_taken, "safe": safe_position, "safe_yaw": safe_yaw}
+
+
+func load_state(state: Dictionary) -> void:
+	ratio = state.get("ratio", 0.0)
+	times_taken = state.get("times", 0)
+	safe_position = state.get("safe", Vector3.INF)
+	safe_yaw = state.get("safe_yaw", 0.0)
+	_report(true)
+	# The day was put away while the light had the player: it let go meanwhile.
+	if state.get("taken", false):
+		recover()
+
+
 ## Start again from the last safe place.
 func recover() -> void:
 	is_taken = false
