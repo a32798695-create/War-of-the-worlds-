@@ -1,0 +1,178 @@
+extends Node
+## Positional sound service (autoload "Sfx").
+##
+## Play by id: Sfx.play_3d(&"machine_step", position). Unknown ids are ignored
+## (and reported once in debug builds), so systems never depend on audio files.
+
+const SPEED_OF_SOUND := 343.0
+const POOL_SIZE := 56
+const BANKS: PackedStringArray = [
+	"res://audio/banks/tripod.tres",
+	"res://audio/banks/environment.tres",
+	"res://audio/banks/crowd.tres",
+	"res://audio/banks/player.tres",
+	"res://audio/banks/interface.tres",
+]
+
+var _entries: Dictionary[StringName, SoundEntry] = {}
+var _pool: Array[AudioStreamPlayer3D] = []
+var _playing: Dictionary[AudioStreamPlayer3D, StringName] = {}
+var _ui: AudioStreamPlayer
+var _delayed: Array[Dictionary] = []
+var _clock := 0.0
+var _reported: Dictionary[StringName, bool] = {}
+
+
+func _ready() -> void:
+	for path: String in BANKS:
+		if ResourceLoader.exists(path):
+			register_bank(load(path))
+	for i in POOL_SIZE:
+		var voice := AudioStreamPlayer3D.new()
+		voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(voice)
+		voice.finished.connect(_release.bind(voice))
+		_pool.append(voice)
+	_ui = AudioStreamPlayer.new()
+	_ui.bus = &"Interface"
+	_ui.max_polyphony = 8
+	_ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_ui)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	for i in range(_delayed.size() - 1, -1, -1):
+		if _delayed[i].at <= _clock:
+			var item: Dictionary = _delayed[i]
+			_delayed.remove_at(i)
+			_start(item.id, item.position, item.volume, item.pitch)
+
+
+func register_bank(bank: SoundBank) -> void:
+	for id: StringName in bank.entries:
+		_entries[id] = bank.entries[id]
+
+
+func has_sound(id: StringName) -> bool:
+	return _entries.has(id)
+
+
+func get_entry(id: StringName) -> SoundEntry:
+	return _entries.get(id)
+
+
+## Play once in the world. volume_db and pitch are offsets on the entry.
+## Returns the voice, or null when inaudible, delayed or unknown.
+func play_3d(id: StringName, position: Vector3, volume_db := 0.0, pitch := 1.0) -> AudioStreamPlayer3D:
+	var entry := _find(id)
+	if entry == null:
+		return null
+	var distance := Game.get_focus_position().distance_to(position)
+	if distance > entry.max_distance:
+		return null
+	if entry.travel_delay and distance > 20.0:
+		_delayed.append({"at": _clock + distance / SPEED_OF_SOUND, "id": id, "position": position, "volume": volume_db, "pitch": pitch})
+		return null
+	return _start(id, position, volume_db, pitch)
+
+
+## Play without a position (menus, stingers).
+func play_ui(id: StringName, volume_db := 0.0) -> void:
+	var entry := _find(id)
+	if entry == null or entry.streams.is_empty():
+		return
+	_ui.stream = entry.streams.pick_random()
+	_ui.volume_db = entry.volume_db + volume_db
+	_ui.pitch_scale = maxf(0.05, entry.pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))
+	_ui.bus = entry.bus
+	_ui.play()
+
+
+## Create a player that follows a node, e.g. an engine loop. The caller owns it
+## and may change volume_db or pitch_scale, or free it.
+func attach(id: StringName, parent: Node3D, autoplay := true) -> AudioStreamPlayer3D:
+	var entry := _find(id)
+	if entry == null or entry.streams.is_empty():
+		return null
+	var voice := AudioStreamPlayer3D.new()
+	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	parent.add_child(voice)
+	_configure(voice, entry, 0.0, 1.0)
+	if autoplay:
+		voice.play(randf() * voice.stream.get_length() * 0.9)
+	return voice
+
+
+func _find(id: StringName) -> SoundEntry:
+	var entry: SoundEntry = _entries.get(id)
+	if entry == null and OS.is_debug_build() and not _reported.has(id):
+		_reported[id] = true
+		print_verbose("Sfx: no sound registered for '%s'" % id)
+	return entry
+
+
+func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -> AudioStreamPlayer3D:
+	var entry: SoundEntry = _entries.get(id)
+	if entry == null or entry.streams.is_empty():
+		return null
+	var voice := _claim(id, entry, position)
+	if voice == null:
+		return null
+	_configure(voice, entry, volume_db, pitch)
+	voice.global_position = position
+	voice.play()
+	_playing[voice] = id
+	if not entry.caption.is_empty():
+		Events.caption.emit(entry.caption, 2.5)
+	return voice
+
+
+func _configure(voice: AudioStreamPlayer3D, entry: SoundEntry, volume_db: float, pitch: float) -> void:
+	voice.stream = entry.streams.pick_random()
+	voice.volume_db = entry.volume_db + volume_db + randf_range(-entry.volume_jitter_db, entry.volume_jitter_db)
+	voice.max_db = 12.0
+	voice.pitch_scale = maxf(0.05, entry.pitch * pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))
+	voice.unit_size = entry.unit_size
+	voice.max_distance = entry.max_distance
+	voice.attenuation_filter_cutoff_hz = entry.distance_cutoff_hz
+	voice.bus = entry.bus
+
+
+func _claim(id: StringName, entry: SoundEntry, position: Vector3) -> AudioStreamPlayer3D:
+	var listener := Game.get_focus_position()
+	var same := 0
+	var free: AudioStreamPlayer3D = null
+	var furthest_same: AudioStreamPlayer3D = null
+	var furthest_same_d := -1.0
+	var weakest: AudioStreamPlayer3D = null
+	var weakest_score := INF
+	for voice: AudioStreamPlayer3D in _pool:
+		if not _playing.has(voice):
+			free = voice
+			continue
+		var d := voice.global_position.distance_to(listener)
+		if _playing[voice] == id:
+			same += 1
+			if d > furthest_same_d:
+				furthest_same_d = d
+				furthest_same = voice
+		var score := float(_entries[_playing[voice]].priority) - d * 0.002
+		if score < weakest_score:
+			weakest_score = score
+			weakest = voice
+	if same >= entry.max_voices:
+		if position.distance_to(listener) >= furthest_same_d:
+			return null
+		furthest_same.stop()
+		return furthest_same
+	if free:
+		return free
+	if float(entry.priority) - position.distance_to(listener) * 0.002 <= weakest_score:
+		return null
+	weakest.stop()
+	return weakest
+
+
+func _release(voice: AudioStreamPlayer3D) -> void:
+	_playing.erase(voice)

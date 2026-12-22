@@ -1,0 +1,13 @@
+# Godot
+.godot/
+*.translation
+export/
+build/
+# Python / art pipeline scratch
+__pycache__/
+*.pyc
+tools/**/_cache/
+*.blend1
+# OS
+.DS_Store
+Thumbs.db

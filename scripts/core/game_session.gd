@@ -1,0 +1,191 @@
+class_name GameSession
+extends Node3D
+## Builds a playable session from the subsystem scenes and moves it through the
+## story phases. Any missing subsystem is replaced by a stand-in, so each one
+## can be developed and tested by itself.
+
+const WORLD := "res://scenes/world/world.tscn"
+const ATMOSPHERE := "res://scenes/environment/atmosphere.tscn"
+const POPULATION := "res://scenes/humans/population.tscn"
+const MACHINES := "res://scenes/tripod/machine_director.tscn"
+const PLAYER := "res://scenes/player/player.tscn"
+const HUD := "res://scenes/ui/hud.tscn"
+const STORY := "res://scenes/main/story_director.tscn"
+const STAGE_WORLD := "res://tests/harness/stage_world.tscn"
+
+## Seconds since the session became playable.
+var elapsed := 0.0
+var is_ready := false
+
+var _invasion_time := 0.0
+var _next_remote_at := INF
+var _remote_sites: Array[SiteInfo] = []
+
+
+func _ready() -> void:
+	Game.session = self
+	Events.emergence_phase_changed.connect(_on_emergence_phase_changed)
+	await _build()
+
+
+func _exit_tree() -> void:
+	if Game.session == self:
+		Emergence.reset()
+		Game.clear_services()
+
+
+func _physics_process(delta: float) -> void:
+	if not is_ready or get_tree().paused:
+		return
+	elapsed += delta
+	if Game.phase == Game.Phase.PROLOGUE and Game.chapter != &"free_roam":
+		if elapsed >= Game.config.prologue_seconds:
+			begin_emergence()
+	elif Game.phase == Game.Phase.INVASION:
+		_invasion_time += delta
+		if _invasion_time >= _next_remote_at:
+			_begin_remote_emergence()
+
+
+## Start the main event now. Safe to call more than once.
+func begin_emergence() -> EmergenceEvent:
+	if Emergence.primary:
+		return Emergence.primary
+	return Emergence.begin_primary(_primary_site(), Game.config.emergence_profile)
+
+
+func _build() -> void:
+	Game.set_phase(Game.Phase.LOADING)
+	Events.loading_progress.emit(0.02, "Surveying the valley")
+	Game.world = await _add_subsystem(WORLD, STAGE_WORLD) as WorldProvider
+	Events.loading_progress.emit(0.55, "Reading the sky")
+	var atmosphere := await _add_subsystem(ATMOSPHERE)
+	if atmosphere:
+		Game.weather = atmosphere as WeatherProvider
+	Events.loading_progress.emit(0.65, "Waking the towns")
+	var population := await _add_subsystem(POPULATION)
+	if population:
+		Game.population = population as PopulationProvider
+	Events.loading_progress.emit(0.8, "Listening underground")
+	var machines := await _add_subsystem(MACHINES)
+	if machines:
+		Game.machines = machines as MachineProvider
+	Events.loading_progress.emit(0.88, "Finding your feet")
+	_add_player()
+	if ResourceLoader.exists(HUD):
+		add_child((load(HUD) as PackedScene).instantiate())
+	if ResourceLoader.exists(STORY):
+		add_child((load(STORY) as PackedScene).instantiate())
+	await _wait_for_ground()
+	_remote_sites = Game.world.get_sites(&"emergence").duplicate()
+	if not _remote_sites.is_empty():
+		_remote_sites.remove_at(0)
+	Game.weather.set_time_of_day(Game.config.start_hour)
+	is_ready = true
+	Events.loading_progress.emit(1.0, "")
+	Game.set_phase(Game.Phase.PROLOGUE)
+	Events.session_ready.emit()
+	_apply_chapter()
+
+
+func _add_subsystem(path: String, stand_in := "") -> Node:
+	var chosen := path if ResourceLoader.exists(path) else stand_in
+	if chosen.is_empty() or not ResourceLoader.exists(chosen):
+		return null
+	ResourceLoader.load_threaded_request(chosen)
+	while ResourceLoader.load_threaded_get_status(chosen) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var node := (ResourceLoader.load_threaded_get(chosen) as PackedScene).instantiate()
+	add_child(node)
+	# Give the provider its slot before prepare() so it can use the others.
+	if node is WorldProvider:
+		Game.world = node
+	elif node is WeatherProvider:
+		Game.weather = node
+	elif node is PopulationProvider:
+		Game.population = node
+	elif node is MachineProvider:
+		Game.machines = node
+	if node.has_method(&"prepare"):
+		@warning_ignore("redundant_await")
+		await node.call(&"prepare")
+	return node
+
+
+func _add_player() -> void:
+	if not ResourceLoader.exists(PLAYER):
+		return
+	var starts := Game.world.get_sites(&"player_start")
+	var start := starts[0] if not starts.is_empty() else SiteInfo.make(&"player_start", "", Vector3(0, 0, 60))
+	var player := (load(PLAYER) as PackedScene).instantiate() as Node3D
+	player.position = start.position + Vector3.UP * 0.1
+	player.position.y = Game.world.get_floor_height(start.position.x, start.position.z) + 0.1
+	player.rotation.y = start.yaw
+	add_child(player)
+	Game.player = player
+	Game.world.set_focus(player)
+	Game.population.set_focus(player)
+	Game.machines.set_focus(player)
+	Game.weather.set_focus(player)
+	Events.player_spawned.emit(player)
+
+
+func _wait_for_ground() -> void:
+	var at := Game.player.global_position if Game.player else Vector3.ZERO
+	var deadline := Time.get_ticks_msec() + 60000
+	while not Game.world.is_ready_at(at) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+
+
+func _primary_site() -> SiteInfo:
+	var sites := Game.world.get_sites(&"emergence")
+	return sites[0] if not sites.is_empty() else SiteInfo.make(&"emergence", "", Vector3.ZERO, 30.0)
+
+
+func _apply_chapter() -> void:
+	match Game.chapter:
+		&"storm":
+			begin_emergence()
+		&"lightning":
+			begin_emergence().skip_to(EmergenceEvent.Phase.LIGHTNING)
+		&"wait":
+			begin_emergence().skip_to(EmergenceEvent.Phase.WAIT)
+		&"emergence":
+			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE)
+		&"invasion":
+			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+
+
+func _on_emergence_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> void:
+	if not event.is_primary or Game.phase == Game.Phase.ENDED:
+		return
+	match phase:
+		EmergenceEvent.Phase.DARK_CLOUDS, EmergenceEvent.Phase.YELLOW_CLOUDS, EmergenceEvent.Phase.LIGHTNING:
+			Game.set_phase(Game.Phase.STORM)
+		EmergenceEvent.Phase.WAIT:
+			Game.set_phase(Game.Phase.WAIT)
+		EmergenceEvent.Phase.EMERGENCE:
+			Game.set_phase(Game.Phase.EMERGENCE)
+		EmergenceEvent.Phase.COMPLETE:
+			Game.set_phase(Game.Phase.INVASION)
+			_invasion_time = 0.0
+			_next_remote_at = Game.config.first_remote_delay
+
+
+func _begin_remote_emergence() -> void:
+	var operating := Game.machines.get_machines().size() + Emergence.active.size()
+	if _remote_sites.is_empty() or operating >= Game.config.max_machines:
+		_next_remote_at = _invasion_time + 30.0
+		return
+	# Prefer a site far from every working machine, so pressure spreads.
+	var best := 0
+	var best_score := -INF
+	for i in _remote_sites.size():
+		var nearest := Game.machines.get_nearest(_remote_sites[i].position)
+		var score := nearest.global_position.distance_to(_remote_sites[i].position) if nearest else 0.0
+		if score > best_score:
+			best_score = score
+			best = i
+	var site: SiteInfo = _remote_sites.pop_at(best)
+	Emergence.begin_remote(site)
+	_next_remote_at = _invasion_time + Game.config.remote_interval

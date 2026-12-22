@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="GameConfig" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/game_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://scripts/core/emergence_profile.gd" id="2_prof"]
+
+[sub_resource type="Resource" id="profile"]
+script = ExtResource("2_prof")
+dark_clouds_seconds = 75.0
+yellow_clouds_seconds = 50.0
+first_strike_delay = 3.0
+strike_interval_start = 6.0
+strike_interval_end = 1.6
+strike_jitter = 0.35
+random_seed = 26
+
+[resource]
+script = ExtResource("1_cfg")
+emergence_profile = SubResource("profile")
