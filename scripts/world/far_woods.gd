@@ -104,6 +104,11 @@ func gather_ring(view: WorldView) -> void:
 	_woods.begin(view.eye)
 	for entry in order:
 		var t := snapshot[int(entry.y)] as Tile
+		# TreeLayer covers the tiles that lie inside its ring completely.
+		var at := corner(int(entry.y))
+		var out := Vector2(absf(at.x + TILE * 0.5 - view.eye.x) + TILE * 0.5, absf(at.y + TILE * 0.5 - view.eye.z) + TILE * 0.5).length()
+		if out < world.levels.tree_ring - WorldMaterials.RING_FADE - STEP:
+			continue
 		if entry.x < world.levels.tree_far + STEP:
 			_lone.add(t.lone, t.box)
 		_woods.add(t.woods, t.box)

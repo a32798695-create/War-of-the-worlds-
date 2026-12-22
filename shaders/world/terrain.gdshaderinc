@@ -100,10 +100,10 @@ void fragment() {
 		vec2 f = g - b;
 		ivec4 cells = ivec4(textureGather(ground_ids, (b + 1.0) / 4096.0) * 255.0 + 0.5);
 		vec4 lw = vec4((1.0 - f.x) * f.y, f.x * f.y, f.x * (1.0 - f.y), (1.0 - f.x) * (1.0 - f.y));
-		float soft = dot(vec4(cells >> 4), lw) * 0.16 - 1.6;
+		float soft = dot(vec4(cells >> ivec4(4)), lw) * 0.16 - 1.6;
 		f = f * f * (3.0 - 2.0 * f);
 		vec4 w = vec4((1.0 - f.x) * f.y, f.x * f.y, f.x * (1.0 - f.y), (1.0 - f.x) * (1.0 - f.y));
-		vec4 id = vec4(cells & 15);
+		vec4 id = vec4(cells & ivec4(15));
 		// Share of each cell's layer, equal ones added up; then the two strongest.
 		vec4 share = vec4(dot(w, step(abs(id - id.x), vec4(0.5))), dot(w, step(abs(id - id.y), vec4(0.5))), dot(w, step(abs(id - id.z), vec4(0.5))), dot(w, step(abs(id - id.w), vec4(0.5))));
 		float top = max(max(share.x, share.y), max(share.z, share.w));

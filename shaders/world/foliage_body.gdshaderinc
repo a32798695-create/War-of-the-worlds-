@@ -10,6 +10,8 @@
 
 // Fade in from x to y, out from z to w (metres from the camera).
 uniform vec4 band = vec4(-2.0, -1.0, 60.0, 64.0);
+// Undergrowth has shrunk to nothing here.
+uniform float plant_end = 44.0;
 
 varying flat float code;
 varying flat vec2 seed;
@@ -58,7 +60,7 @@ void vertex() {
 	}
 #else
 	float crushed = INSTANCE_CUSTOM.z;
-	float shrink = 1.0 - smoothstep(band.w * (0.70 + 0.2 * seed.x), band.w * (0.80 + 0.2 * seed.x), d);
+	float shrink = 1.0 - smoothstep(plant_end * (0.70 + 0.2 * seed.x), plant_end * (0.80 + 0.2 * seed.x), d);
 	w = root + (w - root) * shrink * vec3(1.0 + 0.4 * crushed, 1.0 - 0.85 * crushed, 1.0 + 0.4 * crushed);
 	w = plant_sway(w, root, 2.0, COLOR.b, UV2.y, flutter, seed.x);
 	// Stalks part around whoever walks through them.

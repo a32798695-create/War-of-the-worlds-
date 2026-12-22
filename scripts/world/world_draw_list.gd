@@ -14,10 +14,13 @@ var item := RID()
 
 var _rows := RID()
 var _capacity := 0
+## Only the reference keeps it alive: the server does not count.
+var _mesh: Mesh
 var _shown := false
 
 
 func _init(scenario: RID, mesh: Mesh, material: Material, layer := GREEN, casts := RenderingServer.SHADOW_CASTING_SETTING_OFF) -> void:
+	_mesh = mesh
 	_rows = RenderingServer.multimesh_create()
 	RenderingServer.multimesh_set_mesh(_rows, mesh.get_rid())
 	item = RenderingServer.instance_create2(_rows, scenario)

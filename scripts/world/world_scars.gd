@@ -96,8 +96,18 @@ func open_hole(center: Vector3, radius: float) -> int:
 		scar.hole = slot
 		_append(scar)
 		_publish()
+		ground_changed.emit(center, scar.radius * 1.6)
 		return scar.id
 	return -1
+
+
+## The holes that are open now: x, z, radius.
+func open_holes() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for scar in scars:
+		if scar.hole >= 0:
+			out.append(Vector3(scar.center.x, scar.center.y, scar.radius))
+	return out
 
 
 func shape_hole(id: int, depth: float, rim: float) -> void:

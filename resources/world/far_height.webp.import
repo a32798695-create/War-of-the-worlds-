@@ -2,10 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://bbkky6ge0moro"
+path="res://.godot/imported/far_height.webp-91d030949a36dfcf0d13a7372ab6dd39.image"
 
 [deps]
 
 source_file="res://resources/world/far_height.webp"
+dest_files=["res://.godot/imported/far_height.webp-91d030949a36dfcf0d13a7372ab6dd39.image"]
 
 [params]
 

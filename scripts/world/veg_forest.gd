@@ -6,6 +6,7 @@ extends RefCounted
 const TABLE := "res://resources/world/valley_trees.res"
 const TREES := "res://models/world/veg/trees.res"
 const PLANTS := "res://models/world/veg/plants.res"
+const ROCKS := "res://models/world/veg/rocks.res"
 const CELL := 64.0
 const SIDE := 128
 ## Trunk radius of a full-size tree; kinds that are not listed do not stop anyone.

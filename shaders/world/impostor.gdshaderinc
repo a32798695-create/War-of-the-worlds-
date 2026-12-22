@@ -13,6 +13,9 @@ const vec2 FAR_SIZE[21] = {
 // Mean height of the trees in each picture of a wood.
 const float WOOD_TALL[8] = { 15.1, 15.3, 11.5, 19.3, 18.1, 17.0, 16.7, 15.6 };
 
+// 1: the pictures end one after the other instead of all along one line.
+uniform float ragged = 0.0;
+
 varying flat vec4 corner;
 varying flat vec3 fade;
 varying flat vec3 tint;
@@ -30,7 +33,7 @@ void vertex() {
 	float d = distance(root, eye);
 	float seed = hash12(root.xz);
 	char_ = INSTANCE_CUSTOM.z;
-	fade = vec3(past(d, band.x, band.y), past(d + (seed - 0.5) * 0.25 * (band.w - band.z), band.z, band.w), 0.0);
+	fade = vec3(past(d, band.x, band.y), past(d + ragged * (seed - 0.5) * 0.7 * (band.w - band.z), band.z, band.w), 0.0);
 #ifdef SHADOW
 	vec3 to = INV_VIEW_MATRIX[2].xyz;
 #else
