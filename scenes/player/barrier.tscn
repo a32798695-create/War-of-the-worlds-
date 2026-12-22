@@ -13,6 +13,15 @@ glass = NodePath("Model/Beacon")
 
 [node name="Model" parent="." instance=ExtResource("2")]
 
+[node name="Barrier" parent="Model" index="0"]
+visibility_range_end = 320.0
+visibility_range_end_margin = 20.0
+
+[node name="Beacon" parent="Model" index="1"]
+cast_shadow = 0
+visibility_range_end = 320.0
+visibility_range_end_margin = 20.0
+
 [node name="Lamp" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.92, 1.75, 0)
 visible = false

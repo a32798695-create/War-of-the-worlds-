@@ -13,6 +13,10 @@ lamp = NodePath("Lamp")
 
 [node name="Model" parent="." instance=ExtResource("2")]
 
+[node name="Gauge" parent="Model" index="0"]
+visibility_range_end = 240.0
+visibility_range_end_margin = 15.0
+
 [node name="Lamp" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.082, 1.05, 0.26)
 light_color = Color(1, 0.62, 0.25, 1)
