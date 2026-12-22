@@ -1,0 +1,112 @@
+class_name HarrowModel
+extends Node3D
+## The visible machine: meshes, level of detail, shadows and material state.
+##
+## The model file holds one flat skeleton (every bone without a parent) and four
+## levels of detail for the body and for each leg. Parts pick their level
+## separately, so only the leg beside the player pays for full detail.
+
+const LEVELS := 4
+const PARTS: PackedStringArray = ["Leg0", "Leg1", "Leg2", "Body"]
+## Bone whose position stands for the part when choosing its detail level.
+const PART_BONES: PackedStringArray = ["shin_0", "shin_1", "shin_2", "bell"]
+
+@export var hull_material: ShaderMaterial
+## Distances where each part drops to levels 1, 2 and 3.
+@export var lod_distances := PackedFloat32Array([75.0, 210.0, 620.0])
+## Level used to cast shadows, always coarser than what is visible up close.
+@export var shadow_level := 1
+
+var skeleton: Skeleton3D
+var material: ShaderMaterial
+
+var _parts: Array[Array] = []
+var _shadows: Array[Array] = []
+var _level := PackedInt32Array([-1, -1, -1, -1])
+var _shadow := PackedInt32Array([-1, -1, -1, -1])
+var _anchor := PackedInt32Array([-1, -1, -1, -1])
+
+
+func _ready() -> void:
+	setup()
+
+
+## Find the meshes and give them this machine's own material. Safe to repeat.
+func setup() -> void:
+	if skeleton:
+		return
+	skeleton = find_children("*", "Skeleton3D", true, false)[0]
+	material = hull_material.duplicate() as ShaderMaterial
+	for p in PARTS.size():
+		var levels: Array[MeshInstance3D] = []
+		var casters: Array[MeshInstance3D] = []
+		for l in LEVELS:
+			var mesh := skeleton.get_node_or_null("%s_L%d" % [PARTS[p], l]) as MeshInstance3D
+			levels.append(mesh)
+			if mesh == null:
+				casters.append(null)
+				continue
+			mesh.material_override = material
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mesh.layers = 1 << 3
+			mesh.visible = false
+			mesh.set_instance_shader_parameter(&"noise_offset", Vector3(p * 13.7, p * 4.1, p * -8.3))
+			var caster := MeshInstance3D.new()
+			caster.name = "%s_S%d" % [PARTS[p], l]
+			caster.mesh = mesh.mesh
+			caster.skin = mesh.skin
+			caster.material_override = material
+			caster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			caster.visible = false
+			skeleton.add_child(caster)
+			caster.skeleton = caster.get_path_to(skeleton)
+			casters.append(caster)
+		_parts.append(levels)
+		_shadows.append(casters)
+		_anchor[p] = skeleton.find_bone(PART_BONES[p])
+	set_uniform_level(0)
+
+
+## Pick levels from the viewer position. detail > 1 keeps detail for longer.
+func update_lod(eye: Vector3, detail := 1.0) -> void:
+	var local := skeleton.global_transform.affine_inverse() * eye
+	for p in PARTS.size():
+		var distance := 0.0
+		if _anchor[p] >= 0:
+			var at := skeleton.get_bone_global_pose(_anchor[p]).origin
+			# Legs are long: measure to the nearest point of the shin's height.
+			if p < 3:
+				at.y = clampf(local.y, 0.0, at.y)
+			distance = local.distance_to(at)
+		_set_level(p, _pick(distance / detail, _level[p]))
+
+
+func set_uniform_level(level: int) -> void:
+	for p in PARTS.size():
+		_set_level(p, level)
+
+
+func _pick(distance: float, current: int) -> int:
+	for l in lod_distances.size():
+		# Ten per cent of hysteresis stops parts from flickering at a border.
+		var limit := lod_distances[l] * (1.1 if current == l else 1.0)
+		if distance < limit:
+			return l
+	return LEVELS - 1
+
+
+func _set_level(p: int, level: int) -> void:
+	if _level[p] == level:
+		return
+	_level[p] = level
+	for l in LEVELS:
+		var mesh: MeshInstance3D = _parts[p][l]
+		if mesh:
+			mesh.visible = l == level
+	var caster := maxi(level, shadow_level) if level < LEVELS - 1 else level
+	if _shadow[p] != caster:
+		_shadow[p] = caster
+		for l in LEVELS:
+			var mesh: MeshInstance3D = _shadows[p][l]
+			if mesh:
+				mesh.visible = l == caster

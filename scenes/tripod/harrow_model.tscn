@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/harrow_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://models/tripod/harrow.glb" id="2"]
+[ext_resource type="Material" path="res://materials/tripod/harrow_hull.tres" id="3"]
+
+[node name="HarrowModel" type="Node3D"]
+script = ExtResource("1")
+hull_material = ExtResource("3")
+
+[node name="Mesh" parent="." instance=ExtResource("2")]
