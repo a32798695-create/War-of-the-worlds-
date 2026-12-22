@@ -25,7 +25,7 @@ const vec3 DOOR_TINT[12] = { vec3(0.07, 0.13, 0.09), vec3(0.30, 0.05, 0.05), vec
 	vec3(0.16, 0.22, 0.28), vec3(0.24, 0.14, 0.20), vec3(0.12, 0.24, 0.24), vec3(0.34, 0.20, 0.10) };
 const vec3 PAINT_TINT[12] = { vec3(0.42, 0.43, 0.44), vec3(0.055, 0.06, 0.065), vec3(0.62, 0.62, 0.60), vec3(0.24, 0.035, 0.03), vec3(0.045, 0.085, 0.17), vec3(0.06, 0.12, 0.09), vec3(0.28, 0.27, 0.22), vec3(0.16, 0.17, 0.19),
 	vec3(0.09, 0.17, 0.24), vec3(0.45, 0.36, 0.20), vec3(0.20, 0.10, 0.06), vec3(0.30, 0.33, 0.30) };
-const vec3 ACCENT_TINT[8] = { vec3(0.05, 0.12, 0.08), vec3(0.24, 0.04, 0.04), vec3(0.04, 0.08, 0.17), vec3(0.055), vec3(0.45, 0.36, 0.20), vec3(0.10, 0.18, 0.20), vec3(0.32, 0.30, 0.27), vec3(0.17, 0.07, 0.13) };
+const vec3 ACCENT_TINT[8] = { vec3(0.030, 0.085, 0.052), vec3(0.17, 0.026, 0.024), vec3(0.028, 0.055, 0.12), vec3(0.035), vec3(0.36, 0.28, 0.15), vec3(0.055, 0.105, 0.12), vec3(0.24, 0.225, 0.20), vec3(0.085, 0.030, 0.055) };
 
 float bar(float x, float at, float half_width, float aa) {
 	return 1.0 - smoothstep(half_width - aa * 0.5, half_width + aa * 0.5 + 1e-4, abs(x - at));
@@ -116,6 +116,20 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 			c = mix(c, cloth * (0.30 + 1.1 * lit), side);
 			veil = max(side, step(0.72, fract(ws * 23.0)) * step(size.y * 0.45, uv.y) * 0.85);
 			c = mix(c, vec3(0.52, 0.52, 0.49) * (0.5 + 0.9 * lit) * fold, (veil - side) * step(side, 0.5));
+		} else if (kind == 3) {
+			// Leaded church glass in small coloured quarries.
+			vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * uv * 6.5;
+			vec2 cell = floor(q);
+			float h = hash12(cell + floor(ws * 40.0));
+			vec2 e = abs(fract(q) - 0.5);
+			float lead = smoothstep(0.42 - aa * 4.0, 0.47, max(e.x, e.y));
+			vec3 pane = h < 0.22 ? vec3(0.16, 0.022, 0.020) : (h < 0.42 ? vec3(0.018, 0.045, 0.16) : (h < 0.54 ? vec3(0.15, 0.10, 0.018) : (h < 0.64 ? vec3(0.02, 0.09, 0.045) : vec3(0.10, 0.115, 0.10))));
+			c = mix(pane, vec3(0.012), lead);
+		} else if (kind == 4) {
+			// Greenhouse: leaves pressed against misted glass.
+			vec4 n = texture(macro_noise, uv / 1.7 + ws + ray.xy * 0.12);
+			vec4 n2 = texture(macro_noise, uv / 0.45 - ws + ray.xy * 0.3);
+			c = mix(vec3(0.16, 0.19, 0.15), vec3(0.028, 0.060, 0.018) * (0.5 + 1.6 * n2.g), smoothstep(0.35, 0.65, n.r * 0.7 + n2.r * 0.3 + uv.y / size.y * 0.25 - 0.1));
 		} else if (kind == 2) {
 			float grime = texture(macro_noise, uv / 2.3 + ws).g;
 			c = mix(c, vec3(0.20, 0.19, 0.16), 0.35 + 0.55 * grime);
@@ -135,8 +149,8 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		}
 		f.albedo = c * 0.42;
 		f.emission = c * lit * 1.6;
-		f.roughness = 0.07;
-		f.specular = 0.75;
+		f.roughness = 0.06;
+		f.specular = 1.0;
 		f.albedo = mix(f.albedo, TRIM_TINT[trim] * 0.75, frame);
 		f.emission *= 1.0 - frame;
 		f.roughness = mix(f.roughness, 0.6, frame);
@@ -234,7 +248,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 			float foot = smoothstep(0.9, 0.0, above + (mid.g - 0.5) * 0.7);
 			f.albedo *= mix(vec3(1.0), vec3(0.56, 0.58, 0.50), foot * 0.75);
 			float streak = smoothstep(0.52, 0.85, texture(macro_noise, vec2((wpos.x + wpos.z) / 2.1, wpos.y / 19.0)).b);
-			f.albedo *= 1.0 - 0.20 * streak;
+			f.albedo *= 1.0 - (layer == S_RENDER ? 0.10 : 0.18) * streak;
 		} else if (wn.y > 0.0 && layer != 22) {
 			float moss = smoothstep(0.52, 0.80, mid.b * 0.6 + big.g * 0.4) * (code == 33 ? 0.55 : 0.35);
 			f.albedo = mix(f.albedo, vec3(0.105, 0.115, 0.045), moss * (1.0 - 0.5 * s.height));

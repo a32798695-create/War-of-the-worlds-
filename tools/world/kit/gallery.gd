@@ -40,7 +40,9 @@ func _ready() -> void:
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
 		node.material_override = materials.structure
-		node.position = Vector3(x - box.position.x, 0, z - box.position.z)
+		# Fronts face -Z; turned about so that the light falls on them.
+		node.rotation.y = PI
+		node.position = Vector3(x + box.end.x, 0, z + box.end.z)
 		add_child(node)
 		_look += 1
 		node.set_instance_shader_parameter(&"look", Vector4([0, 3, 5, 1, 6, 10, 4, 2, 7, 11, 9][_look % 11], [0, 1, 0, 3, 2][_look % 5], [0, 1, 0, 2, 4, 0][_look % 6], _look % 12))

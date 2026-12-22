@@ -25,6 +25,7 @@ class Kit:
         self.lod = lod
         self.rng = np.random.default_rng(seed)
         self.P, self.N, self.UV, self.U2, self.C, self.I = [], [], [], [], [], []
+        self.Q = []               # where occlusion is sampled: corners pulled into the face
         self.count = 0
         self.M = [np.eye(4)]
         self.shade = 1.0          # multiplies occlusion of whatever is added
@@ -85,6 +86,9 @@ class Kit:
         scale = np.linalg.norm(r[:, 0])
         k = len(p)
         self.P.append(q)
+        inward = q.mean(0) - q
+        reach = np.linalg.norm(inward, axis=1, keepdims=True)
+        self.Q.append(q + inward * np.minimum(0.5, 1.1 / np.maximum(reach, 1e-6)))
         nn = np.tile(n, (k, 1)) if nrm is None else np.asarray(nrm, float)
         self.N.append(nn @ r.T / scale)
         self.UV.append(np.asarray(uv, float))
@@ -212,8 +216,9 @@ def planar(p, n):
     return np.column_stack([p @ u, -(p @ w)])
 
 
-def occlude(P, N, I, rays=28, reach=5.0, floor=True, seed=1):
-    """Vertex occlusion by ray casting against the model itself and the ground."""
+def occlude(P, N, I, rays=28, reach=5.0, floor=True, seed=1, at=None):
+    """Vertex occlusion by ray casting against the model itself and the ground, sampled at
+    the points `at`. Outside surfaces stay fairly light, enclosed ones go dark."""
     import bpy  # noqa: F401  (makes mathutils importable)
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
@@ -224,7 +229,7 @@ def occlude(P, N, I, rays=28, reach=5.0, floor=True, seed=1):
     r = np.sqrt(w)
     local = np.column_stack([r * np.cos(phi), r * np.sin(phi), np.sqrt(1 - w)])
     out = np.ones(len(P))
-    key, inv = np.unique(np.round(np.column_stack([P, N]), 3), axis=0, return_inverse=True)
+    key, inv = np.unique(np.round(np.column_stack([P if at is None else at, N]), 3), axis=0, return_inverse=True)
     inv = inv.reshape(-1)
     val = np.ones(len(key))
     for i, k in enumerate(key):
@@ -241,6 +246,8 @@ def occlude(P, N, I, rays=28, reach=5.0, floor=True, seed=1):
             elif floor and q[1] < 0 and p[1] / max(-q[1], 1e-6) < reach * 0.5:
                 s += 0.55
         val[i] = 1.0 - s / rays
+    soft = np.clip((val - 0.08) / 0.32, 0, 1)
+    val = val + (1.0 - 0.55 * (1.0 - val) - val) * soft * soft * (3 - 2 * soft)
     return val[inv]
 
 
@@ -262,7 +269,7 @@ def bake(build, name, lod_error=(0.045, 0.14, 0.42), lods=3, ao=True, rays=28, r
         P, N, UV, U2, C, I = k.arrays()
         if ao and len(P):
             C = C.copy()
-            C[:, 3] *= np.clip(occlude(P, N, I, rays if lod == 0 else 16, reach, floor), 0.03, 1)
+            C[:, 3] *= np.clip(occlude(P, N, I, rays if lod == 0 else 16, reach, floor, at=np.vstack(k.Q)), 0.03, 1)
         P, N, UV, U2, C, I = weld(P, N, UV, U2, C, I)
         parts.append((P, N, UV, U2, C))
         # Godot's front faces are clockwise.

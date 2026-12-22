@@ -47,7 +47,7 @@ def side(k, which, x0, x1, z0, z1, top, items=(), code="WALL", y0=G0, plinth=0.3
             detail(L)
 
 
-def shell(k, x0, x1, z0, z1, eaves, rise, F=(), B=(), L=(), R=(), code="WALL", upper=None, split=2.75, axis="x", hip=0.0, over=0.28, verge=0.16, roof="ROOF", pipes=((1, -1), (-1, 1)), plinth=0.32, plinth_code="WALL2", detail=None, gutters=True, skip="", board="TRIM", room=0):
+def shell(k, x0, x1, z0, z1, eaves, rise, F=(), B=(), L=(), R=(), code="WALL", upper=None, split=2.75, axis="x", hip=0.0, over=0.28, verge=0.16, roof="ROOF", pipes=((1, -1), (-1, 1)), plinth=0.32, plinth_code="WALL2", detail=None, gutters=True, skip="", board="TRIM", room=0, y0=G0):
     """Four walls and a pitched roof. axis: direction of the ridge. Returns ridge height."""
     gable = lambda w: eaves if hip >= 1 else ((eaves, eaves + rise) if hip == 0 else [(0, eaves), (w / 2 * (1 - hip), eaves + rise * (1 - hip)), (w / 2 * (1 + hip), eaves + rise * (1 - hip)), (w, eaves)])
     w, d = x1 - x0, z1 - z0
@@ -58,7 +58,7 @@ def shell(k, x0, x1, z0, z1, eaves, rise, F=(), B=(), L=(), R=(), code="WALL", u
         is_gable = (axis == "z") == along_x
         top = gable(w if along_x else d) if is_gable else eaves
         if upper is None or k.lod >= 3:
-            side(k, which, x0, x1, z0, z1, top, items, code, plinth=plinth, plinth_code=plinth_code, detail=detail if not is_gable else None, room=room)
+            side(k, which, x0, x1, z0, z1, top, items, code, y0=y0, plinth=plinth, plinth_code=plinth_code, detail=detail if not is_gable else None, room=room)
         else:
             low = [i for i in items if i[2] < split - 0.2]
             high = [i for i in items if i[2] >= split - 0.2]
@@ -207,8 +207,8 @@ def villa_a(k):
         quoins(k, x, z0 if sx < 0 else zf, 0.45, e - 0.1, sx, -1)
         quoins(k, x, z1, 0.45, e - 0.1, sx, 1)
     porch(k, 0.6, zf, 2.75, 2.0, 1.25, "gable")
-    chimney(k, x1 - 1.0, zf + 2.2, top - 1.6, top + 0.9, 0.7, 1.4, 3)
-    chimney(k, x0 + 1.0, z1 - 2.4, top - 1.6, top + 0.7, 0.7, 1.2, 2)
+    chimney(k, x1 - 1.9, zf + 2.6, e, top + 0.7, 0.7, 1.4, 3)
+    chimney(k, x0 + 1.9, z1 - 2.6, e, top + 0.5, 0.7, 1.2, 2)
 
 
 def villa_b(k):
@@ -244,7 +244,7 @@ def bungalow_a(k):
     for x in (-3.4, 4.6):
         bay(k, x, zf, G0, 2.55, 2.7, 0.6, style="triple", storeys=((0.8 - G0, 1.4),))
     porch(k, 0.8, zf, 2.25, 1.8, 0.9, "lean", posts=True)
-    chimney(k, x0 + 3.2, 0.9, top - 0.9, top + 0.75, 0.62, 0.95, 2)
+    chimney(k, x0 + 3.9, 0.9, 2.9, top + 0.75, 0.62, 0.95, 2)
 
 
 def bungalow_b(k):

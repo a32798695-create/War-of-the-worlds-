@@ -39,7 +39,7 @@ def panel(k, L, y0, top, holes, code, grid=2.6, bands=(), **kw):
     for xa, xb in zip(xs[:-1], xs[1:]):
         if xb - xa < 1e-6:
             continue
-        ta, tb = hi(xa), hi(xb)
+        ta, tb = hi(xa + 1e-7), hi(xb - 1e-7)      # just inside: tops may step
         levels = [y for y in ys if y < max(ta, tb) - 1e-6] + [None]
         for ya, yb in zip(levels[:-1], levels[1:]):
             xm = (xa + xb) / 2
@@ -56,8 +56,8 @@ def panel(k, L, y0, top, holes, code, grid=2.6, bands=(), **kw):
 
 def reveal(k, x0, x1, y0, y1, depth, code, sill=True):
     with k.dim(0.85):
-        k.face([(x0, y0, 0), (x0, y0, -depth), (x0, y1, -depth), (x0, y1, 0)][::-1], code)
-        k.face([(x1, y0, 0), (x1, y0, -depth), (x1, y1, -depth), (x1, y1, 0)], code)
+        k.face([(x0, y0, 0), (x0, y0, -depth), (x0, y1, -depth), (x0, y1, 0)], code)
+        k.face([(x1, y0, 0), (x1, y0, -depth), (x1, y1, -depth), (x1, y1, 0)][::-1], code)
         k.face([(x0, y1, 0), (x1, y1, 0), (x1, y1, -depth), (x0, y1, -depth)][::-1], code)
         if sill:
             k.face([(x0, y0, 0), (x1, y0, 0), (x1, y0, -depth), (x0, y0, -depth)], code)
@@ -124,12 +124,25 @@ def window(k, x, y, w, h, style="sash", depth=0.10, sill="ashlar", head="ashlar"
             k.box(x + f, x + w - f, c - bar / 2, c + bar / 2, z, z + 0.026, trim, skip="klr")
 
 
-def leaf(k, x, y, w, h, z, style, code="DOOR"):
+def leaf(k, x, y, w, h, z, style, code="DOOR", tint=WHITE):
     """A door leaf with modelled panels."""
-    k.rect(x, x + w, y, y + h, z, code)
+    k.rect(x, x + w, y, y + h, z, code, tint=tint)
     if k.lod:
         return
     s = 0.11
+    if style in ("garage", "works"):
+        # Wide pair of boarded leaves, glazed at the top.
+        n = max(int(round(w / 1.25)), 2)
+        for i in range(n):
+            a, b = x + w * i / n, x + w * (i + 1) / n
+            k.box(a + 0.01, a + 0.12, y + 0.02, y + h - 0.02, z, z + 0.03, code, skip="ktb", tint=tint)
+            k.box(b - 0.12, b - 0.01, y + 0.02, y + h - 0.02, z, z + 0.03, code, skip="ktb", tint=tint)
+            for yy in (0.02, 0.36, 0.70, 0.94):
+                k.box(a + 0.12, b - 0.12, y + h * yy, y + h * yy + 0.12, z, z + 0.028, code, skip="klr", tint=tint)
+            if style == "garage":
+                glass(k, a + 0.12, b - 0.12, y + h * 0.70 + 0.12, y + h * 0.94, z + 0.006, bars(2, 1), 2)
+            k.box(a - 0.006, a + 0.006, y, y + h, z, z + 0.034, "RUBBER", skip="ktb")
+        return
     if style == "plank":
         for i in range(1, 5):
             k.box(x + w * i / 5 - 0.004, x + w * i / 5 + 0.004, y, y + h, z - 0.01, z + 0.001, "RUBBER", skip="ktblr")
@@ -151,10 +164,10 @@ def leaf(k, x, y, w, h, z, style, code="DOOR"):
         k.box(x + w * 0.5 - 0.12, x + w * 0.5 + 0.12, y + h * 0.44, y + h * 0.44 + 0.045, z, z + 0.008, "CHROME", skip="k")
 
 
-def door(k, x, y, w, h, style="panel", depth=0.12, fan=0.0, step=True, wall="WALL", head="ashlar", code="DOOR", surround=None, twin=False):
+def door(k, x, y, w, h, style="panel", depth=0.12, fan=0.0, step=True, wall="WALL", head="ashlar", code="DOOR", surround=None, twin=False, tint=WHITE):
     """Door in a hole of the wall frame; `fan` is the height of a light above the leaf."""
     if k.lod >= 2:
-        k.rect(x, x + w, y, y + h, 0.02, code)
+        k.rect(x, x + w, y, y + h, 0.02, code, tint=tint)
         return
     reveal(k, x, x + w, y, y + h + fan, depth, wall, False)
     z = -depth
@@ -172,7 +185,7 @@ def door(k, x, y, w, h, style="panel", depth=0.12, fan=0.0, step=True, wall="WAL
     n = 2 if twin else 1
     lw = (w - 2 * f) / n
     for i in range(n):
-        leaf(k, x + f + i * lw, y, lw, h - (0.03 if fan else f), z + 0.012, style, code)
+        leaf(k, x + f + i * lw, y, lw, h - (0.03 if fan else f), z + 0.012, style, code, tint)
     if head:
         k.box(x - 0.14, x + w + 0.14, y + h + fan, y + h + fan + 0.18, -0.01, 0.024, head, skip="k")
     if surround:
@@ -220,7 +233,7 @@ def ridge_tiles(k, a, b, code="ROOF", r=0.11):
             for m in range(4):
                 (x0, y0), (x1, y1) = prof[m], prof[m + 1]
                 g = 1.0 + 0.08
-                k.face([p + side * x1 * r * g + UP * y1 * r * g, p + side * x0 * r * g + UP * y0 * r * g, q + side * x0 * r + UP * y0 * r, q + side * x1 * r + UP * y1 * r], code, tint=(0.86, 0.86, 0.86))
+                k.face([p + side * x0 * r * g + UP * y0 * r * g, p + side * x1 * r * g + UP * y1 * r * g, q + side * x1 * r + UP * y1 * r, q + side * x0 * r + UP * y0 * r], code, tint=(0.86, 0.86, 0.86))
     elif k.lod == 1:
         k.beam(a, b, r * 1.7, r * 0.9, code, caps=False, tint=(0.8, 0.8, 0.8))
 
@@ -448,3 +461,203 @@ def sign_board(k, x0, x1, y0, y1, z, slot, depth=0.05, frame="TRIM"):
     """Lettered board; slot 0..63 picks a strip of the sign sheet (chosen per building)."""
     k.box(x0, x1, y0, y1, z, z + depth, frame, skip="kf")
     k.rect(x0, x1, y0, y1, z + depth, "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=slot)
+
+
+# --- Walls seen from both sides, arches, shopfronts ---------------------------------------------------------
+
+def thick(k, a, b, y0, top, holes=(), t=0.25, out="WALL", inn="planks", cap=None, open_dark=True):
+    """Wall with an inside: both faces, jambs through its thickness, and a cap when its top is
+    exposed. Holes are plain openings."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    with k.on_wall(a, b, 0.0) as L:
+        panel(k, L, y0, top, holes, out)
+        if k.lod >= 2:
+            for h in holes:
+                if open_dark:
+                    k.rect(h[0], h[1], max(h[2], y0), h[3], 0.02, "SOOT")
+        else:
+            for h in holes:
+                reveal(k, h[0], h[1], max(h[2], y0), h[3], t, out, h[2] > y0 + 0.01)
+        line = [(0.0, top), (L, top)] if np.isscalar(top) else list(top)
+        if cap:
+            for (xa, ya), (xb, yb) in zip(line[:-1], line[1:]):
+                if xb - xa > 1e-6:
+                    k.face([(xa, ya, 0), (xb, yb, 0), (xb, yb, -t), (xa, ya, -t)], cap)
+                elif abs(yb - ya) > 1e-6:
+                    q = [(xa, ya, 0), (xa, yb, 0), (xa, yb, -t), (xa, ya, -t)]
+                    k.face(q if yb > ya else q[::-1], cap)
+    if inn and k.lod < 3:
+        d = unit(np.array([b[0] - a[0], 0, b[1] - a[1]]))
+        n = np.cross(d, UP)
+        off = np.array([n[0], n[2]]) * t
+        with k.on_wall(b - off, a - off, 0.0) as L:
+            back = top if np.isscalar(top) else [(L - x, y) for x, y in list(top)[::-1]]
+            panel(k, L, y0, back, [(L - h[1], L - h[0], h[2], h[3]) for h in holes], inn)
+
+
+def arch_points(x, y, w, h, n, pointed=True):
+    """Outline of an opening from the left spring over the top to the right one."""
+    if pointed:
+        ys = y + h - w * 0.866
+        left = [(x + w + w * np.cos(q), ys + w * np.sin(q)) for q in np.linspace(np.pi, np.pi * 2 / 3, n + 1)]
+        return left + [(2 * x + w - p[0], p[1]) for p in left[::-1][1:]]
+    ys = y + h - w / 2
+    return [(x + w / 2 - w / 2 * np.cos(q), ys + w / 2 * np.sin(q)) for q in np.linspace(0, np.pi, 2 * n + 1)]
+
+
+def arched(k, x, y, w, h, depth=0.3, code="WALL", fill="GLASS", room=3, pointed=True, mullions=1, frame="ashlar", inner=None):
+    """Arched opening inside a rectangular hole (x..x+w, y..y+h): spandrels, jambs, glazing."""
+    if k.lod >= 2:
+        if fill:
+            p = arch_points(x, y, w, h, 1, pointed)
+            pts = [(x, y), (x + w, y)] + p[::-1]
+            k.face([(a, b, 0.02) for a, b in pts], fill, uv=[(a - x, y + h - b) for a, b in pts], tint=(min(w / 6, 1), min(h / 6, 1), 0.0) if fill == "GLASS" else WHITE, par=room)
+        return
+    p = arch_points(x, y, w, h, 5 if k.lod == 0 else 2, pointed)
+    mid = len(p) // 2
+    for i in range(mid):
+        k.face([(x, y + h, 0), (p[i][0], p[i][1], 0), (p[i + 1][0], p[i + 1][1], 0)], code)
+        j = len(p) - 1 - i
+        k.face([(x + w, y + h, 0), (p[j - 1][0], p[j - 1][1], 0), (p[j][0], p[j][1], 0)], code)
+    out = [(x, y)] + p + [(x + w, y)]
+    with k.dim(0.85):
+        for (xa, ya), (xb, yb) in zip(out[:-1], out[1:]):
+            if abs(xa - xb) + abs(ya - yb) > 1e-6:
+                k.face([(xa, ya, 0), (xa, ya, -depth), (xb, yb, -depth), (xb, yb, 0)], frame)
+        if y > 0.05:
+            k.face([(x, y, 0), (x + w, y, 0), (x + w, y, -depth), (x, y, -depth)], frame)
+    if k.lod == 0 and frame:
+        # Dressed stone round the edge.
+        g = 0.13
+        cx, cy = x + w / 2, y + h * 0.45
+        for (xa, ya), (xb, yb) in zip(out[:-1], out[1:]):
+            grow = lambda q: (cx + (q[0] - cx) * (1 + 2 * g / w), q[1] + (g if q[1] > cy else 0) * (q[1] - cy) / max(y + h - cy, 1e-3))
+            c, d = grow((xa, ya)), grow((xb, yb))
+            k.face([(xa, ya, 0.025), (xb, yb, 0.025), (d[0], d[1], 0.025), (c[0], c[1], 0.025)][::-1], frame)
+    if not fill:
+        return
+    pts = [(x, y), (x + w, y)] + p[::-1]
+    pts = [q for i, q in enumerate(pts) if abs(q[0] - pts[i - 1][0]) + abs(q[1] - pts[i - 1][1]) > 1e-6]
+    k.face([(a, b, -depth) for a, b in pts], fill, uv=[(a - x, y + h - b) for a, b in pts], tint=(min(w / 6, 1), min(h / 6, 1), 0.0) if fill == "GLASS" else WHITE, par=room)
+    if k.lod == 0 and mullions:
+        for i in range(1, mullions + 1):
+            c = x + w * i / (mullions + 1)
+            hi = np.interp(c, [q[0] for q in p], [q[1] for q in p])
+            k.box(c - 0.045, c + 0.045, y, hi - 0.02, -depth, -depth + 0.09, frame or "TRIM", skip="ktb")
+
+
+def shopfront(k, a, b, H, door, door_w=1.0, recess=0.75, slot=100, awning=False, code="ACCENT", sign=True, fascia=0.74):
+    """Shop window with recessed door, stall risers, pilasters and a painted fascia, in a wall
+    frame whose hole is (a, b, 0, H). door: left edge of the door."""
+    L0, L1 = a - 0.30, b + 0.30
+    if k.lod >= 2:
+        glass(k, a, b, 0.5, H, 0.02, bars(4, 1), 1)
+        k.rect(a, b, 0.0, 0.5, 0.02, code)
+        k.rect(L0, L1, H, H + fascia, 0.05, code)
+    else:
+        z = -0.10
+        reveal(k, a, b, 0.0, H, 0.10, code, False)
+        d0, d1 = door, door + door_w
+        for x0, x1 in ((a, d0), (d1, b)):
+            if x1 - x0 < 0.25:
+                if x1 - x0 > 0.01:
+                    k.box(x0, x1, 0.0, H, z, z + 0.05, code, skip="kb")
+                continue
+            k.box(x0, x1, -0.3, 0.50, z, z + 0.05, code, skip="kblr")
+            glass(k, x0, x1, 0.5, H, z, 0.0, 1)
+            n = max(int(round((x1 - x0) / 1.35)), 1)
+            for i in range(n + 1):
+                c = x0 + 0.03 + (x1 - x0 - 0.06) * i / n
+                k.box(c - 0.03, c + 0.03, 0.5, H, z, z + 0.06, code, skip="kbt")
+            if k.lod == 0:
+                k.box(x0, x1, H - 0.62, H - 0.57, z, z + 0.05, code, skip="klr")
+                k.box(x0, x1, 0.50, 0.56, z, z + 0.09, code, skip="kblr")
+                for i in range(n):
+                    p, q = x0 + 0.10 + (x1 - x0 - 0.06) * i / n, x0 - 0.04 + (x1 - x0 - 0.06) * (i + 1) / n
+                    k.box(p, q, 0.08, 0.42, z + 0.03, z + 0.066, code, skip="k", ao=0.9)
+        # Recess: tiled floor, ceiling, glazed sides, door at the back.
+        zb = z - recess
+        k.face([(d0, 0.01, 0.0), (d1, 0.01, 0.0), (d1, 0.01, zb), (d0, 0.01, zb)], "flags")
+        k.face([(d0, H, zb), (d1, H, zb), (d1, H, z), (d0, H, z)], code, ao=0.5)
+        k.face([(d0, 0.0, z), (d0, 0.0, zb), (d0, H, zb), (d0, H, z)], code, ao=0.7)
+        k.face([(d1, 0.0, zb), (d1, 0.0, z), (d1, H, z), (d1, H, zb)], code, ao=0.7)
+        glass(k, d0, d1, 2.15, H, zb, bars(1, 1), 1)
+        k.rect(d0, d1, 0.0, 2.15, zb, "DOOR")
+        if k.lod == 0:
+            glass(k, d0 + 0.14, d1 - 0.14, 0.75, 2.0, zb + 0.012, 0.0, 1)
+            k.box(d1 - 0.13, d1 - 0.09, 0.95, 1.35, zb, zb + 0.06, "CHROME", skip="k")
+            k.box(d0 + 0.14, d1 - 0.14, 0.12, 0.30, zb, zb + 0.008, "CHROME", skip="k")
+        for x0, x1 in ((L0, a), (b, L1)):
+            k.box(x0, x1, -0.4, H + 0.02, -0.02, 0.07, code, skip="kb")
+            if k.lod == 0:
+                k.box(x0 - 0.02, x1 + 0.02, -0.4, 0.22, -0.02, 0.10, code, skip="kb")
+                k.box(x0 - 0.02, x1 + 0.02, H - 0.14, H + 0.02, -0.02, 0.11, code, skip="kb")
+        k.box(L0, L1, H, H + fascia, -0.02, 0.10, code, skip="kt")
+        k.box(L0 - 0.05, L1 + 0.05, H + fascia, H + fascia + 0.09, -0.02, 0.22, code, skip="k")
+    if sign:
+        w = min((L1 - L0) * 0.86, (fascia - 0.10) * 4.0)
+        c = (L0 + L1) / 2
+        z = 0.107 if k.lod < 2 else 0.06
+        hh = w / 4
+        k.rect(c - w / 2, c + w / 2, H + fascia / 2 - hh / 2, H + fascia / 2 + hh / 2, z, "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=slot)
+    if awning and k.lod < 3:
+        n = 14 if k.lod == 0 else 1
+        ya, yo, out = H + 0.02, H - 0.62, 1.25
+        for i in range(n):
+            x0, x1 = L0 + (L1 - L0) * i / n, L0 + (L1 - L0) * (i + 1) / n
+            c = code if i % 2 else "canvas"
+            k.face([(x0, yo, out), (x1, yo, out), (x1, ya, 0.1), (x0, ya, 0.1)], c)
+            k.face([(x0, ya - 0.01, 0.1), (x1, ya - 0.01, 0.1), (x1, yo - 0.01, out), (x0, yo - 0.01, out)], c, ao=0.6)
+            k.rect(x0, x1, yo - 0.2, yo, out, c)
+            k.face([(x1, yo - 0.2, out - 0.005), (x0, yo - 0.2, out - 0.005), (x0, yo, out - 0.005), (x1, yo, out - 0.005)], c, ao=0.6)
+
+
+def flat_roof(k, x0, x1, z0, z1, y, parapet=0.6, t=0.25, code="WALL", cope="ashlar", deck="felt"):
+    """Flat roof behind a parapet; outer faces belong to the walls below."""
+    k.face([(x0, y, z1), (x1, y, z1), (x1, y, z0), (x0, y, z0)], deck)
+    if k.lod >= 3:
+        return
+    top = y + parapet
+    for a, b in (((x1, z0), (x0, z0)), ((x0, z1), (x1, z1)), ((x0, z0), (x0, z1)), ((x1, z1), (x1, z0))):
+        with k.on_wall(a, b, 0.0) as L:
+            if parapet > 0.05:
+                k.face([(L, y, -t), (0, y, -t), (0, top, -t), (L, top, -t)], code, ao=0.8)
+            k.box(-0.05, L + 0.05, top, top + 0.09, -t - 0.05, 0.05, cope, skip="b" if k.lod else "")
+
+
+def lantern(k, x, y, z, s=1.0, bracket=True):
+    """Small lamp on a bracket, in a wall frame."""
+    if k.lod >= 2:
+        return
+    if bracket:
+        k.beam((x, y + 0.36 * s, z), (x, y + 0.36 * s, z + 0.32 * s), 0.025, 0.03, "RUBBER")
+    c = z + 0.30 * s
+    k.box(x - 0.07 * s, x + 0.07 * s, y, y + 0.24 * s, c - 0.07 * s, c + 0.07 * s, "LAMP", par=0.9)
+    k.box(x - 0.10 * s, x + 0.10 * s, y + 0.24 * s, y + 0.29 * s, c - 0.10 * s, c + 0.10 * s, "RUBBER")
+    k.box(x - 0.08 * s, x + 0.08 * s, y - 0.03 * s, y, c - 0.08 * s, c + 0.08 * s, "RUBBER")
+
+
+def hanging_sign(k, x, y, slot, z=0.0, w=1.1):
+    """Inn sign on an iron bracket, broadside to the street, in a wall frame."""
+    if k.lod >= 3:
+        return
+    h = w * 0.62
+    k.beam((x, y + 0.1, z), (x, y + 0.1, z + w + 0.35), 0.05, 0.05, "RUBBER")
+    if k.lod == 0:
+        k.beam((x, y - 0.5, z), (x, y + 0.08, z + 0.7), 0.03, 0.03, "RUBBER")
+    a, b = z + 0.22, z + 0.22 + w
+    k.box(x - 0.03, x + 0.03, y - 0.05 - h, y - 0.02, a, b, "planks")
+    q = w / 4 * 1.0
+    m = y - 0.035 - h / 2
+    k.face([(x + 0.034, m - q / 2, b - 0.03), (x + 0.034, m - q / 2, a + 0.03), (x + 0.034, m + q / 2, a + 0.03), (x + 0.034, m + q / 2, b - 0.03)], "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=slot)
+    k.face([(x - 0.034, m - q / 2, a + 0.03), (x - 0.034, m - q / 2, b - 0.03), (x - 0.034, m + q / 2, b - 0.03), (x - 0.034, m + q / 2, a + 0.03)], "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=slot)
+
+
+def sign_flat(k, x, y, w, slot, z=0.03, h=None):
+    """Board with lettering flat on a wall frame, centred at (x, y)."""
+    if k.lod >= 3:
+        return
+    h = h or w / 4
+    if k.lod < 2:
+        k.box(x - w / 2 - 0.04, x + w / 2 + 0.04, y - h / 2 - 0.04, y + h / 2 + 0.04, 0, z, "TRIM", skip="k")
+    k.rect(x - w / 2, x + w / 2, y - h / 2, y + h / 2, z + 0.006, "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=slot)
