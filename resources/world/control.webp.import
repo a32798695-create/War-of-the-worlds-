@@ -2,10 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://cve82s7yh4klp"
+path="res://.godot/imported/control.webp-96c4df67533889841685e2ee88c36597.image"
 
 [deps]
 
 source_file="res://resources/world/control.webp"
+dest_files=["res://.godot/imported/control.webp-96c4df67533889841685e2ee88c36597.image"]
 
 [params]
 

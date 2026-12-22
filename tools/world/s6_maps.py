@@ -43,6 +43,46 @@ def steps(x, n):
     return np.round(np.round(np.clip(x, 0, 1) * (n - 1)) * 255 / (n - 1)).astype(np.uint8)
 
 
+def spread(water, h):
+    """Let the water sheet run on over low ground until its rim is buried in the bank."""
+    w = np.where(water > -1000, water, -1e5).astype(np.float32)
+    for step in range(6):
+        near = np.full_like(w, -1e5)
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            near = np.maximum(near, np.roll(w, (dr, dc), (0, 1)))
+        low = (w < -1000) & (near > -1000) & (near - h < 2.5)
+        grow = low & (near > h - (0.0 if step < 5 else 9.0))
+        # The last ring always goes under the ground beside it.
+        grow[[0, 1, -1, -2]] = False
+        grow[:, [0, 1, -1, -2]] = False
+        w[grow] = near[grow]
+    return w
+
+
+def levees(water, h):
+    """Raise low rims so no sheet of water ends in the air (the dam keeps its drop)."""
+    wet = water > -1000
+    inner = wet.copy()
+    for a in (0, 1):
+        for d in (1, -1):
+            inner &= np.roll(wet, d, a)
+    rim = wet & ~inner & (water - h < 6) & (water - h > -0.10)
+    crest = np.where(rim, water + 0.14, -1e5).astype(np.float32)
+    out = h.copy()
+    for step in range(5):
+        dry = ~inner
+        out = np.where(dry, np.maximum(out, crest), out)
+        spread_ = crest
+        for a in (0, 1):
+            for d in (1, -1):
+                spread_ = np.maximum(spread_, np.roll(crest, d, a) - 0.55)
+        crest = spread_
+    for q in (slice(0, 8), slice(-8, None)):
+        out[q], out[:, q] = h[q], h[:, q]
+    log("levee cells", int((out > h + 0.01).sum()), "highest", round(float((out - h).max()), 2))
+    return out.astype(np.float32)
+
+
 def margins(land, field):
     """Uncut strips along field edges."""
     e = np.zeros_like(land, bool)
@@ -215,6 +255,10 @@ def main():
     b_dist = distance_transform_edt(~built).astype(np.float32)[::2, ::2]
     forest = forest * (b_dist > 5)
     os.makedirs(OUT, exist_ok=True)
+    water = spread(water, h)
+    h = levees(water, h)
+    save("s6_water", water)
+    save("s6_height", h)
     u16("height", (h - H_LOW) / H_RANGE * 65535)
     # The water sheet reaches a little under its banks; dry land is 0.
     has = water > -1000

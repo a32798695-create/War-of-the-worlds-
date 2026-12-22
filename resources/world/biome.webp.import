@@ -2,10 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://dc71ao2wc2ybh"
+path="res://.godot/imported/biome.webp-fea14e64ac71165f49b1f65fbc1cd9cb.image"
 
 [deps]
 
 source_file="res://resources/world/biome.webp"
+dest_files=["res://.godot/imported/biome.webp-fea14e64ac71165f49b1f65fbc1cd9cb.image"]
 
 [params]
 

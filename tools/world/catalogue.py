@@ -126,3 +126,8 @@ add("well", 2.2, 2.2, 2.8, "landmark", ())
 
 NAMES = list(B)
 INDEX = {n: i for i, n in enumerate(NAMES)}
+
+# Finishes a building can wear; the index is what the game's structure shader receives.
+WALL_NAMES = ["brick_red", "brick_buff", "brick_dark", "stone", "stone_dark", "render_white", "render_cream", "render_ochre", "render_grey", "render_rose", "board_white", "board_sage", "board_blue",
+              "board_grey", "board_dark", "roughcast"]
+ROOF_NAMES = ["slate", "clay", "clay_dark", "tile_brown", "tin"]

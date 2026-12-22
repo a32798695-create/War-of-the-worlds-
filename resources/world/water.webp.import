@@ -2,10 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://c4u4nsbynpk32"
+path="res://.godot/imported/water.webp-a83e1272c6b1f8eb006d9b332661cddb.image"
 
 [deps]
 
 source_file="res://resources/world/water.webp"
+dest_files=["res://.godot/imported/water.webp-a83e1272c6b1f8eb006d9b332661cddb.image"]
 
 [params]
 

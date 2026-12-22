@@ -1,0 +1,513 @@
+"""Stage 8: everything that is not a raster, sorted by 128 m chunk, written to
+_cache/tables.pack. pack_tables.gd turns it into resources/world/valley_tables.res."""
+import json
+import pickle
+
+import numpy as np
+
+import catalogue as cat
+import design_places as dp
+from common import *
+from places_lib import BUILT, sample
+from s4_land import (CONIFER, GARDEN, GREEN, HAY, MAIZE, MARSH, MEADOW, MOOR, PLAIN, PLOUGH, QUARRY, ROCK, ROUGH, SCREE, STUBBLE, WHEAT, YARD, offset, simplify)
+from walk import FOOT, Walk
+
+CHUNK, CN = 128.0, 64
+# Boundary pieces: name -> length of one modelled piece.
+RUNS = {"panel": 1.83, "hedge_low": 2.0, "picket": 2.0, "wall_stone": 3.0, "wall_low": 3.0, "wall_brick": 3.0, "railing": 2.0, "hedge": 3.0, "post_rail": 3.0, "chain": 3.0,
+        "wire": 3.0, "hedge_field": 3.0, "wall_field": 3.0, "guardrail": 4.0, "track": 5.0, "mesh_fence": 3.0}
+RUN_NAMES = list(RUNS)
+TREES = ["oak", "beech", "maple", "birch", "ash", "lime", "poplar", "willow", "pine", "spruce", "larch", "hawthorn", "apple", "ornamental", "sapling", "conifer_small", "yew", "dead", "dead_fallen",
+         "shrub_round", "shrub_flower", "shrub_rose", "shrub_wild", "shrub_box", "bramble", "gorse", "fern", "stump"]
+
+
+def chunk_of(x, z):
+    return (np.clip((np.asarray(z) + HALF) // CHUNK, 0, CN - 1) * CN + np.clip((np.asarray(x) + HALF) // CHUNK, 0, CN - 1)).astype(np.int64)
+
+
+def by_chunk(rows, chunks):
+    """Sort rows by chunk; returns rows and start offsets (CN * CN + 1)."""
+    order = np.argsort(chunks, kind="stable")
+    start = np.zeros(CN * CN + 1, np.int32)
+    np.add.at(start, chunks + 1, 1)
+    return rows[order], np.cumsum(start).astype(np.int32), order
+
+
+def bounds(h):
+    """Lowest and highest ground per terrain patch, finest level first."""
+    out = []
+    pad = np.pad(h, ((0, 1), (0, 1)), mode="edge")
+    lo = np.empty((128, 128), np.float32)
+    hi = lo.copy()
+    for r in range(128):
+        for c in range(128):
+            w = pad[r * 32:r * 32 + 33, c * 32:c * 32 + 33]
+            lo[r, c], hi[r, c] = w.min(), w.max()
+    while True:
+        out.append(np.dstack([lo, hi]).ravel().astype(np.float32))
+        if len(lo) == 1:
+            return out
+        q = lambda a, f: f(f(a[0::2, 0::2], a[1::2, 0::2]), f(a[0::2, 1::2], a[1::2, 1::2]))
+        lo, hi = q(lo, np.minimum), q(hi, np.maximum)
+
+
+def basis(yaw, tilt=None):
+    """Rows of a Godot transform basis (3 x 3) with the up axis leaning to `tilt`."""
+    c, s = np.cos(yaw), np.sin(yaw)
+    x, z = np.array([c, 0, -s]), np.array([s, 0, c])
+    y = np.array([0.0, 1.0, 0.0])
+    if tilt is not None:
+        y = tilt / np.linalg.norm(tilt)
+        z = np.cross(x, y)
+        z /= np.linalg.norm(z)
+        x = np.cross(y, z)
+    return np.column_stack([x, y, z])
+
+
+TILTED = {"car", "van", "pickup", "truck", "tractor", "trailer", "bale_round", "bale_square", "barrels", "crates", "pallet_stack", "log_pile", "muck_heap", "coal_heap", "scrap_heap", "gravel_heap", "container",
+          "bench", "gravestone", "water_trough", "hay_feeder", "plough_tool", "car_wreck", "beam_stack", "pipe_stack", "steel_coils", "cable_drums"}
+
+
+def objects(P, h, paved):
+    names = list(cat.NAMES)
+    index = {n: i for i, n in enumerate(names)}
+    rows, look, kind, xz = [], [], [], []
+    walls = {n: i for i, n in enumerate(cat.WALL_NAMES)}
+    roofs = {n: i for i, n in enumerate(cat.ROOF_NAMES)}
+    for b in P["buildings"]:
+        m = basis(b["yaw"])
+        rows.append(np.column_stack([m, [b["x"], b["y"], b["z"]]]).ravel())
+        look.append((walls[b["wall"]], roofs[b["roof"]], b["trim"], b["door"], b["seed"]))
+        kind.append(index[b["type"]])
+        xz.append((b["x"], b["z"]))
+    n_buildings = len(rows)
+    for name, x, z, yaw, variant, lift, ground in P["props"]:
+        if name not in index:
+            index[name] = len(names)
+            names.append(name)
+        y = sample(h, [x], [z])[0] + lift + (0.12 if ground == "walk" and sample(paved, [x], [z])[0] < 0 else 0.0)
+        tilt = None
+        if name in TILTED:
+            e = 1.6
+            gx = (sample(h, [x + e], [z])[0] - sample(h, [x - e], [z])[0]) / (2 * e)
+            gz = (sample(h, [x], [z + e])[0] - sample(h, [x], [z - e])[0]) / (2 * e)
+            tilt = np.array([-gx, 1.0, -gz])
+        rows.append(np.column_stack([basis(yaw, tilt), [x, y, z]]).ravel())
+        look.append((0, 0, variant % 8, variant % 12, variant))
+        kind.append(index[name])
+        xz.append((x, z))
+    # Masts of the power lines.
+    for k, pts in P["lines"]:
+        name = "pylon" if k == "pylon" else "pole_wood"
+        if name not in index:
+            index[name] = len(names)
+            names.append(name)
+        for i, p in enumerate(pts):
+            d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+            yaw = float(np.arctan2(d[0], d[1]))
+            y = sample(h, [p[0]], [p[1]])[0]
+            rows.append(np.column_stack([basis(yaw), [p[0], y - 0.05, p[1]]]).ravel())
+            look.append((0, 0, 0, 0, int(p[0] * 7 + p[1] * 13) & 255))
+            kind.append(index[name])
+            xz.append(p[:2])
+    rows, look, kind, xz = np.array(rows, np.float32), np.array(look, np.uint8), np.array(kind, np.int32), np.array(xz)
+    rows, start, order = by_chunk(rows, chunk_of(xz[:, 0], xz[:, 1]))
+    return names, rows, look[order], kind[order], start, order, n_buildings
+
+
+def wires(P, h):
+    """Spans between masts: both ends, sag and thickness."""
+    out = []
+    arms = {"pole": [(-0.75, 7.72), (0.75, 7.72), (-0.42, 7.72), (0.42, 7.72)], "pylon": [(-4.4, 21.6), (4.4, 21.6), (-6.0, 26.4), (6.0, 26.4), (-4.0, 31.2), (4.0, 31.2), (0.0, 36.2)]}
+    for k, pts in P["lines"]:
+        yaw = []
+        for i in range(len(pts)):
+            d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+            yaw.append(np.arctan2(d[0], d[1]))
+        y = sample(h, pts[:, 0], pts[:, 1])
+        for i in range(len(pts) - 1):
+            l = np.hypot(*(pts[i + 1] - pts[i]))
+            for o, up in arms[k]:
+                a = (pts[i, 0] + o * np.cos(yaw[i]), y[i] + up, pts[i, 1] - o * np.sin(yaw[i]))
+                b = (pts[i + 1, 0] + o * np.cos(yaw[i + 1]), y[i + 1] + up, pts[i + 1, 1] - o * np.sin(yaw[i + 1]))
+                out.append((*a, *b, l * (0.019 if k == "pole" else 0.026) * (0.7 if up > 36 else 1.0), 0.011 if k == "pole" else 0.021))
+    out = np.array(out, np.float32)
+    mid = (out[:, 0:3] + out[:, 3:6]) / 2
+    rows, start, _ = by_chunk(out, chunk_of(mid[:, 0], mid[:, 2]))
+    return rows, start
+
+
+def pieces(kind, p, scale=1.0):
+    """Cut a polyline into modelled pieces: x, z, yaw, length factor."""
+    L = RUNS[kind]
+    out = []
+    for a, b in zip(p[:-1], p[1:]):
+        d = b - a
+        l = float(np.hypot(*d))
+        if l < 0.25:
+            continue
+        n = max(int(round(l / L)), 1)
+        yaw = float(np.arctan2(-d[1], d[0]))
+        for i in range(n):
+            c = a + d * (i + 0.5) / n
+            out.append((c[0], c[1], yaw, l / (n * L)))
+    return out
+
+
+def boundaries(P, F, net, h, land, field, forest, paved, soft, occ, deep, slope, rng):
+    """Garden fences as placed, plus hedges, walls and wire around fields and beside lanes."""
+    runs = {k: [] for k in RUNS}
+    trees, gates = [], []
+    for k, p in P["fences"]:
+        runs[k] += pieces(k, np.asarray(p, float))
+    n1 = grid_noise(1 / 900, 2, seed=871)
+    upland = smoothstep(95, 150, h) * 0.9 + 0.55 * n1
+
+    def style(x, z, l):
+        """What people build here."""
+        x, z = float(np.clip(x, -HALF, HALF - 4)), float(np.clip(z, -HALF, HALF - 4))
+        u = float(sample(upland, [x], [z])[0])
+        q = rng.random()
+        if land[int((z + HALF) / 2), int((x + HALF) / 2)] == PLAIN:
+            return "wire" if q < 0.35 else ""
+        if u > 0.45:
+            return "wall_field" if q < 0.66 else "wire" if q < 0.93 else ""
+        return "hedge_field" if q < 0.64 else "wire" if q < 0.82 else "post_rail" if q < 0.90 else "wall_field" if q < 0.93 else ""
+
+    def lay(kind, p, gate_chance=0.45):
+        """Drop pieces that would stand on roads, in water, in houses or deep in a wood."""
+        if not kind:
+            return
+        ps = np.array(pieces(kind, p))
+        if not len(ps):
+            return
+        x, z = ps[:, 0], ps[:, 1]
+        r, c = np.clip((z + HALF).astype(int), 0, 8191), np.clip((x + HALF).astype(int), 0, 8191)
+        ok = (sample(paved, x, z) > 1.0) & (sample(soft, x, z) > 0.55) & (occ[r, c] == 0) & (sample(deep, x, z) < 0.02) & (sample(slope, x, z) < 0.75)
+        if kind == "hedge_field":
+            ok &= sample(forest, x, z) < 0.30
+        if len(ps) > 14 and rng.random() < gate_chance and kind != "guardrail":
+            g = int(rng.integers(5, len(ps) - 5))
+            if ok[g]:
+                ok[g] = False
+                gates.append((x[g], z[g], ps[g, 2]))
+        runs[kind] += [tuple(q) for q in ps[ok]]
+        if kind in ("hedge_field", "wall_field", "wire"):
+            s = rng.uniform(4, 40)
+            i = int(s / RUNS[kind])
+            while i < len(ps):
+                if ok[i] and sample(forest, [x[i]], [z[i]])[0] < 0.1:
+                    u = float(sample(upland, [x[i]], [z[i]])[0])
+                    k = str(rng.choice(["oak", "ash", "hawthorn", "maple", "beech"], p=[0.3, 0.26, 0.24, 0.1, 0.1] if u < 0.45 else [0.08, 0.30, 0.5, 0.02, 0.10]))
+                    trees.append((x[i] + rng.normal(0, 0.4), z[i] + rng.normal(0, 0.4), k, rng.uniform(0.7, 1.1)))
+                i += int(rng.exponential({"hedge_field": 34, "wall_field": 90, "wire": 120}[kind]) / RUNS[kind]) + 3
+    for a, b, p in F["borders"]:
+        m = p.mean(0)
+        lay(style(m[0], m[1], arclength(p)[-1]), np.asarray(p, float))
+    # Both sides of country roads and lanes.
+    for road in net["roads"]:
+        k = road["kind"]
+        if k not in ("country", "main", "lane", "highway", "gravel"):
+            continue
+        p = road["p"]
+        for side in (-1, 1):
+            o = road["half"] + {"country": 2.7, "main": 3.6, "lane": 1.7, "highway": 21.0, "gravel": 1.6}[k]
+            q = offset(p, o * side)
+            beyond = offset(p, (o + 5) * side)
+            r, c = np.clip(((beyond[:, 1] + HALF) / 2).astype(int), 0, N - 1), np.clip(((beyond[:, 0] + HALF) / 2).astype(int), 0, N - 1)
+            farmed = (field[r, c] > 0) & np.isin(land[r, c], (MEADOW, STUBBLE, PLOUGH, WHEAT, MAIZE, HAY, ROUGH, PLAIN))
+            i = 0
+            while i < len(p) - 6:
+                j = min(i + int(rng.uniform(60, 190)), len(p) - 1)
+                st = "wire" if k == "highway" else style(q[i, 0], q[i, 1], 0)
+                if k == "gravel" and st == "hedge_field" and rng.random() < 0.4:
+                    st = "wire"
+                a = i
+                while a < j:
+                    while a < j and not farmed[a]:
+                        a += 1
+                    b = a
+                    while b < j and farmed[b]:
+                        b += 1
+                    if b - a > 4:
+                        lay(st, simplify(q[a:b + 1], 0.35), 0.3)
+                    a = b + 1
+                i = j
+    hw = next(r for r in net["roads"] if r["kind"] == "highway")
+    s = arclength(hw["p"])
+    centre = simplify(hw["p"], 0.05)
+    ps = np.array(pieces("guardrail", centre))
+    runs["guardrail"] += [tuple(q) for q in ps]
+    for r in net["roads"]:
+        if r["kind"] in ("rail", "siding"):
+            q = r["p"] if r.get("tunnel") is None else r["p"][:r["tunnel"]]
+            q = resample(q[:, :2], 5.0)
+            ps = np.array(pieces("track", q))
+            keep = np.ones(len(ps), bool)
+            for b in r["bridges"]:
+                d = np.hypot(ps[:, 0] - np.interp(b["at"], arclength(r["p"]), r["p"][:, 0]), ps[:, 1] - np.interp(b["at"], arclength(r["p"]), r["p"][:, 1]))
+                keep &= d > b["half"] + 0.5
+            runs["track"] += [tuple(q) for q in ps[keep]]
+    return runs, trees, gates
+
+
+def road_graph(net):
+    """Points about every 9 m along all drivable roads, with neighbours and speeds."""
+    pts, edges, cost, kinds = [], [], [], []
+    speed = {"highway": 1.0, "slip": 1.3, "main": 1.15, "country": 1.35, "high_street": 1.7, "street": 1.9, "lane": 2.0, "yard": 2.0, "gravel": 3.2, "drive": 4.0}
+    node_pts = {}
+    for road in net["roads"]:
+        if road["kind"] not in speed:
+            continue
+        lanes = (-9.2, 9.2) if road["kind"] == "highway" else (0.0,)
+        for o in lanes:
+            p = road["p"] if o == 0 else offset(road["p"], o)
+            marks = sorted(set(list(range(0, len(p), 5)) + list(road["nodes"]) + [len(p) - 1]))
+            last = None
+            for i in marks:
+                if last is not None and i - marks[marks.index(i) - 1] < 2 and i not in road["nodes"] and i != len(p) - 1:
+                    continue
+                pts.append((p[i, 0], road["h"][i], p[i, 1]))
+                kinds.append(1 if road["kind"] in ("highway", "main") else 0)
+                k = len(pts) - 1
+                cost.append(speed[road["kind"]])
+                if last is not None:
+                    edges.append((last, k))
+                last = k
+                if i in road["nodes"]:
+                    node_pts.setdefault(road["nodes"][i], []).append(k)
+    for ks in node_pts.values():
+        for i in range(1, len(ks)):
+            edges.append((ks[0], ks[i]))
+    # Loose ends (farm drives) join the nearest road.
+    P = np.array(pts, np.float32)
+    E = np.array(edges, np.int32)
+    deg = np.bincount(E.ravel(), minlength=len(P))
+    for i in np.nonzero(deg <= 1)[0]:
+        d = np.hypot(P[:, 0] - P[i, 0], P[:, 2] - P[i, 2])
+        nb = set(E[(E == i).any(1)].ravel().tolist())
+        d[list(nb | {i})] = 1e9
+        j = int(np.argmin(d))
+        if d[j] < 26:
+            edges.append((int(i), j))
+    return P, np.array(edges, np.int32), np.array(cost, np.float32)
+
+
+def decks(net):
+    """Bridge decks as strips: x, y, z along the centre line."""
+    pts, info = [], []
+    for road in net["roads"]:
+        s = arclength(road["p"])
+        for b in road["bridges"]:
+            lo, hi = b["at"] - b["half"], b["at"] + b["half"]
+            q = np.unique(np.concatenate([[lo], np.arange(np.ceil(lo / 2) * 2, hi, 2.0), [hi]]))
+            x, z, y = np.interp(q, s, road["p"][:, 0]), np.interp(q, s, road["p"][:, 1]), np.interp(q, s, road["h"])
+            foot = FOOT.get(road["kind"], 0.0)
+            wide = 9.2 + road["half"] if road["kind"] == "highway" else road["half"]
+            info.append(dict(road=road["name"], kind=road["kind"], over=b["over"], style=b["style"], level=None if b["level"] is None else float(b["level"]), half=float(wide), foot=foot, start=len(pts), count=len(q), at=float(b["at"]), water_half=None if b["water_half"] is None else float(b["water_half"])))
+            pts += list(zip(x, y, z))
+    return np.array(pts, np.float32), info
+
+
+def blockers(P):
+    rows = []
+    for b in P["buildings"]:
+        c, s = np.cos(b["yaw"]), np.sin(b["yaw"])
+        for cx, cz, hw, hd, top in cat.B[b["type"]]["boxes"]:
+            rows.append((b["x"] + cx * c + cz * s, b["z"] - cx * s + cz * c, hw, hd, b["yaw"], b["y"] + top))
+    size = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
+            "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5)}
+    for name, x, z, yaw, *_ in P["props"]:
+        if name in size:
+            hw, hd, top = size[name]
+            rows.append((x, z, hw, hd, yaw, top))
+    return np.array(rows, np.float32)
+
+
+def bucket(rows, cell=32.0, n=256):
+    """Spatial hash: every box is listed in all cells it touches."""
+    lists = [[] for _ in range(n * n)]
+    for i, (x, z, hw, hd, yaw, _) in enumerate(rows):
+        c, s = abs(np.cos(yaw)), abs(np.sin(yaw))
+        ex, ez = hw * c + hd * s, hw * s + hd * c
+        for r in range(int((z - ez + HALF) // cell), int((z + ez + HALF) // cell) + 1):
+            for q in range(int((x - ex + HALF) // cell), int((x + ex + HALF) // cell) + 1):
+                if 0 <= r < n and 0 <= q < n:
+                    lists[r * n + q].append(i)
+    start = np.cumsum([0] + [len(l) for l in lists]).astype(np.int32)
+    return start, np.array([i for l in lists for i in l], np.int32)
+
+
+def main():
+    P = pickle.load(open(cache_path("s5_places.pkl"), "rb"))
+    net = pickle.load(open(cache_path("s3_network.pkl"), "rb"))
+    F = pickle.load(open(cache_path("s4_fields.pkl"), "rb"))
+    h, water, land, field, forest = load("s6_height"), load("s6_water"), load("s6_land"), load("s4_field"), load("s6_forest")
+    paved, soft, occ = load("s4_paved"), load("s5_soft"), load("s5_occ")
+    deep = np.maximum(np.where(water > -1000, water - h, 0), 0).astype(np.float32)
+    gz, gx = np.gradient(h, CELL)
+    slope = np.hypot(gx, gz).astype(np.float32)
+    rng = np.random.default_rng(88)
+    A, meta = {}, {}
+    for i, b in enumerate(bounds(h)):
+        A[f"bounds_{i}"] = b
+    meta["levels"] = i + 1
+    runs, hedge_trees, gates = boundaries(P, F, net, h, land, field, forest, paved, soft, occ, deep, slope, rng)
+    P["props"] += [("gate_field", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in gates]
+    log("boundary pieces", {k: len(v) for k, v in runs.items()}, "gates", len(gates), "hedgerow trees", len(hedge_trees))
+    names, rows, look, kind, start, order, nb = objects(P, h, paved)
+    A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)
+    meta["object_names"], meta["building_kinds"] = names, len(cat.NAMES)
+    log("objects", len(rows))
+    allr = np.array([(RUN_NAMES.index(k), *q) for k, v in runs.items() for q in v], np.float32)
+    allr = allr[(np.abs(allr[:, 1:3]) < HALF - 3).all(1)]
+    r, st, _ = by_chunk(allr, chunk_of(allr[:, 1], allr[:, 2]))
+    A.update(run_data=r, run_start=st)
+    meta["run_names"] = RUN_NAMES
+    T = [(x, z, TREES.index(k), s) for x, z, k, s in list(P["trees"]) + hedge_trees]
+    T = np.array(T, np.float32)
+    t, st, _ = by_chunk(T, chunk_of(T[:, 0], T[:, 1]))
+    A.update(tree_data=t, tree_start=st)
+    meta["tree_names"] = TREES
+    A["wire_data"], A["wire_start"] = wires(P, h)
+    A["road_points"], A["road_edges"], A["road_cost"] = road_graph(net)
+    A["deck_points"], meta["decks"] = decks(net)
+    b = blockers(P)
+    b[len([1 for q in P["buildings"] for _ in cat.B[q["type"]]["boxes"]]):, 5] += sample(h, *[b[len([1 for q in P["buildings"] for _ in cat.B[q["type"]]["boxes"]]):, i].astype(float) for i in (0, 1)])
+    A["blockers"] = b
+    A["blocker_start"], A["blocker_items"] = bucket(b)
+    log("roads", len(A["road_points"]), "blockers", len(b), "wires", len(A["wire_data"]))
+    tiles = np.load(cache_path("s6_tiles.npz"))
+    look_up = np.full(128 * 128, -1, np.int32)
+    look_up[tiles["tiles"]] = np.arange(len(tiles["tiles"]))
+    A["tile_index"], A["tile_data"] = look_up, tiles["data"].reshape(-1)
+    settle(P, net, h, paved, occ, deep, land, A, meta, rng)
+    sites(P, h, meta)
+    json.dump(meta, open(cache_path("tables.json"), "w"))
+    write_pack(cache_path("tables.pack"), A, meta, level=3)
+
+
+def settle(P, net, h, paved, occ, deep, land, A, meta, rng):
+    """Walk graph, doors and social spots of every settlement; farms count as hamlets."""
+    W = Walk(occ, paved, deep, net["level"])
+    walk_h = lambda x, z: sample(h, x, z)
+    out = []
+    todo = [dict(s) for s in dp.SETTLEMENTS]
+    farm_names = {}
+    for d in P["drives"]:
+        farm_names[d["name"].replace(" Lane", "").replace(" Drive", "")] = d
+    farmhouses = [b for b in P["buildings"] if b["type"].startswith("farmhouse")]
+    used = [((t["center"][0], t["center"][1]), t["radius"]) for t in todo]
+    for i, d in enumerate(P["drives"]):
+        end = d["p"][0] if i < 0 else None
+        f = min(farmhouses, key=lambda b: min(np.hypot(b["x"] - d["p"][0][0], b["z"] - d["p"][0][1]), np.hypot(b["x"] - d["p"][-1][0], b["z"] - d["p"][-1][1])))
+        todo.append(dict(name=d["name"].replace(" Lane", ""), kind="FARM", center=(f["x"], f["z"]), radius=75, population=int(rng.integers(3, 9)), plaza=(f["x"] - 14 * np.sin(f["yaw"]), f["z"] - 14 * np.cos(f["yaw"]))))
+    roads = list(net["roads"]) + P["drives"]
+    spots_all, doors_all = [], []
+    for i, t in enumerate(todo):
+        c, R = np.array(t["center"], float), t["radius"]
+        extra = []
+        if t["name"] == "Fennick":
+            g = np.array([0.0, 600.0])
+            ring = [g + 63.0 * np.array([np.sin(a), np.cos(a)]) for a in np.linspace(0, 2 * np.pi, 9)[:-1]]
+            inner = [g + 26.0 * np.array([np.sin(a), np.cos(a)]) for a in np.linspace(0, 2 * np.pi, 9)]
+            extra = [np.array(inner)]
+            for k in range(8):
+                extra.append(np.array([inner[k], (inner[k] + ring[k]) / 2, ring[k]]))
+        pts, edges = W.build(roads, c, R * 1.08, extra)
+        near = [b for b in P["buildings"] if np.hypot(b["x"] - c[0], b["z"] - c[1]) < R * 1.12]
+        doors, spots = [], []
+        for b in near:
+            info = cat.B[b["type"]]
+            co, si = np.cos(b["yaw"]), np.sin(b["yaw"])
+            for k, (dx, dz, nx, nz) in enumerate(info["doors"]):
+                px, pz = dx + nx * 0.7, dz + nz * 0.7
+                w = (b["x"] + px * co + pz * si, b["z"] - px * si + pz * co)
+                n = (nx * co + nz * si, -nx * si + nz * co)
+                yaw = float(np.arctan2(-n[0], -n[1]))
+                if b["type"] not in ("shed_a", "shed_b", "outhouse", "boarded_house") and info["group"] not in ("ruin",):
+                    doors.append((w[0], w[1]))
+                if info["group"] in ("shop", "pub") and k == 0:
+                    spots.append(("shopfront", w[0] + n[0] * 0.9, w[1] + n[1] * 0.9, yaw + np.pi, 3 if info["group"] == "shop" else 5))
+                elif info["group"] == "church" and k == 0:
+                    spots.append(("church", w[0] + n[0] * 3, w[1] + n[1] * 3, yaw + np.pi, 6))
+                elif info["group"] == "public" and k == 0:
+                    spots.append(("doorway", w[0] + n[0], w[1] + n[1], yaw, 4))
+                elif info["group"] == "industry" or b["type"] in ("workshop", "barn_a", "stable", "cowshed"):
+                    spots.append(("work", w[0] + n[0] * 3, w[1] + n[1] * 3, yaw + np.pi, 4))
+                elif info["group"] in ("home", "farm") and k == 0 and rng.random() < 0.30:
+                    spots.append(("doorway", w[0], w[1], yaw, 2))
+                elif info["group"] in ("home", "farm") and k == 1 and rng.random() < 0.4:
+                    spots.append(("yard", w[0] + n[0] * 3, w[1] + n[1] * 3, yaw + np.pi, 3))
+            if b["type"] == "bus_shelter":
+                spots.append(("bus_stop", b["x"] - 0.2 * si, b["z"] - 0.2 * co, b["yaw"], 4))
+        for name, x, z, yaw, *_ in P["props"]:
+            if name == "bench" and np.hypot(x - c[0], z - c[1]) < R * 1.1:
+                spots.append(("bench", x, z, yaw, 2))
+        q = np.array(t["plaza"], float)
+        ring = [(22, 5), (40, 7)] if t["name"] == "Fennick" else [(5, 3)]
+        for rad, count in ring:
+            for k in range(count):
+                a = 2 * np.pi * (k + 0.3 * (rad % 7)) / count
+                x, z = q + rad * np.array([np.sin(a), np.cos(a)])
+                if sample(deep, [x], [z])[0] < 0.01 and occ[int(z + HALF), int(x + HALF)] != BUILT:
+                    spots.append(("plaza", x, z, a + rng.uniform(-1, 1), 5))
+        for k in range({"TOWN": 6, "VILLAGE": 5, "FARM": 2}.get(t["kind"], 0)):
+            for _ in range(20):
+                a, d = rng.uniform(0, 6.28), R * rng.uniform(0.75, 1.1)
+                x, z = c + d * np.array([np.sin(a), np.cos(a)])
+                if land[int((z + HALF) / 2), int((x + HALF) / 2)] in (MEADOW, STUBBLE, HAY, WHEAT) and sample(deep, [x], [z])[0] < 0.01:
+                    spots.append(("field", x, z, a, 3))
+                    break
+        A[f"walk_points_{i}"] = np.column_stack([pts, np.zeros(len(pts))]).astype(np.float32) if len(pts) else np.zeros((0, 3), np.float32)
+        A[f"walk_edges_{i}"] = np.asarray(edges, np.int32).reshape(-1, 2)
+        A[f"doors_{i}"] = np.array(doors, np.float32).reshape(-1, 2)
+        kinds = ["bench", "shopfront", "plaza", "doorway", "bus_stop", "yard", "work", "field", "church", "viewpoint"]
+        A[f"spots_{i}"] = np.array([(kinds.index(k), x, z, yaw, cap) for k, x, z, yaw, cap in spots], np.float32).reshape(-1, 5)
+        meta["spot_kinds"] = kinds
+        out.append(dict(name=t["name"], kind=t["kind"], center=[float(v) for v in c], radius=float(R), population=int(t["population"]), plaza=[float(v) for v in t["plaza"]]))
+        if i < 9:
+            log(f"{t['name']}: walk {len(pts)} points {len(edges)} edges, doors {len(doors)}, spots {len(spots)}")
+    meta["settlements"] = out
+
+
+def sites(P, h, meta):
+    out = []
+
+    def add(kind, name, x, z, radius, yaw=0.0):
+        out.append([kind, name, float(x), float(z), float(radius), float(yaw)])
+    for name, x, z, r in dp.EMERGENCE:
+        add("emergence", name, x, z, r)
+    for name, x, z, r, yaw in dp.EVACUATION:
+        add("evacuation", name, x, z, r, yaw)
+    face = lambda x, z, lx, lz: float(np.arctan2(-(lx - x), -(lz - z)))
+    n, x, z, lx, lz = dp.PLAYER_START
+    add("player_start", n, x, z, 3, face(x, z, lx, lz))
+    n, x, z, lx, lz = dp.MENU_VIEW
+    add("menu_view", n, x, z, 3, face(x, z, lx, lz))
+    for n, x, z, lx, lz in dp.VIEWPOINTS:
+        add("viewpoint", n, x, z, 5, face(x, z, lx, lz))
+    nice = {"church": "St Aldry's Church", "town_hall": "Fennick Town Hall", "castle_keep": "Skarrow Keep", "radio_mast": "Harl Mast", "powerhouse": "Isley Powerhouse", "gasholder": "Gasholder", "furnace_house": "Kessler Furnace",
+            "water_tower": "Works Water Tower", "rail_halt": "Corrow Halt", "monument": "Market Cross", "ruin_chapel": "Chapel of Sorrel End", "fire_tower": "Watch Tower", "school": "School", "mill_a": "Mill", "boathouse": "Isley Boathouse"}
+    last = {}
+    for b in P["buildings"]:
+        t = b["type"]
+        g = cat.B[t]
+        front = (b["x"] - (g["d"] / 2 + 2) * np.sin(b["yaw"]), b["z"] - (g["d"] / 2 + 2) * np.cos(b["yaw"]))
+        if t in nice and not (t in last and np.hypot(last[t][0] - b["x"], last[t][1] - b["z"]) < 200):
+            last[t] = (b["x"], b["z"])
+            add("landmark", (b["place"] + " " + nice[t]).strip() if t in ("school", "mill_a") else nice[t], b["x"], b["z"], max(g["w"], g["d"]) / 2 + 6, b["yaw"])
+        if g["open"] and t not in ("filling_station",):
+            add("shelter", dict(barn_a="Barn", dutch_barn="Hay Barn", nissen="Shed", workshop="Workshop", bus_shelter="Bus Shelter", boathouse="Boathouse", bandstand="Bandstand").get(t, "Ruin"), b["x"], b["z"], max(g["w"], g["d"]) / 2, b["yaw"])
+        if t in ("shop_f", "filling_station", "surgery", "fire_station", "warehouse_a", "warehouse_b", "farmhouse_a", "farmhouse_b", "pub_a", "pub_b") or t.startswith("shop_"):
+            add("supply", dict(shop_f="General Store", filling_station="Filling Station", surgery="Surgery", fire_station="Fire Station", warehouse_a="Warehouse", warehouse_b="Warehouse", pub_a="Inn", pub_b="Inn").get(t, "Shop" if t.startswith("shop") else "Farmhouse"),
+                front[0], front[1], 3, b["yaw"])
+    add("landmark", "Isley Dam", 420, -1960, 90)
+    add("landmark", "The Listeners", -1640, 2870, 30)
+    meta["sites"] = out
+    from collections import Counter
+    log("sites", dict(Counter(s[0] for s in out)))
+
+
+if __name__ == "__main__":
+    main()
