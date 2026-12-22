@@ -3,9 +3,13 @@ extends Node
 ##
 ## Play by id: Sfx.play_3d(&"machine_step", position). Unknown ids are ignored
 ## (and reported once in debug builds), so systems never depend on audio files.
+## Ambience, score and the mix itself live in `director`.
 
 const SPEED_OF_SOUND := 343.0
 const POOL_SIZE := 56
+const UI_VOICES := 6
+## The same caption is not repeated within this time.
+const CAPTION_GAP := 9.0
 const BANKS: PackedStringArray = [
 	"res://audio/banks/tripod.tres",
 	"res://audio/banks/environment.tres",
@@ -17,8 +21,12 @@ const BANKS: PackedStringArray = [
 var _entries: Dictionary[StringName, SoundEntry] = {}
 var _pool: Array[AudioStreamPlayer3D] = []
 var _playing: Dictionary[AudioStreamPlayer3D, StringName] = {}
-var _ui: AudioStreamPlayer
+var director: AudioDirector
+
+var _ui: Array[AudioStreamPlayer] = []
+var _next_ui := 0
 var _delayed: Array[Dictionary] = []
+var _captioned: Dictionary[String, float] = {}
 var _clock := 0.0
 var _reported: Dictionary[StringName, bool] = {}
 
@@ -33,11 +41,15 @@ func _ready() -> void:
 		add_child(voice)
 		voice.finished.connect(_release.bind(voice))
 		_pool.append(voice)
-	_ui = AudioStreamPlayer.new()
-	_ui.bus = &"Interface"
-	_ui.max_polyphony = 8
-	_ui.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(_ui)
+	for i in UI_VOICES:
+		var voice := AudioStreamPlayer.new()
+		voice.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(voice)
+		_ui.append(voice)
+	director = AudioDirector.new()
+	director.name = "Director"
+	add_child(director)
+	Events.game_phase_changed.connect(_on_phase_changed)
 
 
 func _process(delta: float) -> void:
@@ -82,11 +94,13 @@ func play_ui(id: StringName, volume_db := 0.0) -> void:
 	var entry := _find(id)
 	if entry == null or entry.streams.is_empty():
 		return
-	_ui.stream = entry.streams.pick_random()
-	_ui.volume_db = entry.volume_db + volume_db
-	_ui.pitch_scale = maxf(0.05, entry.pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))
-	_ui.bus = entry.bus
-	_ui.play()
+	var voice := _ui[_next_ui]
+	_next_ui = (_next_ui + 1) % UI_VOICES
+	voice.stream = entry.streams.pick_random()
+	voice.volume_db = entry.volume_db + volume_db
+	voice.pitch_scale = maxf(0.05, entry.pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))
+	voice.bus = entry.bus
+	voice.play()
 
 
 ## Create a player that follows a node, e.g. an engine loop. The caller owns it
@@ -123,9 +137,56 @@ func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -
 	voice.global_position = position
 	voice.play()
 	_playing[voice] = id
-	if not entry.caption.is_empty():
-		Events.caption.emit(entry.caption, 2.5)
+	if entry.muffled and not Game.world.has_line_of_sight(Game.get_focus_position(), position):
+		voice.volume_db -= 5.0
+		voice.attenuation_filter_cutoff_hz = minf(entry.distance_cutoff_hz, 1400.0)
+	_caption(entry, position)
 	return voice
+
+
+func _caption(entry: SoundEntry, position: Vector3) -> void:
+	var text := entry.caption
+	if text.is_empty() or not Settings.get_value(&"gameplay", &"captions") or _clock - _captioned.get(text, -INF) < CAPTION_GAP:
+		return
+	_captioned[text] = _clock
+	# Where a machine is matters more than what it does.
+	if entry.bus == &"Machines" and text.ends_with("]"):
+		text = text.left(-1) + _whence(position) + "]"
+	Events.caption.emit(text, 2.8)
+
+
+## ", behind you, far away"
+func _whence(position: Vector3) -> String:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return ""
+	var to := camera.to_local(position)
+	var away := to.length()
+	var words := ""
+	if away > 15.0:
+		var angle := rad_to_deg(atan2(to.x, -to.z))
+		if absf(angle) < 45.0:
+			words = ", ahead"
+		elif absf(angle) > 135.0:
+			words = ", behind you"
+		else:
+			words = ", to the right" if angle > 0.0 else ", to the left"
+	if away > 900.0:
+		words += ", far away"
+	elif away < 130.0:
+		words += ", close"
+	return words
+
+
+## Nothing from one session may ring on into the next.
+func _on_phase_changed(phase: int, _previous: int) -> void:
+	if phase != Game.Phase.LOADING and phase != Game.Phase.MENU:
+		return
+	_delayed.clear()
+	_captioned.clear()
+	for voice: AudioStreamPlayer3D in _playing.keys():
+		voice.stop()
+	_playing.clear()
 
 
 func _configure(voice: AudioStreamPlayer3D, entry: SoundEntry, volume_db: float, pitch: float) -> void:

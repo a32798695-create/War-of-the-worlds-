@@ -1,0 +1,137 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_flare.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player/models/flare.glb" id="2"]
+[ext_resource type="Shader" path="res://shaders/weather/glow.gdshader" id="3"]
+[ext_resource type="Shader" path="res://shaders/weather/spark.gdshader" id="4"]
+[ext_resource type="Shader" path="res://shaders/weather/dust_puff.gdshader" id="5"]
+[ext_resource type="Texture2D" path="res://textures/effects/dust.png" id="6"]
+
+[sub_resource type="PhysicsMaterial" id="grit"]
+friction = 0.9
+bounce = 0.22
+
+[sub_resource type="CapsuleShape3D" id="shape"]
+radius = 0.02
+height = 0.2
+
+[sub_resource type="ShaderMaterial" id="core_material"]
+shader = ExtResource("3")
+shader_parameter/color = Vector3(1, 0.36, 0.16)
+shader_parameter/strength = 0.9
+
+[sub_resource type="QuadMesh" id="core_mesh"]
+size = Vector2(2, 2)
+
+[sub_resource type="Gradient" id="flame_ramp"]
+offsets = PackedFloat32Array(0, 0.3, 1)
+colors = PackedColorArray(1, 0.9, 0.7, 1, 1, 0.42, 0.14, 1, 0.8, 0.1, 0.03, 0)
+
+[sub_resource type="GradientTexture1D" id="flame_colors"]
+gradient = SubResource("flame_ramp")
+
+[sub_resource type="ParticleProcessMaterial" id="flame_process"]
+particle_flag_align_y = true
+direction = Vector3(0, 0, -1)
+spread = 34.0
+initial_velocity_min = 1.2
+initial_velocity_max = 4.6
+gravity = Vector3(0, -4, 0)
+scale_min = 0.05
+scale_max = 0.16
+color_ramp = SubResource("flame_colors")
+
+[sub_resource type="ShaderMaterial" id="flame_material"]
+shader = ExtResource("4")
+
+[sub_resource type="QuadMesh" id="flame_mesh"]
+size = Vector2(0.09, 1)
+
+[sub_resource type="Curve" id="thin"]
+_data = [Vector2(0, 0), 0.0, 4.0, 0, 0, Vector2(0.2, 0.7), 0.0, 0.0, 0, 0, Vector2(1, 0), -0.7, 0.0, 0, 0]
+point_count = 3
+
+[sub_resource type="CurveTexture" id="thin_texture"]
+curve = SubResource("thin")
+
+[sub_resource type="ParticleProcessMaterial" id="smoke_process"]
+direction = Vector3(0.3, 1, 0.1)
+spread = 16.0
+initial_velocity_min = 0.7
+initial_velocity_max = 1.5
+gravity = Vector3(0.5, 0.35, 0.2)
+damping_min = 0.1
+damping_max = 0.3
+scale_min = 0.5
+scale_max = 1.5
+alpha_curve = SubResource("thin_texture")
+
+[sub_resource type="ShaderMaterial" id="smoke_material"]
+shader = ExtResource("5")
+shader_parameter/dust = ExtResource("6")
+shader_parameter/tint = Color(0.5, 0.42, 0.4, 1)
+shader_parameter/opacity = 0.3
+shader_parameter/softness = 0.6
+shader_parameter/near_fade = 1.2
+
+[sub_resource type="QuadMesh" id="smoke_mesh"]
+
+[node name="Flare" type="RigidBody3D" node_paths=PackedStringArray("light", "flame", "smoke", "core")]
+collision_layer = 256
+collision_mask = 275
+mass = 0.25
+physics_material_override = SubResource("grit")
+continuous_cd = true
+angular_damp = 2.4
+script = ExtResource("1")
+light = NodePath("Tip/Light")
+flame = NodePath("Tip/Flame")
+smoke = NodePath("Tip/Smoke")
+core = NodePath("Tip/Core")
+
+[node name="Shape" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+shape = SubResource("shape")
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Tip" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.09)
+
+[node name="Light" type="OmniLight3D" parent="Tip"]
+light_color = Color(1, 0.44, 0.22, 1)
+light_energy = 7.0
+light_volumetric_fog_energy = 2.0
+shadow_enabled = true
+shadow_bias = 0.05
+omni_range = 32.0
+omni_attenuation = 1.4
+
+[node name="Core" type="MeshInstance3D" parent="Tip"]
+transform = Transform3D(0.35, 0, 0, 0, 0.35, 0, 0, 0, 0.35, 0, 0, -0.02)
+material_override = SubResource("core_material")
+cast_shadow = 0
+layers = 16
+mesh = SubResource("core_mesh")
+
+[node name="Flame" type="GPUParticles3D" parent="Tip"]
+material_override = SubResource("flame_material")
+cast_shadow = 0
+layers = 16
+amount = 42
+lifetime = 0.34
+visibility_aabb = AABB(-3, -3, -3, 6, 6, 6)
+transform_align = 2
+process_material = SubResource("flame_process")
+draw_pass_1 = SubResource("flame_mesh")
+
+[node name="Smoke" type="GPUParticles3D" parent="Tip"]
+top_level = false
+material_override = SubResource("smoke_material")
+cast_shadow = 0
+layers = 16
+amount = 26
+lifetime = 5.0
+visibility_aabb = AABB(-12, -4, -12, 24, 24, 24)
+process_material = SubResource("smoke_process")
+draw_pass_1 = SubResource("smoke_mesh")

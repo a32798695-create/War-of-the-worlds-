@@ -1,0 +1,195 @@
+[gd_resource type="Theme" format=3]
+
+[ext_resource type="FontFile" path="res://resources/ui/fonts/barlow-latin-600-normal.woff2" id="1_gofuw"]
+[ext_resource type="FontFile" path="res://resources/ui/fonts/b612-mono-latin-400-normal.woff2" id="2_p5woc"]
+[ext_resource type="FontFile" path="res://resources/ui/fonts/barlow-latin-400-normal.woff2" id="3_b3vpb"]
+[ext_resource type="FontFile" path="res://resources/ui/fonts/barlow-condensed-latin-600-normal.woff2" id="4_gte0t"]
+[ext_resource type="FontFile" path="res://resources/ui/fonts/barlow-condensed-latin-500-normal.woff2" id="5_7a8ve"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_gkp64"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_d0v62"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_66vb1"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_g7oeu"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_xkq7x"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_10amg"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_crjmq"]
+content_margin_left = 28.0
+content_margin_top = 22.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+bg_color = Color(0.03529412, 0.047058824, 0.05490196, 0.86)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hl4bx"]
+content_margin_left = 28.0
+content_margin_top = 22.0
+content_margin_right = 28.0
+content_margin_bottom = 22.0
+bg_color = Color(0.03529412, 0.047058824, 0.05490196, 0.86)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_8ug0s"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_b04hd"]
+
+[sub_resource type="FontVariation" id="FontVariation_q213e"]
+base_font = ExtResource("4_gte0t")
+spacing_glyph = 1
+
+[sub_resource type="FontVariation" id="FontVariation_h7at2"]
+base_font = ExtResource("5_7a8ve")
+spacing_glyph = 2
+
+[sub_resource type="FontVariation" id="FontVariation_jvju2"]
+base_font = ExtResource("4_gte0t")
+spacing_glyph = 9
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jue0g"]
+content_margin_left = 14.0
+content_margin_top = 9.0
+content_margin_right = 14.0
+content_margin_bottom = 9.0
+bg_color = Color(0.03529412, 0.047058824, 0.05490196, 0.62)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ww4f2"]
+content_margin_left = 2.0
+content_margin_right = 2.0
+bg_color = Color(0.9254902, 0.9019608, 0.8509804, 0.32)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yhveq"]
+content_margin_left = 2.0
+content_margin_right = 2.0
+bg_color = Color(0.9254902, 0.9019608, 0.8509804, 0.55)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_h3d80"]
+content_margin_left = 2.0
+content_margin_right = 2.0
+bg_color = Color(0.9019608, 0.6627451, 0.24705882, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ek34h"]
+content_margin_left = 2.0
+content_margin_right = 2.0
+bg_color = Color(0.9254902, 0.9019608, 0.8509804, 0.08)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yqclr"]
+content_margin_left = 2.0
+content_margin_right = 2.0
+bg_color = Color(0.9254902, 0.9019608, 0.8509804, 0.08)
+
+[resource]
+default_font = ExtResource("3_b3vpb")
+default_font_size = 27
+Button/styles/disabled = SubResource("StyleBoxEmpty_gkp64")
+Button/styles/focus = SubResource("StyleBoxEmpty_d0v62")
+Button/styles/hover = SubResource("StyleBoxEmpty_66vb1")
+Button/styles/hover_pressed = SubResource("StyleBoxEmpty_g7oeu")
+Button/styles/normal = SubResource("StyleBoxEmpty_xkq7x")
+Button/styles/pressed = SubResource("StyleBoxEmpty_10amg")
+Label/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+Label/constants/line_spacing = 5
+Motion/constants/fast = 120
+Motion/constants/normal = 210
+Motion/constants/page = 280
+Motion/constants/slow = 460
+Motion/constants/travel = 18
+Palette/colors/accent = Color(0.9019608, 0.6627451, 0.24705882, 1)
+Palette/colors/alert = Color(0.91764706, 0.47843137, 0.33333334, 1)
+Palette/colors/cold = Color(0.6627451, 0.8039216, 1, 1)
+Palette/colors/dim = Color(0.9254902, 0.9019608, 0.8509804, 0.68)
+Palette/colors/faint = Color(0.9254902, 0.9019608, 0.8509804, 0.38)
+Palette/colors/ink = Color(0.03529412, 0.047058824, 0.05490196, 1)
+Palette/colors/line = Color(0.9254902, 0.9019608, 0.8509804, 0.17)
+Palette/colors/on_accent = Color(0.101960786, 0.07058824, 0.023529412, 1)
+Palette/colors/panel = Color(0.0627451, 0.08627451, 0.101960786, 1)
+Palette/colors/paper = Color(0.9254902, 0.9019608, 0.8509804, 1)
+Panel/styles/panel = SubResource("StyleBoxFlat_crjmq")
+PanelContainer/styles/panel = SubResource("StyleBoxFlat_hl4bx")
+RichTextLabel/colors/default_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+RichTextLabel/font_sizes/bold_font_size = 25
+RichTextLabel/font_sizes/mono_font_size = 21
+RichTextLabel/font_sizes/normal_font_size = 25
+RichTextLabel/fonts/bold_font = ExtResource("1_gofuw")
+RichTextLabel/fonts/mono_font = ExtResource("2_p5woc")
+RichTextLabel/fonts/normal_font = ExtResource("3_b3vpb")
+ScrollContainer/styles/focus = SubResource("StyleBoxEmpty_8ug0s")
+ScrollContainer/styles/panel = SubResource("StyleBoxEmpty_b04hd")
+Space/constants/edge = 72
+Space/constants/entry = 66
+Space/constants/l = 24
+Space/constants/m = 16
+Space/constants/row = 56
+Space/constants/s = 8
+Space/constants/xl = 40
+Space/constants/xs = 4
+Space/constants/xxl = 72
+Type/font_sizes/body = 27
+Type/font_sizes/entry = 42
+Type/font_sizes/heading = 66
+Type/font_sizes/label = 24
+Type/font_sizes/reading = 22
+Type/font_sizes/reading_big = 40
+Type/font_sizes/small = 23
+Type/font_sizes/strong = 27
+Type/font_sizes/subheading = 38
+Type/font_sizes/title = 156
+Type/fonts/body = ExtResource("3_b3vpb")
+Type/fonts/entry = SubResource("FontVariation_q213e")
+Type/fonts/heading = SubResource("FontVariation_q213e")
+Type/fonts/label = SubResource("FontVariation_h7at2")
+Type/fonts/reading = ExtResource("2_p5woc")
+Type/fonts/reading_big = ExtResource("2_p5woc")
+Type/fonts/small = ExtResource("3_b3vpb")
+Type/fonts/strong = ExtResource("1_gofuw")
+Type/fonts/subheading = SubResource("FontVariation_q213e")
+Type/fonts/title = SubResource("FontVariation_jvju2")
+UiBody/base_type = &"Label"
+UiBody/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiBody/font_sizes/font_size = 27
+UiBody/fonts/font = ExtResource("3_b3vpb")
+UiEntry/base_type = &"Label"
+UiEntry/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiEntry/font_sizes/font_size = 42
+UiEntry/fonts/font = SubResource("FontVariation_q213e")
+UiHeading/base_type = &"Label"
+UiHeading/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiHeading/font_sizes/font_size = 66
+UiHeading/fonts/font = SubResource("FontVariation_q213e")
+UiLabel/base_type = &"Label"
+UiLabel/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 0.68)
+UiLabel/font_sizes/font_size = 24
+UiLabel/fonts/font = SubResource("FontVariation_h7at2")
+UiPlate/base_type = &"PanelContainer"
+UiPlate/styles/panel = SubResource("StyleBoxFlat_jue0g")
+UiReading/base_type = &"Label"
+UiReading/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiReading/font_sizes/font_size = 22
+UiReading/fonts/font = ExtResource("2_p5woc")
+UiReadingBig/base_type = &"Label"
+UiReadingBig/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiReadingBig/font_sizes/font_size = 40
+UiReadingBig/fonts/font = ExtResource("2_p5woc")
+UiSmall/base_type = &"Label"
+UiSmall/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 0.68)
+UiSmall/font_sizes/font_size = 23
+UiSmall/fonts/font = ExtResource("3_b3vpb")
+UiStrong/base_type = &"Label"
+UiStrong/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiStrong/font_sizes/font_size = 27
+UiStrong/fonts/font = ExtResource("1_gofuw")
+UiSubheading/base_type = &"Label"
+UiSubheading/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiSubheading/font_sizes/font_size = 38
+UiSubheading/fonts/font = SubResource("FontVariation_q213e")
+UiTitle/base_type = &"Label"
+UiTitle/colors/font_color = Color(0.9254902, 0.9019608, 0.8509804, 1)
+UiTitle/font_sizes/font_size = 156
+UiTitle/fonts/font = SubResource("FontVariation_jvju2")
+VScrollBar/styles/grabber = SubResource("StyleBoxFlat_ww4f2")
+VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_yhveq")
+VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_h3d80")
+VScrollBar/styles/scroll = SubResource("StyleBoxFlat_ek34h")
+VScrollBar/styles/scroll_focus = SubResource("StyleBoxFlat_yqclr")

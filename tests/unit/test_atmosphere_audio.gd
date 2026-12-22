@@ -1,0 +1,115 @@
+extends AtmosphereCase
+## Every sound asked for exists, loops loop, captions follow the setting, and
+## the mix answers to walls, horns, the beam and the end of the wait.
+
+const OURS: Array[String] = ["res://scripts/systems", "res://scripts/player", "res://scripts/ui"]
+
+
+func after_each() -> void:
+	await stop()
+
+
+func _scripts(folder: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			out.append(folder + "/" + file)
+	for inner in DirAccess.get_directories_at(folder):
+		out.append_array(_scripts(folder + "/" + inner))
+	return out
+
+
+func test_every_sound_that_is_asked_for_exists() -> void:
+	var call_ := RegEx.create_from_string("(play_3d|play_ui|attach)\\(&\"([a-z_0-9]+)\"")
+	var asked := 0
+	for folder in OURS:
+		for path in _scripts(folder):
+			for found in call_.search_all(FileAccess.get_file_as_string(path)):
+				asked += 1
+				# The machines bring their own bank.
+				if not found.get_string(2).begins_with("machine_"):
+					check(Sfx.has_sound(StringName(found.get_string(2))), "%s in %s" % [found.get_string(2), path.get_file()])
+	check(asked > 30, "the search finds the calls (%d)" % asked)
+
+
+func test_every_ground_has_footsteps() -> void:
+	await start(&"free_roam")
+	for surface: String in WorldProvider.Surface.keys():
+		player.surface = WorldProvider.Surface[surface]
+		for verb: String in ["footstep", "run"]:
+			var id := StringName("%s_%s" % [verb, player.feet.surface_name()])
+			check(Sfx.has_sound(id), "%s on %s (%s)" % [verb, surface, id])
+			check(Sfx.has_sound(id) and Sfx.get_entry(id).streams.size() >= 6, "%s has six or more variations" % id)
+
+
+func test_banks_are_sound() -> void:
+	for path in Sfx.BANKS:
+		if not ResourceLoader.exists(path) or path.contains("tripod"):
+			continue
+		var bank := load(path) as SoundBank
+		check(bank != null and not bank.entries.is_empty(), "%s has entries" % path.get_file())
+		for id: StringName in bank.entries:
+			var entry := bank.entries[id]
+			check(not entry.streams.is_empty(), "%s has files" % id)
+			for stream in entry.streams:
+				check(stream != null and stream.get_length() > 0.015, "%s can be played" % id)
+			check(AudioServer.get_bus_index(entry.bus) >= 0, "%s has a bus (%s)" % [id, entry.bus])
+			check(entry.max_distance >= entry.unit_size, "%s carries further than its full level" % id)
+
+
+func test_beds_loop() -> void:
+	for id: StringName in [&"wind_calm", &"wind_gust", &"wind_gale", &"wind_trees", &"wind_wires", &"rain_light", &"rain_heavy", &"rain_roof",
+			&"birds_day", &"insects_night", &"river", &"stream", &"traffic", &"crowd_murmur", &"crowd_uneasy", &"crowd_panic", &"flare_loop", &"ironworks"]:
+		var stream := Sfx.get_entry(id).streams[0]
+		check(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop, "%s loops" % id)
+		check(stream.get_length() > 1.5, "%s is long enough not to be noticed (%.1f s)" % [id, stream.get_length()])
+
+
+func test_captions_follow_the_setting() -> void:
+	await start(&"free_roam")
+	var lines := PackedStringArray()
+	var note := func(text: String, _seconds: float) -> void: lines.append(text)
+	Events.caption.connect(note)
+	var near := player.global_position + Vector3(10, 0, 0)
+	Settings.set_value(&"gameplay", &"captions", false)
+	Sfx.play_3d(&"flare_ignite", near)
+	check_eq(lines.size(), 0, "off means off")
+	Settings.set_value(&"gameplay", &"captions", true)
+	Sfx.play_3d(&"flare_ignite", near)
+	Sfx.play_3d(&"flare_ignite", near)
+	Events.caption.disconnect(note)
+	check_eq(lines, PackedStringArray(["[a flare catches]"]), "one line, not repeated at once")
+
+
+func test_hearing() -> void:
+	await start(&"free_roam")
+	var director := Sfx.director
+	await seconds(1.0)
+	var open: float = _cutoff_of(director, &"World")
+	check(open > 18000.0, "clear hearing (%.0f Hz)" % open)
+	for i in 14:
+		player.expose(0.2, null)
+		await seconds(0.1)
+	check(_cutoff_of(director, &"World") < open * 0.5, "the beam dulls it (%.0f Hz)" % _cutoff_of(director, &"World"))
+	director.duck(1.0, 0.5)
+	await wait_physics(2)
+	check(_gain_of(director, &"Ambience") < -5.0, "a horn pushes the wind down")
+	await seconds(4.0)
+	check(_gain_of(director, &"Ambience") > -1.0, "and lets it up again")
+
+
+func test_near_silence_before_the_ground_opens() -> void:
+	await start(&"wait")
+	await seconds(2.0)
+	var early := _gain_of(Sfx.director, &"Ambience")
+	Emergence.primary.advance(170.0)
+	await seconds(2.0)
+	check(_gain_of(Sfx.director, &"Ambience") < early - 5.0, "quieter at the end of the wait (%.1f, %.1f dB)" % [early, _gain_of(Sfx.director, &"Ambience")])
+
+
+func _cutoff_of(director: AudioDirector, bus: StringName) -> float:
+	return (director.call(&"_effect", bus, "AudioEffectLowPassFilter") as AudioEffectLowPassFilter).cutoff_hz
+
+
+func _gain_of(director: AudioDirector, bus: StringName) -> float:
+	return (director.call(&"_effect", bus, "AudioEffectAmplify") as AudioEffectAmplify).volume_db

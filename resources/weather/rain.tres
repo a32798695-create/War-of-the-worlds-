@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeatherLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/weather/weather_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+coverage = 1.4
+cloud_type = 0.18
+cloud_base = 640.0
+cloud_thickness = 1300.0
+cloud_density = 1.2
+cirrus = 0.0
+haze = 2.4
+cloud_visibility = 9000.0
+land_visibility = 1500.0
+mist = 0.3
+near_fog = 0.0032
+sunlight = 0.0
+sky_gain = 0.58
+ambient = 1.7
+exposure = 1.34
+saturation = 0.86
+contrast = 1.02
+tint = Color(0.92, 0.97, 1.0, 1)
+wind = 0.42
+gusts = 0.5
+rain = 0.8
+leaves = 0.15
+dust = 0.0
