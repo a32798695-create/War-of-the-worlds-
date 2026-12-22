@@ -1,0 +1,88 @@
+"""Writes .import files so Godot uses the right importer and settings the first time.
+Existing files are left alone unless --force is given."""
+import os
+import sys
+
+from common import ROOT
+
+ARRAY = '''[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+
+[deps]
+
+source_file="res://{path}"
+
+[params]
+
+compress/mode=2
+compress/high_quality={hq}
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal={h}
+slices/vertical={v}
+'''
+IMAGE = '''[remap]
+
+importer="image"
+type="Image"
+
+[deps]
+
+source_file="res://{path}"
+
+[params]
+
+'''
+TEXTURE = '''[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://{path}"
+
+[params]
+
+compress/mode=2
+compress/high_quality={hq}
+compress/normal_map={normal}
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+process/fix_alpha_border={border}
+process/size_limit=0
+detect_3d/compress_to=0
+'''
+
+FILES = {
+    "resources/world/height.webp": IMAGE, "resources/world/water.webp": IMAGE, "resources/world/ground_ids.webp": IMAGE, "resources/world/aux_map.webp": IMAGE,
+    "resources/world/far_height.webp": IMAGE, "resources/world/wet.webp": IMAGE,
+    "resources/world/land.webp": IMAGE, "resources/world/biome.webp": IMAGE,
+    "textures/world/ground_albedo.webp": (ARRAY, dict(h=4, v=4)), "textures/world/ground_normal.webp": (ARRAY, dict(h=4, v=4)),
+    "textures/world/valley_far.webp": (ARRAY, dict(h=2, v=2)), "textures/world/valley_relief.webp": (TEXTURE, dict(border="false")), "textures/world/macro_noise.png": (TEXTURE, dict(border="false")),
+    "textures/world/ripples.png": (TEXTURE, dict(normal=1)), "textures/world/structure_albedo.webp": (ARRAY, dict(h=4, v=8)), "textures/world/structure_normal.webp": (ARRAY, dict(h=4, v=8)),
+    "textures/world/signs.webp": (TEXTURE, dict()), "textures/world/foliage_albedo.webp": (TEXTURE, dict()), "textures/world/foliage_normal.webp": (TEXTURE, dict()),
+    "textures/world/bark_albedo.webp": (ARRAY, dict(h=1, v=4)), "textures/world/bark_normal.webp": (ARRAY, dict(h=1, v=4)),
+    "textures/world/tree_far_albedo.webp": (TEXTURE, dict()), "textures/world/tree_far_normal.webp": (TEXTURE, dict()),
+}
+
+
+def write(path, spec, force=False, **extra):
+    target = os.path.join(ROOT, path + ".import")
+    if os.path.exists(target) and not force:
+        return
+    text, args = spec if isinstance(spec, tuple) else (spec, {})
+    open(target, "w").write(text.format(**{"path": path, "hq": "false", "border": "false", "normal": 0, "h": 4, "v": 4, **args, **extra}))
+    print("import settings:", path)
+
+
+if __name__ == "__main__":
+    for path, spec in FILES.items():
+        write(path, spec, "--force" in sys.argv)
