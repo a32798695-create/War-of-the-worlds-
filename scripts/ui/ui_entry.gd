@@ -8,7 +8,7 @@ extends Button
 		caption = value
 		accessibility_name = value
 		_measure()
-## Smaller text at the right edge, e.g. a time of day.
+## Smaller text at the right edge, e.g. a time of day. In a frame it stands below.
 @export var note := "":
 	set(value):
 		note = value
@@ -83,7 +83,9 @@ func _draw() -> void:
 		draw_rect(box, Color(UiStyle.color(&"ink"), 0.55))
 		draw_rect(box, Color(accent, 0.22 * ease_ + 0.3 * _press))
 		draw_rect(box, UiStyle.color(&"dim").lerp(accent, ease_) if quiet else accent, false, 3.0)
-		UiStyle.draw_text(self, style, Vector2(0, size.y * 0.5), caption, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		var line := size.y * 0.5 - (0.0 if note.is_empty() else 21.0)
+		UiStyle.draw_text(self, style, Vector2(0, line), caption, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		UiStyle.draw_text(self, &"label", Vector2(0, line + 48.0), note, UiStyle.color(&"paper", 0.8), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		return
 	if ease_ > 0.0:
 		UiStyle.draw_wash(self, Rect2(0, 0, size.x * 0.85, size.y), Color(accent, (0.34 if on_light else 0.17) * ease_ + 0.3 * _press))

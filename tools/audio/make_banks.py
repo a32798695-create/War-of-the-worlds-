@@ -40,7 +40,6 @@ ENVIRONMENT = {
     "ground_tremor": ("places/tremor_*", "Effects", 2, 60, 900, {"max_voices": 1, "priority": 7, "caption": "[the ground shivers]"}),
     "tree_break": ("breakage/tree_break_*", "Effects", 3, 22, 700, {"distance_cutoff_hz": 4500, "max_voices": 4, "priority": 6, "pitch_jitter": 0.09, "muffled": True, "caption": "[a tree breaks]"}),
     "glass_break": ("breakage/glass_break_*", "Effects", 0, 14, 260, {"distance_cutoff_hz": 9000, "max_voices": 4, "priority": 5, "pitch_jitter": 0.08, "muffled": True, "caption": "[glass breaks]"}),
-    "debris_fall": ("breakage/debris_fall_*", "Effects", 2, 20, 500, {"distance_cutoff_hz": 4200, "max_voices": 5, "priority": 5, "pitch_jitter": 0.1, "muffled": True, "caption": "[rubble falls]"}),
     "radio_static": ("places/static", "Effects", -4, 3, 30, {}),
     "radio_calm": ("radio/line_1 radio/line_2 radio/line_3", "Effects", -3, 3, 30, {"pitch_jitter": 0.03}),
     "radio_broken": ("radio/line_4 radio/line_5 radio/line_6", "Effects", -3, 3, 30, {"pitch_jitter": 0.04}),

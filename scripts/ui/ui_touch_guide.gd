@@ -12,7 +12,7 @@ const WORDS: Array[Array] = [
 	[&"glasses", "Field glasses. Tap to raise them, hold for a quick look, pull two fingers apart to come closer."],
 	[&"lamp", "Lamp, when it gets dark. The rim shows its charge."],
 	[&"flare", "Throw a flare. It draws the machines to where it lands."],
-	[&"shout", "Shout, when there are people to hear you."],
+	[&"shout", "Shout, when there is danger and people can hear you."],
 	[&"drink", "Drink, when you are out of breath."],
 	[&"map", "Map. The world goes on while you read it."],
 	[&"pause", "Pause"],

@@ -1,8 +1,8 @@
-"""Things that give way: trees, windows, masonry. All synthesised.
+"""Things that give way: trees and windows. All synthesised.
 
-  make_breakage.py [tree] [glass] [debris]     writes audio/breakage/*.ogg
+  make_breakage.py [tree] [glass]     writes audio/breakage/*.ogg
 
-Each sound is a story of single small events (fibres, shards, stones) that come
+Each sound is a story of single small events (fibres, shards) that come
 thick at the moment of breaking and thin out afterwards, over a few large ones.
 """
 import sys
@@ -104,35 +104,7 @@ def glass(seed):
     return fade(level(out, -20, -2), 0.001, 0.25)
 
 
-def stone(rng, size):
-    """A lump of masonry lands: weight, crunch, and grit thrown off it."""
-    length = 0.45
-    n = seconds(length)
-    t = np.arange(n) / SR
-    low = rng.uniform(210, 330) * (1.15 - size)
-    body = mode(low, 0.03 + 0.05 * size, length, 1.0, 0.3, 0.3) + mode(low * 2.4, 0.02 + 0.02 * size, length, 0.5, 1.2)
-    crunch = bandpass(rng.normal(size=n), 320, 2600 - 900 * size) * np.exp(-t / (0.018 + 0.04 * size)) * np.clip(0.4 + lowpass(rng.normal(size=n), 160) * 6, 0, 2)
-    return body * 0.9 + crunch * 1.5
-
-
-def debris(seed):
-    rng = np.random.default_rng(seed)
-    n = seconds(rng.uniform(3.0, 3.8))
-    t = np.arange(n) / SR
-    out = np.zeros(n)
-    peak = rng.uniform(0.25, 0.5)
-    sprinkle(out, rng, lambda: stone(rng, rng.beta(1.6, 1.8)), lambda s: 17 * np.exp(-((s - peak) / 0.34) ** 2) + 5 * np.exp(-max(s - peak, 0) / 0.7), 0.02, n / SR - 0.9, lambda s: 0.62 * np.exp(-max(s - peak, 0) / 0.9))
-
-    def grit():
-        m = seconds(0.02)
-        low = rng.uniform(1300, 4200)
-        return bandpass(rng.normal(size=m), low, low * 1.9) * np.exp(-np.arange(m) / SR / rng.uniform(0.0008, 0.004))
-    sprinkle(out, rng, grit, lambda s: 260 * np.exp(-max(s - peak, 0) / 0.75) * min(s / peak + 0.1, 1), 0.02, n / SR - 0.3, lambda s: 0.24 * np.exp(-max(s - peak, 0) / 1.1))
-    dust = shaped_noise(n, seed + 3, slope(0.9, 240, 5200)) * np.clip(t / peak, 0, 1) * np.exp(-np.clip(t - peak, 0, 9) / 0.6)
-    return fade(level(soft_clip(out + dust * 0.10, 0.9), -18, -1.5), 0.004, 0.5)
-
-
-JOBS = {"tree": ("tree_break", tree, 5), "glass": ("glass_break", glass, 5), "debris": ("debris_fall", debris, 5)}
+JOBS = {"tree": ("tree_break", tree, 5), "glass": ("glass_break", glass, 5)}
 
 if __name__ == "__main__":
     for key, (name, make, count) in JOBS.items():

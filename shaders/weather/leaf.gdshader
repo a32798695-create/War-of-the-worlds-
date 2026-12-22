@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_disabled;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
 // Blown leaf: one of eight from the sheet, lit from both sides.
 uniform sampler2D leaves : source_color, filter_linear_mipmap_anisotropic;
 global uniform float wetness;
