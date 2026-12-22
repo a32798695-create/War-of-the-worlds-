@@ -265,6 +265,9 @@ def main():
                     m = own == i
                     if m.any():
                         rows[m, 4] = KIND[road["kind"]]
+                        if road["side"] == "L":
+                            # Lanes are drawn from the median outward.
+                            rows[m, 2] *= -1
                         rows[m, 5] = road["half"]
                         rows[m, 6] = junction_fade(road, v[m, 4])
                         shift = np.floor(v[m, 4].min() / 720.0) * 720.0
@@ -276,7 +279,8 @@ def main():
                 if soup:
                     v = np.array(soup)
                     # u: distance from the kerb, s: along the street.
-                    rows = np.column_stack([v[:, 0] - x0, v[:, 1] - z0, -v[:, 3], np.mod(v[:, 5], 720.0) if False else v[:, 5] - np.floor(v[:, 5].min() / 720) * 720, -v[:, 2]])
+                    flags = np.array([road["kind"] == "high_street" or road["name"] in ("Market Ring", "Church Street") for road in meta])[v[:, -1].astype(int)]
+                    rows = np.column_stack([v[:, 0] - x0, v[:, 1] - z0, -v[:, 3], v[:, 5] - np.floor(v[:, 5].min() / 720) * 720, -v[:, 2], flags])
                     entry["walk"] = weld(rows)
                     total[1] += len(rows) // 3
                 kerb = contour(D, W, x0, z0, CELL)

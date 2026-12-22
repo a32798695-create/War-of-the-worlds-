@@ -29,7 +29,7 @@ def paving(entry):
     if "walk" in entry:
         v, i = entry["walk"]
         n = len(v)
-        push(np.column_stack([v[:, 0], np.full(n, CURB), v[:, 1]]), up(n), v[:, 2:4], np.column_stack([np.full(n, WALK), v[:, 4]]), np.tile([255, 0, 0, 255], (n, 1)), i)
+        push(np.column_stack([v[:, 0], np.full(n, CURB), v[:, 1]]), up(n), v[:, 2:4], np.column_stack([np.full(n, WALK), v[:, 4]]), np.column_stack([np.full(n, 255), v[:, 5] * 255, np.zeros(n), np.full(n, 255)]), i)
     for k, lo in (("kerb", -0.06), ("edge", -0.25)):
         s = entry.get(k)
         if s is None or not len(s):

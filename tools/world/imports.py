@@ -51,7 +51,7 @@ source_file="res://{path}"
 
 compress/mode=2
 compress/high_quality={hq}
-compress/normal_map=0
+compress/normal_map={normal}
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
@@ -66,6 +66,8 @@ FILES = {
     "resources/world/land.webp": IMAGE, "resources/world/biome.webp": IMAGE,
     "textures/world/ground_albedo.webp": (ARRAY, dict(h=4, v=4)), "textures/world/ground_normal.webp": (ARRAY, dict(h=4, v=4)),
     "textures/world/valley_far.webp": (TEXTURE, dict(border="false")), "textures/world/macro_noise.png": (TEXTURE, dict(border="false")),
+    "textures/world/ripples.png": (TEXTURE, dict(normal=1)), "textures/world/structure_albedo.webp": (ARRAY, dict(h=4, v=8)), "textures/world/structure_normal.webp": (ARRAY, dict(h=4, v=8)),
+    "textures/world/signs.webp": (TEXTURE, dict()),
 }
 
 
@@ -74,7 +76,7 @@ def write(path, spec, force=False, **extra):
     if os.path.exists(target) and not force:
         return
     text, args = spec if isinstance(spec, tuple) else (spec, {})
-    open(target, "w").write(text.format(**{"path": path, "hq": "false", "border": "false", "h": 4, "v": 4, **args, **extra}))
+    open(target, "w").write(text.format(**{"path": path, "hq": "false", "border": "false", "normal": 0, "h": 4, "v": 4, **args, **extra}))
     print("import settings:", path)
 
 

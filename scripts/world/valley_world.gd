@@ -2,10 +2,10 @@ class_name ValleyWorld
 extends WorldProvider
 ## The Corrow Valley: owns the data, the streamed scenery and every world query.
 
-const TERRAIN_SHADER := preload("res://shaders/world/terrain.gdshader")
-
 var data := WorldData.new()
+var materials := WorldMaterials.new()
 var terrain: TerrainRenderer
+var ground_meshes: WorldGroundMeshes
 
 var _focus: Node3D
 var _ready_to_stream := false
@@ -13,26 +13,31 @@ var _ready_to_stream := false
 
 func prepare() -> void:
 	Events.loading_progress.emit(0.05, "Surveying the valley")
-	var task := WorkerThreadPool.add_task(data.load_all, true, "world data")
-	while not WorkerThreadPool.is_task_completed(task):
-		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+	await _in_worker(data.load_all)
 	_publish_heights()
+	Events.loading_progress.emit(0.25, "Laying roads and water")
+	ground_meshes = WorldGroundMeshes.new()
+	ground_meshes.name = "GroundMeshes"
+	add_child(ground_meshes)
+	await _in_worker(func() -> void:
+		materials.load_all(data)
+		ground_meshes.load_all())
 	terrain = TerrainRenderer.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
-	var material := ShaderMaterial.new()
-	material.shader = TERRAIN_SHADER
-	material.set_shader_parameter(&"control_map", ImageTexture.create_from_image(data.control_image))
-	material.set_shader_parameter(&"aux_map", ImageTexture.create_from_image(data.aux_image))
-	material.set_shader_parameter(&"far_map", load("res://textures/world/valley_far.webp"))
-	material.set_shader_parameter(&"ground_albedo", load("res://textures/world/ground_albedo.webp"))
-	material.set_shader_parameter(&"ground_normal", load("res://textures/world/ground_normal.webp"))
-	material.set_shader_parameter(&"macro_noise", load("res://textures/world/macro_noise.png"))
-	terrain.setup(material, _bounds(), Settings.gfx(&"view_distance"))
+	terrain.setup(materials.terrain, _bounds(), Settings.gfx(&"view_distance"))
+	ground_meshes.build(materials, data)
 	_ready_to_stream = true
 	terrain.follow(Vector3(0, 0, 600), true)
 	Events.world_ready.emit()
+
+
+## Runs heavy loading beside the main loop so the loading screen keeps moving.
+func _in_worker(work: Callable) -> void:
+	var task := WorkerThreadPool.add_task(work, true, "world loading")
+	while not WorkerThreadPool.is_task_completed(task):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
 
 
 func _publish_heights() -> void:
@@ -40,39 +45,11 @@ func _publish_heights() -> void:
 	RenderingServer.global_shader_parameter_set(&"terrain_heightmap", ImageTexture.create_from_image(data.height_image))
 
 
+## Lowest and highest ground of every terrain patch, finest level first.
 func _bounds() -> Array[PackedFloat32Array]:
 	var levels: Array[PackedFloat32Array] = []
-	if data.tables.has("bounds"):
-		for level: PackedFloat32Array in data.tables["bounds"]:
-			levels.append(level)
-		return levels
-	var side := 128
-	var fine := PackedFloat32Array()
-	fine.resize(side * side * 2)
-	for r in side:
-		for c in side:
-			var low := 1.0
-			var high := 0.0
-			for k in 25:
-				var i := mini(r * 32 + (k / 5) * 8, 4095) * 4096 + mini(c * 32 + (k % 5) * 8, 4095)
-				low = minf(low, data.heights[i])
-				high = maxf(high, data.heights[i])
-			fine[(r * side + c) * 2] = WorldData.LOW + WorldData.SPAN * low - 4.0
-			fine[(r * side + c) * 2 + 1] = WorldData.LOW + WorldData.SPAN * high + 4.0
-	levels.append(fine)
-	while side > 1:
-		var parent := levels[-1]
-		var half := side / 2
-		var next := PackedFloat32Array()
-		next.resize(half * half * 2)
-		for r in half:
-			for c in half:
-				var a := (r * 2 * side + c * 2) * 2
-				var b := a + side * 2
-				next[(r * half + c) * 2] = minf(minf(parent[a], parent[a + 2]), minf(parent[b], parent[b + 2]))
-				next[(r * half + c) * 2 + 1] = maxf(maxf(parent[a + 1], parent[a + 3]), maxf(parent[b + 1], parent[b + 3]))
-		levels.append(next)
-		side = half
+	for i in int(data.tables["levels"]):
+		levels.append(data.tables["bounds_%d" % i])
 	return levels
 
 

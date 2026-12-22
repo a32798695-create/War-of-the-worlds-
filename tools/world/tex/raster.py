@@ -149,6 +149,11 @@ def leaf_outline(kind, count=40):
             q = np.abs(np.angle(np.exp(1j * (a - at)))) / width
             r = np.maximum(r, 0.23 + (reach - 0.23) * np.clip(1 - q, 0, 1) ** 0.75)
         r = r * (1 + 0.06 * np.cos(17 * a))
+    elif kind == "ivy":
+        r = np.full(count, 0.26)
+        for at, reach, width in ((0.0, 0.52, 0.80), (1.15, 0.42, 0.62), (-1.15, 0.42, 0.62), (2.3, 0.33, 0.6), (-2.3, 0.33, 0.6)):
+            q = np.abs(np.angle(np.exp(1j * (a - at)))) / width
+            r = np.maximum(r, 0.24 + (reach - 0.24) * np.clip(1 - q, 0, 1) ** 0.9)
     elif kind == "clover":
         r = 0.5 * (0.35 + 0.65 * np.abs(np.cos(1.5 * a)) ** 0.5)
     else:
