@@ -28,6 +28,8 @@ var _strikes: Array[WeatherStrike] = []
 var _next_slot := 0
 ## Bolts being built or waiting, by "event:index".
 var _jobs: Dictionary[String, BoltJob] = {}
+## The land around each site that is being struck, by event id.
+var _land: Dictionary[int, WeatherRelief] = {}
 var _leader: MeshInstance3D
 var _rng := RandomNumberGenerator.new()
 
@@ -36,8 +38,8 @@ class BoltJob:
 	var task := -1
 	var bolt: WeatherBolt
 
-	func run(seed_value: int, from: Vector3, to: Vector3, power: float) -> void:
-		bolt = WeatherBolt.build(seed_value, from, to, power)
+	func run(seed_value: int, from: Vector3, to: Vector3, power: float, relief: WeatherRelief) -> void:
+		bolt = WeatherBolt.build(seed_value, from, to, power, relief)
 
 
 func _ready() -> void:
@@ -79,7 +81,7 @@ static func power_of(index: int, total: int) -> float:
 ## Fire one bolt now.
 func strike(position: Vector3, power: float, bolt: WeatherBolt = null) -> void:
 	if bolt == null:
-		bolt = WeatherBolt.build(_rng.randi(), _cloud_point(position, _rng), position, power)
+		bolt = WeatherBolt.build(_rng.randi(), _cloud_point(position, _rng), position, power, WeatherRelief.around(position))
 	bolts_fired += 1
 	var gentle: bool = Settings.get_value(&"gameplay", &"reduce_flashes")
 	var i := _next_slot
@@ -158,14 +160,18 @@ func _prepare() -> void:
 			var key := "%d:%d" % [event.id, index]
 			if _jobs.has(key):
 				continue
+			if not _land.has(event.id):
+				_land[event.id] = WeatherRelief.around(event.position())
 			var rng := RandomNumberGenerator.new()
 			rng.seed = event.profile.random_seed * 1000 + index
 			var job := BoltJob.new()
 			_jobs[key] = job
-			job.task = WorkerThreadPool.add_task(job.run.bind(rng.randi(), _cloud_point(event.position(), rng), event.position(), power_of(index, EmergenceProfile.STRIKE_COUNT)))
+			job.task = WorkerThreadPool.add_task(job.run.bind(rng.randi(), _cloud_point(event.position(), rng), event.position(),
+				power_of(index, EmergenceProfile.STRIKE_COUNT), _land[event.id]))
 
 
 func _forget(event_id: int) -> void:
+	_land.erase(event_id)
 	for key: String in _jobs.keys():
 		if key.begins_with("%d:" % event_id):
 			WorkerThreadPool.wait_for_task_completion(_jobs[key].task)
