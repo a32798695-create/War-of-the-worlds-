@@ -5,8 +5,9 @@ value per vertex and the current bone and material. finalize() welds, computes
 face-weighted normals (so one chamfer reads as a rounded edge), bakes ambient
 occlusion with Blender's BVH and returns flat vertex arrays.
 
-Detail levels: 0 hero (support loops, fasteners, chips), 1 no small parts,
-2 plain edges, 3 silhouette.
+Detail is a number: 0 is the source every map is baked from (support loops,
+fasteners, chips), 1 has no small parts, 2 plain edges, 3 only big shapes. The
+shipped levels lie between, see LEVELS in build_harrow.py.
 """
 import math
 from contextlib import contextmanager
@@ -242,15 +243,27 @@ class Kit:
         for k, v in old.items():
             setattr(self, k, v)
 
-    # Smallest length and second-largest width a part needs to survive per level.
-    KEEP = ((0.0, 0.0), (0.5, 0.16), (1.5, 0.42), (3.2, 1.0))
+    # Smallest length and second-largest width a part needs to survive, for
+    # detail 0, 1, 2, 3 and 4.
+    KEEP_LENGTH = (0.0, 0.5, 1.5, 3.2, 6.0)
+    KEEP_WIDTH = (0.0, 0.16, 0.42, 1.0, 1.4)
+
+    def lv(self, values):
+        """Pick from per-level values, blending between whole levels."""
+        return float(np.interp(self.d, range(len(values)), values))
+
+    @contextmanager
+    def detail(self, d):
+        """Build the parts inside at another level of detail."""
+        old, self.d = self.d, d
+        yield self
+        self.d = old
 
     @contextmanager
     def part(self, length, width):
         """Skip everything inside when a part this big is too small to matter."""
         old = self.dropped
-        a, b = self.KEEP[self.d]
-        self.dropped = old or length < a or width < b
+        self.dropped = old or length < self.lv(self.KEEP_LENGTH) or width < self.lv(self.KEEP_WIDTH)
         yield self
         self.dropped = old
 
@@ -262,7 +275,7 @@ class Kit:
         """Circle segments for a radius at this detail level."""
         n = int(round(np.interp(r, (0.03, 0.12, 0.5, 1.5, 7.0), (5, 6, 10, 18, 52) if self.far else (5, 7, 13, 22, 60))))
         n = max(lo, min(hi if r < 3 else 96, n))
-        return max(4 if self.d >= 3 else 5, int(n * (1.0, 0.52, 0.36, 0.22)[self.d] + 0.5))
+        return max(4 if self.d >= 2.5 else 5, int(n * self.lv((1.0, 0.52, 0.36, 0.22, 0.12)) + 0.5))
 
     def emit(self, v, t, uv, wear=None, angle=50.0):
         """v (n,3), t (m,3) indices, uv (m,3,2) per corner, wear (n)."""
@@ -340,14 +353,14 @@ class Kit:
         ext = np.ptp(outline, axis=0)
         width = abs(area2(outline)) * 0.5 / max(ext.max(), 1e-6)
         if holes and self.d >= 1:  # drop windows too small to read
-            holes = [h for h in holes if self.d < 3 and np.ptp(np.asarray(h), axis=0).max() > (0, 0.7, 1.5)[self.d]]
+            holes = [h for h in holes if self.d < 3 and np.ptp(np.asarray(h), axis=0).max() > self.lv((0, 0.7, 1.5, 2.1))]
         loops = [outline] + [ccw(h) for h in holes]
         sign = [1.0] + [-1.0] * len(holes)
         if self.d >= 2:
             c = 0.0
         if self.d >= 1 or self.far or width < 0.55:
             sup = 0.0
-        if width < (0.35 if self.far else 0.0, 0.8)[min(self.d, 1)]:
+        if width < (0.8 if self.d >= 1 else 0.35 if self.far else 0.0):
             c = 0.0
         if holes and (self.far or self.d):  # thin frames around windows
             solid = abs(area2(outline)) - sum(abs(area2(ccw(h))) for h in holes)
@@ -471,7 +484,7 @@ class Kit:
         if self.far:
             sup = 0.0
         e = sorted((prof[:, 0].max() * 2, prof[:, 0].max() * 2 if prof[:, 0].min() < 0.05 else size[0] * 2, size[1]))
-        if prof[:, 0].max() < (0.5 if self.far else 0.3, 0.9)[min(self.d, 1)]:
+        if prof[:, 0].max() < (0.9 if self.d >= 1 else 0.5 if self.far else 0.3):
             c = 0.0
         with self.part(e[2], e[1]):
             self._lathe(prof, c, sup, seg, arc, start, angle, facets)
@@ -479,7 +492,7 @@ class Kit:
     def _lathe(self, prof, c, sup, seg, arc, start, angle, facets):
         pts, wear = soften(prof, c, sup if self.d == 0 else 0.0) if c > 0 else (prof, np.zeros(len(prof)))
         rmax = pts[:, 0].max()
-        n = facets or seg and max(5, int(seg * (1, 0.62, 0.4, 0.24)[self.d])) or self.seg(rmax)
+        n = facets or seg and max(5, int(seg * self.lv((1, 0.62, 0.4, 0.24, 0.16)))) or self.seg(rmax)
         full = arc >= TAU - 1e-6
         n = n if full else max(2, int(n * arc / TAU))
         a = start + np.arange(n + (0 if full else 1)) * arc / n
@@ -517,10 +530,10 @@ class Kit:
         if self.far and self.d == 0 and len(p) > 12 and np.isscalar(r):
             p = p[np.unique(np.linspace(0, len(p) - 1, int(len(p) * 0.72)).astype(int))]
         if self.d >= 1 and len(p) > 4:
-            p = p[np.unique(np.linspace(0, len(p) - 1, max(3, int(len(p) * (1, 0.6, 0.35, 0.2)[self.d]))).astype(int))] if np.isscalar(r) else p
+            p = p[np.unique(np.linspace(0, len(p) - 1, max(3, int(len(p) * self.lv((1, 0.6, 0.35, 0.2, 0.1))))).astype(int))] if np.isscalar(r) else p
         rr = np.broadcast_to(r, (len(p),)).astype(float)
         length = np.linalg.norm(np.diff(p, axis=0), axis=1).sum()
-        if self.KEEP[self.d][0] > length or self.KEEP[self.d][1] > rr.max() * 2.2:
+        if self.lv(self.KEEP_LENGTH) > length or self.lv(self.KEEP_WIDTH) > rr.max() * 2.2:
             return
         n = min(seg or 99, self.seg(rr.max(), 5, 24)) if self.d else seg or self.seg(rr.max(), 5, 24)
         d = np.gradient(p, axis=0) if len(p) > 2 else np.repeat([p[1] - p[0]], 2, 0)
@@ -562,7 +575,7 @@ class Kit:
 
         def axis(n, length):
             e = [0.0] + ([c / length] if c > 0 else []) + ([(c + sup) / length] if sup > 0 else [])
-            n = max(2, int(n * (1, 0.7, 0.5, 0.34)[self.d] + 0.5))
+            n = max(2, int(n * self.lv((1, 0.7, 0.5, 0.34, 0.2)) + 0.5))
             inner = np.linspace(e[-1], 1 - e[-1], n)
             vals = np.unique(np.round(np.concatenate([e, inner, 1 - np.array(e)]), 9))
             return vals

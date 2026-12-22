@@ -125,7 +125,7 @@ def loom(k, path, n, r, spread, sag=0.0, weights=None, seed=0):
     d = np.gradient(p, axis=0)
     if k.d >= 2:
         n, r = 1, r * 1.9
-    if k.d == 1:
+    elif k.d >= 1:
         n, r = max(1, (n + 1) // 2), r * 1.25
     for i in range(n):
         a = TAU * i / n + rng.random()
@@ -442,7 +442,7 @@ def shin(k):
                 z = np.arange(16.6, 35.3, 0.93 if k.d == 0 else 4.6)
                 k.lathe([(np.interp(q, [c[1] for c in col], [c[0] for c in col]), q) for q in z], 0.0)
             else:
-                k.lathe([(1.0, 16.6), (0.85, 35.2)], 0.0, facets=6 if k.d == 2 else 4)
+                k.lathe([(1.0, 16.6), (0.85, 35.2)], 0.0, facets=6 if k.d < 3 else 4)
             for q in (18.6, 21.8, 25.0, 28.2, 31.4, 34.6):
                 r = np.interp(q, [16.6, 35.2], [0.8, 0.66])
                 if k.d < 2:
@@ -597,7 +597,7 @@ BLADE = [(0.0, 0.0, 0.46, 0.34, 0.0), (0.6, 0.26, 0.68, 0.36, 0.0), (1.3, 0.32, 
 def blade(k, name, yaw):
     with k.use(bone="blade_" + name, soot=0.05), k.at(T(*ANKLE), Ry(yaw), T(BLADE_HINGE[0], BLADE_HINGE[1], 0)):
         c = np.array(BLADE)
-        n = {0: 24, 1: 11, 2: 7, 3: 4}[k.d]
+        n = int(round(k.lv((24, 11, 7, 4, 3))))
         ln = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c[:, :2], axis=0), axis=1))])
         s = np.linspace(0, ln[-1], n)
         q = np.stack([smooth_interp(s, ln, c[:, i]) for i in range(5)], 1)
