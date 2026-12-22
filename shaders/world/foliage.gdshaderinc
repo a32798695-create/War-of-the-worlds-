@@ -28,11 +28,6 @@ struct Leaf {
 	float ao;
 };
 
-// Interleaved noise that moves every frame; TAA turns it into a soft edge.
-float screen_noise(vec2 frag) {
-	return fract(52.9829189 * fract(dot(frag + fract(TIME * 7.13) * vec2(47.0, 17.0), vec2(0.06711056, 0.00583715))));
-}
-
 // Colour of one plant among its neighbours. seed is random per plant; evergreens vary less.
 vec3 plant_tint(float seed, float cell) {
 	bool evergreen = cell == 7.0 || cell == 8.0 || cell == 11.0;
@@ -60,45 +55,49 @@ vec3 plant_sway(vec3 w, vec3 root, float tall, float swing, float phase, float f
 	return w;
 }
 
-// Reads the card, bark or plain colour. Discards the holes between leaves.
-Leaf read_leaf(float code, vec2 uv, vec4 info, float seed, float noise, float burnt) {
+// A stalk, petal or cob in one plain colour.
+Leaf plain_part(float code, vec4 info, float seed) {
 	Leaf l;
 	l.slope = vec2(0.0);
-	l.through = vec3(0.0);
 	l.ao = info.r;
-	if (info.a > 0.5) {
-		vec4 c = texture(foliage_albedo, uv);
-		float level = textureQueryLod(foliage_albedo, uv).x;
-		bool clump = code > 115.5;
-		float a = c.a * (1.0 + max(level, 0.0) * (clump ? 0.14 : 0.30));
-		if (a < 0.30 + 0.25 * noise) {
-			discard;
-		}
-		vec4 n = texture(foliage_normal, uv);
-		float cell = mod(code - 100.0, 16.0);
-		vec3 tint = plant_tint(seed, cell) * mix(1.0, 0.72 + 0.56 * fract(info.g * 7.3), clump ? 0.35 : 0.65);
-		l.albedo = c.rgb * tint;
-		l.slope = n.rg * 2.0 - 1.0;
-		l.through = l.albedo * n.b;
-		l.roughness = n.a;
-		if (burnt > 0.0) {
-			l.albedo = mix(l.albedo, vec3(0.020, 0.016, 0.013), burnt);
-			l.through *= 1.0 - burnt;
-		}
-	} else if (code < 4.0) {
-		vec4 c = texture(bark_albedo, vec3(uv, code));
-		vec4 n = texture(bark_normal, vec3(uv, code));
-		l.albedo = c.rgb * (0.80 + 0.35 * fract(seed * 57.0));
-		l.slope = n.rg * 2.0 - 1.0;
-		l.roughness = n.a;
-		l.ao *= n.b;
-		l.albedo = mix(l.albedo, vec3(0.016, 0.014, 0.013) * (0.6 + c.a), burnt);
-	} else {
-		l.albedo = PLAIN[clamp(int(code + 0.5) - 8, 0, 15)] * (0.75 + 0.5 * info.g) * (0.85 + 0.30 * fract(seed * 31.0));
-		l.through = code < 22.5 ? l.albedo * 0.7 : vec3(0.0);
-		l.roughness = 0.75;
-		l.albedo = mix(l.albedo, vec3(0.018, 0.015, 0.012), burnt);
-	}
+	l.albedo = PLAIN[clamp(int(code + 0.5) - 8, 0, 15)] * (0.75 + 0.5 * info.g) * (0.85 + 0.30 * fract(seed * 31.0));
+	l.through = code < 22.5 ? l.albedo * 0.7 : vec3(0.0);
+	l.roughness = 0.75;
+	return l;
+}
+
+// Trunk or branch.
+Leaf bark_part(float code, vec2 uv, vec4 info, float seed) {
+	Leaf l;
+	vec4 c = texture(bark_albedo, vec3(uv, code));
+	vec4 n = texture(bark_normal, vec3(uv, code));
+	l.albedo = c.rgb * (0.80 + 0.35 * fract(seed * 57.0));
+	l.through = vec3(0.0);
+	l.slope = n.rg * 2.0 - 1.0;
+	l.roughness = n.a;
+	l.ao = info.r * n.b;
+	return l;
+}
+
+// A leaf card. `cover` is the part of the pixel that leaves fill: a sharp edge close by, the
+// plain mean of the picture where leaves are smaller than a pixel, a little raised because
+// cards overlap. That keeps crowns full at any distance without a flicker.
+Leaf leaf_part(float code, vec2 uv, vec4 info, float seed, out float cover) {
+	Leaf l;
+	vec4 c = texture(foliage_albedo, uv);
+	vec2 size = vec2(textureSize(foliage_albedo, 0));
+	float level = 0.5 * log2(max(max(dot(dFdx(uv) * size, dFdx(uv) * size), dot(dFdy(uv) * size, dFdy(uv) * size)), 1e-6));
+	bool clump = code > 115.5;
+	float a = c.a * (1.0 + max(level, 0.0) * (clump ? 0.16 : 0.30));
+	float sharp = clamp((a - 0.42) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
+	cover = mix(sharp, clamp(a * 1.15, 0.0, 1.0), clamp(level - 1.5, 0.0, 1.0));
+	vec4 n = texture(foliage_normal, uv);
+	float cell = mod(code - 100.0, 16.0);
+	l.albedo = c.rgb * plant_tint(seed, cell) * mix(1.0, 0.72 + 0.56 * fract(info.g * 7.3), clump ? 0.35 : 0.65);
+	l.slope = n.rg * 2.0 - 1.0;
+	l.through = l.albedo * n.b;
+	l.roughness = n.a;
+	l.ao = info.r;
 	return l;
 }
 

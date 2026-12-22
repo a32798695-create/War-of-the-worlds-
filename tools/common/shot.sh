@@ -17,6 +17,7 @@ log="$(mktemp)"
   "$GODOT" --path "$ROOT" --rendering-method "${RENDERER:-mobile}" --audio-driver Dummy \
   --resolution "${RES:-1280x720}" --fixed-fps "${FPS:-30}" res://tests/harness/shot.tscn -- "$@" >"$log" 2>&1
 code=$?
+keep_crash "$log" "$code"
 grep '^SHOT' "$log"
 summarize_errors "$log" 25
 [ "$code" = 124 ] && { echo "timed out; last lines:"; tail -5 "$log"; }

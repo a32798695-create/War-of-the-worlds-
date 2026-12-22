@@ -234,6 +234,10 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   anything that can fill the screen. Vertex work is cheap in comparison: move what varies
   slowly there. Mark what need not be exact `mediump` or `lowp`.
 - No `discard` on solid things; foliage only.
+- At most 12 slots from the vertex to the pixel stage. Every `varying` takes a whole one,
+  however small, and a matrix one per column: pack small values into one `vec4`.
+- Only shaders named `*_high.gdshader` read the picture or its depth, and only HIGH and
+  ULTRA use them. `test_core_shaders.gd` checks this and the slots.
 - Skinning is paid per vertex and per pass. Few bones, few vertices, low shadow levels.
 
 ### Touch

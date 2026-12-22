@@ -23,16 +23,24 @@ var tree_mid := 64.0
 ## Tree pictures: dense sets rebuilt often, everything beyond rarely.
 var tree_ring := 330.0
 var tree_far := 1280.0
+## Where the last stretches of wood sink into the painted valley.
+var wood_far := 3000.0
 var tree_shadow := 60.0
 var hedge_near := 16.0
 var hedge_mid := 60.0
 var hedge_far := 420.0
 var grass := 28.0
 var grass_share := 0.6
+var plant_near := 14.0
 var plant := 44.0
 var plant_share := 0.75
+var rock_near := 24.0
 var rock := 160.0
+## Maize: whole plants, simple plants, rows of pictures, outlines.
+var crop_near := 9.0
+var crop_mid := 26.0
 var crop := 60.0
+var crop_far := 260.0
 var wire := 330.0
 
 
@@ -50,16 +58,22 @@ static func current() -> WorldLevels:
 	l.tree_mid = _at(v, 40.0, 64.0, 96.0, 150.0)
 	l.tree_ring = _at(v, 240.0, 330.0, 420.0, 560.0)
 	l.tree_far = _at(v, 900.0, 1280.0, 1500.0, 1900.0)
+	l.wood_far = _at(v, 2300.0, 3000.0, 3600.0, 4600.0)
 	l.tree_shadow = _at(v, 36.0, 70.0, 130.0, 240.0)
 	l.hedge_near = _at(v, 9.0, 16.0, 26.0, 44.0)
 	l.hedge_mid = _at(v, 36.0, 60.0, 90.0, 140.0)
 	l.hedge_far = _at(v, 300.0, 420.0, 520.0, 700.0)
+	l.rock_near = _at(v, 14.0, 24.0, 36.0, 60.0)
 	l.rock = _at(v, 110.0, 160.0, 230.0, 340.0)
+	l.crop_near = _at(v, 5.0, 9.0, 14.0, 22.0)
+	l.crop_mid = _at(v, 16.0, 26.0, 38.0, 60.0)
 	l.crop = _at(v, 36.0, 60.0, 90.0, 140.0)
+	l.crop_far = _at(v, 180.0, 260.0, 340.0, 460.0)
 	l.wire = _at(v, 260.0, 330.0, 420.0, 640.0)
 	var g := float(Settings.gfx(&"vegetation"))
 	l.grass = _at(v, 16.0, 28.0, 38.0, 52.0)
 	l.grass_share = clampf(0.25 + 0.6 * g, 0.2, 1.0)
+	l.plant_near = _at(v, 8.0, 14.0, 20.0, 30.0)
 	l.plant = _at(v, 26.0, 44.0, 62.0, 84.0)
 	l.plant_share = clampf(0.35 + 0.65 * g, 0.0, 1.0)
 	return l
