@@ -62,6 +62,9 @@ var _fall_speed := 0.0
 var _was_on_floor := true
 var _rest := 0.0
 var _probe := 0.0
+var _snap := 0.35
+## Metres left to carry the body level after it was lifted onto an edge.
+var _carry := 0.0
 var _loud_until := 0.0
 var _clock := 0.0
 
@@ -70,6 +73,7 @@ func _ready() -> void:
 	add_to_group(&"player")
 	_capsule = shape.shape as CapsuleShape3D
 	_height = stand_height
+	_snap = floor_snap_length
 	_resize(stand_height)
 	Events.player_rallied.connect(func(_at: Vector3, _radius: float) -> void: _loud_until = _clock + 4.0)
 
@@ -129,10 +133,16 @@ func _physics_process(delta: float) -> void:
 		_walk(wish, delta)
 	var before := global_position
 	_fall_speed = -velocity.y
-	if not swimming and is_on_floor() and wish.length_squared() > 0.01:
+	if swimming or wish.length_squared() < 0.01:
+		_carry = 0.0
+	elif is_on_floor() or _carry > 0.0:
 		_step_up(delta)
+	floor_snap_length = 0.0 if _carry > 0.0 else _snap
 	move_and_slide()
-	travelled += Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length()
+	travelled += moved
+	# Counts down a little even when stuck, so nobody hangs in the air.
+	_carry = maxf(_carry - maxf(moved, delta * 0.8), 0.0)
 	_land()
 	_breathe(delta)
 	_keep_inside()
@@ -217,12 +227,14 @@ func _walk(wish: Vector3, delta: float) -> void:
 	var goal := wish * speed
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var rate := air_acceleration
-	if is_on_floor():
+	if is_on_floor() or _carry > 0.0:
 		rate = acceleration if goal.length_squared() > flat.length_squared() * 0.8 else braking
 	flat = flat.move_toward(goal, rate * delta)
 	velocity.x = flat.x
 	velocity.z = flat.z
-	if not is_on_floor():
+	if _carry > 0.0 and velocity.y <= 0.0:
+		velocity.y = 0.0
+	elif not is_on_floor():
 		velocity.y -= gravity * delta
 	elif can_move and Input.is_action_just_pressed(&"jump") and stamina > 0.06:
 		if crouched and _has_headroom():
@@ -243,7 +255,9 @@ func _swim(wish: Vector3, delta: float) -> void:
 	velocity.y = lerpf(velocity.y, (float_line - global_position.y) * 3.0, 1.0 - exp(-delta * 5.0))
 
 
-## Lift the body over low edges: up, forward, and down again if there is floor.
+## Lift the body over low edges: up, forward until its middle is over the edge,
+## and down again if there is floor. It is then carried level across the edge,
+## because a round foot resting on a corner would slide off.
 func _step_up(delta: float) -> void:
 	var ahead := Vector3(velocity.x, 0.0, velocity.z) * delta
 	if ahead.length_squared() < 0.000001 or velocity.y > 0.1:
@@ -257,17 +271,18 @@ func _step_up(delta: float) -> void:
 	if test_move(global_transform, rise):
 		return
 	var above := global_transform.translated(rise)
-	var reach_ := ahead.normalized() * maxf(ahead.length(), 0.09)
-	if test_move(above, reach_):
+	var across := ahead.normalized() * maxf(ahead.length(), _capsule.radius * 0.8)
+	if test_move(above, across):
 		return
 	var down := KinematicCollision3D.new()
-	if not test_move(above.translated(reach_), -rise, down):
+	if not test_move(above.translated(across), -rise, down):
 		return
 	if down.get_normal().angle_to(Vector3.UP) > floor_max_angle:
 		return
 	var lift := step_height + down.get_travel().y
 	if lift > 0.02:
 		global_position.y += lift
+		_carry = across.length() + 0.05
 		view.soften_step(lift)
 
 

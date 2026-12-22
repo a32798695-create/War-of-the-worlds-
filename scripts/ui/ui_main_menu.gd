@@ -21,6 +21,7 @@ func _ready() -> void:
 	chapters.chapter_focused.connect(backdrop.show_chapter)
 	stack.depth_changed.connect(_on_depth_changed)
 	backdrop.thundered.connect(home.trace_jolt)
+	stack.keep([chapters, settings, credits])
 	stack.push(home)
 
 

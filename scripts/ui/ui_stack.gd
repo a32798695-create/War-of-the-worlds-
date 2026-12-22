@@ -30,6 +30,14 @@ func has_screen(screen: UiScreen) -> bool:
 	return _open.has(screen)
 
 
+## Hold pages that may be opened later, closed and out of sight. They are built
+## now instead of at the first key press, and freed together with the stack.
+func keep(screens: Array[UiScreen]) -> void:
+	for screen in screens:
+		if screen.get_parent() == null:
+			add_child(screen)
+
+
 func push(screen: UiScreen) -> void:
 	if _open.has(screen):
 		return

@@ -4,6 +4,10 @@ extends RefCounted
 ## boxes, road barriers.
 
 const TRIES := 40
+## Free ground wanted on every side, enough to walk around the thing.
+const ELBOW_ROOM := 2.4
+## World, props and vegetation.
+const SOLID := 1 | 2 | 64
 
 
 ## A usable spot within `spread` metres of a place, or INF when there is none.
@@ -23,17 +27,33 @@ static func open_spot(around: Vector3, spread: float, dice: RandomNumberGenerato
 	return Vector3.INF
 
 
+## Dry, level, natural ground with nothing built on it or close by.
 static func is_open(x: float, z: float) -> bool:
 	var world := Game.world
 	var limit := world.get_half_extent() - 60.0
-	if absf(x) > limit or absf(z) > limit or world.get_water_depth(x, z) > 0.0:
-		return false
-	var ground := world.get_height(x, z)
-	if absf(world.get_floor_height(x, z) - ground) > 0.3 or world.get_normal(x, z).y < 0.90:
+	if absf(x) > limit or absf(z) > limit or world.get_normal(x, z).y < 0.90:
 		return false
 	if world.get_surface(x, z) in [WorldProvider.Surface.ASPHALT, WorldProvider.Surface.CONCRETE, WorldProvider.Surface.WATER]:
 		return false
-	return not world.is_sheltered(Vector3(x, ground + 1.2, z))
+	if not _is_free(x, z):
+		return false
+	for i in 6:
+		var side := Vector2.from_angle(i * TAU / 6.0) * ELBOW_ROOM
+		if not _is_free(x + side.x, z + side.y):
+			return false
+	return true
+
+
+static func _is_free(x: float, z: float) -> bool:
+	var world := Game.world
+	var ground := world.get_height(x, z)
+	if world.get_water_depth(x, z) > 0.0 or absf(world.get_floor_height(x, z) - ground) > 0.3 or world.is_sheltered(Vector3(x, ground + 1.2, z)):
+		return false
+	# What the world does not tell, its colliders do: nothing may stand here.
+	if not world.is_inside_tree():
+		return true
+	var down := PhysicsRayQueryParameters3D.create(Vector3(x, ground + 45.0, z), Vector3(x, ground + 0.5, z), SOLID)
+	return world.get_world_3d().direct_space_state.intersect_ray(down).is_empty()
 
 
 ## Places for the tremor gauges: the first in sight of the player, the others

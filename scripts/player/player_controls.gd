@@ -21,6 +21,9 @@ const LIST: Array[Array] = [
 	[&"map", "Map"], [&"photo_mode", "Photo mode"], [&"pause", "Pause"],
 ]
 
+## Buttons for choosing and going back, missing from the built-in actions.
+const MENU_BUTTONS: Dictionary[StringName, JoyButton] = {&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B}
+
 ## Actions that the project file does not know yet: key, gamepad button.
 const EXTRA: Dictionary[StringName, Array] = {
 	&"stroll": [KEY_ALT, -1],
@@ -46,6 +49,13 @@ static var _defaults: Dictionary[StringName, Array] = {}
 
 ## Adds the missing actions and remembers the project's own bindings once.
 static func setup() -> void:
+	# The engine's own menu actions know keys and the cross, but no buttons.
+	for action: StringName in MENU_BUTTONS:
+		var press := InputEventJoypadButton.new()
+		press.button_index = MENU_BUTTONS[action]
+		press.device = -1
+		if not InputMap.action_has_event(action, press):
+			InputMap.action_add_event(action, press)
 	for action: StringName in EXTRA:
 		if InputMap.has_action(action):
 			continue

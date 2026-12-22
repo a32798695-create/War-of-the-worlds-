@@ -1,0 +1,201 @@
+extends AtmosphereCase
+## Every page opens, can be walked through with keys alone, and closes again
+## without ever leaving the focus nowhere.
+
+const PAD := {JOY_BUTTON_DPAD_DOWN: &"ui_down", JOY_BUTTON_A: &"ui_accept", JOY_BUTTON_B: &"ui_cancel"}
+
+
+func after_each() -> void:
+	await stop()
+
+
+func _focus() -> Control:
+	return get_viewport().gui_get_focus_owner()
+
+
+func _settle() -> void:
+	for i in 24:
+		await get_tree().process_frame
+
+
+## Walk down through a page and back up; the focus must stay on it.
+func _walk(page: UiScreen, what: String, presses := 60) -> void:
+	await _settle()
+	check(page.is_open and page.visible, "%s is open" % what)
+	var seen: Dictionary[Control, bool] = {}
+	for action: StringName in [&"ui_down", &"ui_up"]:
+		for i in presses:
+			var here := _focus()
+			if here == null or not page.is_ancestor_of(here):
+				check(false, "%s lost the focus after %d x %s" % [what, i, action])
+				return
+			seen[here] = true
+			await tap(action)
+	check(not seen.is_empty(), "%s has something to press" % what)
+
+
+func test_main_menu_pages() -> void:
+	var menu := (load(Game.MENU_SCENE) as PackedScene).instantiate()
+	add_child(menu)
+	await _settle()
+	var stack: UiStack = menu.find_children("*", "UiStack", true, false)[0] if not menu.find_children("*", "UiStack", true, false).is_empty() else null
+	check(stack != null, "the menu keeps its pages in a stack")
+	if stack == null:
+		menu.queue_free()
+		return
+	var home := stack.top()
+	await _walk(home, "home", 6)
+	await tap(&"ui_cancel")
+	await _settle()
+	check_eq(stack.top(), home, "home cannot be closed")
+	# Open each entry of the first page in turn, except the one that quits.
+	var entries := home.find_children("*", "UiEntry", true, false)
+	check(entries.size() >= 5, "Play, Settings, Controls, Credits, Exit")
+	for node: Node in entries:
+		var entry := node as UiEntry
+		if entry.caption.contains("Exit") or entry.caption.contains("Quit"):
+			continue
+		entry.grab_focus()
+		await tap(&"ui_accept")
+		await _settle()
+		check(stack.depth() == 2, "%s opens a page" % entry.caption)
+		var page := stack.top()
+		if page != home:
+			await _walk(page, entry.caption, 40)
+			await tap(&"ui_cancel")
+			await _settle()
+		check_eq(stack.top(), home, "%s closes again" % entry.caption)
+		check_eq(_focus(), entry, "the focus returns to %s" % entry.caption)
+	menu.queue_free()
+	await _settle()
+
+
+func test_settings_pages_change_and_keep_focus() -> void:
+	await start(&"free_roam")
+	var stack := hud().stack
+	await tap(&"pause")
+	await _settle()
+	var settings := (hud().get(&"_pause") as UiPause).settings
+	stack.push(settings)
+	await _settle()
+	for tab in 4:
+		await _walk(settings, "settings page %d" % tab, 30)
+		await tap(&"interact")
+		await _settle()
+	var before := float(Settings.gfx(&"fov"))
+	Settings.set_value(&"graphics", &"fov", before + 5.0)
+	check_near(Settings.gfx(&"fov"), before + 5.0, 0.01, "a value changes at once")
+	Settings.set_value(&"graphics", &"fov", before)
+	await tap(&"ui_cancel")
+	await _settle()
+	check(stack.top() is UiPause, "back at the pause page")
+	await tap(&"ui_cancel")
+	await _settle()
+	check_eq(stack.depth(), 0, "back in the game")
+	check(not get_tree().paused, "which goes on")
+
+
+func test_pause_stops_the_world() -> void:
+	await start(&"storm")
+	var event := Emergence.primary
+	await tap(&"pause")
+	await _settle()
+	check(get_tree().paused, "paused")
+	check(not player.can_move, "the player stands still")
+	var at := event.event_time
+	var hour := Game.weather.get_time_of_day()
+	await _walk(hud().stack.top(), "pause", 10)
+	check_near(event.event_time, at, 0.0001, "the storm waits")
+	check_near(Game.weather.get_time_of_day(), hour, 0.0001, "so does the clock")
+	await tap(&"pause")
+	await _settle()
+	check(not get_tree().paused and player.can_move, "the same key goes on")
+
+
+func test_map_does_not_stop_the_world() -> void:
+	await start(&"invasion")
+	await tap(&"map")
+	await _settle()
+	check(hud().stack.depth() == 1 and not get_tree().paused, "the map is open and time runs")
+	check(not player.can_move, "nobody walks while reading it")
+	check(_focus() != null, "it has the focus")
+	await tap(&"map")
+	await _settle()
+	check(hud().stack.depth() == 0 and player.can_move, "the same key closes it")
+	await tap(&"map")
+	await _settle()
+	for i in 6:
+		player.expose(0.2, null)
+		await seconds(0.1)
+	check_eq(hud().stack.depth(), 0, "the beam makes the player put it away")
+
+
+func test_photo_mode_gives_everything_back() -> void:
+	await start(&"free_roam")
+	var camera := get_viewport().get_camera_3d()
+	await tap(&"photo_mode")
+	await _settle()
+	check(get_tree().paused, "time stands still")
+	check(get_viewport().get_camera_3d() != camera, "a free camera")
+	var from := get_viewport().get_camera_3d().global_position
+	hold(&"move_back")
+	hold(&"jump")
+	await _settle()
+	hold(&"move_back", false)
+	hold(&"jump", false)
+	check(get_viewport().get_camera_3d().global_position.distance_to(from) > 0.3, "that flies")
+	await tap(&"ui_cancel")
+	await _settle()
+	check_eq(get_viewport().get_camera_3d(), camera, "the player's own eyes again")
+	check(not get_tree().paused and player.can_move, "and time goes on")
+	check_eq(hud().stack.depth(), 0, "nothing left open")
+
+
+func test_gamepad_works_the_menus() -> void:
+	await start(&"free_roam")
+	var press := func(button: JoyButton) -> void:
+		for down: bool in [true, false]:
+			var event := InputEventJoypadButton.new()
+			event.button_index = button
+			event.pressed = down
+			event.pressure = 1.0 if down else 0.0
+			Input.parse_input_event(event)
+			Input.flush_buffered_events()
+			await get_tree().process_frame
+	await press.call(JOY_BUTTON_START)
+	await _settle()
+	check(UiDevice.is_pad(), "labels switch to the pad")
+	check(hud().stack.depth() == 1, "Start opens the pause page")
+	var first := _focus()
+	await press.call(JOY_BUTTON_DPAD_DOWN)
+	check(_focus() != null and _focus() != first, "the cross moves the focus")
+	await press.call(JOY_BUTTON_B)
+	await _settle()
+	check_eq(hud().stack.depth(), 0, "B goes back")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SHIFT
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	await get_tree().process_frame
+	check(not UiDevice.is_pad(), "and back to keys")
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+
+
+func test_nothing_is_left_behind() -> void:
+	await start(&"free_roam")
+	for action: StringName in [&"pause", &"map"]:
+		await tap(action)
+		await _settle()
+		await tap(&"ui_cancel")
+		await _settle()
+	await stop()
+	await _settle()
+	var before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	await start(&"free_roam")
+	await stop()
+	await _settle()
+	var after := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	check(after <= before, "a session leaves no orphans (%d more)" % int(after - before))

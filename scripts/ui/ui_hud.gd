@@ -54,6 +54,7 @@ func _ready() -> void:
 	_pause.chosen.connect(_on_pause_choice)
 	_capture.chosen.connect(_on_capture_choice)
 	_photo.setup(_face)
+	stack.keep([_map, _pause, _pause.settings, _capture, _results, _photo])
 	stack.depth_changed.connect(_on_depth_changed)
 	Events.player_spawned.connect(_meet)
 	Events.session_ending.connect(_on_session_ending)
