@@ -25,6 +25,8 @@ const GRIDS: Array[Vector2i] = [Vector2i(4, 4), Vector2i(6, 4), Vector2i(8, 4), 
 ## One finished picture and the state of the world it was drawn for.
 class Picture:
 	var color := DrawableTexture2D.new()
+	## Roots of how flashes light each place, from inside and from anywhere, and of
+	## the distance.
 	var aux := DrawableTexture2D.new()
 	var eye := Vector3.ZERO
 	var drift := Vector2.ZERO
@@ -32,7 +34,7 @@ class Picture:
 
 	func setup(size: int) -> void:
 		color.setup(size, size, DrawableTexture2D.DRAWABLE_FORMAT_RGBAH, Color(0, 0, 0, 1), false)
-		aux.setup(size, size, DrawableTexture2D.DRAWABLE_FORMAT_RGBAH, Color(0, 0, 0, 0), false)
+		aux.setup(size, size, DrawableTexture2D.DRAWABLE_FORMAT_RGBA8, Color(0, 0, 0, 0), false)
 
 ## A complete picture was drawn at once. Reflections should catch up at once too.
 signal redrawn
