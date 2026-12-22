@@ -7,9 +7,12 @@ extends CanvasLayer
 const BAND := 2520.0
 ## Room at the bottom for the lines about breath and being seen.
 const FOOT := 128.0
+## Distance to the sides of the glass under fingers. A phone's corners are round.
+const SIDE := UiTouch.SIDE
 
 var stack := UiStack.new()
-var knowledge := UiKnowledge.new()
+## What the player knows about the machines.
+var knowledge: UiKnowledge
 var objective := UiObjective.new()
 
 var _face := Control.new()
@@ -65,7 +68,6 @@ func _ready() -> void:
 	_touch.add_child(_lessons)
 	add_child(stack)
 	add_child(_debug)
-	_map.setup(knowledge, objective)
 	_pause.chosen.connect(_on_pause_choice)
 	_capture.chosen.connect(_on_capture_choice)
 	_photo.setup(_face)
@@ -115,7 +117,7 @@ func go_back() -> void:
 ## reach of the eye. Under left-handed fingers the sides swap.
 func _fit() -> void:
 	var area := UiSafe.area(_face.size)
-	var edge := 24.0 if UiDevice.is_touch() else UiStyle.space(&"edge") * 0.75
+	var edge := SIDE if UiDevice.is_touch() else UiStyle.space(&"edge") * 0.75
 	var spare := maxf(area.size.x - BAND, 0.0) * 0.5
 	area = area.grow_individual(-edge - spare, -20.0, -edge - spare, 0.0)
 	var middle := _face.size.x * 0.5
@@ -151,6 +153,8 @@ func _meet(player: Node3D) -> void:
 	_player = player as PlayerBody
 	if _player == null:
 		return
+	knowledge = _player.knowledge
+	_map.setup(knowledge, objective)
 	_supplies.watch(_player.tools)
 	_touch.watch(_player)
 	_lessons.watch(_player, _touch)
@@ -160,9 +164,9 @@ func _meet(player: Node3D) -> void:
 func _process(delta: float) -> void:
 	if get_tree().paused:
 		return
-	knowledge.update(delta)
 	if _player == null:
 		return
+	knowledge.update(delta)
 	_keep_fitted()
 	# Nothing to read while the light takes over.
 	_face.modulate.a = move_toward(_face.modulate.a, 0.0 if _player.exposure.is_taken else 1.0, delta * 1.8)

@@ -123,6 +123,17 @@ func set_time_of_day(value: float) -> void:
 	hours = fposmod(value, 24.0)
 
 
+func save_state() -> Dictionary:
+	return {"hour": hours, "weather": _state, "wetness": wetness, "since_rise": storm.invasion_time}
+
+
+func load_state(state: Dictionary) -> void:
+	set_time_of_day(state.get("hour", hours))
+	set_weather(state.get("weather", _state), 0.0)
+	wetness = state.get("wetness", 0.0)
+	storm.invasion_time = state.get("since_rise", 0.0)
+
+
 func strike_lightning(position: Vector3, intensity := 1.0) -> void:
 	lightning.strike(position, intensity)
 

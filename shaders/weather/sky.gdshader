@@ -208,7 +208,7 @@ void sky() {
 
 	vec2 uv = dome_encode(up_dir);
 	vec4 near = textureLod(aux_b, uv, 0.0);
-	float far = max(near.b * 40000.0, 900.0);
+	float far = max(near.b * near.b * 40000.0, 900.0);
 	vec2 bend = vec2(0.0);
 	float nibble = 0.0;
 	if (!AT_CUBEMAP_PASS) {
@@ -231,7 +231,7 @@ void sky() {
 		aux = mix(textureLod(aux_a, uv_a, 0.0), aux, dome_blend);
 	}
 	cloud = mix(vec4(0.0, 0.0, 0.0, 1.0), cloud, above_haze);
-	aux.rg *= above_haze;
+	aux.rg *= aux.rg * above_haze;
 	if (nibble > 0.0) {
 		float body = 1.0 - cloud.a;
 		float kept = clamp((body - nibble) / (1.0 - nibble), 0.0, 1.0);

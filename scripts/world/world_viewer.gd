@@ -1,7 +1,7 @@
 class_name WorldViewer
 extends RefCounted
 ## Keeps the draw lists of all ViewLayers in step with the camera. One worker job at a time
-## gathers; the main thread only decides when.
+## gathers; the main thread decides when, and hands the finished lists to the renderer.
 
 ## The rings are renewed after this many metres, the visible sets after VIEW_STEP or VIEW_TURN.
 const RING_STEP := 6.0
@@ -46,6 +46,7 @@ func follow(camera: Camera3D, eye: Vector3, delta: float) -> void:
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		WorldDrawList.hand_over()
 	var fresh := false
 	for layer in layers:
 		fresh = fresh or layer.dirty

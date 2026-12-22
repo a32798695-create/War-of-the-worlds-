@@ -169,7 +169,7 @@ streaks()
 
 def lamp_beam():
     """What a cheap reflector throws: bright heart, faint rings, a soft edge."""
-    n = 512
+    n = 256
     yy, xx = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1
     r = np.hypot(xx, yy)
     a = np.arctan2(yy, xx)

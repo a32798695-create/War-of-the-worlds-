@@ -29,10 +29,15 @@ func _ready() -> void:
 	_words.add_theme_color_override(&"font_color", UiStyle.color(&"dim"))
 	column.add_child(_words)
 	column.add_child(UiStyle.gap(12))
+	var answers := UiStyle.row(&"l")
+	column.add_child(answers)
 	_no = UiEntry.make("", _answer.bind(false))
 	_yes = UiEntry.make("", _answer.bind(true))
-	column.add_child(_no)
-	column.add_child(_yes)
+	_yes.quiet = true
+	for answer: UiEntry in [_no, _yes]:
+		answer.framed = true
+		answer.size_flags_stretch_ratio = 1.0
+		answers.add_child(answer)
 
 
 ## `then` is called for yes. The harmless answer comes first and has the focus.

@@ -13,6 +13,8 @@ func start(chapter: StringName) -> void:
 	Game.chapter = chapter
 	Game.outcome = &""
 	Game.stats = {}
+	# Pausing the app saves the settings; not into those of whoever runs this.
+	Settings.path = "user://test_settings.cfg"
 	# Stairs, ponds and distances in these tests are those of the test ground.
 	Game.on_test_ground = true
 	session = (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
@@ -35,6 +37,8 @@ func stop() -> void:
 	session = null
 	player = null
 	Game.on_test_ground = false
+	DirAccess.remove_absolute(Settings.path)
+	Settings.path = Settings.PATH
 	Game.set_phase(Game.Phase.MENU)
 	Game.chapter = &"prologue"
 	Game.outcome = &""

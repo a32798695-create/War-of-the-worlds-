@@ -14,6 +14,7 @@ const WORDS: Array[Array] = [
 ## Seconds, metres and degrees after which a lesson counts as understood.
 const ENOUGH := [1.6, 70.0, 0.7, 0.4]
 const KEY := &"lessons"
+const LINE := 50.0
 
 var _player: PlayerBody
 var _touch: UiTouch
@@ -106,6 +107,12 @@ func _draw() -> void:
 	if not WORDS[_current][0].is_empty():
 		at = Vector2(size.x * (0.34 if left else 0.66), size.y * 0.50)
 		UiSigns.draw(self, WORDS[_current][0], at - Vector2(0, 96), 74.0, UiStyle.color(&"paper"))
+	var first := at.y - (words.size() - 1) * LINE if WORDS[_current][0].is_empty() else at.y
+	var wide := 0.0
+	for line in words:
+		wide = maxf(wide, UiStyle.text_width(&"touch", line))
+	# The same dark ground as under the captions, or a bright wall swallows them.
+	draw_style_box(get_theme_stylebox(&"panel", &"UiPlate"),
+			Rect2(at.x - wide * 0.5 - 26.0, first - LINE * 0.5 - 8.0, wide + 52.0, words.size() * LINE + 16.0))
 	for i in words.size():
-		var y := at.y - (words.size() - 1 - i) * 50.0 if WORDS[_current][0].is_empty() else at.y + i * 50.0
-		UiStyle.draw_text(self, &"touch", Vector2(at.x - 400.0, y), words[i], UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, 800.0, 0.75)
+		UiStyle.draw_text(self, &"touch", Vector2(at.x - 400.0, first + i * LINE), words[i], UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, 800.0)

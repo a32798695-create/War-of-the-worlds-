@@ -40,6 +40,7 @@ func _run() -> void:
 		push_error("shot: cannot load %s" % path)
 		get_tree().quit(2)
 		return
+	await _first_frame()
 	RenderingServer.render_loop_enabled = false
 	_scene = packed.instantiate()
 	get_tree().root.add_child(_scene)
@@ -56,6 +57,17 @@ func _run() -> void:
 
 
 ## Neutral light for scenes that bring none of their own.
+## The renderer builds some tables during its very first 3D frame and runs waiting commands in the
+## middle of it. The game's menu draws that frame long before the valley exists; so does this.
+func _first_frame() -> void:
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.make_current()
+	await RenderingServer.frame_post_draw
+	camera.queue_free()
+	await get_tree().process_frame
+
+
 func _add_daylight() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 35, 0)
