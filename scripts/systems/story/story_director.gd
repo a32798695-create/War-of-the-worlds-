@@ -14,6 +14,9 @@ const GAUGES := 4
 const RADIO_KINDS: Array[StringName] = [&"clear", &"broken", &"lost"]
 ## Seconds before "it has seen you" may be said again.
 const SPOTTED_PAUSE := 22.0
+## Who has read every gauge and felt the green hum has nothing left to wait for:
+## the first dark cloud comes this many seconds later.
+const STORM_AFTER_HUM := 12.0
 
 var radio := StoryRadio.new()
 var record := StoryRecord.new()
@@ -32,6 +35,7 @@ var _seen_at := -INF
 var _clock := 0.0
 var _once: Dictionary[StringName, bool] = {}
 var _slow := 0.0
+var _storm_in := INF
 var _over := false
 
 
@@ -172,6 +176,10 @@ func _process(delta: float) -> void:
 		return
 	_stage_time += delta
 	_run_cues()
+	_storm_in -= delta
+	if _storm_in <= 0.0:
+		_storm_in = INF
+		(Game.session as GameSession).begin_emergence()
 	_slow -= delta
 	if _slow <= 0.0:
 		_slow = 1.0
@@ -286,6 +294,8 @@ func _notice_places() -> void:
 			Events.notice.emit("The ground hums through the soles of your boots.", 0)
 			Sfx.play_3d(&"ground_tremor", centre())
 			Events.camera_shake.emit(centre(), 0.25, 120.0, 2.4)
+			if Emergence.primary == null:
+				_storm_in = STORM_AFTER_HUM
 	if goal == &"walk" and _clock > 14.0:
 		set_goal(&"")
 	if goal == &"leave":
