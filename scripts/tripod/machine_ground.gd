@@ -128,7 +128,7 @@ func show_strikes(strikes: int, since: float) -> void:
 	_near.visible = strikes > 0
 	_far.visible = false
 	_marks.visible = strikes > 0
-	_show(-1000.0, strikes, since, 0.50 * pow(grown, 0.8), 0.35 + 1.15 * exp(-since * 0.7), 0.0)
+	_show(-1000.0, strikes, since, 0.52 * pow(grown, 0.7), 0.6 + 1.3 * exp(-since * 0.6), 0.0)
 
 
 ## The wait (seconds below zero), the rise, and the crater after it.
@@ -210,6 +210,11 @@ func _measure() -> void:
 	_materials[0].set_shader_parameter(&"bowl", bowl)
 	for material in _materials:
 		material.set_shader_parameter(&"rim", rim)
+
+
+## True while the terrain has a hole here.
+func is_open() -> bool:
+	return _hole >= 0
 
 
 ## True once the terrain has its final crater.

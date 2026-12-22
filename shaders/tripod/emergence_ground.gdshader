@@ -131,9 +131,9 @@ void vertex() {
 	} else if (kind == 2) {
 		float r = length(p.xz);
 		vec2 low = pivot * more.x;
-		float final = land_at(low) + (more.x < HOLE ? bowl_at(more.x) + 0.18 + more.y * 0.55 * smoothstep(23.5, 20.0, more.x) : rim_height(more.x) - 0.9);
+		float final = land_at(low) + (more.x < HOLE ? bowl_at(more.x) + 0.18 + more.y * 0.55 * smoothstep(23.5, 20.0, more.x) : rim_height(more.x) - 0.12);
 		float k = smoothstep(0.0, 1.0, settle * 1.35 - 0.35 * more.z);
-		p.y += land_at(p.xz * (HOLE / max(r, HOLE)));
+		p.y += land_at(p.xz * (HOLE / max(r, HOLE))) + rim * smoothstep(14.0, HOLE, r);
 		// Earth sliding down the walls keeps them moving.
 		p.y -= 0.8 * smoothstep(17.0, 60.0, now) * more.z;
 		p = mix(p, vec3(low.x, final - closed * 1.4, low.y), k);

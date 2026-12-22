@@ -75,6 +75,11 @@ func _on_emergence_phase_changed(event: EmergenceEvent, phase: EmergenceEvent.Ph
 		emergence.queue_free()
 
 
+## What stands for an event here, or null.
+func get_emergence(event: EmergenceEvent) -> MachineEmergence:
+	return _emergences.get(event.id)
+
+
 func _on_stood_up(machine: Harrow) -> void:
 	_machines.append(machine)
 	Events.machine_spawned.emit(machine)

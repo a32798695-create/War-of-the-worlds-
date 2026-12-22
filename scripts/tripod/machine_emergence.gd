@@ -91,6 +91,11 @@ func get_seconds() -> float:
 	return -INF
 
 
+## The moment the last frame has shown.
+func get_shown_seconds() -> float:
+	return _seconds
+
+
 func _physics_process(_delta: float) -> void:
 	# Spread the reading of the terrain over a quarter of a second.
 	if ground.read_land(4):
@@ -179,6 +184,9 @@ func _show_light(t: float) -> void:
 	_light.visible = power > 0.01
 	_light.light_energy = power * 9.0
 	_light.position.y = clampf(rise.height_at(t) - 12.0, -19.0, -4.0)
+	if _light.visible:
+		# The air over the opening is full of it.
+		fx.show_glow(ground.site + Vector3.UP * 2.0, 27.0, Color(0.20, 0.36, 0.62) * (0.42 * power), 0.0)
 
 
 ## Shaking of the ground in metres.
@@ -220,10 +228,10 @@ func _on_strike(struck: EmergenceEvent, index: int, total: int, at: Vector3) -> 
 		fx.chunk(base + out * _rng.randf_range(0.2, 3.0), out * _rng.randf_range(2.0, 10.0) + Vector3.UP * _rng.randf_range(6.0, 17.0), 0.08 + 0.5 * pow(_rng.randf(), 3.0), _tone * 0.6, base.y, _rng.randf_range(4.0, 8.0))
 	for k in int(ceilf(8.0 * share)):
 		var out := _around()
-		fx.puff(fx.burnt, base + out * _rng.randf_range(0.5, 4.0) + Vector3.UP * 0.6, out * 5.0 + Vector3.UP * _rng.randf_range(2.0, 7.0), base.y, 0.8 + 0.5 * grown, 0.0, 1.0, 5.0 * _rng.randf())
-	for k in int(24.0 * share):
+		fx.puff(fx.burnt, base + out * _rng.randf_range(0.5, 4.0) + Vector3.UP * 0.6, out * 5.0 + Vector3.UP * _rng.randf_range(2.0, 7.0), base.y, 0.8 + 0.5 * grown, 0.0, 1.0, 1.1 * _rng.randf())
+	for k in int(26.0 * share):
 		var out := _around()
-		fx.spark(base + Vector3.UP * 0.3, out * _rng.randf_range(4.0, 17.0) + Vector3.UP * _rng.randf_range(4.0, 20.0), 0.07, Color(1.0, 0.55, 0.20) * _rng.randf_range(0.8, 2.0), _rng.randf_range(0.6, 1.8))
+		fx.spark(base + Vector3.UP * 0.3, out * _rng.randf_range(3.0, 14.0) + Vector3.UP * _rng.randf_range(3.0, 15.0), 0.045, Color(1.0, 0.42, 0.12) * _rng.randf_range(0.4, 1.3), _rng.randf_range(0.4, 1.5), MachineFx.GRAVITY, 0.6, 0.03)
 	_sound(&"ground_crack", base, lerpf(-6.0, 0.0, grown), 0.0)
 
 
@@ -341,7 +349,7 @@ func _emit(kind: Stream, age: float, when: float) -> void:
 			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8, 0.25)
 		Stream.COLUMN:
 			var at := site + _around() * 12.0 * sqrt(_rng.randf()) + Vector3.DOWN * 3.0
-			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.75 * MachineGround.light_below(when) * _rng.randf_range(0.3, 1.0))
+			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.42 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))
 		Stream.EMBER:
 			if age < 0.5:
 				fx.spark(_spot(1.0, 22.0), Vector3(_rng.randfn(), _rng.randf_range(4.0, 12.0), _rng.randfn()), 0.05, Color(1.0, 0.42, 0.10) * _rng.randf_range(0.6, 1.6), _rng.randf_range(1.2, 3.0), 2.0, 0.8)

@@ -48,17 +48,25 @@ vec2 from_site(vec2 at) {
 	return site.xy + vec2(at.x * site.z + at.y * site.w, at.y * site.z - at.x * site.w);
 }
 
+// How badly the soil is burnt, 0..1. The scorch grows with the strikes.
+float scorch(vec2 at, float blot) {
+	float reach = mix(4.0, 34.0, pow(clamp(strikes / 26.0, 0.0, 1.0), 0.7));
+	return smoothstep(1.0, 0.30, length(at) / reach + (blot - 0.5) * 0.55) * step(0.5, strikes);
+}
+
 // Fissures and fused streaks at a point of the site: x open gap, y fire inside,
 // z charred soil beside it, w fused glass.
 vec4 crack_state(vec2 at, out float glass_heat) {
 	vec4 m = texture(marks_map, at / 100.0 + 0.5);
 	float behind = front - m.g;
-	float width = smoothstep(0.0, 0.08, behind) * (0.07 + 0.36 * clamp(behind * 1.9, 0.0, 1.0));
+	float width = smoothstep(0.0, 0.08, behind) * (0.12 + 0.33 * clamp(behind * 2.2, 0.0, 1.0));
 	float inside = (m.r - 1.0 + width) / max(width, 0.01);
 	float blur = max(fwidth(m.r) / max(width, 0.03), 0.10);
 	float gap = smoothstep(-blur, blur, inside) * step(0.004, width);
-	float breath = texture(noise_map, at * 0.021 + vec2(0.0, now * 0.013)).r;
-	float fire = gap * pow(clamp(inside * 1.5, 0.0, 1.0), 1.4) * ember * (0.25 + 1.5 * breath) * smoothstep(1.02, 0.35, m.g);
+	// The fire lies at different depths: hot spots, dull stretches, dark ones.
+	vec4 coal = texture(noise_map, at * 0.047 + vec2(0.0, now * 0.006));
+	float heat = smoothstep(0.36, 0.74, coal.r * 0.72 + coal.g * 0.28) * (0.55 + 0.9 * coal.a);
+	float fire = gap * pow(clamp(inside * 1.5, 0.0, 1.0), 1.4) * ember * (0.05 + 1.25 * heat) * smoothstep(1.02, 0.35, m.g);
 	float soot = smoothstep(-1.6, 0.0, inside) * step(0.004, width);
 	float age = strikes - m.a * 26.0;
 	float glass = smoothstep(0.30, 0.62, m.b) * step(0.0, age);
