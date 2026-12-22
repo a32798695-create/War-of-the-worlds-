@@ -1,0 +1,32 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/machine_ray.gd" id="1"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_ray.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://textures/tripod/machine_noise.png" id="3"]
+
+[sub_resource type="ShaderMaterial" id="ray_material"]
+render_priority = 1
+shader = ExtResource("2")
+shader_parameter/noise_map = ExtResource("3")
+shader_parameter/sheath = Color(0.13, 0.38, 1, 1)
+shader_parameter/width = 1.7
+
+[sub_resource type="QuadMesh" id="ribbon"]
+subdivide_depth = 23
+
+[node name="MachineRay" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Ribbon" type="MeshInstance3D" parent="."]
+material_override = SubResource("ray_material")
+cast_shadow = 0
+custom_aabb = AABB(-6000, -2000, -6000, 12000, 6000, 12000)
+mesh = SubResource("ribbon")
+
+[node name="Light" type="OmniLight3D" parent="."]
+visible = false
+light_color = Color(0.35, 0.58, 1, 1)
+light_energy = 0.0
+light_specular = 0.6
+omni_range = 46.0
+omni_attenuation = 1.2

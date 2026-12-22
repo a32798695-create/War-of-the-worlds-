@@ -1,11 +1,16 @@
 """Step 12: buildings and vehicles for the distance and for every shadow. Each one is boiled
 down to its walls and roofs; windows become a pattern that the shader draws. Merged into one
-mesh per 256 m tile, and per 1024 m for the far distance.   -> res://models/world/kit/horizon.res
+mesh per 128 m tile, and per 1024 m for the far distance.   -> res://models/world/kit/horizon.res
+
+h_: 128 m tiles, second level without small parts. x_: 1024 m tiles, second level with the
+largest faces only. s_: 256 m tiles of plain hulls that throw the shadows.
 
 Vertex data: UV window field across and up, UV2 (object row, map cell of 64 m + 16384 * pattern),
 COLOR square root of the colour, alpha 1 for glass. Pattern: columns | rows << 5 | width << 8."""
 import pickle
 
+import bpy  # before bmesh
+import bmesh
 import numpy as np
 from PIL import Image
 from scipy.sparse import coo_matrix
@@ -14,7 +19,7 @@ from scipy.sparse.csgraph import connected_components
 import meshpack
 from common import *
 
-TILE, WIDE = 256.0, 1024.0
+TILE, SHADE, WIDE = 128.0, 256.0, 1024.0
 GROUPS = "homes shops farm industry ruins vehicles props".split()
 # Things other than buildings that show from afar.
 ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate"]
@@ -137,6 +142,32 @@ def massing(m):
     return join([o for o, k in zip(out, keep) if k]), big
 
 
+def hull(P, T):
+    """Few large faces for the shadow: welded, coplanar neighbours joined."""
+    bm = bmesh.new()
+    v = [bm.verts.new(p) for p in P]
+    for t in T:
+        if len({*t}) == 3 and np.linalg.norm(np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])) > 1e-6:
+            try:
+                bm.faces.new([v[i] for i in t])
+            except ValueError:
+                pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.12)
+    bmesh.ops.dissolve_limit(bm, angle_limit=np.radians(4), use_dissolve_boundaries=False, verts=bm.verts[:], edges=bm.edges[:])
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bmesh.ops.delete(bm, geom=[q for q in bm.verts if not q.link_faces], context="VERTS")
+    bm.verts.index_update()
+    pos = np.array([q.co[:] for q in bm.verts], np.float32).reshape(-1, 3)
+    idx = np.array([[q.index for q in f.verts] for f in bm.faces], np.int32).reshape(-1, 3)
+    nrm = np.zeros_like(pos)
+    face = np.cross(pos[idx[:, 1]] - pos[idx[:, 0]], pos[idx[:, 2]] - pos[idx[:, 0]])
+    for k in range(3):
+        np.add.at(nrm, idx[:, k], face)
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
+    bm.free()
+    return pos, nrm, idx
+
+
 def join(parts):
     base, cols = 0, [[] for _ in range(7)]
     for o in parts:
@@ -204,15 +235,19 @@ def main():
                 b = np.zeros(len(a[5]), bool)
             else:
                 a, b = massing(m)
-            ready.setdefault(k, []).append((a, b))
+            size = np.linalg.norm(np.cross(a[0][a[5][:, 1]] - a[0][a[5][:, 0]], a[0][a[5][:, 2]] - a[0][a[5][:, 0]]), axis=1) / 2
+            huge = b & (size > 7.0)
+            H = hull(a[0], a[5][b] if k < nb else a[5])
+            # Which side of a face is out follows from the normals of the source.
+            ready.setdefault(k, []).append((a, b, huge if huge.sum() > 3 else b, H))
             if k < nb:
-                log(f"  {v:16s} {len(m['lists'][3]):5d} -> {len(a[5]):4d}, far {int(b.sum()):4d}, window fields {len(np.unique(a[6][a[6] > 0]))}")
+                log(f"  {v:16s} {len(m['lists'][3]):5d} -> {len(a[5]):4d}, far {int(b.sum()):4d}, farther {int(huge.sum()):4d}, shadow {len(H[2]):4d}, window fields {len(np.unique(a[6][a[6] > 0]))}")
     tiles = {}
-    count = [0, 0]
+    count = {}
     for i in range(len(kind)):
         if kind[i] not in ready:
             continue
-        (P, N, UV, code, C, T, pat), big = ready[kind[i]][int(look[i, 4]) % len(ready[kind[i]])]
+        (P, N, UV, code, C, T, pat), big, huge, (hp, hn, ht) = ready[kind[i]][int(look[i, 4]) % len(ready[kind[i]])]
         M = X[i].reshape(3, 4)
         w = P @ M[:, :3].T + M[:, 3]
         n = N @ np.linalg.inv(M[:, :3])
@@ -221,21 +256,40 @@ def main():
         cell = int(z // 64) * 128 + int(x // 64)
         col = colours(code, C[:, :3], look[i], mean) * (0.55 + 0.45 * C[:, 3:4])
         rgba = np.round(np.column_stack([np.sqrt(np.clip(col, 0, 1)) * 255, np.where(code == 40, 255, 0)])).astype(np.uint8)
-        for tag, size, t in (("h", TILE, T), ("x", WIDE, T[big] if kind[i] < nb else T[:0])):
+        turn = np.linalg.inv(M[:, :3])
+        none = np.zeros(len(T), bool)
+        for tag, size, t, less in (("h", TILE, T, big if kind[i] < nb else ~none), ("x", WIDE, T[big] if kind[i] < nb else T[:0], huge[big]), ("s", SHADE, ht, None)):
             if not len(t):
                 continue
             side = int(2 * HALF / size)
             key = f"{tag}_{int(z // size) * side + int(x // size)}"
             corner = np.array([x // size * size - HALF, 0, z // size * size - HALF])
+            if tag == "s":
+                s = tiles.setdefault(key, [[], [], [], [], 0])
+                q = hn @ turn
+                s[0].append(hp @ M[:, :3].T + M[:, 3] - corner); s[1].append(q / np.linalg.norm(q, axis=1, keepdims=True))
+                s[2].append(np.column_stack([np.full(len(hp), float(i)), np.full(len(hp), float(cell))]))
+                s[3].append(t + s[4])
+                s[4] += len(hp)
+                count[tag] = count.get(tag, 0) + len(t)
+                continue
             v, inv = np.unique(t, return_inverse=True)
-            s = tiles.setdefault(key, [[], [], [], [], [], [], 0])
+            s = tiles.setdefault(key, [[], [], [], [], [], [], 0, []])
+            s[7].append(inv.reshape(-1, 3)[less] + s[6])
             s[0].append(w[v] - corner); s[1].append(n[v]); s[2].append(UV[v])
             s[3].append(np.column_stack([np.full(len(v), float(i)), cell + 16384.0 * pat[v]]))
             s[4].append(rgba[v]); s[5].append(inv.reshape(-1, 3) + s[6])
             s[6] += len(v)
-            count[tag == "x"] += len(t)
-    out = {k: [meshpack.surface(np.vstack(t[0]), np.vstack(t[5]), np.vstack(t[1]), np.vstack(t[2]), np.vstack(t[3]), np.vstack(t[4]))] for k, t in tiles.items()}
-    log("tiles", len(out), "triangles near and far", count, "largest", max(len(s[0]["idx"]) // 3 for k, s in out.items() if k[0] == "h"))
+            count[tag] = count.get(tag, 0) + len(t)
+            count[tag + " less"] = count.get(tag + " less", 0) + int(less.sum())
+    out = {}
+    for k, t in tiles.items():
+        if k[0] == "s":
+            out[k] = [meshpack.surface(np.vstack(t[0]), np.vstack(t[3]), np.vstack(t[1]), uv2=np.vstack(t[2]))]
+        else:
+            less = np.vstack(t[7])
+            out[k] = [meshpack.surface(np.vstack(t[0]), np.vstack(t[5]), np.vstack(t[1]), np.vstack(t[2]), np.vstack(t[3]), np.vstack(t[4]), lods=[(1.0, less)] if 0 < len(less) < sum(len(q) for q in t[5]) else [])]
+    log("tiles", len(out), "triangles", count, "largest", {k: max(len(s[0]["idx"]) // 3 for q, s in out.items() if q[0] == k) for k in "hxs"})
     meshpack.write("horizon", out, "res://models/world/kit/horizon.res", compress=False)
 
 

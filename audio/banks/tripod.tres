@@ -1,0 +1,338 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=78 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_1.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_2.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_3.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_4.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_5.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_6.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_far_1.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_far_2.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/tripod/step_far_3.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/tripod/horn_1.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/tripod/horn_2.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/tripod/horn_3.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/tripod/servo_1.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/tripod/servo_2.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/tripod/servo_3.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/tripod/servo_4.ogg" id="s16"]
+[ext_resource type="AudioStream" path="res://audio/tripod/groan_1.ogg" id="s17"]
+[ext_resource type="AudioStream" path="res://audio/tripod/groan_2.ogg" id="s18"]
+[ext_resource type="AudioStream" path="res://audio/tripod/groan_3.ogg" id="s19"]
+[ext_resource type="AudioStream" path="res://audio/tripod/groan_4.ogg" id="s20"]
+[ext_resource type="AudioStream" path="res://audio/tripod/idle.ogg" id="s21"]
+[ext_resource type="AudioStream" path="res://audio/tripod/vent_1.ogg" id="s22"]
+[ext_resource type="AudioStream" path="res://audio/tripod/vent_2.ogg" id="s23"]
+[ext_resource type="AudioStream" path="res://audio/tripod/vent_3.ogg" id="s24"]
+[ext_resource type="AudioStream" path="res://audio/tripod/slit_1.ogg" id="s25"]
+[ext_resource type="AudioStream" path="res://audio/tripod/slit_2.ogg" id="s26"]
+[ext_resource type="AudioStream" path="res://audio/tripod/lamp.ogg" id="s27"]
+[ext_resource type="AudioStream" path="res://audio/tripod/shutters_1.ogg" id="s28"]
+[ext_resource type="AudioStream" path="res://audio/tripod/shutters_2.ogg" id="s29"]
+[ext_resource type="AudioStream" path="res://audio/tripod/knock_1.ogg" id="s30"]
+[ext_resource type="AudioStream" path="res://audio/tripod/knock_2.ogg" id="s31"]
+[ext_resource type="AudioStream" path="res://audio/tripod/knock_3.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://audio/tripod/knock_4.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_charge.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_loop.ogg" id="s35"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_stop.ogg" id="s36"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_impact_1.ogg" id="s37"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_impact_2.ogg" id="s38"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_impact_3.ogg" id="s39"]
+[ext_resource type="AudioStream" path="res://audio/tripod/beam_impact_4.ogg" id="s40"]
+[ext_resource type="AudioStream" path="res://audio/tripod/rumble.ogg" id="s41"]
+[ext_resource type="AudioStream" path="res://audio/tripod/tremor_1.ogg" id="s42"]
+[ext_resource type="AudioStream" path="res://audio/tripod/tremor_2.ogg" id="s43"]
+[ext_resource type="AudioStream" path="res://audio/tripod/tremor_3.ogg" id="s44"]
+[ext_resource type="AudioStream" path="res://audio/tripod/crack_1.ogg" id="s45"]
+[ext_resource type="AudioStream" path="res://audio/tripod/crack_2.ogg" id="s46"]
+[ext_resource type="AudioStream" path="res://audio/tripod/crack_3.ogg" id="s47"]
+[ext_resource type="AudioStream" path="res://audio/tripod/crack_4.ogg" id="s48"]
+[ext_resource type="AudioStream" path="res://audio/tripod/collapse_1.ogg" id="s49"]
+[ext_resource type="AudioStream" path="res://audio/tripod/collapse_2.ogg" id="s50"]
+[ext_resource type="AudioStream" path="res://audio/tripod/collapse_3.ogg" id="s51"]
+[ext_resource type="AudioStream" path="res://audio/tripod/collapse_4.ogg" id="s52"]
+[ext_resource type="AudioStream" path="res://audio/tripod/debris_1.ogg" id="s53"]
+[ext_resource type="AudioStream" path="res://audio/tripod/debris_2.ogg" id="s54"]
+[ext_resource type="AudioStream" path="res://audio/tripod/debris_3.ogg" id="s55"]
+
+[sub_resource type="Resource" id="machine_step"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6")])
+volume_db = 3.0
+bus = &"Machines"
+unit_size = 46.0
+max_distance = 900.0
+travel_delay = true
+distance_cutoff_hz = 3200.0
+max_voices = 5
+priority = 8
+pitch_jitter = 0.06
+
+[sub_resource type="Resource" id="machine_step_far"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s7"), ExtResource("s8"), ExtResource("s9")])
+volume_db = 2.0
+bus = &"Machines"
+unit_size = 330.0
+max_distance = 3400.0
+travel_delay = true
+distance_cutoff_hz = 1200.0
+max_voices = 4
+priority = 6
+pitch_jitter = 0.06
+caption = "[something heavy walks in the distance]"
+
+[sub_resource type="Resource" id="machine_horn"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s10"), ExtResource("s11"), ExtResource("s12")])
+volume_db = 6.0
+bus = &"Machines"
+unit_size = 330.0
+max_distance = 8000.0
+travel_delay = true
+distance_cutoff_hz = 2400.0
+max_voices = 3
+priority = 10
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[a deep call of seven pipes rolls over the valley]"
+
+[sub_resource type="Resource" id="machine_servo"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16")])
+volume_db = -4.0
+bus = &"Machines"
+unit_size = 26.0
+max_distance = 380.0
+distance_cutoff_hz = 3600.0
+max_voices = 5
+priority = 4
+pitch_jitter = 0.09
+
+[sub_resource type="Resource" id="machine_groan"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s17"), ExtResource("s18"), ExtResource("s19"), ExtResource("s20")])
+volume_db = 0.0
+bus = &"Machines"
+unit_size = 52.0
+max_distance = 900.0
+distance_cutoff_hz = 2600.0
+max_voices = 3
+priority = 6
+pitch_jitter = 0.07
+caption = "[metal groans]"
+
+[sub_resource type="Resource" id="machine_idle"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s21")])
+volume_db = -3.0
+bus = &"Machines"
+unit_size = 26.0
+max_distance = 330.0
+distance_cutoff_hz = 1600.0
+max_voices = 3
+priority = 5
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="machine_vent"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s22"), ExtResource("s23"), ExtResource("s24")])
+volume_db = -5.0
+bus = &"Machines"
+unit_size = 24.0
+max_distance = 330.0
+distance_cutoff_hz = 6000.0
+max_voices = 3
+priority = 3
+
+[sub_resource type="Resource" id="machine_slit"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s25"), ExtResource("s26")])
+volume_db = 1.0
+bus = &"Machines"
+unit_size = 46.0
+max_distance = 700.0
+distance_cutoff_hz = 2800.0
+max_voices = 3
+priority = 6
+
+[sub_resource type="Resource" id="machine_lamp"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s27")])
+volume_db = 0.0
+bus = &"Machines"
+unit_size = 40.0
+max_distance = 600.0
+distance_cutoff_hz = 4500.0
+max_voices = 2
+priority = 6
+caption = "[a lamp strikes]"
+
+[sub_resource type="Resource" id="machine_shutters"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s28"), ExtResource("s29")])
+volume_db = 2.0
+bus = &"Machines"
+unit_size = 48.0
+max_distance = 700.0
+distance_cutoff_hz = 3400.0
+max_voices = 2
+priority = 8
+caption = "[iron petals open]"
+
+[sub_resource type="Resource" id="machine_knock"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s30"), ExtResource("s31"), ExtResource("s32"), ExtResource("s33")])
+volume_db = 2.0
+bus = &"Machines"
+unit_size = 60.0
+max_distance = 900.0
+distance_cutoff_hz = 700.0
+max_voices = 3
+priority = 7
+caption = "[knocking far below]"
+
+[sub_resource type="Resource" id="beam_charge"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s34")])
+volume_db = 3.0
+bus = &"Machines"
+unit_size = 62.0
+max_distance = 1100.0
+distance_cutoff_hz = 5200.0
+max_voices = 2
+priority = 9
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[a rising hum]"
+
+[sub_resource type="Resource" id="beam_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s35")])
+volume_db = 4.0
+bus = &"Machines"
+unit_size = 72.0
+max_distance = 1500.0
+distance_cutoff_hz = 4200.0
+max_voices = 2
+priority = 9
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[the ray roars]"
+
+[sub_resource type="Resource" id="beam_stop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s36")])
+volume_db = 1.0
+bus = &"Machines"
+unit_size = 60.0
+max_distance = 1100.0
+distance_cutoff_hz = 4200.0
+max_voices = 2
+priority = 7
+
+[sub_resource type="Resource" id="beam_impact"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s37"), ExtResource("s38"), ExtResource("s39"), ExtResource("s40")])
+volume_db = 0.0
+bus = &"Machines"
+unit_size = 34.0
+max_distance = 700.0
+distance_cutoff_hz = 4200.0
+max_voices = 4
+priority = 6
+pitch_jitter = 0.1
+
+[sub_resource type="Resource" id="ground_rumble"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s41")])
+volume_db = 2.0
+bus = &"Machines"
+unit_size = 60.0
+max_distance = 1100.0
+distance_cutoff_hz = 700.0
+max_voices = 3
+priority = 8
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[the ground rumbles]"
+
+[sub_resource type="Resource" id="ground_rumble_hit"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s42"), ExtResource("s43"), ExtResource("s44")])
+volume_db = 2.0
+bus = &"Machines"
+unit_size = 60.0
+max_distance = 1000.0
+distance_cutoff_hz = 900.0
+max_voices = 2
+priority = 7
+caption = "[a tremor]"
+
+[sub_resource type="Resource" id="ground_crack"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s45"), ExtResource("s46"), ExtResource("s47"), ExtResource("s48")])
+volume_db = 1.0
+bus = &"Machines"
+unit_size = 38.0
+max_distance = 700.0
+travel_delay = true
+distance_cutoff_hz = 3600.0
+max_voices = 5
+priority = 6
+pitch_jitter = 0.1
+caption = "[the ground cracks]"
+
+[sub_resource type="Resource" id="ground_collapse"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s49"), ExtResource("s50"), ExtResource("s51"), ExtResource("s52")])
+volume_db = 3.0
+bus = &"Machines"
+unit_size = 48.0
+max_distance = 900.0
+travel_delay = true
+distance_cutoff_hz = 2600.0
+max_voices = 5
+priority = 7
+pitch_jitter = 0.1
+
+[sub_resource type="Resource" id="debris_fall"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s53"), ExtResource("s54"), ExtResource("s55")])
+volume_db = -2.0
+bus = &"Machines"
+unit_size = 26.0
+max_distance = 420.0
+distance_cutoff_hz = 4200.0
+max_voices = 4
+priority = 4
+pitch_jitter = 0.08
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"machine_step": SubResource("machine_step"),
+&"machine_step_far": SubResource("machine_step_far"),
+&"machine_horn": SubResource("machine_horn"),
+&"machine_servo": SubResource("machine_servo"),
+&"machine_groan": SubResource("machine_groan"),
+&"machine_idle": SubResource("machine_idle"),
+&"machine_vent": SubResource("machine_vent"),
+&"machine_slit": SubResource("machine_slit"),
+&"machine_lamp": SubResource("machine_lamp"),
+&"machine_shutters": SubResource("machine_shutters"),
+&"machine_knock": SubResource("machine_knock"),
+&"beam_charge": SubResource("beam_charge"),
+&"beam_loop": SubResource("beam_loop"),
+&"beam_stop": SubResource("beam_stop"),
+&"beam_impact": SubResource("beam_impact"),
+&"ground_rumble": SubResource("ground_rumble"),
+&"ground_rumble_hit": SubResource("ground_rumble_hit"),
+&"ground_crack": SubResource("ground_crack"),
+&"ground_collapse": SubResource("ground_collapse"),
+&"debris_fall": SubResource("debris_fall")
+})

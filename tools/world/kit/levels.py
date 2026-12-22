@@ -23,7 +23,10 @@ GROUPS = "homes shops farm industry ruins vehicles props runs".split()
 MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "runs": 140}
 FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "runs": 40}
 # Props that can still be made out beyond 100 m.
-FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone"}
+FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone",
+             "bandstand", "stall", "goal", "allotment_a", "allotment_b", "allotment_c"}
+# These are many things in one.
+MORE = {"allotment_a": (1100, 160), "allotment_b": (1100, 160), "allotment_c": (1100, 160), "bandstand": (500, 240), "stall": (330, 240)}
 RESIDENT = {"pylon", "pole_wood"}
 SEE_THROUGH = (CODE["WIRE"], CODE["MESH"])
 
@@ -58,7 +61,7 @@ def main():
                 continue
             col = tints(m)
             code = np.round(m["U2"][:, 0]).astype(int)
-            for level, limit in (("mid", MID[g]), ("far", FAR[g])):
+            for level, limit in zip(("mid", "far"), MORE.get(name, (MID[g], FAR[g]))):
                 if level == "far" and g == "props" and name not in FAR_PROPS:
                     continue
                 tris = np.asarray(pick(m, limit)).reshape(-1, 3)

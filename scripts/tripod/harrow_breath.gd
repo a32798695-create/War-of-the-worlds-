@@ -46,11 +46,13 @@ func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harr
 		bulk = 1.35
 	_due -= dt * rate
 	while _due <= 0.0:
+		# Spread what a slow frame has to make up for, or the plume breaks into dots.
+		var late := minf(-_due / rate, dt)
 		_due += _rng.randf_range(0.6, 1.4)
 		var stack := _rng.randi() % STACKS
 		var at := rig.bone_transform(_CAPS[stack])
 		var push := at.basis.y * _rng.randf_range(2.4, 4.0) * (1.0 + agitation)
-		fx.puff(fx.crown_smoke, at.origin, push, ground, bulk * lerpf(0.8, 1.25, agitation) * _rng.randf_range(0.75, 1.15), age)
+		fx.puff(fx.crown_smoke, at.origin, push, ground, bulk * lerpf(0.8, 1.25, agitation) * _rng.randf_range(0.75, 1.15), age + late)
 	if tier != Harrow.Tier.NEAR:
 		return
 	_vent_due -= dt * (1.0 + agitation)
@@ -59,6 +61,7 @@ func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harr
 		var leg := _rng.randi() % HarrowRig.LEGS
 		var way := (rig.hip[leg] - rig.pivot) * Vector3(1.0, 0.0, 1.0)
 		fx.vent(rig.hip[leg] + Vector3.DOWN, (way.normalized() + Vector3.DOWN * 0.4).normalized(), 1.0)
+		Sfx.play_3d(&"machine_vent", rig.hip[leg])
 
 
 ## Write the fire into the material: every slit burns on its own.

@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/humans/civ_hair.gdshader" id="1"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/humans/hair.webp" id="2"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/hair_layers = ExtResource("2")

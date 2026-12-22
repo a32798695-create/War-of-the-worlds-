@@ -122,6 +122,7 @@ func restore(state: Dictionary) -> void:
 	for key in stale:
 		world.structures.renew_wide(key)
 		world.bodies.renew(key)
+		world.navigation.renew(key)
 	for m: Vector4 in state["marks"] as PackedVector4Array:
 		var burn := floorf(m.w) / 255.0
 		note_mark(Vector3(m.x, 0, m.y), m.z, burn, fmod(m.w, 1.0))

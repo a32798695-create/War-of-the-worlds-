@@ -23,9 +23,9 @@ const STEP: PackedFloat32Array = [88.0, 95.5, 103.0]
 const STEP_SECONDS := 5.4
 ## The bell leaves the ground about now.
 const BELL_FREE := 87.0
-const SLITS_FROM := 94.0
+const SLITS_FROM := 90.0
 const SLIT_EVERY := 1.7
-const LAMPS_AT: PackedFloat32Array = [109.5, 112.5]
+const LAMPS_AT: PackedFloat32Array = [95.0, 100.5]
 const RING_TURN := -0.95
 ## Length of a foot folded to a spear, below the ankle.
 const SPEAR := 6.0

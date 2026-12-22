@@ -128,7 +128,7 @@ def control(land, h, slope, forest, soft, paved, fields, field):
     # Verges.
     v = (paved > 0) & (paved < 1.6) & ~np.isin(land, (ROCK, YARD, QUARRY))
     b[v] = LAYER["dirt"]
-    w[v] = np.maximum(0.55 - 0.42 * paved[v] + 0.35 * n1[v], 0)
+    w[v] = np.maximum(0.55 - 0.42 * paved[v] + 0.35 * n1[v], 0) * np.where(np.isin(land[v], (GARDEN, GREEN)), 0.72, 1.0)
     w = np.clip(w, 0, 1)
     grass = tall[land] * (1 + 0.55 * n2 + 0.35 * n3)
     # Every pasture is grazed differently.
@@ -148,6 +148,8 @@ def one_layer(a, b, w, paved, soft):
     """A single layer per cell: the share of the second one becomes ragged patches."""
     rng = np.random.default_rng(66)
     pick = w > 0.5 + 0.42 * (rng.random(w.shape, np.float32) - 0.5)
+    # Lone cells would show their square shape.
+    pick = gaussian_filter(pick.astype(np.float32), 0.75) > 0.5
     ids = np.where(pick, b, a).astype(np.uint8)
     lanes = np.clip(np.round((soft + 1.6) / 0.16), 0, 15).astype(np.uint8)
     return ids | (lanes << 4)
@@ -163,12 +165,15 @@ def far_ground(h, water):
     return out[::8, ::8]
 
 
-def levels_of_water(water):
-    """Mean level of the wet cells in every 8 m cell, 0 where there is none."""
-    has = water > -1000
+def write_water(water, h):
+    """Mean level of the wet cells in every 8 m cell (0 where there is none) and one bit per
+    wet 2 m cell. Water that lies deep under the ground, beside a higher stream, is left out."""
+    has = (water > -1000) & (water > h - 0.8)
     n = has.reshape(1024, 4, 1024, 4).sum((1, 3))
     s = np.where(has, water, 0).astype(np.float64).reshape(1024, 4, 1024, 4).sum((1, 3))
-    return np.where(n > 0, s / np.maximum(n, 1), 0), np.packbits(has, axis=1, bitorder="little")
+    level = np.where(n > 0, s / np.maximum(n, 1), 0)
+    u16("water", np.where(level > 0, (level - H_LOW) / H_RANGE * 65535, 0))
+    raster("wet", np.packbits(has, axis=1, bitorder="little"), "L")
 
 
 # Seen from afar: asphalt, pavement, gravel, concrete, track.
@@ -296,6 +301,11 @@ def main():
     F = pickle.load(open(cache_path("s4_fields.pkl"), "rb"))
     h, water, land, forest, field = load("s5_height"), load("s3_water"), load("s5_land"), load("s4_forest"), load("s4_field")
     paved, soft, wet, town = load("s4_paved"), load("s5_soft"), load("s4_wet"), load("s4_town")
+    # Footpaths: never thinner than the 2 m cells can show.
+    f = PolylineField(8.0)
+    for i, p in enumerate([r["p"][:, :2] for r in net["roads"] if r["kind"] == "path"] + P["paths"]):
+        f.add(p, i, 1.25)
+    soft = np.minimum(soft, f.dist)
     gz, gx = np.gradient(h, CELL)
     slope = np.hypot(gx, gz).astype(np.float32)
     built = load("s5_occ") == BUILT
@@ -308,10 +318,7 @@ def main():
     save("s6_height", h)
     u16("height", (h - H_LOW) / H_RANGE * 65535)
     u16("far_height", (far_ground(h, water) - H_LOW) / H_RANGE * 65535)
-    # The water sheet reaches a little under its banks; dry land is 0.
-    level, wet_bits = levels_of_water(water)
-    u16("water", np.where(level > 0, (level - H_LOW) / H_RANGE * 65535, 0))
-    raster("wet", wet_bits, "L")
+    write_water(water, h)
     land = margins(land, field)
     a, b, w, grass, dry = control(land, h, slope, forest, soft, paved, F, field)
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0

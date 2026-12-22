@@ -76,6 +76,9 @@ void vertex() {
 	float h = VERTEX.y;
 	w.xz += wind_direction * h * h * size.y * 0.030 * wind_strength * (0.3 + wind_gust(root.xz, 1.0));
 #ifdef SHADOW
+	// The picture stands behind the crown as the light sees it: the tree shades the ground
+	// and its neighbours, while the light still reaches its own leaves from every side.
+	w -= to * min(size.x * 0.45, 0.7 * max(w.y - root.y, 0.0) / max(to.y, 0.12));
 	if (d > band.w) {
 		w = vec3(0.0, -1e5, 0.0);
 	}
