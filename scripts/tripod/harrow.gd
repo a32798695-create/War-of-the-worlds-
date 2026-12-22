@@ -126,7 +126,11 @@ func show_effects(delta: float) -> void:
 
 
 func _on_foot_landed(leg: int, strength: float) -> void:
-	var foot := walk.steps[leg].foot
+	land(walk.steps[leg].foot, strength)
+
+
+## Everything the world notices when a foot comes down.
+func land(foot: Transform3D, strength: float) -> void:
 	var at := foot.origin - foot.basis.y * rig.ankle_height
 	var world := Game.world
 	fx.footfall(at, strength, world.get_surface(at.x, at.z), world.get_water_depth(at.x, at.z), tier == Tier.NEAR)

@@ -233,11 +233,18 @@ func _apply_leg(i: int, yoke: Transform3D, foot: Transform3D, blades: float, off
 	# Universal joint: the collar swivels so both joint axes stay square.
 	var up := (knee_at - ankle).normalized()
 	var fx := foot.basis.x
-	var c1 := fx.cross(up).normalized()
+	var side := foot.basis.z
+	var c1 := fx.cross(up)
+	# A shin lying flat has no unique joint axis and would flip the collar by half a
+	# turn (the emergence does that): stay with the side axis of the foot there.
+	var upright := c1.dot(side)
+	var firm := sqrt(upright * upright + 0.02)
+	c1 = side * firm + (c1 - side * upright) * (upright / firm)
+	c1 = (c1 - up * c1.dot(up)).normalized()
 	var collar := Basis(up.cross(c1), up, c1)
 	var collar_pose := collar * _collar_rest_inv
 	sk.set_bone_pose(ids[COLLAR], Transform3D(collar_pose, ankle))
-	sk.set_bone_pose(ids[CROSS], Transform3D(Basis(fx, c1.cross(fx), c1), ankle))
+	sk.set_bone_pose(ids[CROSS], Transform3D(Basis(fx, c1.cross(fx).normalized(), c1), ankle))
 	sk.set_bone_pose(ids[FOOT], foot)
 	var fold := Basis(Vector3.BACK, BLADE_FOLD * (1.0 - blades))
 	for b in 3:

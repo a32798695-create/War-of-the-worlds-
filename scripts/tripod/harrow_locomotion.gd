@@ -154,6 +154,11 @@ func shuffle() -> void:
 	_shuffle = _rng.randi() % LEGS
 
 
+## How high the yoke of this machine stands over its feet at rest.
+func get_stance() -> float:
+	return _stance
+
+
 func is_planted() -> bool:
 	return steps[0].state == HarrowStep.State.PLANTED and steps[1].state == HarrowStep.State.PLANTED and steps[2].state == HarrowStep.State.PLANTED
 
@@ -269,7 +274,11 @@ func _begin_step(leg: int, speed: float, seconds: float) -> void:
 		_shuffle = -1
 	var other_a := steps[(leg + 1) % LEGS].to.origin
 	var other_b := steps[(leg + 2) % LEGS].to.origin
-	var deck := Game.world.get_height(ahead.x, ahead.y) + _stance + _config.at(_config.gait_height, later)
+	# The deck rides over the feet; the ground under the middle may be a crater.
+	var deck := _stance + _config.at(_config.gait_height, later)
+	for i in LEGS:
+		var home := _home(i, ahead, heading)
+		deck += Game.world.get_height(home.x, home.y) / LEGS
 	var middle := Vector3(ahead.x, deck, ahead.y)
 	var from := step.foot.origin
 	footing.choose(Vector3(wanted.x, 0.0, wanted.y), middle, other_a, other_b)

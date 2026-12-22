@@ -12,6 +12,7 @@ const PODS: Array[StringName] = [&"lamp_a_pod", &"lamp_b_pod"]
 ## Home side of each cart on the rail, relative to the front of the yoke.
 const SIDE: PackedFloat32Array = [-PI * 0.5, PI * 0.5]
 const CART_LIMIT := 1.35
+const REST_PITCH := -0.45
 
 ## Points to look at, or INF to sweep.
 var targets: Array[Vector3] = [Vector3.INF, Vector3.INF]
@@ -49,7 +50,7 @@ func reset(yaw: float) -> void:
 	ahead = yaw
 	for i in LAMPS:
 		_yaw[i] = yaw + SIDE[i] * 0.4
-		_pitch[i] = -0.45
+		_pitch[i] = REST_PITCH
 		_yaw_rate[i] = 0.0
 		_pitch_rate[i] = 0.0
 		_rail[i] = 0.0
