@@ -325,6 +325,37 @@ def blockers(P):
     return np.array(rows, np.float32)
 
 
+def outside(x, z, boxes, room=0.35):
+    """Moves a point that lies in a box (a parked car in front of a door) to just beside it."""
+    for _ in range(3):
+        dx, dz = x - boxes[:, 0], z - boxes[:, 1]
+        c, s = np.cos(boxes[:, 4]), np.sin(boxes[:, 4])
+        u, v = dx * c - dz * s, dx * s + dz * c
+        hit = np.nonzero((np.abs(u) < boxes[:, 2] + room) & (np.abs(v) < boxes[:, 3] + room))[0]
+        if not len(hit):
+            break
+        k = hit[0]
+        a, b = float(u[k]), float(v[k])
+        if boxes[k, 2] - abs(a) < boxes[k, 3] - abs(b):
+            a = np.copysign(boxes[k, 2] + room + 0.05, a)
+        else:
+            b = np.copysign(boxes[k, 3] + room + 0.05, b)
+        x, z = float(boxes[k, 0] + a * c[k] + b * s[k]), float(boxes[k, 1] - a * s[k] + b * c[k])
+    return x, z
+
+
+def streams(water, h):
+    """Middle of the river and of every stream, from source to mouth, a point every ~12 m."""
+    out = []
+    courses = np.load(cache_path("s2_courses.npz"))
+    for name in courses.files:
+        p = courses[name][::6, :2]
+        p = p[(np.abs(p) < HALF - 20).all(1)]
+        if len(p) > 10:
+            out.append(p.astype(np.float32).reshape(-1))
+    return out
+
+
 def bucket(rows, cell=32.0, n=256):
     """Spatial hash: every box is listed in all cells it touches."""
     lists = [[] for _ in range(n * n)]
@@ -389,6 +420,8 @@ def main():
     A["tile_index"], A["tile_data"] = look_up, tiles["data"].reshape(-1)
     settle(P, net, h, paved, occ, deep, land, A, meta, rng)
     sites(P, h, meta)
+    for i, line in enumerate(streams(water, h)):
+        A[f"stream_{i}"] = line
     json.dump(meta, open(cache_path("tables.json"), "w"))
     write_pack(cache_path("tables.pack"), A, meta, level=3)
 
@@ -465,6 +498,8 @@ def settle(P, net, h, paved, occ, deep, land, A, meta, rng):
                 if land[int((z + HALF) / 2), int((x + HALF) / 2)] in (MEADOW, STUBBLE, HAY, WHEAT) and sample(deep, [x], [z])[0] < 0.01:
                     spots.append(("field", x, z, a, 3))
                     break
+        close = A["blockers"][np.hypot(A["blockers"][:, 0] - c[0], A["blockers"][:, 1] - c[1]) < R * 1.3]
+        doors = [outside(x, z, close) for x, z in doors]
         A[f"walk_points_{i}"] = np.column_stack([pts, np.zeros(len(pts))]).astype(np.float32) if len(pts) else np.zeros((0, 3), np.float32)
         A[f"walk_edges_{i}"] = np.asarray(edges, np.int32).reshape(-1, 2)
         A[f"doors_{i}"] = np.array(doors, np.float32).reshape(-1, 2)

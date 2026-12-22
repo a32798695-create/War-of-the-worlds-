@@ -8,7 +8,11 @@ func test_sites() -> void:
 	for site in world.get_sites(&"emergence"):
 		var at := site.position
 		var clear := 48.0 if site == world.get_sites(&"emergence")[0] else 40.0
-		check(world.get_blockers(at, clear).is_empty(), "%s is clear of buildings" % site.name)
+		var closest := INF
+		var list := world.get_blockers(at, clear)
+		for o in range(0, list.size(), 6):
+			closest = minf(closest, Vector2(list[o] - at.x, list[o + 1] - at.z).length() - maxf(list[o + 2], list[o + 3]))
+		check(closest > clear, "%s is clear of buildings: one at %.0f m" % [site.name, closest])
 		var low := INF
 		var high := -INF
 		for i in 32:

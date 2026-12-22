@@ -247,7 +247,7 @@ func _on_settings_changed(section: StringName) -> void:
 func _apply_settings() -> void:
 	levels = WorldLevels.current()
 	materials.apply_levels(levels)
-	far_town.wide_from = levels.tile_split
+	far_town.renew()
 	ground_meshes.reset()
 	if not is_equal_approx(undergrowth.amount, levels.plant_share):
 		undergrowth.amount = levels.plant_share
