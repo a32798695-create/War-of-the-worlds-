@@ -1,7 +1,8 @@
 class_name WeatherImpact
 extends Node3D
-## The burst where a bolt meets the ground: a ball of light, sparks, a skirt of
-## dust. Several bursts can overlap when strikes follow each other quickly.
+## The burst where a bolt meets the ground: a ball of light, its shine on the land,
+## sparks, a skirt of dust. Several bursts can overlap when strikes follow each
+## other quickly.
 
 const BURST: PackedScene = preload("res://effects/weather/strike_burst.tscn")
 const POOL := 3
@@ -45,6 +46,9 @@ func _process(delta: float) -> void:
 		glow.visible = strength > 0.01
 		glow.scale = Vector3.ONE * (18.0 + 26.0 * smoothstep(0.0, 0.12, _ages[i]))
 		(glow.material_override as ShaderMaterial).set_shader_parameter(&"strength", strength)
+		var pool := _bursts[i].get_node(^"Pool") as MeshInstance3D
+		pool.visible = glow.visible
+		(pool.material_override as ShaderMaterial).set_shader_parameter(&"strength", strength)
 		if _ages[i] > 6.0:
 			_ages[i] = INF
 			_bursts[i].visible = false

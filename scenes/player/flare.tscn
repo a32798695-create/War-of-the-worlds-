@@ -101,7 +101,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.09)
 [node name="Light" type="OmniLight3D" parent="Tip"]
 light_color = Color(1, 0.44, 0.22, 1)
 light_energy = 7.0
-light_volumetric_fog_energy = 2.0
 shadow_enabled = true
 shadow_bias = 0.05
 omni_range = 32.0

@@ -4,6 +4,7 @@ source "$(dirname "$0")/env.sh"
 log="$(mktemp)"
 timeout "${T:-300}" "$GODOT" --headless --path "$ROOT" --audio-driver Dummy --fixed-fps 60 res://tests/harness/run_tests.tscn -- "--filter=$1" >"$log" 2>&1
 code=$?
+keep_crash "$log" "$code"
 grep -E '^(pass|FAIL|TESTS|        )' "$log" || tail -20 "$log"
 errors="$(grep -cE 'SCRIPT ERROR|SHADER ERROR' "$log")"
 [ "$errors" -gt 0 ] && { echo "--- $errors script/shader errors:"; summarize_errors "$log" 20; }

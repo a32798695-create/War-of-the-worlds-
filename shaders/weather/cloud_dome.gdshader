@@ -190,9 +190,9 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 	vec4 bulk = textureLod(shape_noise, rolling, level(foot, 40.0));
 
 	// Stepped plates lower towards the centre, like an upturned stair.
-	float plates = 170.0 * smoothstep(3400.0, 2900.0, r + (arms.g - 0.5) * 900.0)
-			+ 150.0 * smoothstep(1900.0, 1550.0, r + (arms.g - 0.5) * 600.0)
-			+ 140.0 * smoothstep(980.0, 780.0, r + (arms.g - 0.5) * 260.0);
+	float plates = 460.0 - 170.0 * smoothstep(2900.0, 3400.0, r + (arms.g - 0.5) * 900.0)
+			- 150.0 * smoothstep(1550.0, 1900.0, r + (arms.g - 0.5) * 600.0)
+			- 140.0 * smoothstep(780.0, 980.0, r + (arms.g - 0.5) * 260.0);
 	float base = ground + 1010.0 - plates * storm_core * (0.35 + 0.65 * storm_lowering) - 130.0 * storm_lowering * core;
 	base += (arms.g - 0.5) * mix(150.0, 330.0, wide) + (bulk.g - 0.5) * 260.0 * (1.0 - core * 0.7);
 	float room = altitude - base;

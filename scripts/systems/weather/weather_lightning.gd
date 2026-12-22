@@ -11,11 +11,11 @@ const SLOTS := 5
 ## The leader is visible for this long before contact.
 const LEADER_SECONDS := 0.20
 const PREPARE_AHEAD := 3
+const FLASH_COLOR := Color(0.45, 0.62, 1.0)
 
 signal struck(bolt: WeatherBolt, position: Vector3, power: float, distance: float)
 
-@export var flash_light: DirectionalLight3D
-@export var ground_light: OmniLight3D
+@export var lighting: WeatherLighting
 @export var impact: WeatherImpact
 
 ## Bolts drawn since the scene started. Tests compare this with the strikes.
@@ -108,6 +108,7 @@ func _process(delta: float) -> void:
 			_strikes[i] = null
 			_slots[i].visible = false
 			continue
+		strike_now.frame = minf(delta, 0.05)
 		var material := _slots[i].material_override as ShaderMaterial
 		material.set_shader_parameter(&"leader", 1.0)
 		material.set_shader_parameter(&"current", strike_now.current())
@@ -124,17 +125,11 @@ func _process(delta: float) -> void:
 func _light(at: Vector3, strength: float) -> void:
 	flash = Vector4(at.x, at.y, at.z, strength)
 	RenderingServer.global_shader_parameter_set(&"lightning_flash", Vector4(at.x, at.y, at.z, clampf(strength, 0.0, 1.0)))
-	var on := strength > 0.004
-	flash_light.visible = on
-	ground_light.visible = on
-	if not on:
+	if strength <= 0.004:
 		return
 	var away := at - Game.get_focus_position()
 	var distance := maxf(away.length(), 1.0)
-	flash_light.light_energy = 2.3 * strength / (1.0 + 0.45 * strength) / (1.0 + pow(distance / 900.0, 2.0))
-	flash_light.basis = Basis.looking_at(-away / distance, Vector3.UP if absf(away.y / distance) < 0.98 else Vector3.RIGHT)
-	ground_light.global_position = Vector3(at.x, lerpf(ground_light.global_position.y, at.y, 0.5), at.z)
-	ground_light.light_energy = 15.0 * strength
+	lighting.flash(away / distance, FLASH_COLOR * (2.3 * strength / (1.0 + 0.45 * strength) / (1.0 + pow(distance / 900.0, 2.0))))
 
 
 func _on_emergence_strike(event: EmergenceEvent, index: int, total: int, position: Vector3) -> void:

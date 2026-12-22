@@ -6,6 +6,6 @@ render_mode cull_disabled, unshaded, skip_vertex_transform;
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	w.y += terrain_exact(w.xz) - (scar_count > 0 ? 40.0 * scar_mask(w.xz) : 0.0);
+	w.y += terrain_shown(w.xz) - (scar_count > 0 ? 40.0 * scar_mask(w.xz) : 0.0);
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }

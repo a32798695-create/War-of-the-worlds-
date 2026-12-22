@@ -57,10 +57,10 @@ void vertex() {
 	if ((flags & 1) != 0) {
 		// Fences are bent over the ground.
 		above = w.y;
-		w.y += terrain_exact(w.xz) + (scar_count > 0 ? scar_height(w.xz) : 0.0);
+		w.y += terrain_shown(w.xz) + (scar_count > 0 ? scar_height(w.xz) : 0.0);
 		gone = gone || (scar_count > 0 && scar_mask(w.xz) > 0.6);
 	} else if (abs(NORMAL.y) < 0.5) {
-		above = w.y - terrain_exact(w.xz);
+		above = w.y - terrain_shown(w.xz);
 	}
 	world_pos = w;
 	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

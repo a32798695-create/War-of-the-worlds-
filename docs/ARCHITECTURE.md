@@ -234,6 +234,10 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   anything that can fill the screen. Vertex work is cheap in comparison: move what varies
   slowly there. Mark what need not be exact `mediump` or `lowp`.
 - No `discard` on solid things; foliage only.
+- At most 12 slots from the vertex to the pixel stage. Every `varying` takes a whole one,
+  however small, and a matrix one per column: pack small values into one `vec4`.
+- Only shaders named `*_high.gdshader` read the picture or its depth, and only HIGH and
+  ULTRA use them. `test_core_shaders.gd` checks this and the slots.
 - Skinning is paid per vertex and per pass. Few bones, few vertices, low shadow levels.
 
 ### Touch
@@ -263,6 +267,13 @@ built as usual, `session_ready` is emitted, and then, in this order:
    must then leave the same crater and the same standing machine as if it had been watched.
    The world therefore saves no craters;
 3. `population.load_state`, `machines.load_state`, player, story.
+
+### The test report
+`Game.report.text()` says on which device the game runs, how smooth each part of the
+story was and which errors came up; `Game.report.ended_badly` is true after a run that
+died. It works in packages only. Nobody but the player sends it anywhere. After such a
+run `LastRunPage` shows it before the menu is loaded, so that it can be copied even when
+the menu is what fails; the settings show it at any time.
 
 ### Settings
 React to `Events.settings_changed(&"graphics")` and `Settings.gfx(key)`: `vegetation`,

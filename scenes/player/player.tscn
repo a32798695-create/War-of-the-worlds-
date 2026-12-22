@@ -64,7 +64,6 @@ visible = false
 light_color = Color(1, 0.9, 0.74, 1)
 light_energy = 17.0
 light_projector = ExtResource("10")
-light_volumetric_fog_energy = 1.6
 shadow_enabled = true
 shadow_bias = 0.03
 shadow_normal_bias = 1.2

@@ -222,7 +222,7 @@ func sheltered(position: Vector3) -> bool:
 		var dz := position.z - list[o + 1]
 		if absf(dx * c - dz * s) < list[o + 2] and absf(dx * s + dz * c) < list[o + 3] and position.y < list[o + 5]:
 			return true
-	return data.canopy_at(position.x, position.z) > 8.0 and data.land_at(position.x, position.z) in [WorldData.Land.BROADLEAF, WorldData.Land.CONIFER, WorldData.Land.MIXED]
+	return data.land_at(position.x, position.z) in [WorldData.Land.BROADLEAF, WorldData.Land.CONIFER, WorldData.Land.MIXED]
 
 
 # --- Indexes ----------------------------------------------------------------------------------------
