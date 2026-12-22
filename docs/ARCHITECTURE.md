@@ -183,6 +183,7 @@ says when it is over; `perf.sh` does the same for scripts.
 | Triangles | 550 k | 310 k | 110 k | 90 k | 40 k |
 | Video memory | 450 MB | 220 MB | 55 MB | 60 MB | 60 MB |
 | Script, measured here by `perf.sh` | 4 ms | 1.0 | 0.6 | 1.4 | 0.7 |
+| Ordinary memory, by `perf.sh` | 480 MB | 250 MB | 30 MB | 40 MB | 160 MB with the engine |
 
 | Whole frame | LOW 540 lines, 30 fps | MEDIUM | HIGH 900 lines, 60 fps | ULTRA tablets, computers |
 |---|---|---|---|---|
@@ -292,6 +293,8 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |
+| `tools/common/test_export.sh [menu\|chapter ...]` | Exports the game for this computer and plays it for a moment: finds what only fails outside the editor. |
+| `tools/common/on_display.sh <cmd>` | Runs a command on a private virtual screen. The scripts above already do. |
 | `tools/common/heavy.sh <cmd>` | Queue a CPU/RAM-heavy command. **Use for Blender, baking, erosion, encoding.** The scripts above already do. |
 
 The engine source of this exact version, with the full class reference, is in
