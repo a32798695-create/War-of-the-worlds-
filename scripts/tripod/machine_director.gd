@@ -42,8 +42,15 @@ func _exit_tree() -> void:
 
 
 func prepare() -> void:
-	# The map is drawn while the player already looks around.
+	# The map is drawn while the rest of the game loads. It reads the terrain, so it
+	# has to be finished before anything breaks the ground: see finish_map().
 	_nav.build(Game.world)
+
+
+## To be called before the terrain changes for the first time. Waits only when a
+## session begins with machines already standing.
+func finish_map() -> void:
+	_nav.finish_build()
 
 
 ## The map the machines walk by.
@@ -67,6 +74,7 @@ func get_nearest(at: Vector3) -> Node3D:
 
 
 func spawn_machine(at: Vector3, yaw := 0.0) -> Node3D:
+	finish_map()
 	var machine := _create()
 	machine.start_at(at, yaw)
 	_add(machine)
@@ -89,6 +97,8 @@ func _on_emergence_phase_changed(event: EmergenceEvent, phase: EmergenceEvent.Ph
 	var emergence: MachineEmergence = _emergences.get(event.id)
 	if emergence == null:
 		return
+	if phase >= EmergenceEvent.Phase.LIGHTNING:
+		finish_map()
 	if phase == EmergenceEvent.Phase.COMPLETE:
 		emergence.finish()
 	elif phase == EmergenceEvent.Phase.CANCELLED:

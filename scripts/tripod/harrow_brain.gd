@@ -301,7 +301,11 @@ func _guide_ray() -> void:
 			weapon.target = senses.player_at
 		return
 	# From one person to the next, as long as there are any near the ray.
-	var next := Game.population.find_nearest(weapon.impact, 60.0) if Game.population else Vector3.INF
+	var next := Vector3.INF
+	if Game.population:
+		next = Game.population.find_nearest(weapon.impact, 45.0)
+		if next == Vector3.INF:  # a wall holds the ray back from them
+			next = Game.population.find_nearest(weapon.target, 45.0)
 	if next != Vector3.INF:
 		weapon.target = next
 	elif weapon.time > 2.0:

@@ -15,6 +15,8 @@ var core := 0.0
 var rings := 0.0
 ## 0..1 share of the full smoke. The emergence turns it up as the crown appears.
 var smoke := 1.0
+## No hiss with the steam.
+var silent := false
 
 var _config: HarrowConfig
 var _rng := RandomNumberGenerator.new()
@@ -61,7 +63,8 @@ func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harr
 		var leg := _rng.randi() % HarrowRig.LEGS
 		var way := (rig.hip[leg] - rig.pivot) * Vector3(1.0, 0.0, 1.0)
 		fx.vent(rig.hip[leg] + Vector3.DOWN, (way.normalized() + Vector3.DOWN * 0.4).normalized(), 1.0)
-		Sfx.play_3d(&"machine_vent", rig.hip[leg])
+		if not silent:
+			Sfx.play_3d(&"machine_vent", rig.hip[leg])
 
 
 ## Write the fire into the material: every slit burns on its own.

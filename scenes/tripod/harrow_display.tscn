@@ -1,0 +1,16 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/harrow_display.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/tripod/harrow_config.tres" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/tripod/harrow_model.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://effects/tripod/machine_fx.tscn" id="4"]
+
+[node name="HarrowDisplay" type="Node3D" node_paths=PackedStringArray("model", "fx")]
+script = ExtResource("1")
+model = NodePath("Model")
+fx = NodePath("MachineFx")
+config = ExtResource("2")
+
+[node name="Model" parent="." instance=ExtResource("3")]
+
+[node name="MachineFx" parent="." instance=ExtResource("4")]

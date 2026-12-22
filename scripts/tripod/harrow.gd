@@ -28,6 +28,7 @@ var lamps: HarrowLamps
 var breath: HarrowBreath
 var brain: HarrowBrain
 var voice: HarrowVoice
+var shins: HarrowShins
 ## Set to false to steer the walk by hand, as tests and pictures do.
 var thinking := true
 var tier := Tier.NEAR
@@ -58,6 +59,7 @@ func _ready() -> void:
 	add_child(ray)
 	brain = HarrowBrain.new(self, nav, ray)
 	voice = HarrowVoice.new(self)
+	shins = HarrowShins.new(self)
 	_tick = seed_value
 
 
@@ -114,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	_step_seconds = _elapsed
 	_elapsed = 0.0
 	_move_node()
+	shins.advance()
 
 
 func _move_node() -> void:
