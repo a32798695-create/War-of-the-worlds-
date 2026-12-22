@@ -55,6 +55,8 @@ var swimming := false
 var surface: WorldProvider.Surface = WorldProvider.Surface.GRASS
 ## Metres covered on foot this session.
 var travelled := 0.0
+## Machines seen or heard, and where.
+var knowledge := UiKnowledge.new()
 
 var _capsule: CapsuleShape3D
 var _height := 1.78
@@ -124,6 +126,31 @@ func place(at: Vector3, yaw := NAN) -> void:
 		view.set_heading(yaw)
 	reset_physics_interpolation()
 	view.settle()
+
+
+## What a stored day needs to put the same person back. The session keeps the place.
+func save_state() -> Dictionary:
+	return {
+		"yaw": view.yaw, "pitch": view.pitch, "crouched": crouched, "stamina": stamina, "travelled": travelled,
+		"tools": tools.save_state(), "exposure": exposure.save_state(), "machines": knowledge.save_state(),
+	}
+
+
+## Runs when the machines stand again, so that what is known about them fits.
+func load_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	view.yaw = state.yaw
+	view.pitch = state.pitch
+	crouched = state.crouched
+	stamina = state.stamina
+	travelled = state.travelled
+	_height = crouch_height if crouched else stand_height
+	_resize(_height)
+	tools.load_state(state.tools)
+	knowledge.load_state(state.machines)
+	view.settle()
+	exposure.load_state(state.exposure)
 
 
 func _physics_process(delta: float) -> void:

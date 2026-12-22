@@ -25,6 +25,7 @@ var goal: StringName = &""
 var title := ""
 var detail := ""
 var gauges: Array[StoryGauge] = []
+var boxes: Array[PlayerSupplyBox] = []
 var exits: Array[StoryExit] = []
 
 var _stage := -1
@@ -67,7 +68,25 @@ func _begin() -> void:
 
 func _place_things() -> void:
 	var start := Game.player.global_position if Game.player else Vector3.ZERO
-	var spots := StorySites.gauges(start, centre(), GAUGES)
+	_place_gauges(StorySites.gauges(start, centre(), GAUGES))
+	var spots := StorySites.supplies()
+	for i in spots.size():
+		spots[i].y = Game.world.get_floor_height(spots[i].x, spots[i].z)
+	_place_boxes(spots)
+	for site in StorySites.exits():
+		var way := EXIT.instantiate() as StoryExit
+		way.site = site
+		way.position = Vector3(site.position.x, Game.world.get_floor_height(site.position.x, site.position.z), site.position.z)
+		way.rotation.y = site.yaw
+		add_child(way)
+		way.left.connect(_on_left)
+		exits.append(way)
+
+
+func _place_gauges(spots: PackedVector3Array) -> void:
+	for gauge in gauges:
+		gauge.free()
+	gauges.clear()
 	for i in spots.size():
 		var gauge := GAUGE.instantiate() as StoryGauge
 		gauge.place = "Gauge %d of %d" % [i + 1, spots.size()]
@@ -78,19 +97,61 @@ func _place_things() -> void:
 		gauge.was_read.connect(_on_gauge_read)
 		gauges.append(gauge)
 	record.readings_total = gauges.size()
-	for spot in StorySites.supplies():
-		var box := BOX.instantiate() as Node3D
-		box.position = Vector3(spot.x, Game.world.get_floor_height(spot.x, spot.z), spot.z)
+
+
+func _place_boxes(spots: PackedVector3Array) -> void:
+	for box in boxes:
+		box.free()
+	boxes.clear()
+	for spot in spots:
+		var box := BOX.instantiate() as PlayerSupplyBox
+		box.position = spot
 		box.rotation.y = fposmod(spot.x * 1.7 + spot.z, TAU)
 		add_child(box)
-	for site in StorySites.exits():
-		var way := EXIT.instantiate() as StoryExit
-		way.site = site
-		way.position = Vector3(site.position.x, Game.world.get_floor_height(site.position.x, site.position.z), site.position.z)
-		way.rotation.y = site.yaw
-		add_child(way)
-		way.left.connect(_on_left)
-		exits.append(way)
+		boxes.append(box)
+
+
+## What a stored day needs to go on with the same errand. The places are kept too:
+## where a gauge finds free ground depends on what stood around the player then.
+func save_state() -> Dictionary:
+	var state := {
+		"goal": String(goal), "readings": record.readings, "warned": record.warned, "said": PackedStringArray(_once.keys()),
+		"stage_time": _stage_time, "storm_in": _storm_in,
+		"gauges": PackedVector3Array(), "read": PackedByteArray(), "boxes": PackedVector3Array(), "opened": PackedByteArray(),
+	}
+	for gauge in gauges:
+		state.gauges.append(gauge.position)
+		state.read.append(int(gauge.is_done()))
+	for box in boxes:
+		state.boxes.append(box.position)
+		state.opened.append(int(box.is_open()))
+	return state
+
+
+## Runs after the event is back at its moment, which has already begun the right
+## stage. Whatever belongs to the time before now has been said.
+func load_state(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	radio.hush()
+	_place_gauges(state.gauges)
+	for i in gauges.size():
+		if state.read[i]:
+			gauges[i].stand_read()
+	_place_boxes(state.boxes)
+	for i in boxes.size():
+		if state.opened[i]:
+			boxes[i].stand_open()
+	record.readings = state.readings
+	record.warned = state.warned
+	for id: String in state.said:
+		_once[StringName(id)] = true
+	_storm_in = state.storm_in
+	_stage_time = state.stage_time
+	while _next < _cues.size() and _now() >= float(_cues[_next][0]):
+		_next += 1
+	set_goal(StringName(state.goal))
+	record.write()
 
 
 ## Where the event happens, whether it has begun or not.
@@ -250,7 +311,7 @@ func _on_event_phase(event: EmergenceEvent, phase: int, _previous: int) -> void:
 
 
 func _on_strike(event: EmergenceEvent, index: int, _total: int, _position: Vector3) -> void:
-	if event.is_primary and index == 3:
+	if event.is_primary and index >= 3 and goal in [&"warn", &"clear"]:
 		set_goal(&"away")
 
 

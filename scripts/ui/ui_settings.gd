@@ -47,11 +47,12 @@ class UiTab:
 		if chosen:
 			UiStyle.draw_wash(self, Rect2(0, 0, size.x, size.y), UiStyle.color(&"accent", 0.16))
 			draw_rect(Rect2(0, 0, 6, size.y), UiStyle.color(&"accent"))
-		UiStyle.draw_text(self, &"subheading", Vector2(30, size.y * 0.5), caption, UiStyle.color(&"paper") if lit else UiStyle.color(&"dim"))
+		UiStyle.draw_text(self, &"subheading", Vector2(30, size.y * 0.5), caption,
+				UiStyle.color(&"paper") if lit else (UiStyle.color(&"paper", 0.84) if UiDevice.is_touch() else UiStyle.color(&"dim")))
 
 
 func _ready() -> void:
-	add_child(UiStyle.shade(1.0, 0.90))
+	add_child(UiStyle.shade(1.0, 0.90, 0.62))
 	var frame := UiFrame.make()
 	add_child(frame)
 	var across := UiStyle.row(&"xl")

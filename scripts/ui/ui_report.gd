@@ -13,7 +13,7 @@ var _said := 0.0
 
 
 func _ready() -> void:
-	add_child(UiStyle.shade(1.0, 0.92))
+	add_child(UiStyle.shade(1.0, 0.92, 0.80))
 	var frame := UiFrame.make()
 	add_child(frame)
 	var page := UiStyle.column(&"s")
@@ -29,6 +29,7 @@ func _ready() -> void:
 	_copy.size_flags_horizontal = Control.SIZE_SHRINK_END
 	top.add_child(_copy)
 	page.add_child(UiStyle.text("Shows how the game runs on this phone. Nothing is sent. Copy it and paste it wherever you like.", &"UiSmall", true))
+	page.add_child(UiStyle.gap(12))
 	page.add_child(_scroll)
 	_words = UiStyle.text("", &"UiReading", true)
 	_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
