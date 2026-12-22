@@ -129,14 +129,36 @@ func advance(delta: float) -> void:
 			_enter((phase + 1) as Phase)
 
 
-## Jump to a phase for testing or chapter select. Skipped strikes are counted as
-## done but not replayed.
-func skip_to(target: Phase) -> void:
+## Jump to a moment, for testing and chapter select. progress is 0..1 through that
+## phase. Skipped strikes are counted as done but not replayed.
+func skip_to(target: Phase, progress := 0.0) -> void:
+	_jump(target, clampf(progress, 0.0, 1.0) * get_phase_duration(target))
+
+
+## Everything continue_from() needs to go on from this very moment.
+func save_state() -> Dictionary:
+	return {
+		"primary": is_primary, "position": site.position, "seed": profile.random_seed,
+		"phase": phase, "phase_time": phase_time, "event_time": event_time,
+	}
+
+
+func continue_from(state: Dictionary) -> void:
+	_jump(state.phase, state.phase_time)
+	event_time = state.event_time
+
+
+func _jump(target: Phase, seconds: float) -> void:
 	if phase == Phase.PENDING:
 		Events.emergence_started.emit(self)
+	strikes_done = 0
 	if target > Phase.LIGHTNING:
 		strikes_done = EmergenceProfile.STRIKE_COUNT
-	_enter(target)
+	elif target == Phase.LIGHTNING:
+		# The last strike ends the phase, so it can never be already done.
+		while strikes_done < EmergenceProfile.STRIKE_COUNT - 1 and _schedule[strikes_done] <= seconds:
+			strikes_done += 1
+	_enter(target, seconds)
 
 
 func _strike() -> void:
@@ -147,10 +169,10 @@ func _strike() -> void:
 		_enter(Phase.WAIT)
 
 
-func _enter(next: Phase) -> void:
+func _enter(next: Phase, at := 0.0) -> void:
 	var previous := phase
 	phase = next
-	phase_time = 0.0
+	phase_time = at
 	match next:
 		Phase.WAIT:
 			wait_started_at = event_time

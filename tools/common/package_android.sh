@@ -61,7 +61,10 @@ log="$work/import.log"
 echo "== packing"
 log="$work/export.log"
 rm -f "$out"
-XDG_CONFIG_HOME="$work/config" "$ROOT/tools/common/heavy.sh" "$GODOT" --headless --path "$src" \
+# With a screen and the phone renderer, not --headless: only then can the exporter
+# compile the shaders. A phone would need a long first start to do that itself.
+XDG_CONFIG_HOME="$work/config" "$ROOT/tools/common/heavy.sh" "$ROOT/tools/common/on_display.sh" timeout "${T:-1500}" \
+  "$GODOT" --path "$src" --rendering-method mobile --audio-driver Dummy \
   "--export-$([ -n "$DEBUG" ] && echo debug || echo release)" Android "$out" >"$log" 2>&1 || true
 [ -f "$out" ] || { echo "no package was made:"; grep -vE '^$' "$log" | tail -25; exit 1; }
 "$ROOT/tools/common/inspect_android.sh" "$out"

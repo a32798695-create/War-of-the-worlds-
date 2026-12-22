@@ -1,0 +1,51 @@
+class_name SavedSession
+extends RefCounted
+## The one interrupted session. A phone may close a game in the background at any
+## moment, so GameSession keeps this up to date while playing.
+
+const VERSION := 1
+
+## Where it is stored. Tests point it somewhere else.
+static var path := "user://session.dat"
+
+
+static func exists() -> bool:
+	return not read().is_empty()
+
+
+## Write next to the old file and swap, so that being closed in the middle leaves
+## the old one intact.
+static func write(state: Dictionary) -> Error:
+	var fresh := path + ".new"
+	var file := FileAccess.open(fresh, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_var({"version": VERSION, "state": state})
+	var failed := file.get_error()
+	file.close()
+	if failed != OK:
+		return failed
+	return DirAccess.rename_absolute(fresh, path)
+
+
+## The stored state, or an empty dictionary when there is none that can be used.
+static func read() -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 8:
+		return {}
+	# The first four bytes say how long the value is; do not trust a damaged file.
+	if file.get_32() + 4 > file.get_length():
+		return {}
+	file.seek(0)
+	var stored: Variant = file.get_var()
+	if not stored is Dictionary or (stored as Dictionary).get("version") != VERSION:
+		return {}
+	var state: Variant = (stored as Dictionary).get("state")
+	return state if state is Dictionary else {}
+
+
+static func clear() -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
