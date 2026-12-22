@@ -284,4 +284,14 @@ def to_surface(m, material=0):
     import sys
     sys.path.insert(0, __file__.rsplit("/kit/", 1)[0])
     import meshpack
-    return meshpack.surface(m["P"], m["lists"][0], m["N"], m["UV"], m["U2"], np.clip(m["C"] * 255 + 0.5, 0, 255).astype(np.uint8), [(e, l) for e, l in zip(m["errors"], m["lists"][1:])], material)
+    # A level that saves nothing over the one before is left out.
+    coarser, last = [], len(m["lists"][0])
+    for e, l in zip(m["errors"], m["lists"][1:]):
+        if len(l) < last * 0.85:
+            coarser.append((e, l))
+            last = len(l)
+    # Tints may be brighter than white; the shader doubles them.
+    c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
+    glassy = m["U2"][:, 0] == CODE["GLASS"]
+    c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
+    return meshpack.surface(m["P"], m["lists"][0], m["N"], m["UV"], m["U2"], c.astype(np.uint8), coarser, material)

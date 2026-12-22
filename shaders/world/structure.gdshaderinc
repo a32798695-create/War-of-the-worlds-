@@ -136,6 +136,14 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 			vec2 pane = floor(uv / size * vec2(float(max(pattern & 7, 1)), float(max((pattern >> 3) & 7, 1))));
 			c = mix(c, vec3(0.012), step(0.90, hash12(pane + ws * 71.0)));
 		}
+		if (kind == 9) {
+			// Lamp glass of a vehicle.
+			f.albedo = vec3(0.55, 0.56, 0.54);
+			f.emission = vec3(0.0);
+			f.roughness = 0.08;
+			f.metallic = 0.5;
+			return f;
+		}
 		// Bars drawn in where they are not modelled.
 		int cols = pattern & 7;
 		int rows = (pattern >> 3) & 7;
@@ -160,7 +168,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		return f;
 	}
 	if (code == 41 || code == 46) {
-		vec3 c = code == 41 ? mix(vec3(1.0, 0.72, 0.40), tint.rgb, 0.35) : vec3(1.0, 0.06, 0.03);
+		vec3 c = code == 41 ? mix(vec3(1.0, 0.72, 0.40), tint.rgb * 2.0, 0.35) : vec3(1.0, 0.06, 0.03);
 		f.albedo = code == 41 ? vec3(0.70, 0.68, 0.60) : vec3(0.35, 0.03, 0.02);
 		f.emission = c * night_factor * mains * (code == 41 ? 7.0 : 4.0) * max(par, 0.15);
 		f.roughness = 0.35;
@@ -200,7 +208,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		return f;
 	}
 	int layer = code;
-	vec3 colour = tint.rgb;
+	vec3 colour = tint.rgb * 2.0;
 	float gloss = 0.0;
 	if (code == 32) {
 		int w = int(look.x) & 15;
@@ -230,6 +238,15 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, vec4 look, float seed, 
 		gloss = 0.35;
 	}
 	Skin s = skin_grad(layer & 31, uv, dux, duy);
+	if (layer == 11) {
+		// Rust comes in drifts, not in every sheet alike.
+		vec4 drift = texture(macro_noise, vec2(wpos.x + wpos.z * 0.8, wpos.y * 1.1) / 7.3 + seed);
+		Skin clean = skin_grad(10, uv, dux, duy);
+		float k = smoothstep(0.34, 0.60, drift.r * 0.65 + s.height * 0.10 + drift.b * 0.25);
+		s.albedo = mix(clean.albedo * vec3(0.86, 0.84, 0.82), s.albedo, k);
+		s.slope = mix(clean.slope, s.slope, k);
+		s.roughness = mix(clean.roughness, s.roughness, k);
+	}
 	vec4 big = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y * 1.3 + wpos.x * 0.2) / 13.0);
 	vec4 mid = texture(macro_noise, vec2(wpos.x - wpos.z, wpos.y * 1.1) / 3.7);
 	f.albedo = s.albedo * colour * (0.84 + 0.32 * big.r);
