@@ -112,6 +112,23 @@ func test_from_first_gauge_to_the_road_out() -> void:
 	check(get_viewport().gui_get_focus_owner() != null, "with something to press")
 
 
+func test_who_is_done_early_does_not_wait() -> void:
+	await start(&"prologue")
+	var tale := story()
+	player.place(tale.centre() + Vector3(12, 1, 0), 0.0)
+	await seconds(StoryDirector.STORM_AFTER_HUM + 3.0)
+	check(Emergence.primary == null, "standing on the green alone starts nothing")
+	for gauge in tale.gauges:
+		gauge.interact(player)
+	check_eq(tale.goal, &"green", "every gauge is read")
+	await seconds(StoryDirector.STORM_AFTER_HUM - 2.0)
+	check(Emergence.primary == null, "a moment to feel the ground hum")
+	await seconds(4.0)
+	check(Emergence.primary != null, "then the storm, long before the time is up")
+	check(session.elapsed < Game.config.prologue_seconds * 0.5, "it is still early")
+	check_eq(Game.phase, Game.Phase.STORM, "phase")
+
+
 func test_taken_twice_then_the_end() -> void:
 	await start(&"invasion")
 	await seconds(1.0)

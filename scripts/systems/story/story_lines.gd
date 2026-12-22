@@ -65,7 +65,7 @@ const NEARLY_OUT := "Renn: There is a lamp on the road below us. If that is you,
 const GOALS: Dictionary[StringName, Array] = {
 	&"readings": ["Read the tremor gauges", "%d of %d read. They blink, and the compass shows the nearest.", ""],
 	&"green": ["Look at the green", "All the lines cross under the green in the middle of {town}.", ""],
-	&"warn": ["Warn the town", "Something is building over the green. Press {shout} near people. Those who hear you start to leave.", ""],
+	&"warn": ["Warn the town", "Something is building over the green. Shout{shout} near people. Those who hear you start to leave.", ""],
 	&"clear": ["Get clear of the green", "The cloud turns around one point, and that point is the green.", ""],
 	&"away": ["Keep away from the green", "It strikes the same spot every time. Get people moving away from it.", "It strikes the same spot every time. Do not be there for the next one."],
 	&"quiet": ["Use the quiet", "Get people out, find a roof, take what the supply boxes hold.", "Find a roof, and take what the supply boxes hold."],

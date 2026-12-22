@@ -6,31 +6,34 @@ signal chosen(id: StringName)
 
 var settings := UiSettings.new()
 
-var _list: VBoxContainer
+var _list: GridContainer
 var _facts: Label
 var _goal: Label
 var _goal_detail: Label
 
 
 func _ready() -> void:
-	add_child(UiStyle.shade(0.92, 0.86))
+	add_child(UiStyle.shade(1.0, 0.86))
 	var frame := UiFrame.make()
 	add_child(frame)
-	var page := UiStyle.column(&"m")
+	var page := UiStyle.column(&"s")
 	frame.add_child(page)
-	page.add_child(UiStyle.text("Paused", &"UiHeading"))
+	var top := UiStyle.row(&"xl")
+	page.add_child(top)
+	top.add_child(UiHeader.make("Paused", cancel))
 	_facts = UiStyle.text("", &"UiStrong")
-	page.add_child(_facts)
-	page.add_child(UiStyle.gap(18))
-	_list = UiStyle.column(&"xs")
-	_list.custom_minimum_size.x = 560.0
+	top.add_child(_facts)
+	_list = GridContainer.new()
+	_list.columns = 2
+	_list.add_theme_constant_override(&"h_separation", UiStyle.space(&"xl"))
+	_list.add_theme_constant_override(&"v_separation", UiStyle.space(&"xs"))
 	_list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	page.add_child(_list)
 	var push := UiStyle.gap(0)
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(push)
 	var goal := UiStyle.column(&"xs")
-	goal.custom_minimum_size.x = 760.0
+	goal.custom_minimum_size.x = 1300.0
 	goal.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_goal = UiStyle.text("", &"UiSubheading", true)
 	_goal_detail = UiStyle.text("", &"UiSmall", true)
@@ -69,17 +72,20 @@ func _opened() -> void:
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
+	# Two columns: what happens now, and what changes the day.
 	_add("Resume", &"resume")
+	_add("Restart this chapter", &"restart")
 	_add("Map", &"map")
+	_add("Leave for the main menu", &"leave")
 	_add("Settings", &"settings")
-	_add("Photo mode", &"photo")
 	var event := Emergence.primary
 	if event == null:
 		_add("Let it begin" if Game.chapter == &"free_roam" else "Skip to the storm", &"begin")
 	elif event.is_running():
 		_add("Skip to the next stage", &"skip")
-	_add("Restart this chapter", &"restart")
-	_add("Leave for the main menu", &"leave")
+	else:
+		_list.add_child(UiStyle.gap(0))
+	_add("Photo mode", &"photo")
 	_facts.text = "%s   %s" % [clock(Game.weather.get_time_of_day()), whereabouts(Game.get_focus_position())]
 	var story := get_tree().get_first_node_in_group(&"story")
 	_goal.text = str(story.get(&"title")) if story else ""
@@ -87,7 +93,9 @@ func _opened() -> void:
 
 
 func _add(caption: String, id: StringName) -> void:
-	_list.add_child(UiEntry.make(caption, func() -> void: chosen.emit(id)))
+	var entry := UiEntry.make(caption, func() -> void: chosen.emit(id))
+	entry.custom_minimum_size.x = 640.0
+	_list.add_child(entry)
 
 
 func _unhandled_input(event: InputEvent) -> void:

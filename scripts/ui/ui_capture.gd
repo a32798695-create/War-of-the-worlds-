@@ -14,7 +14,7 @@ func _ready() -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(holder)
 	var column := UiStyle.column(&"s")
-	column.custom_minimum_size.x = 640.0
+	column.custom_minimum_size.x = 1000.0
 	holder.add_child(column)
 	column.add_child(_ink(UiStyle.text("The light has you", &"UiHeading"), 1.0))
 	column.add_child(_ink(UiStyle.text("For a moment there is no weight and no sound. Something lets go.", &"UiBody", true), 0.78))
