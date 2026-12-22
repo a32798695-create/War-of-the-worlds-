@@ -1,0 +1,32 @@
+class_name CrowdTuning
+extends Resource
+## Numbers that shape the crowd. Edit resources/humans/crowd_tuning.tres.
+
+@export_group("Drawing at MEDIUM (times Settings.gfx(crowd) / 0.7)")
+## People with a real skeleton.
+@export var avatars := 12
+## How many of them may use the finest meshes.
+@export var fine_avatars := 6
+## Distances at which the crowd's three figures change, metres at 75 degrees of view.
+@export var near_until := 24.0
+@export var middle_until := 60.0
+@export var far_until := 210.0
+## At most this many people per figure.
+@export var near_limit := 14
+@export var middle_limit := 60
+@export var far_limit := 220
+## People throw a shadow up to here.
+@export var shadow_until := 55.0
+
+@export_group("Thinking")
+## Most decisions per physics step.
+@export var decisions := 26
+## Share of the people who are at home at any moment of a calm afternoon.
+@export_range(0.0, 1.0) var indoors := 0.42
+
+@export_group("Fear")
+## A machine nearer than this frightens for certain, and one farther than `sight` not at all.
+@export var danger := 95.0
+@export var sight := 420.0
+## Fear that fades per second once nothing is near.
+@export var calm_down := 0.012
