@@ -16,7 +16,7 @@ const MAX_WATER := 3
 @export var view: PlayerView
 @export var lamp: SpotLight3D
 @export_group("Lamp")
-@export var lamp_energy := 9.0
+@export var lamp_energy := 17.0
 @export var cell_seconds := 420.0
 @export_group("Voice")
 @export var shout_radius := 48.0

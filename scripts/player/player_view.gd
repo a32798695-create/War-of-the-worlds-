@@ -64,6 +64,11 @@ func soften_step(height: float) -> void:
 	_step_offset -= height
 
 
+## Tip the head sideways for a moment.
+func roll(angle: float) -> void:
+	_roll += angle
+
+
 ## strength about 1 is a machine's foot landing close by.
 func shake(at: Vector3, strength: float, radius: float, duration: float) -> void:
 	var near := 1.0 - clampf(at.distance_to(body.global_position) / maxf(radius, 1.0), 0.0, 1.0)

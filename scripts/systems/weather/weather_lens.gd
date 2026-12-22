@@ -11,6 +11,7 @@ const GHOST_POINTS := 26
 
 ## How far the player has dissolved into light, set by whoever ends the session.
 var dissolve := 0.0
+## 0..1, eased. Water in front of the eyes.
 var underwater := 0.0
 
 var _material: ShaderMaterial
@@ -46,6 +47,7 @@ func _on_phase_changed(phase: int, _previous: int) -> void:
 
 func _process(delta: float) -> void:
 	_clock = fmod(_clock + delta, 100.0)
+	underwater = move_toward(underwater, _depth_of_eye(), delta * 7.0)
 	_burn = lerpf(_burn, _burn_target, 1.0 - exp(-delta * (9.0 if _burn_target > _burn else 2.2)))
 	var size := get_viewport().get_visible_rect().size
 	_material.set_shader_parameter(&"burn", _burn if _burn > 0.003 else 0.0)
@@ -66,6 +68,15 @@ func _process(delta: float) -> void:
 		var strength := smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.8)
 		_ghosts[i].default_color = Color(0.42, 0.52, 0.62).lerp(Color(0.32, 0.12, 0.42), smoothstep(0.05, 0.45, t)) * Color(1, 1, 1, 0.42 * strength)
 		_ghosts[i].width = lerpf(5.0, 9.0, t)
+
+
+## 1 when the camera is below the surface of a lake or river.
+func _depth_of_eye() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 0.0
+	var at := camera.global_position
+	return smoothstep(0.03, -0.05, at.y - Game.world.get_water_height(at.x, at.z))
 
 
 ## Burn the shape of a bolt into the view, where it stood on the screen.

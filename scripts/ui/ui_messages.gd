@@ -47,6 +47,7 @@ func _on_notice(text: String, priority: int) -> void:
 		var label := UiStyle.text(text, &"UiSubheading", true)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_color_override(&"font_color", UiStyle.color(&"alert"))
+		UiStyle.even(label, 900.0, Control.SIZE_SHRINK_CENTER)
 		_urgent.push(text, UiStyle.halo(label, 0.6), 5.5)
 		Sfx.play_ui(&"ui_urgent")
 		return
@@ -57,7 +58,7 @@ func _on_notice(text: String, priority: int) -> void:
 	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(tick)
 	var note := UiStyle.text(text, &"UiBody" if priority == 1 else &"UiSmall", true)
-	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiStyle.even(note, 600.0)
 	note.add_theme_color_override(&"font_color", UiStyle.color(&"paper", 0.92))
 	row.add_child(UiStyle.halo(note))
 	_notes.push(text, row, 5.0 if priority == 0 else 7.0)

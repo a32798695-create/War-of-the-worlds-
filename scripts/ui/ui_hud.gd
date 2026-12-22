@@ -11,6 +11,7 @@ var objective := UiObjective.new()
 
 var _face := Control.new()
 var _band := Control.new()
+var _glasses := UiGlasses.new()
 var _compass := UiCompass.new()
 var _meters := UiMeters.new()
 var _prompt := UiPrompt.new()
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_face.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_face)
+	_face.add_child(_glasses)
 	_face.add_child(_meters)
 	_face.add_child(_band)
 	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -119,6 +121,7 @@ func _process(delta: float) -> void:
 		_meters.visibility = _player.get_detectability()
 		_mark_compass()
 	_point_at_beam()
+	_glasses.update(delta, _player.view.zoom, _player.view.camera.fov)
 	_meters.update(delta)
 	_prompt.update(delta, _player.reach.prompt, _player.reach.progress)
 	_reading.update(delta, _player.reach.target, _player.reach.progress)

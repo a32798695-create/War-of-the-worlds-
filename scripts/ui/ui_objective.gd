@@ -4,6 +4,7 @@ extends VBoxContainer
 ## fades and only the goal itself stays, faintly.
 
 const FULL_SECONDS := 11.0
+const WIDEST := 520.0
 
 var title := ""
 var detail := ""
@@ -17,7 +18,7 @@ var _shown := 0.0
 func _init() -> void:
 	add_theme_constant_override(&"separation", 2)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size.x = 520.0
+	custom_minimum_size.x = WIDEST
 	modulate.a = 0.0
 
 
@@ -44,6 +45,8 @@ func set_goal(new_title: String, new_detail: String) -> void:
 			Sfx.play_ui(&"ui_objective")
 	_title.text = title
 	_detail.text = detail
+	UiStyle.even(_title, WIDEST)
+	UiStyle.even(_detail, WIDEST)
 	recall()
 
 

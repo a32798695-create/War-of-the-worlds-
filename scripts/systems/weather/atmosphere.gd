@@ -18,6 +18,8 @@ const LOOKS: Dictionary[StringName, WeatherLook] = {
 const CLOUD_MAP: Texture2D = preload("res://textures/sky/cloud_map.png")
 ## Cloud movement at height, relative to the wind on the ground.
 const HIGH_WIND := 1.7
+## How long the finest cloud shapes last before new ones take their place.
+const FRAY_SECONDS := 9.0
 
 @export var lighting: WeatherLighting
 @export var dome: SkyDome
@@ -47,6 +49,8 @@ var _announced: StringName = &""
 var _focus: Node3D
 var _sky: ShaderMaterial
 var _drift := Vector2.ZERO
+## Speed of the air the clouds hang in, metres per second.
+var _high_wind := Vector2.ZERO
 var _high_drift := Vector2.ZERO
 var _evolution := 0.0
 var _clock := 0.0
@@ -145,7 +149,8 @@ func _process(delta: float) -> void:
 		var to_center := Vector2(storm.center.x - eye.x, storm.center.z - eye.z)
 		inflow = to_center.limit_length(1.0) * 0.55 * storm.core
 	wind.update(delta, look.wind, look.gusts, inflow)
-	_drift += wind.direction * (4.0 + 15.0 * look.wind) * HIGH_WIND * delta
+	_high_wind = wind.direction * (4.0 + 15.0 * look.wind) * HIGH_WIND
+	_drift += _high_wind * delta
 	_high_drift += Vector2(0.94, 0.34) * 24.0 * delta
 	_evolution += delta * lerpf(0.9, 3.4, clampf(look.wind, 0.0, 1.0))
 	wetness = move_toward(wetness, 1.0 if look.rain > 0.05 else 0.0, delta * (0.045 * look.rain if look.rain > 0.05 else 0.006 + 0.01 * (1.0 - lighting.darkness)))
@@ -248,6 +253,8 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	_sky.set_shader_parameter(&"eye_moved_b", eye - dome.newer.eye)
 	_sky.set_shader_parameter(&"carried_a", _carried(dome.older))
 	_sky.set_shader_parameter(&"carried_b", _carried(dome.newer))
+	_sky.set_shader_parameter(&"fray_wind", _high_wind * (1.0 - storm.cover) * FRAY_SECONDS)
+	_sky.set_shader_parameter(&"fray_phase", fmod(_clock, FRAY_SECONDS) / FRAY_SECONDS)
 	_sky.set_shader_parameter(&"cirrus_amount", look.cirrus)
 	_sky.set_shader_parameter(&"cirrus_drift", _high_drift)
 	_sky.set_shader_parameter(&"cirrus_light", _v(l.high_light))

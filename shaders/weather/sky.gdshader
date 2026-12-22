@@ -16,6 +16,10 @@ uniform vec3 eye_moved_a = vec3(0.0);
 uniform vec3 eye_moved_b = vec3(0.0);
 uniform vec3 carried_a = vec3(0.0);
 uniform vec3 carried_b = vec3(0.0);
+// How far the wind carries the clouds in one turn of the fine noise, and where
+// in the turn it is now.
+uniform vec2 fray_wind = vec2(0.0);
+uniform float fray_phase = 0.0;
 uniform vec3 eye = vec3(0.0);
 uniform vec3 storm_center = vec3(0.0);
 uniform float storm_core = 0.0;
@@ -126,11 +130,39 @@ vec4 high_cloud(vec3 dir, vec3 sky_color) {
 	return vec4(mix(sky_color, lit, clear_air), amount * smoothstep(0.0, 0.06, dir.y));
 }
 
-// Four taps half a texel apart: hides what is left of the march's dither.
+// Cubic spline through four taps: round shapes where plain filtering shows the
+// squares of the picture, and no trace of the march's dither.
 vec4 smooth_tap(sampler2D picture, vec2 uv) {
-	vec2 h = 0.5 / vec2(textureSize(picture, 0));
-	return (textureLod(picture, uv + h, 0.0) + textureLod(picture, uv - h, 0.0)
-			+ textureLod(picture, uv + vec2(h.x, -h.y), 0.0) + textureLod(picture, uv + vec2(-h.x, h.y), 0.0)) * 0.25;
+	vec2 size = vec2(textureSize(picture, 0));
+	vec2 at = uv * size - 0.5;
+	vec2 f = fract(at);
+	at -= f;
+	vec2 g = 1.0 - f;
+	vec2 w0 = g * g * g / 6.0;
+	vec2 w1 = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f);
+	vec2 w2 = 2.0 / 3.0 - 0.5 * g * g * (2.0 - g);
+	vec2 w3 = f * f * f / 6.0;
+	vec2 low = w0 + w1;
+	vec2 high = w2 + w3;
+	vec2 a = (at - 0.5 + w1 / low) / size;
+	vec2 b = (at + 1.5 + w3 / high) / size;
+	return (textureLod(picture, a, 0.0) * low.x + textureLod(picture, vec2(b.x, a.y), 0.0) * high.x) * low.y
+			+ (textureLod(picture, vec2(a.x, b.y), 0.0) * low.x + textureLod(picture, b, 0.0) * high.x) * high.y;
+}
+
+// Shapes finer than the pictures hold, for field glasses and sharp screens:
+// xy bends the lookup, z nibbles at edges. The noise rides with the clouds; it
+// is laid down anew every few seconds, two layers taking turns.
+vec3 fray(vec3 dir, float pixel, float cells) {
+	float far = min(shell_distance(max(dir.y, 0.02), 0.0, 1800.0), 16000.0);
+	float lod = max(log2(pixel * cells * 1024.0 / 2.5), 0.0);
+	vec3 total = vec3(0.0);
+	for (int i = 0; i < 2; i++) {
+		float age = fract(fray_phase + float(i) * 0.5);
+		vec3 then = normalize(dir - vec3(fray_wind.x, 0.0, fray_wind.y) * ((age - 0.5) / far));
+		total += textureLod(cirrus_map, dome_encode(then) * cells + float(i) * 0.37, lod).bag * (1.0 - abs(age * 2.0 - 1.0));
+	}
+	return total - 0.5;
 }
 
 // Where in a picture the cloud now in this direction was drawn.
@@ -172,13 +204,31 @@ void sky() {
 	vec2 uv = dome_encode(up_dir);
 	vec4 near = textureLod(aux_b, uv, 0.0);
 	float far = max(near.b * 40000.0, 900.0);
-	vec2 uv_b = dome_lookup(up_dir, far, eye_moved_b, carried_b);
+	vec2 bend = vec2(0.0);
+	float nibble = 0.0;
+	if (!AT_CUBEMAP_PASS) {
+		// Only where a texel of the picture covers several pixels.
+		float texels = float(textureSize(dome_b, 0).x);
+		float pixel = length(fwidth(EYEDIR));
+		float fine = 1.0 - smoothstep(0.14, 0.62, pixel * texels / 2.5);
+		if (fine > 0.0) {
+			vec3 noise = fray(up_dir, pixel, texels / 20.0);
+			bend = noise.xy * fine * 2.6 / texels;
+			nibble = (0.5 - noise.z) * fine * 0.34;
+		}
+	}
+	vec2 uv_b = dome_lookup(up_dir, far, eye_moved_b, carried_b) + bend;
 	vec4 cloud = AT_CUBEMAP_PASS ? textureLod(dome_b, uv_b, 0.0) : smooth_tap(dome_b, uv_b);
 	vec4 aux = textureLod(aux_b, uv_b, 0.0);
 	if (dome_blend < 1.0) {
-		vec2 uv_a = dome_lookup(up_dir, far, eye_moved_a, carried_a);
+		vec2 uv_a = dome_lookup(up_dir, far, eye_moved_a, carried_a) + bend;
 		cloud = mix(AT_CUBEMAP_PASS ? textureLod(dome_a, uv_a, 0.0) : smooth_tap(dome_a, uv_a), cloud, dome_blend);
 		aux = mix(textureLod(aux_a, uv_a, 0.0), aux, dome_blend);
+	}
+	if (nibble > 0.0) {
+		float body = 1.0 - cloud.a;
+		float kept = clamp((body - nibble) / (1.0 - nibble), 0.0, 1.0);
+		cloud = vec4(cloud.rgb * kept / max(body, 0.0001), 1.0 - kept);
 	}
 
 	if (!AT_CUBEMAP_PASS) {

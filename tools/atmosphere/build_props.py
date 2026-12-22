@@ -115,7 +115,7 @@ def lathe(name, profile, mat, sides=28, axis="z", at=(0, 0, 0), closed=True):
     if closed:
         faces.append(tuple(range(sides)))
         faces.append(tuple(reversed(range((len(profile) - 1) * sides, len(profile) * sides))))
-    turn = {"z": Matrix(), "y": Matrix.Rotation(math.pi / 2, 4, "X"), "x": Matrix.Rotation(math.pi / 2, 4, "Y")}[axis]
+    turn = {"z": Matrix(), "y": Matrix.Rotation(-math.pi / 2, 4, "X"), "x": Matrix.Rotation(math.pi / 2, 4, "Y")}[axis]
     verts = [tuple(turn @ Vector(v) + Vector(at)) for v in verts]
     return mesh(name, verts, faces, mat)
 

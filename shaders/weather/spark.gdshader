@@ -10,7 +10,7 @@ void vertex() {
 	vec3 to_eye = CAMERA_POSITION_WORLD - at;
 	vec3 side = normalize(cross(axis, to_eye));
 	float size = length(MODEL_MATRIX[1].xyz);
-	float pixel = length(to_eye) * 2.0 / (VIEWPORT_SIZE.y * PROJECTION_MATRIX[1][1]);
+	float pixel = length(to_eye) * 2.0 / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1]));
 	vec3 world = at + axis * VERTEX.y * size + side * sign(VERTEX.x) * max(abs(VERTEX.x) * size, pixel);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(world, 1.0);
 }

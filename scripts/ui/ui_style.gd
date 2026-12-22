@@ -45,6 +45,24 @@ static func text(content: String, variation: StringName, wrap := false) -> Label
 	return label
 
 
+## Break a text into lines of about the same length instead of leaving a single
+## word on the last one. Takes no more lines than `widest` pixels would need.
+static func even(label: Label, widest: float, flags := Control.SIZE_SHRINK_BEGIN) -> void:
+	var face := THEME.get_font(&"font", label.theme_type_variation)
+	var height := THEME.get_font_size(&"font_size", label.theme_type_variation)
+	var goal := face.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, widest, height).y
+	var narrow := widest * 0.5
+	var wide := widest
+	for i in 7:
+		var middle := (narrow + wide) * 0.5
+		if face.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, middle, height).y > goal:
+			narrow = middle
+		else:
+			wide = middle
+	label.size_flags_horizontal = flags
+	label.custom_minimum_size.x = minf(ceilf(wide) + 2.0, widest)
+
+
 static func column(gap: StringName) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", space(gap))
