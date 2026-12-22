@@ -5,6 +5,7 @@ source "$(dirname "$0")/env.sh"
 log="$(mktemp)"
 "$ROOT/tools/common/heavy.sh" timeout "${T:-240}" "$GODOT" --headless --path "$ROOT" --audio-driver Dummy --fixed-fps 60 res://tests/harness/perf.tscn -- "$@" >"$log" 2>&1
 code=$?
+keep_crash "$log" "$code"
 grep '^PERF' "$log" || tail -8 "$log"
 summarize_errors "$log" 15
 rm -f "$log"
