@@ -25,8 +25,11 @@ void vertex() {
 	side = l > 0.02 ? side / l : vec3(0.0, 1.0, 0.0);
 	float real = UV2.x * 0.001;
 	float wide = max(real, -v.z * 0.60 / (VIEWPORT_SIZE.y * 0.5 * PROJECTION_MATRIX[1][1]));
-	// Thicker than life, or a hair of a quarter pixel would never be seen on a phone.
-	cover = clamp(real * 2.2 / wide, 0.0, 1.0) * smoothstep(wire_end, wire_end * 0.7, -v.z);
+	// Thicker than life, and never less than one of the four samples of a pixel: lines that
+	// swing from pole to pole across the valley are seen from afar.
+	bool thick = UV2.x > 15.0;
+	float end = thick ? 1250.0 : wire_end;
+	cover = clamp(real * 2.2 / wide, thick ? 0.32 : 0.27, 1.0) * smoothstep(end, end * 0.75, -v.z);
 	VERTEX = v + side * UV.y * wide;
 	NORMAL = normalize(-v);
 }

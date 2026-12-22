@@ -85,6 +85,8 @@ func _meshes() -> void:
 	for key: String in _header["arrays"]:
 		pool[key] = _read(key)
 	var library := WorldMeshLibrary.new()
+	var store := WorldMeshStore.new()
+	var packed := bool(meta.get("store", false))
 	var vertices := 0
 	var triangles := 0
 	for item: Array in meta["meshes"]:
@@ -111,11 +113,14 @@ func _meshes() -> void:
 			vertices += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			triangles += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 		var key: Variant = int(item[0]) if item[0] is float else StringName(str(item[0]))
-		library.meshes[key] = mesh
+		if packed:
+			store.put(key, mesh)
+		else:
+			library.meshes[key] = mesh
 	var path := str(meta["target"])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
-	var error := ResourceSaver.save(library, path, ResourceSaver.FLAG_COMPRESS)
-	print("PACK %s %s  %d meshes %d vertices %d triangles %.2f MB" % [path, error_string(error), library.meshes.size(), vertices, triangles, FileAccess.get_file_as_bytes(path).size() / 1e6])
+	var error := ResourceSaver.save(store if packed else library, path, ResourceSaver.FLAG_COMPRESS)
+	print("PACK %s %s  %d meshes %d vertices %d triangles %.2f MB" % [path, error_string(error), maxi(library.meshes.size(), store.blobs.size()), vertices, triangles, FileAccess.get_file_as_bytes(path).size() / 1e6])
 
 
 func _vec3(pool: PackedFloat32Array, span: Array) -> PackedVector3Array:

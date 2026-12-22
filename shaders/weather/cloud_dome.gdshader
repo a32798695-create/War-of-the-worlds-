@@ -97,8 +97,8 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 		if (k < 1.0) {
 			// Flat layers: the pattern changes six times faster upwards than
 			// sideways, or every gap would hang down like a curtain.
-			float n = textureLod(shape_noise, at / vec3(7800.0, 1250.0, 7800.0), level(foot, 24.0)).g;
-			float torn = textureLod(shape_noise, at.zyx / vec3(2100.0, 620.0, 2100.0), level(foot, 14.0)).r;
+			float n = textureLod(shape_noise, at / vec3(7800.0, 1250.0, 7800.0), level(foot, 32.0)).g;
+			float torn = textureLod(shape_noise, at.zyx / vec3(2100.0, 620.0, 2100.0), level(foot, 18.7)).r;
 			n = n * 0.68 + torn * 0.32;
 			float profile = smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.6, 1.0, k));
 			sheet = saturate_((n - 1.0 + amount * profile) / 0.62);
@@ -111,10 +111,10 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 	if (cloud_type > 0.0) {
 		// Heaps: each column of rising air has a level base and a domed top that
 		// billows of three sizes push outwards. Nothing floats free.
-		float smooth_level = 2.6 + level(foot, 160.0);
+		float smooth_level = 2.2 + level(foot, 160.0);
 		float near_mass = (textureLod(shape_noise, vec3(q.x, 700.0, q.y) / 5200.0, smooth_level).r - 1.06 + amount) / 0.55;
 		if (near_mass > -0.55) {
-			vec4 shape = textureLod(shape_noise, at / vec3(2300.0, 2100.0, 2300.0), level(foot, 17.0));
+			vec4 shape = textureLod(shape_noise, at / vec3(2300.0, 2100.0, 2300.0), level(foot, 22.7));
 			float lump = shape.r * 0.55 + shape.b * 0.45 - 0.52;
 			vec4 billows = vec4(0.60, 0.70, 0.5, 0.52);
 			float small = 0.55;
@@ -185,9 +185,9 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 	float angle = atan(turned.y, turned.x);
 	float ring = log2(r / 700.0 + 0.35);
 	vec3 polar = vec3(angle / (2.0 * SKY_PI) * 2.0 + ring * 0.42, ring * 0.62, altitude / 3300.0 + evolution / 9000.0);
-	vec4 arms = textureLod(shape_noise, polar, level(foot, 16.0));
+	vec4 arms = textureLod(shape_noise, polar, level(foot, 21.3));
 	vec3 rolling = vec3(turned.x, altitude * 1.5 + evolution, turned.y) / 5600.0;
-	vec4 bulk = textureLod(shape_noise, rolling, level(foot, 40.0));
+	vec4 bulk = textureLod(shape_noise, rolling, level(foot, 53.3));
 
 	// Stepped plates lower towards the centre, like an upturned stair.
 	float plates = 460.0 - 170.0 * smoothstep(2900.0, 3400.0, r + (arms.g - 0.5) * 900.0)
@@ -445,5 +445,6 @@ void blit() {
 	}
 
 	COLOR0 = vec4(max(light, vec3(0.0)), through);
-	COLOR1 = vec4(flash_core, flash_any, clamp(mean / 40000.0, 0.0, 1.0), 1.0 - through);
+	// Eight bits each: the root spends them on the dark end. The sky squares them.
+	COLOR1 = vec4(sqrt(clamp(vec3(flash_core, flash_any, mean / 40000.0), 0.0, 1.0)), 1.0 - through);
 }

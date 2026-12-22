@@ -62,6 +62,7 @@ field_map = ExtResource("16")
 
 [node name="Field" parent="Backdrop/FieldModel" index="0"]
 material_override = SubResource("field")
+cast_shadow = 0
 
 [node name="Roadside" parent="Backdrop" instance=ExtResource("5")]
 

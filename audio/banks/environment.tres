@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=100 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=118 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -59,15 +59,30 @@
 [ext_resource type="AudioStream" path="res://audio/places/tremor_1.ogg" id="s55"]
 [ext_resource type="AudioStream" path="res://audio/places/tremor_2.ogg" id="s56"]
 [ext_resource type="AudioStream" path="res://audio/places/tremor_3.ogg" id="s57"]
-[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s58"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s59"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s60"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s61"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s62"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s63"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s64"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s65"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s66"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_1.ogg" id="s58"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_2.ogg" id="s59"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_3.ogg" id="s60"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_4.ogg" id="s61"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_5.ogg" id="s62"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_1.ogg" id="s63"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_2.ogg" id="s64"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s65"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s66"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s67"]
+[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_1.ogg" id="s68"]
+[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_2.ogg" id="s69"]
+[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_3.ogg" id="s70"]
+[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_4.ogg" id="s71"]
+[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_5.ogg" id="s72"]
+[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s73"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s74"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s75"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s76"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s77"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s78"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s79"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s80"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s81"]
 
 [sub_resource type="Resource" id="wind_calm"]
 script = ExtResource("entry")
@@ -372,9 +387,49 @@ max_voices = 1
 priority = 7
 caption = "[the ground shivers]"
 
+[sub_resource type="Resource" id="tree_break"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59"), ExtResource("s60"), ExtResource("s61"), ExtResource("s62")])
+volume_db = 3.0
+bus = &"Effects"
+unit_size = 22.0
+max_distance = 700.0
+distance_cutoff_hz = 4500.0
+max_voices = 4
+priority = 6
+pitch_jitter = 0.09
+muffled = true
+caption = "[a tree breaks]"
+
+[sub_resource type="Resource" id="glass_break"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s63"), ExtResource("s64"), ExtResource("s65"), ExtResource("s66"), ExtResource("s67")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 14.0
+max_distance = 260.0
+distance_cutoff_hz = 9000.0
+max_voices = 4
+pitch_jitter = 0.08
+muffled = true
+caption = "[glass breaks]"
+
+[sub_resource type="Resource" id="debris_fall"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s68"), ExtResource("s69"), ExtResource("s70"), ExtResource("s71"), ExtResource("s72")])
+volume_db = 2.0
+bus = &"Effects"
+unit_size = 20.0
+max_distance = 500.0
+distance_cutoff_hz = 4200.0
+max_voices = 5
+pitch_jitter = 0.1
+muffled = true
+caption = "[rubble falls]"
+
 [sub_resource type="Resource" id="radio_static"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s58")])
+streams = Array[AudioStream]([ExtResource("s73")])
 volume_db = -4.0
 bus = &"Effects"
 unit_size = 3.0
@@ -384,7 +439,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="radio_calm"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s59"), ExtResource("s60"), ExtResource("s61")])
+streams = Array[AudioStream]([ExtResource("s74"), ExtResource("s75"), ExtResource("s76")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -393,7 +448,7 @@ pitch_jitter = 0.03
 
 [sub_resource type="Resource" id="radio_broken"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s62"), ExtResource("s63"), ExtResource("s64")])
+streams = Array[AudioStream]([ExtResource("s77"), ExtResource("s78"), ExtResource("s79")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -402,7 +457,7 @@ pitch_jitter = 0.04
 
 [sub_resource type="Resource" id="radio_lost"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s65"), ExtResource("s66")])
+streams = Array[AudioStream]([ExtResource("s80"), ExtResource("s81")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -438,6 +493,9 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"siren_town": SubResource("siren_town"),
 &"bell_church": SubResource("bell_church"),
 &"ground_tremor": SubResource("ground_tremor"),
+&"tree_break": SubResource("tree_break"),
+&"glass_break": SubResource("glass_break"),
+&"debris_fall": SubResource("debris_fall"),
 &"radio_static": SubResource("radio_static"),
 &"radio_calm": SubResource("radio_calm"),
 &"radio_broken": SubResource("radio_broken"),

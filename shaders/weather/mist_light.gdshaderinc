@@ -17,5 +17,5 @@ float henyey(float nu, float g) {
 }
 
 vec3 mist_color(vec3 dir) {
-	return light + beam * (henyey(dot(dir, beam_direction), 0.72) * 1.4 + 0.05);
+	return (light + beam * (henyey(dot(dir, beam_direction), 0.72) * 1.4 + 0.05)) / EXPOSURE;
 }

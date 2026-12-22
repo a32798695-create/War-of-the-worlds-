@@ -3,8 +3,9 @@ extends UiScreen
 ## Graphics, sound, controls and gameplay settings. Every change takes effect at
 ## once, so the scene behind the page is its own preview. Saved on leaving.
 
-const PAGES: Array[StringName] = [&"graphics", &"audio", &"touch", &"controls", &"gameplay"]
-const PAGE_NAMES: Array[String] = ["Graphics", "Sound", "Touch", "Controls", "Gameplay"]
+## The last one is a page of its own, wide enough for its columns.
+const PAGES: Array[StringName] = [&"graphics", &"audio", &"touch", &"controls", &"gameplay", &"report"]
+const PAGE_NAMES: Array[String] = ["Graphics", "Sound", "Touch", "Controls", "Gameplay", "Test report"]
 const LEVELS := [[0, "Low"], [1, "Medium"], [2, "High"], [3, "Ultra"]]
 
 ## The page to show when the screen opens.
@@ -20,6 +21,7 @@ var _hint: Label
 ## Rows by setting key, to follow presets and resets.
 var _rows: Dictionary[StringName, UiRow] = {}
 var _listening: UiBinding
+var _report: UiReport
 
 
 ## The name of a page at the left.
@@ -45,11 +47,12 @@ class UiTab:
 		if chosen:
 			UiStyle.draw_wash(self, Rect2(0, 0, size.x, size.y), UiStyle.color(&"accent", 0.16))
 			draw_rect(Rect2(0, 0, 6, size.y), UiStyle.color(&"accent"))
-		UiStyle.draw_text(self, &"subheading", Vector2(30, size.y * 0.5), caption, UiStyle.color(&"paper") if lit else UiStyle.color(&"dim"))
+		UiStyle.draw_text(self, &"subheading", Vector2(30, size.y * 0.5), caption,
+				UiStyle.color(&"paper") if lit else (UiStyle.color(&"paper", 0.84) if UiDevice.is_touch() else UiStyle.color(&"dim")))
 
 
 func _ready() -> void:
-	add_child(UiStyle.shade(1.0, 0.90))
+	add_child(UiStyle.shade(1.0, 0.90, 0.62))
 	var frame := UiFrame.make()
 	add_child(frame)
 	var across := UiStyle.row(&"xl")
@@ -58,11 +61,16 @@ func _ready() -> void:
 	side.custom_minimum_size.x = 430.0
 	across.add_child(side)
 	side.add_child(UiHeader.make("Settings", cancel))
+	var names := UiScroll.new()
+	side.add_child(names)
+	var tabs := UiStyle.column(&"xs")
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_child(tabs)
 	for i in PAGES.size():
 		var tab := UiTab.new(PAGE_NAMES[i])
 		tab.pressed.connect(show_page.bind(PAGES[i]))
 		_tabs.append(tab)
-		side.add_child(tab)
+		tabs.add_child(tab)
 	var main := UiStyle.column(&"s")
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	across.add_child(main)
@@ -105,6 +113,11 @@ func cancel() -> void:
 
 func show_page(id: StringName) -> void:
 	if id == _page:
+		return
+	if id == &"report":
+		if _report == null:
+			_report = UiReport.new()
+		open_above(_report)
 		return
 	_page = id
 	_section = &"controls" if id == &"touch" else id

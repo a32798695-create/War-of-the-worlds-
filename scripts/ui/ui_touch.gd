@@ -8,6 +8,8 @@ extends UiTouchPad
 const TAP_SECONDS := 0.32
 ## Seconds without a touch after which the controls step back.
 const QUIET_AFTER := 5.0
+## Free glass between the side of the picture and the first line or button.
+const SIDE := 52.0
 
 var _player: PlayerBody
 var _pressed: Dictionary[StringName, bool] = {}
@@ -76,7 +78,7 @@ static func places(area: Vector2, covered: Vector4, grown: float, left_hand: boo
 	var bottom := area.y - covered.w
 	var top := covered.y
 	# The upper tools must stay clear of the buttons at the top edge.
-	var g := minf(grown, (bottom - top - 185.0) / 728.0)
+	var g := minf(grown, (bottom - top - 195.0) / 728.0)
 	var out: Dictionary[StringName, Vector3] = {
 		&"jump": Vector3(right - 155.0 * g, bottom - 165.0 * g, 88.0 * g),
 		&"crouch": Vector3(right - 372.0 * g, bottom - 128.0 * g, 75.0 * g),
@@ -88,8 +90,8 @@ static func places(area: Vector2, covered: Vector4, grown: float, left_hand: boo
 		&"drink": Vector3(right - 440.0 * g, bottom - 565.0 * g, 75.0 * g),
 		&"stick": Vector3(covered.x + 262.0 * g, bottom - 262.0 * g, UiTouchStick.RING * g),
 	}
-	out[&"pause"] = Vector3(right - 92.0, top + 90.0, 70.0)
-	out[&"map"] = Vector3(right - 262.0, top + 90.0, 70.0)
+	out[&"pause"] = Vector3(right - SIDE - 70.0, top + 100.0, 70.0)
+	out[&"map"] = Vector3(right - SIDE - 242.0, top + 100.0, 70.0)
 	if left_hand:
 		for id: StringName in out:
 			out[id].x = covered.x + right - out[id].x

@@ -1,17 +1,28 @@
 class_name NavLayer
 extends WorldLayer
 ## Walkable surface around settlements for people close to the player: one navigation
-## region per cell, baked in a background thread from the analytic ground and the
-## building footprints.
+## region per cell, baked in a background thread from the analytic ground, the footprints of
+## buildings, and everything else that stops a person: fences, walls, hedges, trunks and open
+## holes. A cell is baked again once things have been knocked down in it.
 
 const STEP := 4.0
 const BORDER := 4.0
+## Thinner things would slip between the cells of the bake.
+const THIN := 0.16
+## Seconds without further damage before a cell is baked again, and the longest wait.
+const CALM := 1.5
+const PATIENCE := 6.0
 
 var world: ValleyWorld
 
 var _regions: Dictionary[int, RID] = {}
 var _meshes: Dictionary[int, NavigationMesh] = {}
 var _settled: Dictionary[int, bool] = {}
+## Cells to bake again: seconds since the first and since the last change.
+var _stale: Dictionary[int, Vector2] = {}
+var _task := -1
+var _task_key := -1
+var _fresh: NavigationMesh
 
 
 func _init(p_world: ValleyWorld) -> void:
@@ -24,6 +35,7 @@ func _init(p_world: ValleyWorld) -> void:
 		for cz in range(int((info.center.z - r + WorldData.HALF) / cell), int((info.center.z + r + WorldData.HALF) / cell) + 1):
 			for cx in range(int((info.center.x - r + WorldData.HALF) / cell), int((info.center.x + r + WorldData.HALF) / cell) + 1):
 				_settled[cz * side() + cx] = true
+	world.scars.ground_changed.connect(_on_ground_changed)
 
 
 func wants(key: int) -> bool:
@@ -64,6 +76,7 @@ func build(key: int) -> Variant:
 			outline.append(Vector3(list[o] + q.x * c + q.y * s, 0, list[o + 1] - q.x * s + q.y * c))
 		var base := world.data.ground(list[o], list[o + 1]) - 4.0
 		source.add_projected_obstruction(outline, base, list[o + 5] - base, false)
+	_add_obstacles(key, Rect2(from, Vector2.ONE * (cell + BORDER * 2.0)), source)
 	var mesh := NavigationMesh.new()
 	mesh.cell_size = 0.25
 	mesh.cell_height = 0.25
@@ -77,6 +90,48 @@ func build(key: int) -> Variant:
 	mesh.filter_baking_aabb = AABB(Vector3(from.x, -50, from.y), Vector3(cell + BORDER * 2.0, 700, cell + BORDER * 2.0))
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
 	return mesh
+
+
+## Whatever else is in the way, also just beyond the border of the cell.
+func _add_obstacles(key: int, area: Rect2, source: NavigationMeshSourceGeometryData3D) -> void:
+	var n := side()
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var cx := key % n + dx
+			var cz := key / n + dz
+			if cx < 0 or cz < 0 or cx >= n or cz >= n:
+				continue
+			var other := cz * n + cx
+			var runs := world.bodies.solid_runs(other)
+			for o in range(0, runs.size(), 8):
+				var a := Vector2(runs[o], runs[o + 2])
+				var b := Vector2(runs[o + 3], runs[o + 5])
+				if not area.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(0.5)):
+					continue
+				var along := (b - a).normalized() * 0.05
+				var across := (b - a).normalized().orthogonal() * maxf(runs[o + 6], THIN)
+				var low := minf(runs[o + 1], runs[o + 4]) - 1.5
+				_block(source, [a - along - across, b + along - across, b + along + across, a - along + across], low, maxf(runs[o + 1], runs[o + 4]) + runs[o + 7] - low)
+			if absi(dx) + absi(dz) == 0:
+				var trunks := world.forest.trunks(other, world.damage.cell(other).trees)
+				for o in range(0, trunks.size(), 5):
+					var r := maxf(trunks[o + 3], THIN)
+					var p := Vector2(trunks[o], trunks[o + 2])
+					_block(source, [p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)], trunks[o + 1] - 1.0, 4.0)
+	for hole in world.scars.open_holes():
+		var middle := Vector2(hole.x, hole.y)
+		var ring: Array[Vector2] = []
+		for i in 12:
+			ring.append(middle + Vector2.from_angle(TAU * i / 12.0) * hole.z)
+		if area.intersects(Rect2(middle, Vector2.ZERO).grow(hole.z)):
+			_block(source, ring, world.data.ground(middle.x, middle.y) - 40.0, 60.0)
+
+
+func _block(source: NavigationMeshSourceGeometryData3D, ring: Array[Vector2], base: float, tall: float) -> void:
+	var outline := PackedVector3Array()
+	for p in ring:
+		outline.append(Vector3(p.x, 0.0, p.y))
+	source.add_projected_obstruction(outline, base, tall, false)
 
 
 ## Bridge decks are walkable too.
@@ -115,3 +170,46 @@ func drop(key: int) -> void:
 		NavigationServer3D.free_rid(_regions[key])
 		_regions.erase(key)
 		_meshes.erase(key)
+
+
+# --- Changes ------------------------------------------------------------------------------------------
+
+## Something in the cell has been knocked down or put in the way.
+func renew(key: int) -> void:
+	if _regions.has(key):
+		_stale[key] = Vector2(_stale.get(key, Vector2.ZERO).x, 0.0)
+
+
+func _on_ground_changed(position: Vector3, radius: float) -> void:
+	for key: int in _regions:
+		var at := corner(key)
+		if Rect2(at, Vector2.ONE * cell).grow(radius).has_point(Vector2(position.x, position.z)):
+			renew(key)
+
+
+## One cell at a time, and only when nothing else is waiting to be built.
+func update(_focus: Vector3, delta: float) -> void:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		if _regions.has(_task_key):
+			_meshes[_task_key] = _fresh
+			NavigationServer3D.region_set_navigation_mesh(_regions[_task_key], _fresh)
+		_fresh = null
+	for key: int in _stale.keys():
+		var age := _stale[key] + Vector2(delta, delta)
+		_stale[key] = age
+		if not _regions.has(key):
+			_stale.erase(key)
+		elif _task < 0 and (age.y > CALM or age.x > PATIENCE):
+			_stale.erase(key)
+			_task_key = key
+			_task = WorkerThreadPool.add_task(func() -> void: _fresh = build(key) as NavigationMesh, false, "paths again")
+
+
+func release() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1

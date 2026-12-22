@@ -66,10 +66,9 @@ func test_whole_day() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var l := weather.lighting
-		var environment := l.holder.environment
 		check(is_finite(l.key.light_energy) and l.key.light_energy >= 0.0 and l.key.light_energy < 20.0, "light energy %.2f at %.2f h" % [l.key.light_energy, quarter * 0.25])
 		check(l.darkness >= 0.0 and l.darkness <= 1.0, "darkness %.2f" % l.darkness)
-		check(is_finite(environment.tonemap_exposure) and environment.tonemap_exposure > 0.05 and environment.tonemap_exposure < 40.0, "exposure %.2f at %.2f h" % [environment.tonemap_exposure, quarter * 0.25])
+		check(is_finite(l.exposure) and l.exposure > 0.05 and l.exposure < 40.0, "exposure %.2f at %.2f h" % [l.exposure, quarter * 0.25])
 		if quarter == 48:
 			noon = l.darkness
 		if quarter == 0:
@@ -85,13 +84,14 @@ func test_rooms_are_dimmer_and_the_eye_opens() -> void:
 	var l := weather.lighting
 	var environment := l.holder.environment
 	l.update(14.0, weather.look, weather.storm, 1.0, 0.0, Vector3.ZERO)
-	var exposure := environment.tonemap_exposure
+	var exposure := l.exposure
 	var sky := environment.ambient_light_sky_contribution
-	var flat := environment.ambient_light_energy * (1.0 - sky)
+	var flat := environment.ambient_light_energy / exposure * (1.0 - sky)
 	l.update(14.0, weather.look, weather.storm, 1.0, 1.0, Vector3.ZERO)
 	check_near(environment.ambient_light_sky_contribution / sky, 0.58, 0.01, "sky light that reaches a room")
-	check_near(environment.ambient_light_energy * (1.0 - environment.ambient_light_sky_contribution) / flat, 0.58, 0.01, "flat light that reaches a room")
-	check(environment.tonemap_exposure > exposure and environment.tonemap_exposure < exposure * 1.4, "the eye opens a little")
+	check_near(environment.ambient_light_energy / l.exposure * (1.0 - environment.ambient_light_sky_contribution) / flat, 0.58, 0.01, "flat light that reaches a room")
+	check(l.exposure > exposure and l.exposure < exposure * 1.4, "the eye opens a little")
+	check_near((l.holder.camera_attributes as CameraAttributesPractical).exposure_multiplier, l.exposure, 0.0001, "the camera gets it")
 
 
 func test_clock_runs() -> void:

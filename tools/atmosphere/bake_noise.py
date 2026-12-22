@@ -1,7 +1,7 @@
 """Bake the tileable noise used by the clouds, the sky and the drifting fog.
 
 Writes
-  textures/sky/cloud_shape.png    128^3 RGBA, slices 16 x 8
+  textures/sky/cloud_shape.png    96^3 RGBA, slices 12 x 8
       R cumulus body (Perlin-Worley)   G smooth stratiform body
       B billow detail                  A torn, ridged detail
   textures/sky/cloud_detail.png   48^3 RGBA, slices 8 x 6: fine billow, fine ridge,
@@ -215,12 +215,12 @@ def save_map(name, image):
 
 
 def main():
-    shape = shape_volume(128)
+    shape = shape_volume(96)
     for c in (0, 1):
         shape[..., c] = equalise(shape[..., c])
     for c in (2, 3):
         shape[..., c] = stretch(shape[..., c])
-    save_volume("cloud_shape.png", shape, 16, 8)
+    save_volume("cloud_shape.png", shape, 12, 8)
     detail = detail_volume(48)
     for c in range(4):
         detail[..., c] = stretch(detail[..., c])
