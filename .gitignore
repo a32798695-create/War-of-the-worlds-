@@ -11,3 +11,6 @@ tools/**/_cache/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local agent worktrees
+.claude/
