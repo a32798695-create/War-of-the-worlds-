@@ -149,7 +149,9 @@ func test_a_whole_session_goes_on() -> void:
 	Game.chapter = &"wait"
 	var session := await _open({})
 	Emergence.primary.advance(73.0)
-	Game.player.global_position = Game.world.get_sites(&"emergence")[0].position + Vector3(90, 1, 40)
+	var away := Game.world.get_sites(&"emergence")[0].position + Vector3(90, 0, 40)
+	away.y = Game.world.get_floor_height(away.x, away.z) + 0.1
+	Game.player.global_position = away
 	await wait_physics(30)
 	Game.keeps_session = true
 	session.notification(NOTIFICATION_APPLICATION_PAUSED)
