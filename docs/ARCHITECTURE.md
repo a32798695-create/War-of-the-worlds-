@@ -183,6 +183,7 @@ says when it is over; `perf.sh` does the same for scripts.
 | Triangles | 550 k | 310 k | 110 k | 90 k | 40 k |
 | Video memory | 450 MB | 220 MB | 55 MB | 60 MB | 60 MB |
 | Script, measured here by `perf.sh` | 4 ms | 1.0 | 0.6 | 1.4 | 0.7 |
+| Ordinary memory, by `perf.sh` | 480 MB | 250 MB | 30 MB | 40 MB | 160 MB with the engine |
 
 | Whole frame | LOW 540 lines, 30 fps | MEDIUM | HIGH 900 lines, 60 fps | ULTRA tablets, computers |
 |---|---|---|---|---|
