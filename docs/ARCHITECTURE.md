@@ -282,6 +282,10 @@ The first start picks a preset from the graphics chip (`DeviceProfile`); `FrameG
 changes the 3D resolution while playing, so nothing may assume a fixed one.
 
 ### General
+Worker threads may create new meshes and pictures, but must never change, show, move or free
+anything that is already in the scene: Godot runs their commands in the middle of drawing a
+frame as soon as a particle system comes into view. Prepare in the worker, apply in `_process()`.
+
 Work that can be distance-based, time-sliced or threaded must be. Nothing may allocate per
 frame in hot loops. No single file in git over 45 MB. Store photos and albedo as WebP or JPG,
 masks and normals as PNG or WebP.

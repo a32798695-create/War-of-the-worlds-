@@ -161,6 +161,8 @@ func test_taken_twice_then_the_end() -> void:
 
 func test_empty_valley_never_speaks_of_people() -> void:
 	await start(&"storm")
+	Game.population = PopulationProvider.new()
+	session.add_child(Game.population)
 	check_eq(Game.population.get_initial_count(), 0, "nobody lives here")
 	var tale := story()
 	var event := Emergence.primary
