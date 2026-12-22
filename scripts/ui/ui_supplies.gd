@@ -1,9 +1,11 @@
 class_name UiSupplies
 extends Control
-## Lamp charge, spare cells, flares and water at the lower right. Shown while the
-## lamp burns and for a few seconds after anything changes.
+## Lamp charge and spare cells, flares and water at the lower right, for keys and
+## gamepad. Under fingers the buttons say the same. Shown while the lamp burns and
+## for a few seconds after anything changes.
 
 const HOLD := 6.0
+const STEP := 150.0
 
 var _shown := 0.0
 var _alpha := 0.0
@@ -13,7 +15,7 @@ var _drawn := Vector4(-1, -1, -1, -1)
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(330, 48)
+	custom_minimum_size = Vector2(STEP * 3.0, 90)
 
 
 func watch(tools: PlayerTools) -> void:
@@ -42,36 +44,16 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not is_instance_valid(_tools):
 		return
-	var x := size.x
-	x = _count(x, _tools.water, _draw_bottle)
-	x = _count(x, _tools.flares, _draw_flare)
-	_draw_cell(Vector2(x - 104.0, 24.0), _tools.charge, _tools.cells)
-
-
-func _count(right: float, amount: int, icon: Callable) -> float:
-	var tint := UiStyle.color(&"paper", 0.95 if amount > 0 else 0.35)
-	UiStyle.draw_text(self, &"reading", Vector2(right - 30.0, 24.0), str(amount), tint, HORIZONTAL_ALIGNMENT_RIGHT, 30.0)
-	icon.call(Vector2(right - 46.0, 24.0), tint)
-	return right - 82.0
-
-
-func _draw_bottle(at: Vector2, tint: Color) -> void:
-	draw_polyline(PackedVector2Array([at + Vector2(-3, -15), at + Vector2(-3, -9), at + Vector2(-7, -4), at + Vector2(-7, 14), at + Vector2(7, 14), at + Vector2(7, -4), at + Vector2(3, -9), at + Vector2(3, -15), at + Vector2(-3, -15)]), tint, 2.0, true)
-	draw_line(at + Vector2(-7, 4), at + Vector2(7, 4), Color(tint, tint.a * 0.7), 2.0)
-
-
-func _draw_flare(at: Vector2, tint: Color) -> void:
-	draw_line(at + Vector2(-6, 14), at + Vector2(3, -5), tint, 5.0, true)
-	for ray: Vector2 in [Vector2(0, -9), Vector2(8, -5), Vector2(9, 3), Vector2(-7, -5)]:
-		var from := at + Vector2(5, -9)
-		draw_line(from + ray * 0.45, from + ray, tint, 2.0, true)
-
-
-func _draw_cell(at: Vector2, charge: float, spare: int) -> void:
-	var low := charge < 0.18
-	var tint := UiStyle.color(&"alert") if low else UiStyle.color(&"paper")
-	draw_rect(Rect2(at - Vector2(26, 10), Vector2(52, 20)), tint, false, 2.0)
-	draw_rect(Rect2(at + Vector2(27, -5), Vector2(4, 10)), tint)
-	draw_rect(Rect2(at - Vector2(22, 6), Vector2(44.0 * charge, 12)), tint)
-	for i in spare:
-		draw_rect(Rect2(at + Vector2(-26 + i * 12, 15), Vector2(8, 3)), UiStyle.color(&"paper", 0.8))
+	var middle := size.y * 0.5
+	var from := size.x - STEP * 3.0
+	var pairs: Array[Array] = [[&"lamp", _tools.cells], [&"flare", _tools.flares], [&"drink", _tools.water]]
+	for i in pairs.size():
+		var there := int(pairs[i][1]) > 0 or (i == 0 and _tools.charge > 0.0)
+		var tint := UiStyle.color(&"paper", 0.95 if there else 0.35)
+		if i == 0 and _tools.charge < 0.18:
+			tint = UiStyle.color(&"alert")
+		var at := Vector2(from + i * STEP + 46.0, middle)
+		UiSigns.draw(self, pairs[i][0], at, 52.0, tint)
+		UiStyle.draw_text(self, &"reading", at + Vector2(48, 0), str(pairs[i][1]), tint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 0.6)
+		if i == 0 and _tools.charge > 0.0:
+			draw_arc(at, 42.0, -PI * 0.5, -PI * 0.5 + TAU * _tools.charge, 40, tint, 4.0, true)

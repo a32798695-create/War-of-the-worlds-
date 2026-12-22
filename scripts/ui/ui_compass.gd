@@ -4,7 +4,7 @@ extends Control
 ## current goal, and the direction of machines the player has seen or heard.
 
 ## Degrees of the horizon shown across the strip.
-const SWEEP := 140.0
+const SWEEP := 130.0
 ## Share of dark edge behind letters and strokes, for bright skies.
 const HALO := 0.45
 const NAMES: Dictionary[int, String] = {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}
@@ -28,7 +28,7 @@ var marks: Array[Mark] = []
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(760, 74)
+	custom_minimum_size = Vector2(840, 118)
 
 
 static func bearing_of(from: Vector3, to: Vector3) -> float:
@@ -66,16 +66,16 @@ func _draw() -> void:
 			continue
 		if NAMES.has(bearing):
 			var major := bearing % 90 == 0
-			UiStyle.draw_text(self, &"label" if major else &"small", Vector2(x - 30.0, 14.0), NAMES[bearing], Color(paper, (1.0 if major else 0.75) * fade), HORIZONTAL_ALIGNMENT_CENTER, 60.0, HALO)
-			_stroke(Vector2(x, 28), Vector2(x, 38), Color(paper, 0.9 * fade), 2.0)
+			UiStyle.draw_text(self, &"label" if major else &"small", Vector2(x - 40.0, 30.0), NAMES[bearing], Color(paper, (1.0 if major else 0.75) * fade), HORIZONTAL_ALIGNMENT_CENTER, 80.0, HALO)
+			_stroke(Vector2(x, 50), Vector2(x, 64), Color(paper, 0.9 * fade), 3.0)
 		else:
-			_stroke(Vector2(x, 32), Vector2(x, 38), Color(paper, 0.5 * fade), 1.5)
-	draw_line(Vector2(size.x * 0.12, 38.5), Vector2(size.x * 0.88, 38.5), Color(paper, 0.16), UiStyle.hair(self))
+			_stroke(Vector2(x, 56), Vector2(x, 64), Color(paper, 0.5 * fade), 2.5)
+	draw_line(Vector2(size.x * 0.12, 65), Vector2(size.x * 0.88, 65), Color(paper, 0.2), UiStyle.hair(self) * 1.5)
 	for mark in marks:
 		_draw_mark(mark)
 	# The notch marks where the player looks.
-	draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.5 - 9, 0), Vector2(size.x * 0.5 + 9, 0), Vector2(size.x * 0.5, 10.5)]), UiStyle.color(&"ink", HALO))
-	draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.5 - 6, 0), Vector2(size.x * 0.5 + 6, 0), Vector2(size.x * 0.5, 7)]), Color(paper, 0.9))
+	draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.5 - 14, 0), Vector2(size.x * 0.5 + 14, 0), Vector2(size.x * 0.5, 16)]), UiStyle.color(&"ink", HALO))
+	draw_colored_polygon(PackedVector2Array([Vector2(size.x * 0.5 - 10, 0), Vector2(size.x * 0.5 + 10, 0), Vector2(size.x * 0.5, 11)]), Color(paper, 0.9))
 
 
 func _draw_mark(mark: Mark) -> void:
@@ -86,11 +86,11 @@ func _draw_mark(mark: Mark) -> void:
 	if mark.danger:
 		# Three strokes, like the three feet.
 		for i: int in [-1, 0, 1]:
-			var lean := Vector2(i * 8.0 * mark.scale, 0.0)
-			_stroke(Vector2(x, 44) + lean * 0.25, Vector2(x, 44 + 15.0 * mark.scale) + lean, tint, 2.4 + mark.scale)
+			var lean := Vector2(i * 12.0 * mark.scale, 0.0)
+			_stroke(Vector2(x, 72) + lean * 0.25, Vector2(x, 72 + 22.0 * mark.scale) + lean, tint, 3.6 + mark.scale)
 	else:
-		var tip := Vector2(x, 41)
-		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -3), tip + Vector2(10, 13), tip + Vector2(0, 10.5), tip + Vector2(-10, 13)]), UiStyle.color(&"ink", mark.strength * HALO))
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(7, 11), tip + Vector2(0, 8), tip + Vector2(-7, 11)]), tint)
+		var tip := Vector2(x, 68)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -4), tip + Vector2(15, 19), tip + Vector2(0, 15.5), tip + Vector2(-15, 19)]), UiStyle.color(&"ink", mark.strength * HALO))
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(11, 16.5), tip + Vector2(0, 12), tip + Vector2(-11, 16.5)]), tint)
 	if not mark.note.is_empty() and not beyond:
-		UiStyle.draw_text(self, &"small", Vector2(x - 60.0, 65.0), mark.note, Color(tint, mark.strength * 0.9), HORIZONTAL_ALIGNMENT_CENTER, 120.0, HALO)
+		UiStyle.draw_text(self, &"small", Vector2(x - 90.0, 104.0), mark.note, Color(tint, mark.strength * 0.95), HORIZONTAL_ALIGNMENT_CENTER, 180.0, HALO)

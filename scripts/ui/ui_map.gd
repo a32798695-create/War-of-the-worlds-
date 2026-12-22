@@ -19,6 +19,9 @@ var _centre := Vector2.ZERO
 var _scale := 1.6
 var _goal_scale := 1.6
 var _dragging := false
+## Fingers on the sheet by number, for pulling and pinching.
+var _fingers: Dictionary[int, Vector2] = {}
+var _signs: VBoxContainer
 
 
 func setup(knowledge: UiKnowledge, objective: UiObjective) -> void:
@@ -36,14 +39,15 @@ func _ready() -> void:
 	_marks.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_marks.gui_input.connect(_on_sheet_input)
 	add_child(_marks)
-	add_child(UiStyle.shade(0.46, 0.72))
-	var frame := UiFrame.make()
+	add_child(UiStyle.shade(0.42, 0.74))
+	var frame := UiFrame.make(4000.0)
 	add_child(frame)
+	var across := UiStyle.row(&"m")
+	frame.add_child(across)
 	var page := UiStyle.column(&"s")
-	page.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	page.custom_minimum_size.x = 560.0
-	frame.add_child(page)
-	page.add_child(UiStyle.text("Corrow Valley", &"UiHeading"))
+	page.custom_minimum_size.x = 640.0
+	across.add_child(page)
+	page.add_child(UiHeader.make("Corrow Valley", cancel))
 	_place = UiStyle.text("", &"UiBody", true)
 	page.add_child(_place)
 	_clock_text = UiStyle.text("", &"UiStrong")
@@ -55,8 +59,16 @@ func _ready() -> void:
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(push)
 	page.add_child(UiMapMarks.Legend.new())
-	page.add_child(UiStyle.gap(12))
 	page.add_child(UiHints.make([[&"map", "Close"], [&"ui_accept", "Where am I"], [&"zoom_in", "Closer"], [&"zoom_out", "Wider"]]))
+	var middle := UiStyle.gap(0)
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	across.add_child(middle)
+	_signs = UiStyle.column(&"xs")
+	_signs.alignment = BoxContainer.ALIGNMENT_END
+	across.add_child(_signs)
+	_signs.add_child(UiSignButton.make(&"here", "Where am I", _find_me))
+	_signs.add_child(UiSignButton.make(&"plus", "Closer", func() -> void: _zoom(0.66, size * 0.5)))
+	_signs.add_child(UiSignButton.make(&"minus", "Wider", func() -> void: _zoom(1.52, size * 0.5)))
 
 
 func _first_focus() -> Control:
@@ -77,6 +89,8 @@ func _opened() -> void:
 	elif _survey == null:
 		_survey = UiMapSurvey.new()
 	_objective.recall()
+	_fingers.clear()
+	_dragging = false
 
 
 func _closed() -> void:
@@ -118,7 +132,17 @@ func _process(delta: float) -> void:
 
 
 func _on_sheet_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if event.device == InputEvent.DEVICE_ID_EMULATION and event is InputEventMouse:
+		return
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			_fingers[touch.index] = touch.position
+		else:
+			_fingers.erase(touch.index)
+	elif event is InputEventScreenDrag:
+		_pull((event as InputEventScreenDrag).index, (event as InputEventScreenDrag).position)
+	elif event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = button.pressed
@@ -128,12 +152,35 @@ func _on_sheet_input(event: InputEvent) -> void:
 		_centre -= (event as InputEventMouseMotion).relative * _scale
 
 
+## One finger pulls the sheet along, two also stretch it.
+func _pull(index: int, to: Vector2) -> void:
+	if not _fingers.has(index):
+		return
+	var before := _fingers.values()
+	_fingers[index] = to
+	var after := _fingers.values()
+	if after.size() < 2:
+		_centre -= (after[0] - before[0]) * _scale
+		return
+	var middle: Vector2 = (after[0] + after[1]) * 0.5
+	_centre -= (middle - (before[0] + before[1]) * 0.5) * _scale
+	var apart: float = maxf((after[0] as Vector2).distance_to(after[1]), 40.0)
+	_zoom(maxf((before[0] as Vector2).distance_to(before[1]), 40.0) / apart, middle)
+	# A finger holds the sheet: no easing.
+	_scale = _goal_scale
+
+
+func _find_me() -> void:
+	if Game.player:
+		_centre = Vector2(Game.player.global_position.x, Game.player.global_position.z)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open or is_covered:
 		return
 	var used := true
 	if event.is_action_pressed(&"ui_accept") and Game.player:
-		_centre = Vector2(Game.player.global_position.x, Game.player.global_position.z)
+		_find_me()
 	elif event is InputEventJoypadButton and event.is_pressed() and (event as InputEventJoypadButton).button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		_zoom(0.72 if (event as InputEventJoypadButton).button_index == JOY_BUTTON_RIGHT_SHOULDER else 1.38, size * 0.5)
 	elif event is InputEventKey and event.is_action_pressed(&"zoom_in"):
