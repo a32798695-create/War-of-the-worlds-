@@ -57,6 +57,7 @@ func setup(cast: CivCast, sim: CrowdFear, looks: CrowdLooks, numbers: CrowdTunin
 			_layers.append(node)
 		else:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			material.set_shader_parameter(&"thinner", 0.022)
 			_shadows = node
 	apply_settings()
 
