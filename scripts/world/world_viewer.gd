@@ -73,6 +73,7 @@ func follow(camera: Camera3D, eye: Vector3, delta: float) -> void:
 func _gather(ring: bool) -> void:
 	for layer in layers:
 		if ring:
+			layer.sort_cells(_view.eye)
 			layer.gather_ring(_view)
 		layer.gather_view(_view)
 

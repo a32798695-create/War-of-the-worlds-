@@ -11,6 +11,8 @@ var dirty := true
 ## Rows of every loaded cell, as build() made them; replaced as a whole, never changed.
 var cells: Dictionary[int, RefCounted] = {}
 var snapshot: Dictionary[int, RefCounted] = {}
+## Keys of the snapshot, the closest first: what is drawn first hides what stands behind it.
+var order := PackedInt32Array()
 
 var _stale: Dictionary[int, bool] = {}
 var _task := -1
@@ -64,6 +66,19 @@ func release() -> void:
 		_task = -1
 	cells.clear()
 	snapshot.clear()
+	order.clear()
+
+
+## Worker: before anything is gathered from a new snapshot or a new place.
+func sort_cells(eye: Vector3) -> void:
+	var middle := Vector2(eye.x - cell * 0.5, eye.z - cell * 0.5)
+	var ranks := PackedInt64Array()
+	for key in snapshot:
+		ranks.append(int(corner(key).distance_squared_to(middle)) << 24 | key)
+	ranks.sort()
+	order.resize(ranks.size())
+	for i in ranks.size():
+		order[i] = ranks[i] & 0xffffff
 
 
 ## Worker: sets that lie all around the viewer (WorldSectors).

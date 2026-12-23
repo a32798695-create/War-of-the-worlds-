@@ -99,7 +99,7 @@ func gather_view(view: WorldView) -> void:
 	var ends: Array[float] = [levels.crop_near, levels.crop_mid, levels.crop, levels.crop_far]
 	var sets: Array[PackedFloat32Array] = []
 	sets.resize(4)
-	for key in snapshot:
+	for key in order:
 		var c := snapshot[key] as Cell
 		var close := gap(view.eye, corner(key), cell)
 		if close > levels.crop_far + SLACK or not view.sees(c.box.get_center(), c.box.size.length() * 0.5):
