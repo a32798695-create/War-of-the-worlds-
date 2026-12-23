@@ -122,7 +122,7 @@ spread = 0.7
 
 [sub_resource type="Resource" id="crown_smoke"]
 script = ExtResource("2")
-tint = Color(0.5, 0.115, 0.08, 1)
+tint = Color(0.42, 0.185, 0.155, 1)
 opacity = 0.6
 size = Vector2(3.4, 12)
 life = Vector2(3.2, 5.2)
@@ -130,7 +130,7 @@ drag = 0.8
 rise = 1.1
 wind = 0.8
 spread = 0.9
-glow = 0.25
+glow = 0.13
 
 [sub_resource type="Resource" id="burnt"]
 script = ExtResource("2")
@@ -145,13 +145,13 @@ spread = 0.7
 
 [sub_resource type="Resource" id="pit_dust"]
 script = ExtResource("2")
-tint = Color(0.3, 0.255, 0.2, 1)
+tint = Color(0.56, 0.5, 0.42, 1)
 opacity = 0.8
 size = Vector2(5, 24)
 life = Vector2(9, 14)
 drag = 0.55
 rise = 1.1
-wind = 0.5
+wind = 0.2
 spread = 1.4
 
 [node name="MachineFx" type="Node3D"]

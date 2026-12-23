@@ -55,7 +55,8 @@ void vertex() {
 	// Thin parts dissolve first, so a cloud breaks up instead of fading like glass.
 	wear = 0.55 * t * t;
 	old = smoothstep(0.0, 0.75, t);
-	float glow = floor(abs(INSTANCE_CUSTOM.w)) * 0.125 * exp(-7.0 * t);
+	// Fire in the smoke dies at once; the light of the furnace follows the dust up.
+	float glow = floor(abs(INSTANCE_CUSTOM.w)) * 0.125 * exp((INSTANCE_CUSTOM.w < 0.0 ? -3.6 : -7.0) * t);
 	heat = (INSTANCE_CUSTOM.w < 0.0 ? furnace : ember) * glow;
 }
 
@@ -67,7 +68,7 @@ void fragment() {
 	float grey = dot(tint.rgb, vec3(0.3, 0.5, 0.2));
 	// The heart of a cloud lies in its own shade, its thin edges let light through.
 	ALBEDO = mix(tint.rgb, vec3(grey * 1.15 + 0.012), old * 0.62) * (0.42 + 0.85 * billow.b) * (1.25 - 0.55 * billow.a);
-	EMISSION = heat * (1.15 - billow.b) * (1.15 - billow.b) * billow.a;
+	EMISSION = heat * (1.15 - billow.b) * (1.15 - billow.b) * billow.a / EXPOSURE;
 	ROUGHNESS = 1.0;
 	// Density falls off smoothly: thick only in the heart of a billow.
 	float thick = clamp((billow.a - wear) / (1.0 - wear), 0.0, 1.0);

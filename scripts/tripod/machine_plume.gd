@@ -20,6 +20,7 @@ const CALM := 22.0
 var _knots := PackedVector4Array()
 var _carry := PackedFloat32Array()
 var _wind := Vector3.INF
+var _crown := Vector3.ZERO
 var _material: ShaderMaterial
 
 
@@ -38,8 +39,9 @@ func _ready() -> void:
 ## Follow the crown. smoke 0..1 is how much it gives off now, clock the seconds
 ## smoke is born on.
 func advance(crown: Vector3, smoke: float, eager: float, clock: float, wind: Vector3, dt: float) -> void:
-	if _wind == Vector3.INF:
-		fill(crown, smoke, clock, wind)
+	if _wind == Vector3.INF or crown.distance_squared_to(_crown) > 900.0:
+		fill(crown, smoke, clock, wind)  # new, or moved by a loaded game
+	_crown = crown
 	_wind = _wind.lerp(wind, 1.0 - exp(-dt / CALM))
 	if clock - _knots[1].w >= EVERY:
 		for i in range(KNOTS - 1, 1, -1):

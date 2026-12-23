@@ -34,8 +34,11 @@ const MAX_BEAMS := 12
 
 ## Seconds on the clock all particles are born on. Stands still while paused.
 var clock := 0.0
-## Wind of this frame, m/s.
-var wind := Vector3.ZERO
+## Wind at this moment, m/s. The gale of the storm blows with 20 m/s; smoke that
+## followed it all the way would be gone before one sees it.
+var wind: Vector3:
+	get:
+		return Game.weather.get_wind().limit_length(12.0) if Game.weather else Vector3.ZERO
 
 var _rng := RandomNumberGenerator.new()
 var _next := PackedInt32Array([0, 0, 0])
@@ -80,7 +83,6 @@ func _resize() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
-	wind = Game.weather.get_wind() if Game.weather else Vector3.ZERO
 	for i in 3:
 		_materials[i].set_shader_parameter(&"clock", clock)
 	_puffs.visible = clock < _until[0]

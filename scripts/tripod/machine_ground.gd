@@ -167,7 +167,7 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 ## Brightness of the light that shines up the shaft, 0..1.
 static func light_below(seconds: float) -> float:
 	var flicker := 0.86 + 0.14 * sin(seconds * 5.3) * sin(seconds * 3.1 + 1.0)
-	return smoothstep(5.0, 22.0, seconds) * (1.0 - 0.45 * smoothstep(78.0, 96.0, seconds)) * (1.0 - smoothstep(107.0, 119.5, seconds)) * flicker
+	return smoothstep(5.0, 22.0, seconds) * (1.0 - 0.45 * smoothstep(78.0, 96.0, seconds)) * (1.0 - 0.4 * smoothstep(107.0, 119.5, seconds)) * flicker
 
 
 func _show(now: float, strikes: float, since: float, front: float, ember: float, tremor: float) -> void:

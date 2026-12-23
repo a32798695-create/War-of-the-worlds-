@@ -20,6 +20,8 @@ const PART_BONES: PackedStringArray = ["shin_0", "shin_1", "shin_2", "bell"]
 
 var skeleton: Skeleton3D
 var material: ShaderMaterial
+## Its shadow where the shadow maps do not reach.
+var shade: MachineShade
 
 var _parts: Array[Array] = []
 var _shadows: Array[Array] = []
@@ -66,6 +68,11 @@ func setup() -> void:
 		_parts.append(levels)
 		_shadows.append(casters)
 		_anchor[p] = skeleton.find_bone(PART_BONES[p])
+	var simplest: Array[MeshInstance3D] = []
+	for p in PARTS.size():
+		simplest.append(_parts[p][LEVELS - 1])
+	shade = MachineShade.new()
+	shade.setup(skeleton, simplest)
 	set_uniform_level(0)
 
 

@@ -200,23 +200,23 @@ void fragment() {
 	float d = depth + (blot.r - 0.5) * 1.1 + (blot.g - 0.5) * 0.5;
 	int layer = 4;
 	float tile = 2.8;
-	vec3 tint = vec3(0.62, 0.55, 0.48);
+	vec3 tint = vec3(0.84, 0.74, 0.64);
 	if (d > 5.6) {
 		layer = 10;
 		tile = 5.0;
-		tint = vec3(0.60);
+		tint = vec3(0.78);
 	} else if (d > 3.9) {
 		layer = 6;
 		tile = 1.8;
-		tint = vec3(0.62, 0.56, 0.50);
+		tint = vec3(0.84, 0.76, 0.68);
 	} else if (d > 1.5) {
 		layer = 5;
 		tile = 3.0;
-		tint = vec3(1.05, 0.78, 0.52);
+		tint = vec3(1.38, 1.02, 0.68);
 	} else if (d > 0.35) {
 		layer = 5;
 		tile = 3.0;
-		tint = vec3(0.66, 0.56, 0.46);
+		tint = vec3(0.90, 0.76, 0.62);
 	}
 	bool top = v_top > 0.5;
 	vec2 uv = UV;
@@ -237,9 +237,9 @@ void fragment() {
 	if (top) {
 		// Burnt like the terrain around it, see WorldImpacts and terrain.gdshaderinc.
 		float burn = 0.9 * smoothstep(34.8, 12.2, r);
-		albedo = mix(albedo, vec3(0.018, 0.016, 0.015) + albedo * 0.10, smoothstep(0.05, 0.75, burn + (color.a - 0.5) * 0.35 * burn));
+		albedo = mix(albedo, vec3(0.034, 0.028, 0.023) + albedo * 0.12, smoothstep(0.05, 0.75, burn + (color.a - 0.5) * 0.35 * burn));
 		crack = crack_state(v_rest.xz, glass_heat);
-		albedo = mix(albedo, vec3(0.016, 0.013, 0.011), 0.90 * scorch(v_rest.xz, crack));
+		albedo = mix(albedo, burnt(v_rest.xz), 0.90 * scorch(v_rest.xz, crack));
 		if (now >= 40.0) {
 			crack = vec4(0.0);
 			glass_heat = 0.0;
@@ -268,5 +268,5 @@ void fragment() {
 	// Broken edges smoulder, hottest where the crack is youngest.
 	light += EMBER * ember * v_color.b * smoothstep(0.62, 0.95, blot.g * 0.6 + blot.a * 0.6) * (top ? 0.12 : 0.45) * smoothstep(2.6, 0.0, depth) * smoothstep(26.0, 12.0, r);
 	light += EMBER * crack.y * 1.9 + EMBER * glass_heat;
-	EMISSION = min(dither(light, FRAGCOORD.xy), vec3(2.0));
+	EMISSION = min(dither(light, FRAGCOORD.xy), vec3(2.0)) / EXPOSURE;
 }

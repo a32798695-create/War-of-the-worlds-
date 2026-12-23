@@ -16,11 +16,11 @@ uniform vec3 wind = vec3(4.0, 1.2, 0.0);
 /// Upward speed out of the stacks, m/s, and how quickly it is lost.
 uniform float push = 4.0;
 uniform float drag = 0.8;
-uniform vec2 half_width = vec2(3.0, 15.0);
-uniform vec3 fresh : source_color = vec3(0.50, 0.095, 0.065);
-uniform vec3 stale : source_color = vec3(0.21, 0.150, 0.140);
+uniform vec2 half_width = vec2(3.2, 17.0);
+uniform vec3 fresh : source_color = vec3(0.42, 0.180, 0.150);
+uniform vec3 stale : source_color = vec3(0.25, 0.185, 0.175);
 uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.05);
-uniform float opacity = 0.92;
+uniform float opacity = 0.95;
 
 varying float age;
 varying float dense;
@@ -53,7 +53,7 @@ void vertex() {
 	float broad = length(across);
 	across /= max(broad, 0.001);
 	// Never thinner than a pixel or two, however far away.
-	float wide = max(mix(half_width.x, half_width.y, sqrt(t)), far * 0.0016);
+	float wide = max(mix(half_width.x, half_width.y, pow(t, 0.72)), far * 0.0016);
 	at += across * (UV.x * 2.0 - 1.0) * wide;
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	side = (VIEW_MATRIX * vec4(across, 0.0)).xyz;
@@ -73,11 +73,12 @@ void fragment() {
 	// The trail meanders inside its ribbon, thins out and tears with age.
 	float edge = x * 1.22 + (broad.r - 0.5) * 1.1 * smoothstep(0.0, 0.3, t);
 	float body = max(1.0 - edge * edge, 0.0) * smoothstep(1.0, 0.78, abs(x));
-	float thick = body * (0.35 + 1.25 * lump) - mix(0.08, 0.66, t) * (1.35 - 1.2 * lump);
-	float alpha = smoothstep(0.0, 0.62, thick);
-	ALPHA = alpha * dense * opacity * (1.0 - t * t) * smoothstep(0.0, 0.02, t);
-	ALBEDO = mix(fresh, stale, smoothstep(0.08, 0.95, t)) * (0.45 + 0.95 * lump) * (1.2 - 0.45 * clamp(thick, 0.0, 1.0));
-	EMISSION = ember * 0.20 * exp(-age * 1.3) * body;
+	float thick = max(body * (0.25 + 1.45 * lump) - mix(0.12, 0.62, t) * (1.4 - 1.25 * lump), 0.0);
+	// Thin edges let the sky through, the heart is dense and lies in its own shade.
+	float alpha = 1.0 - exp(-2.3 * thick * mix(1.0, 0.62, t));
+	ALPHA = alpha * dense * opacity * (1.0 - t * t * t) * smoothstep(0.0, 0.02, t);
+	ALBEDO = mix(fresh, stale, smoothstep(0.06, 0.8, t)) * (0.35 + 1.15 * lump) * (1.25 - 0.55 * alpha);
+	EMISSION = ember * 0.03 * exp(-age * 1.6) * body * body / EXPOSURE;
 	vec3 round_ = side * clamp(edge + (fine.r - 0.5) * 1.3, -1.0, 1.0);
 	NORMAL = normalize(round_ + vec3(0.0, (lump - 0.5) * 1.2, sqrt(max(1.0 - edge * edge, 0.05))));
 	ROUGHNESS = 1.0;
