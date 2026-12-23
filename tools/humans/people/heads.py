@@ -142,6 +142,9 @@ def face_keep(face, eyes, centres, look, kind):
         d = np.linalg.norm(face.verts - c, axis=1)
         keep = np.maximum(keep, np.clip(1.5 - d / 0.022, 0, 1))
     keep = np.maximum(keep, np.where(kind == MOUTH, 0.75, 0))
+    # The line between the lips tears if points of both are joined.
+    lips = (np.abs(face.verts[:, 0]) < 0.03) & (np.abs(face.verts[:, 1] - look.mouth[1]) < 0.011) & (face.verts[:, 2] > look.middle[2] + 0.05)
+    keep = np.where(lips, 1.0, keep)
     d = np.linalg.norm(face.verts - look.nose, axis=1)
     keep = np.maximum(keep, 0.85 * np.clip(1.6 - d / 0.022, 0, 1))
     front = face.verts[:, 2] > look.middle[2] + 0.03
@@ -204,7 +207,9 @@ def eye_pieces(source, move, points, colour):
         painted = colours.reshape(size, size, 3)
         # Shade under the upper lid, and never a pure white.
         shade = np.clip((disc[:, 1].reshape(size, size) - 0.10) / 0.35, 0, 1)
-        painted = np.clip(painted * 1.25, 0, 0.58) * (1.0 - 0.45 * shade[..., None])
+        grey = (painted @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
+        painted = painted + (grey - painted) * (0.4 if "brown" in colour else 0.2)
+        painted = np.clip(painted * 1.15, 0, 0.44) * (1.0 - 0.45 * shade[..., None])
         out.append(Piece("eyes", cap, tris, polar * 0.5 + 0.5, tris, np.repeat(head[None], len(cap), 0), painted.astype(np.float32), None, 0.0, "eye"))
         centres.append(cap[0])
     return out, centres
@@ -288,9 +293,9 @@ class Look:
         x, up, front = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         lip = self.mouth[1]
         soft = lambda v, w: np.clip(v / w + 0.5, 0, 1)
-        jaw = soft(self.nose[1] - 0.012 - np.clip((x - 0.028) * -0.2, 0, 1) - up + np.clip(x - 0.045, 0, 1) * 1.9, 0.014)
+        jaw = soft(self.nose[1] - 0.012 - np.clip((x - 0.028) * -0.2, 0, 1) - up + np.clip(x - 0.045, 0, 1) * 1.9, 0.034)
         low = soft(up - (self.chin_y - 0.055 + np.clip(self.middle[2] + 0.07 - front, 0, 1) * 0.5), 0.02)
-        side = soft(front - (self.middle[2] + 0.012 + np.clip(up - lip, 0, 1) * 0.25), 0.012)
+        side = soft(front - (self.middle[2] + 0.012 + np.clip(up - lip, 0, 1) * 0.25), 0.026)
         cheek = 1 - soft(up - lip - 0.006 - np.clip(x - 0.03, 0, 1) * 1.3, 0.014) * soft(x - 0.026, 0.01)
         mouth = np.hypot(x / 0.027, (up - lip - 0.001) / 0.0095)
         lips = np.clip((mouth - 0.85) / 0.3, 0, 1)
@@ -309,17 +314,19 @@ class Look:
         mask = np.clip(mask * 1.15 - 0.1 * grain, 0, 1)
         beard = self.spec.get("beard", 0.0)
         if beard > 0:
+            # Thinner towards its edge, where single hairs are left.
             grow = self.beard(point)
-            mask = np.maximum(mask, grow * beard * (0.75 + 0.25 * grain))
+            mask = np.maximum(mask, np.clip(grow * 1.25 - 0.45 * (1 - grow) * grain - 0.25 * grain, 0, 1) * beard)
         if self.spec.get("moustache", 0.0) > 0:
             x, up = np.abs(point[:, 0]), point[:, 1] - self.mouth[1]
             m = np.clip((0.034 - x) / 0.008, 0, 1) * np.clip((up - 0.004 + x * 0.12) / 0.004, 0, 1) * np.clip((0.019 - up - x * 0.25) / 0.005, 0, 1)
             mask = np.maximum(mask, m * (point[:, 2] > self.middle[2]) * self.spec["moustache"] * (0.8 + 0.2 * grain))
-        brow = self._near(self.brow, point, 0.006) * self.spec.get("brow_strength", 0.9)
+        brow = np.clip(self._near(self.brow, point, 0.008) * self.spec.get("brow_strength", 1.4), 0, 0.95)
         lash = self._near(self.lash, point, 0.0035)
         mask = np.maximum(mask, brow)
         rgb = rgb * (1 - 0.72 * lash[:, None])
         # Where hair takes over, the skin below only gives grain.
-        hairy = np.repeat((0.38 + 0.2 * grain)[:, None], 3, 1)
+        strand = np.sin(point[:, 0] * 2100 + 2.0 * np.sin(point[:, 1] * 310)) * 0.5 + 0.5
+        hairy = np.repeat((0.24 + 0.14 * grain + 0.12 * strand)[:, None], 3, 1)
         rgb = rgb * (1 - mask[:, None]) + hairy * mask[:, None]
         return rgb.astype(np.float32), mask.astype(np.float32)

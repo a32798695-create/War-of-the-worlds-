@@ -6,6 +6,8 @@ enum Plan { STROLL, STAND, CHAT, SIT, HOME, WORK, WATCH }
 
 ## Longest straight stretch; the ground between its ends is taken as even.
 const STEP := 11.0
+## Mark in `legs`: on the way through a door.
+const THROUGH := -9
 
 var tuning: CrowdTuning
 var places: Array[CrowdPlace] = []
@@ -294,7 +296,13 @@ func _arrive(i: int) -> void:
 	var here := places[home[i]]
 	match plan[i]:
 		Plan.HOME:
-			_go_inside(i, goal[i])
+			var door := goal[i]
+			if legs[i] != THROUGH and is_seen(where(i), 45.0) and here.behind(door) != Vector3.INF:
+				# Nobody vanishes in front of a house: the last steps lead through the door.
+				legs[i] = THROUGH
+				wake_in(i, go(i, here.behind(door), 1.1, gait[i]) + 0.02)
+				return
+			_go_inside(i, door)
 			wake_in(i, rng.randf_range(20.0, 50.0))
 		Plan.CHAT:
 			_join(i)
@@ -389,7 +397,15 @@ func _go_inside(i: int, door: int) -> void:
 func _leave_house(i: int) -> void:
 	inside_count -= 1
 	mode[i] = Mode.STAND
+	var door := goal[i]
 	goal[i] = -1
 	node[i] = -1
 	record[i * REC + BLEND] = -10.0
+	var here := places[home[i]]
+	if door >= 0 and door < here.doors.size() and is_seen(here.doors[door], 45.0) and here.behind(door) != Vector3.INF:
+		var from := here.behind(door)
+		place(i, from, atan2(from.x - here.doors[door].x, from.z - here.doors[door].z))
+		play(i, gait[i], 0.0)
+		wake_in(i, go(i, here.doors[door], 1.1, gait[i]) - 0.05)
+		return
 	make_plan(i)

@@ -127,8 +127,11 @@ func _process(delta: float) -> void:
 	if _second >= 1.0:
 		crowd.pass_second(_second)
 		_second = 0.0
-	crowd.advance(delta, int(tuning.decisions * clampf(delta * 60.0, 1.0, 4.0)))
 	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		crowd.eye = camera.global_position
+		crowd.gaze = -camera.global_basis.z
+	crowd.advance(delta, int(tuning.decisions * clampf(delta * 60.0, 1.0, 4.0)))
 	drawing.update(delta, camera)
 	dissolve.update()
 	avatars.update(delta, camera.global_position if camera != null else Vector3.ZERO)

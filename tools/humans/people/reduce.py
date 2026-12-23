@@ -35,7 +35,8 @@ def reduce(verts, tris, uvs, tri_uvs, weights, target, keep=None, extras=None, s
     bpy.context.scene.collection.objects.link(item)
     if keep is not None:
         group = item.vertex_groups.new(name="keep")
-        levels = np.round(np.clip(keep, 0, 1) * 20).astype(int)
+        # At 1 a point is never given up; only the finest level can afford that.
+        levels = np.round(np.clip(keep, 0, 1 if strength >= 1 else 0.9) * 20).astype(int)
         for value in np.unique(levels):
             group.add(np.where(levels == value)[0].tolist(), float(value) / 20.0, "REPLACE")
     if target < len(tris):
