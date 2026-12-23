@@ -1,10 +1,11 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Shader" path="res://shaders/weather/spark.gdshader" id="1"]
 [ext_resource type="Shader" path="res://shaders/weather/glow.gdshader" id="2"]
 [ext_resource type="Shader" path="res://shaders/weather/dust_puff.gdshader" id="3"]
 [ext_resource type="Texture2D" path="res://textures/effects/dust.png" id="4"]
 [ext_resource type="Shader" path="res://shaders/weather/strike_pool.gdshader" id="5"]
+[ext_resource type="Shader" path="res://shaders/weather/thrown.gdshader" id="6"]
 
 [sub_resource type="Gradient" id="spark_ramp"]
 offsets = PackedFloat32Array(0, 0.12, 0.5, 1)
@@ -13,20 +14,18 @@ colors = PackedColorArray(0.85, 0.92, 1, 1, 1, 0.86, 0.6, 1, 1, 0.45, 0.12, 0.9,
 [sub_resource type="GradientTexture1D" id="spark_colors"]
 gradient = SubResource("spark_ramp")
 
-[sub_resource type="ParticleProcessMaterial" id="spark_process"]
-particle_flag_align_y = true
-emission_shape = 1
-emission_sphere_radius = 0.6
-direction = Vector3(0, 1, 0)
-spread = 78.0
-initial_velocity_min = 9.0
-initial_velocity_max = 46.0
-gravity = Vector3(0, -19, 0)
-damping_min = 1.0
-damping_max = 7.0
-scale_min = 0.5
-scale_max = 1.7
-color_ramp = SubResource("spark_colors")
+[sub_resource type="ShaderMaterial" id="spark_process"]
+shader = ExtResource("6")
+shader_parameter/spread = 78.0
+shader_parameter/speed = Vector2(9, 46)
+shader_parameter/drag = 0.35
+shader_parameter/gravity = Vector3(0, -19, 0)
+shader_parameter/ring = Vector2(0, 0.6)
+shader_parameter/height = 0.6
+shader_parameter/size = Vector2(0.5, 1.7)
+shader_parameter/fades = false
+shader_parameter/along = true
+shader_parameter/ramp = SubResource("spark_colors")
 
 [sub_resource type="ShaderMaterial" id="spark_material"]
 shader = ExtResource("1")
@@ -50,38 +49,19 @@ size = Vector2(150, 150)
 subdivide_width = 23
 subdivide_depth = 23
 
-[sub_resource type="Curve" id="puff_alpha"]
-_data = [Vector2(0, 0), 0.0, 6.0, 0, 0, Vector2(0.12, 0.85), 0.0, 0.0, 0, 0, Vector2(1, 0), -0.6, 0.0, 0, 0]
-point_count = 3
-
-[sub_resource type="CurveTexture" id="puff_alpha_texture"]
-curve = SubResource("puff_alpha")
-
-[sub_resource type="Curve" id="puff_size"]
-_max_value = 3.0
-_data = [Vector2(0, 0.35), 0.0, 5.0, 0, 0, Vector2(1, 2.4), 0.6, 0.0, 0, 0]
-point_count = 2
-
-[sub_resource type="CurveTexture" id="puff_size_texture"]
-curve = SubResource("puff_size")
-
-[sub_resource type="ParticleProcessMaterial" id="puff_process"]
-emission_shape = 6
-emission_ring_axis = Vector3(0, 1, 0)
-emission_ring_height = 0.5
-emission_ring_radius = 3.0
-emission_ring_inner_radius = 0.5
-direction = Vector3(0, 0.55, 0)
-spread = 80.0
-initial_velocity_min = 3.0
-initial_velocity_max = 17.0
-gravity = Vector3(0, 0.6, 0)
-damping_min = 5.0
-damping_max = 9.0
-scale_min = 3.0
-scale_max = 6.5
-scale_curve = SubResource("puff_size_texture")
-alpha_curve = SubResource("puff_alpha_texture")
+[sub_resource type="ShaderMaterial" id="puff_process"]
+shader = ExtResource("6")
+shader_parameter/spread = 80.0
+shader_parameter/outward = 0.7
+shader_parameter/speed = Vector2(3, 17)
+shader_parameter/drag = 1.2
+shader_parameter/gravity = Vector3(0, 0.6, 0)
+shader_parameter/ring = Vector2(0.5, 3)
+shader_parameter/height = 0.5
+shader_parameter/size = Vector2(3, 6.5)
+shader_parameter/growth = Vector2(0.35, 2.4)
+shader_parameter/appear = 0.12
+shader_parameter/strength = 0.97
 
 [sub_resource type="ShaderMaterial" id="puff_material"]
 shader = ExtResource("3")
@@ -118,7 +98,6 @@ one_shot = true
 explosiveness = 0.94
 randomness = 0.6
 visibility_aabb = AABB(-60, -10, -60, 120, 70, 120)
-transform_align = 2
 process_material = SubResource("spark_process")
 draw_pass_1 = SubResource("spark_mesh")
 

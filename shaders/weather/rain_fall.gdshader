@@ -39,7 +39,7 @@ void process() {
 		if (length(rel) < 11.0 && rand(state) < splashes) {
 			mat4 at = mat4(1.0);
 			at[3].xyz = p + COLLISION_NORMAL * COLLISION_DEPTH;
-			emit_subparticle(at, vec3(0.0), vec4(1.0), vec4(rand(state)), FLAG_EMIT_POSITION | FLAG_EMIT_COLOR | FLAG_EMIT_CUSTOM);
+			emit_subparticle(at, vec3(0.0), vec4(1.0), vec4(0.0), FLAG_EMIT_POSITION);
 		}
 		rel.y = box.y * (0.6 + 0.4 * rand(state));
 		rel.x = (rand(state) * 2.0 - 1.0) * box.x;
