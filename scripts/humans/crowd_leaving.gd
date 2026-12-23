@@ -73,7 +73,11 @@ func _leave_on(i: int, at: Vector3, threat: Vector3) -> void:
 				break
 			k += 1
 		path_at[i] = k
-	walk_to(i, at, way[k], true, speed, clip_brisk if speed < 2.3 else run_clip(i, speed), step)
+	var clip := clip_brisk if speed < 2.3 else run_clip(i, speed)
+	# From the garden to the pavement, or back to the road after a circle round a machine.
+	if guides != null and (k == 0 or Vector2(way[k].x - at.x, way[k].z - at.z).length_squared() > 14.0 * 14.0) and guides.lead(i, at, way[k], speed, clip):
+		return
+	walk_to(i, at, way[k], true, speed, clip, step)
 
 
 ## Who had to leave the road comes back to it as far on as they are, and never to where they left it.
@@ -144,9 +148,7 @@ func _mind_machine(i: int, at: Vector3, threat: Vector3) -> bool:
 		var angle := (step if n < 4 else -step) * signf(turn)
 		var to := away.normalized().rotated(angle) * (radius + ELSEWHERE[n])
 		var stand := Vector3(threat.x + to.x, at.y, threat.z + to.y)
-		if is_free(stand) and is_free(at.lerp(stand, 0.5)):
-			var speed := 2.3 + fear[i] * 1.6
-			walk_to(i, at, stand, false, speed, run_clip(i, speed))
+		if is_free(stand) and is_free(at.lerp(stand, 0.5)) and cross(i, at, stand, 2.3 + fear[i] * 1.6, 16.0):
 			return true
 	_run_over_land(i, at, threat)
 	return true

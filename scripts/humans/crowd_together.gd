@@ -37,6 +37,10 @@ func setup_fear(cast: CivCast) -> void:
 
 
 func decide(i: int) -> void:
+	if guides != null and guides.leads(i):
+		if _keeps_on(i) and guides.go_on(i):
+			return
+		guides.release(i)
 	if legs[i] == HELPING:
 		legs[i] = 0
 		if (mode[i] == Mode.FLEE or mode[i] == Mode.LEAVE) and _pull_up(i):
@@ -46,6 +50,20 @@ func decide(i: int) -> void:
 			return
 		legs[i] = 0
 	super.decide(i)
+
+
+## On the way round something people feel as ever, and who would come too close to a machine turns back.
+func _keeps_on(i: int) -> bool:
+	var at := where(i)
+	var threat := nearest_threat(at)
+	_feel(i, at, threat)
+	if mode[i] != Mode.FLEE and mode[i] != Mode.LEAVE:
+		return fear[i] <= 0.45 and (jolt[i] <= 0.0 or now < jolt[i] - 0.06)
+	if threat == Vector3.INF:
+		return true
+	scare[i] = threat
+	safe[i] = tuning.sight * 0.8
+	return at.distance_squared_to(threat) > tuning.danger * tuning.danger or not _is_towards(at, guides.goal_of(i), threat)
 
 
 func _run_on(i: int, at: Vector3) -> void:
@@ -71,11 +89,14 @@ func _trip(i: int, at: Vector3) -> void:
 	var beside := Vector3.RIGHT.rotated(Vector3.UP, yaw_of(i)) * 0.72
 	if beside.dot(from - at) < 0.0:
 		beside = -beside
-	var speed := 4.2
 	var stand := at + beside
 	stand.y = Game.world.get_floor_height(stand.x, stand.z)
-	var span := go(helper, stand, speed, run_clip(helper, speed))
-	wake_in(helper, maxf(span - 0.05, 0.05))
+	if not cross(helper, from, stand, 4.2, HELP_REACH * 1.4, HELP_REACH * 2.0):
+		# Over the fence they cannot help.
+		goal[helper] = -1
+		legs[helper] = 0
+	elif guides == null or not guides.leads(helper):
+		wake_in(helper, maxf(left_of(helper) - 0.05, 0.05))
 
 
 func _helper_near(i: int, at: Vector3) -> int:
@@ -121,14 +142,16 @@ func _find_shelter(i: int, at: Vector3) -> bool:
 		for n in 5:
 			var angle := (i + n) * 2.399
 			var stand := middle + Vector3(sin(angle), 0.0, cos(angle)) * (0.7 + 0.55 * ((i + n) % 4))
-			if is_free(stand) and _is_open(at, stand):
+			if is_free(stand) and (guides != null and guides.reaches(at) or _is_open(at, stand)):
 				legs[i] = SHELTERED
 				goal[i] = s
 				mode[i] = Mode.FLEE
 				stand.y = Game.world.get_floor_height(stand.x, stand.z)
-				var speed := 3.4 + fear[i]
-				wake_in(i, maxf(go(i, stand, speed, run_clip(i, speed)) - 0.05, 0.05))
-				return true
+				if cross(i, at, stand, 3.4 + fear[i], SHELTER_REACH * 1.5, SHELTER_REACH * 2.0):
+					return true
+				legs[i] = 0
+				goal[i] = -1
+				return false
 	return false
 
 
@@ -144,6 +167,10 @@ static func _is_open(from: Vector3, to: Vector3) -> bool:
 ## Down in the shelter. False once it is quiet, or when somebody cannot bear it any longer.
 func _stay_down(i: int) -> bool:
 	var at := where(i)
+	var middle := shelters[goal[i]].position
+	if Vector2(at.x - middle.x, at.z - middle.z).length_squared() > 16.0:
+		# There was no way in after all.
+		return false
 	var threat := nearest_threat(at)
 	_feel(i, at, threat)
 	if mode[i] == Mode.COWER and (fear[i] < 0.3 or rng.randf() < 0.06):

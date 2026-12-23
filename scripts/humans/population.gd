@@ -16,6 +16,7 @@ var looks: CrowdLooks
 var drawing: CrowdRenderer
 var avatars: CrowdAvatars
 var dissolve: CrowdDissolve
+var guides: CrowdGuides
 var initial := 0
 var evacuated := 0
 var captured := 0
@@ -51,6 +52,11 @@ func prepare() -> void:
 		while not places[i].link(400):
 			await get_tree().process_frame
 	Events.loading_progress.emit(0.4, "Waking the valley")
+	guides = CrowdGuides.new()
+	guides.name = "Guides"
+	add_child(guides)
+	guides.setup(crowd, tuning)
+	crowd.guides = guides
 	looks = CrowdLooks.new()
 	looks.setup(cast, places, home, crowd.rng)
 	_give_habits()
@@ -307,6 +313,7 @@ func take_out(i: int) -> void:
 	crowd.mode[i] = CrowdState.Mode.GONE
 	crowd.sleep(i)
 	crowd.leave_map(i)
+	guides.release(i)
 	avatars.drop(i)
 
 
