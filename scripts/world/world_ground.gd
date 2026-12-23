@@ -115,7 +115,11 @@ func paved(x: float, z: float) -> int:
 	if px < 0 or pz < 0 or px >= 8192 or pz >= 8192:
 		return Paved.NONE
 	var tile := _tile_index[(pz >> 6) * 128 + (px >> 6)]
-	return Paved.NONE if tile < 0 else _tile_data[tile * 4096 + (pz & 63) * 64 + (px & 63)]
+	if tile < 0:
+		return Paved.NONE
+	# Two cells in a byte.
+	var i := tile * 4096 + (pz & 63) * 64 + (px & 63)
+	return (_tile_data[i >> 1] >> ((i & 1) * 4)) & 15
 
 
 func surface(x: float, z: float) -> WorldProvider.Surface:
