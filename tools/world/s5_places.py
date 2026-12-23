@@ -681,13 +681,16 @@ def ruins():
 
 # --- Street life ---------------------------------------------------------------------------------------------------------
 
+FURNISHED = ("street", "high_street", "main", "country", "yard", "lane")
+
+
 def furniture():
     """Lamps, bins, poles, parked cars, bus stops, signs along the streets."""
     r = S.rng
     stops = 0
     for road in S.net["roads"]:
         kind = road["kind"]
-        if kind not in ("street", "high_street", "main", "country", "yard", "lane"):
+        if kind not in FURNISHED:
             continue
         l = road["_s"][-1]
         foot = FOOT.get(kind, 0.0)
@@ -1026,6 +1029,47 @@ def settle():
     log("finished land: %d road ends moved, %d poles set aside" % (len(moved), aside))
 
 
+def off_the_bridges():
+    """What belongs to a street but was set down where it crosses a river would stand in the
+    water below. It moves along the street to the nearer end of the bridge."""
+    around = [(r, b) for r in S.net["roads"] for b in r["bridges"] if r["kind"] in FURNISHED and b["style"] in ("river", "stream", "dam")]
+    for r, b in around:
+        s = arclength(r["p"])
+        near = 6.0 + r["half"] + FOOT.get(r["kind"], 0.0)
+        for i, q in enumerate(S.props):
+            at = np.array([q[1], q[2]], float)
+            away = np.hypot(*(r["p"][:, :2] - at).T)
+            k = int(away.argmin())
+            if away[k] > near or abs(s[k] - b["at"]) > b["half"] + 2.0 or r["h"][k] - sample(S.h, [at[0]], [at[1]])[0] < 0.6:
+                continue
+            room = 9.0 if q[0] == "road_works" else 3.0
+            t = np.gradient(r["p"][:, :2], axis=0)
+            t /= np.maximum(np.hypot(*t.T), 1e-9)[:, None]
+            out = float((at - r["p"][k, :2]) @ np.array([-t[k, 1], t[k, 0]]))
+            others = np.array([(o[1], o[2]) for j, o in enumerate(S.props) if j != i])
+            places = []
+            for way in (-1, 1):
+                for step in np.arange(room, room + 24.0, 1.0):
+                    to = b["at"] + way * (b["half"] + step)
+                    if not 4.0 < to < s[-1] - 4.0:
+                        break
+                    p, d = (np.array([np.interp(to, s, a[:, c]) for c in (0, 1)]) for a in (r["p"], t))
+                    p = p + np.array([-d[1], d[0]]) * out
+                    if np.hypot(*(others - p).T).min() > 2.5:
+                        turn = np.arctan2(d[0], d[1]) - np.arctan2(t[k, 0], t[k, 1])
+                        places.append((abs(to - s[k]), p, q[3] + float(turn)))
+                        break
+            name = "%s of %s" % (q[0], r["name"])
+            if places:
+                _, p, yaw = min(places, key=lambda c: c[0])
+                S.props[i] = (q[0], float(p[0]), float(p[1]), yaw, *q[4:])
+                log("  %s stands at (%.0f, %.0f) now, not below the bridge" % (name, *p))
+            else:
+                S.props[i] = None
+                log("  %s would stand in the water, there is no room for it beside the bridge" % name)
+        S.props = [q for q in S.props if q is not None]
+
+
 def bank_up(h, free):
     """Walls begin half a metre under the floor; earth is banked up where the ground is lower,
     but not against the doors of a neighbour further down."""
@@ -1128,11 +1172,13 @@ def main():
     before = S.h
     S.h = raise_approaches(S.h, S.water, S.net)
     S.raised = S.h - before
+    off_the_bridges()
     S.h = level_pads()
     S.land = paint()
     save("s5_height", S.h)
     save("s5_land", S.land)
     save("s5_soft", S.soft)
+    save("s5_raised", S.raised.astype(np.float32))
     save("s5_occ", S.occ)
     by = {}
     for b in S.buildings:
