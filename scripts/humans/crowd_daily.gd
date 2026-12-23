@@ -10,6 +10,18 @@ const STEP := 11.0
 const THROUGH := -9
 ## Radians between two neighbours in a circle of talkers, by how many stand there already.
 const ELBOW_ROOM: Array[float] = [0.0, 2.2, 1.45, 1.05, 0.95, 0.85]
+## Streets near the player are busier: within so many metres hardly anybody stays in on a dry day.
+const LIVELY_REACH := 170.0
+## People this near to the camera walk past each other, not through each other: the distance they keep, the first
+## seconds nobody can change any more, how long somebody is taken to walk on after the present stretch, and the
+## steps aside they try. Their own side of the way comes first.
+const PASSING_REACH := 48.0
+const PASSING_GAP := 0.65
+const PASSING_SOON := 0.5
+const PASSING_ON := 2.5
+const PASSING_ASIDE: Array[float] = [0.0, 0.5, -0.5, 0.95, -0.95, -1.4]
+## Who joins others who stand and talk stops at the edge of their circle.
+const CIRCLE := 1.45
 
 var tuning: CrowdTuning
 var places: Array[CrowdPlace] = []
@@ -82,11 +94,21 @@ func setup_daily(cast: CivCast, numbers: CrowdTuning) -> void:
 func settle(i: int) -> void:
 	var here := places[home[i]]
 	var ways := here.graph.points.size()
-	if ways == 0 or (here.doors.size() > 0 and rng.randf() < indoors):
-		_go_inside(i, rng.randi_range(0, maxi(here.doors.size() - 1, 0)))
+	# More people live and walk near the middle than at the edge.
+	var middle := here.info.plaza if here.info.plaza != Vector3.ZERO else here.info.center
+	var door := rng.randi_range(0, maxi(here.doors.size() - 1, 0))
+	if here.doors.size() > 1:
+		var other := rng.randi() % here.doors.size()
+		if here.doors[other].distance_squared_to(middle) < here.doors[door].distance_squared_to(middle):
+			door = other
+	if ways == 0 or (here.doors.size() > 0 and rng.randf() < (indoors * 0.2 if _is_lively(here.doors[door]) else indoors)):
+		_go_inside(i, door)
 		wake_in(i, rng.randf_range(1.0, 50.0))
 		return
 	var at := rng.randi_range(0, ways - 1)
+	var instead := rng.randi_range(0, ways - 1)
+	if here.graph.points[instead].distance_squared_to(middle) < here.graph.points[at].distance_squared_to(middle):
+		at = instead
 	node[i] = at
 	before[i] = -1
 	place(i, here.graph.points[at] + Vector3(rng.randf_range(-0.5, 0.5), 0.0, rng.randf_range(-0.5, 0.5)), rng.randf_range(-PI, PI))
@@ -114,7 +136,8 @@ func decide(i: int) -> void:
 	match mode[i]:
 		Mode.INSIDE:
 			# So many stay in that the streets look like an ordinary afternoon.
-			if inside_count < int(count * indoors) and rng.randf() < 0.96:
+			var stays := 0.45 if _is_lively(where(i)) else 0.96
+			if inside_count < int(count * indoors) and rng.randf() < stays:
 				wake_in(i, rng.randf_range(15.0, 50.0))
 			else:
 				_leave_house(i)
@@ -132,7 +155,7 @@ func decide(i: int) -> void:
 func make_plan(i: int) -> void:
 	var here := places[home[i]]
 	var empty := inside_count < int(count * indoors * 0.97)
-	if here.doors.size() > 0 and rng.randf() < (0.45 if empty else 0.12):
+	if here.doors.size() > 0 and rng.randf() < (0.04 if _is_lively(where(i)) else (0.45 if empty else 0.12)):
 		_go_home(i)
 		return
 	if rng.randf() < 0.06 and _find_bench(i):
@@ -149,6 +172,11 @@ func make_plan(i: int) -> void:
 		_errand(i, spot, Plan.CHAT if here.spots[spot].capacity > 1 else Plan.STAND)
 	else:
 		_stroll(i, rng.randi_range(4, 10))
+
+
+## On a dry day, and close enough to the player for it to matter.
+func _is_lively(at: Vector3) -> bool:
+	return homewards <= 1.0 and eye.distance_squared_to(at) < LIVELY_REACH * LIVELY_REACH
 
 
 ## Go and talk: join others close by, or begin a group and take somebody along who happens to pass.
@@ -226,18 +254,26 @@ func _walk_on(i: int) -> void:
 	var at := path_at[i]
 	var from := where(i)
 	# Skip points that are already behind.
-	while at < way.size() - 1 and Vector2(way[at].x - from.x, way[at].z - from.z).length_squared() < 2.2:
+	while at < way.size() - 1 and Vector2(way[at].x - from.x, way[at].z - from.z).length_squared() < 3.0:
 		at += 1
 	path_at[i] = at
-	if at >= way.size() or (at == way.size() - 1 and Vector2(way[at].x - from.x, way[at].z - from.z).length_squared() < 0.5):
+	if at >= way.size():
 		_arrive(i)
 		return
+	var to := way[at]
+	if at == way.size() - 1:
+		var left := Vector2(to.x - from.x, to.z - from.z).length()
+		var edge := CIRCLE if plan[i] == Plan.CHAT and goal[i] >= 0 and places[home[i]].spot_used[goal[i]] > 1 else 0.0
+		if left < maxf(edge + 0.3, 0.7):
+			_arrive(i)
+			return
+		to = to.lerp(from, edge / left)
 	var hurry := _hurry(i)
 	var clip := clip_brisk if hurry > 1.3 else gait[i]
 	# Between the door and the pavement there may be a hedge, and the gate is somewhere else.
-	if guides != null and (at == 0 or at == way.size() - 1) and guides.lead(i, from, way[at], pace[i] * hurry, clip):
+	if guides != null and (at == 0 or at == way.size() - 1) and guides.lead(i, from, to, pace[i] * hurry, clip):
 		return
-	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * hurry, clip)
+	walk_to(i, from, to, at < way.size() - 1, pace[i] * hurry, clip)
 
 
 ## How much faster than usual somebody walks towards a goal.
@@ -271,7 +307,7 @@ func _stroll_on(i: int) -> void:
 			pick = next[(next.find(pick) + 1) % next.size()]
 		# Far out a stroll turns back towards the middle of the place.
 		var info := places[home[i]].info
-		var limit := info.radius * info.radius * 0.5
+		var limit := info.radius * info.radius * 0.3
 		if points[pick].distance_squared_to(info.center) > limit:
 			for other in next:
 				if points[other].distance_squared_to(info.center) < points[pick].distance_squared_to(info.center) and rng.randf() < 0.8:
@@ -294,10 +330,69 @@ func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip
 		if way > step + 3.0:
 			var f := step / way
 			target = Vector3(from.x + (target.x - from.x) * f, target.y, from.z + (target.z - from.z) * f)
+	if speed <= 0.0:
+		speed = pace[i]
+	if speed < 2.4 and eye.distance_squared_to(from) < PASSING_REACH * PASSING_REACH:
+		target = past_others(i, from, target, speed)
 	target.y = Game.world.get_floor_height(target.x, target.z)
-	var span := go(i, target, pace[i] if speed <= 0.0 else speed, gait[i] if clip < 0 else clip)
+	var span := go(i, target, speed, gait[i] if clip < 0 else clip)
 	# Think a little before the stretch ends, so that nobody stops between two of them.
 	wake_in(i, maxf(span - 0.15, 0.05))
+
+
+## The end of a stretch, or a place a step or two beside it if somebody would be walked through on the way there.
+## Everybody else is taken to go on as they go now, or to stand.
+func past_others(i: int, from: Vector3, to: Vector3, speed: float) -> Vector3:
+	var way := Vector2(to.x - from.x, to.z - from.z)
+	var far := way.length()
+	if far < 1.2:
+		return to
+	var others := PackedFloat32Array()
+	for other in people_in(from.lerp(to, 0.5), far * 0.5 + 5.0):
+		if other == i or mode[other] <= Mode.INSIDE:
+			continue
+		var at := where(other)
+		var end := target_of(other)
+		var left := left_of(other)
+		var walks := left > 0.05 and Vector2(end.x - at.x, end.z - at.z).length_squared() > 0.01
+		others.append_array([at.x - from.x, at.z - from.z, (end.x - at.x) / left if walks else 0.0, (end.z - at.z) / left if walks else 0.0,
+			left + PASSING_ON if walks else 0.0])
+	if others.is_empty():
+		return to
+	var aside := Vector2(-way.y, way.x) / far
+	var best := to
+	var widest := -1.0
+	for shift in PASSING_ASIDE:
+		var stand := Vector3(to.x + aside.x * shift, to.y, to.z + aside.y * shift)
+		var gap := _gap(way + aside * shift, speed, others)
+		if gap > widest + 0.02 and (shift == 0.0 or CrowdFear.is_free(stand) and CrowdFear.is_free(from.lerp(stand, 0.5))):
+			widest = gap
+			best = stand
+		if widest >= PASSING_GAP:
+			break
+	return best
+
+
+## How close somebody who walks `way` comes to others: place, speed and seconds until they stop, five numbers each.
+static func _gap(way: Vector2, speed: float, others: PackedFloat32Array) -> float:
+	var seconds := way.length() / speed
+	var move := way / seconds
+	var least := INF
+	for k in range(0, others.size(), 5):
+		var at := Vector2(others[k], others[k + 1])
+		var their := Vector2(others[k + 2], others[k + 3])
+		var until := minf(others[k + 4], seconds)
+		if until > PASSING_SOON:
+			least = minf(least, _nearest(at, their - move, PASSING_SOON, until))
+		if until < seconds:
+			least = minf(least, _nearest(at + their * until, -move, maxf(until, PASSING_SOON), seconds))
+	return least
+
+
+## Shortest length of at + move * t between two moments.
+static func _nearest(at: Vector2, move: Vector2, from: float, until: float) -> float:
+	var t := clampf(-at.dot(move) / maxf(move.length_squared(), 0.0001), from, maxf(from, until))
+	return (at + move * t).length()
 
 
 func _pause(i: int) -> void:

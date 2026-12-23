@@ -4,7 +4,10 @@ extends Node
 ## way and does what the current goal asks. Reports every place where it got
 ## stuck. Use through tools/common/playthrough.sh.
 ##
-## Options: --speed=10 (game speed), --chapter=prologue, --limit=40 (minutes)
+## Options: --speed=10 (game speed), --chapter=prologue, --limit=40 (minutes);
+## with a screen also --pictures=/abs/folder --every=20 (seconds of play), see
+## tools/common/storyboard.sh. --watch=130 stays so many metres from the green
+## with a free view of it until the machine stands, instead of keeping away.
 
 const TURN_RATE := 5.0
 ## Directions tried around the wanted one, in radians.
@@ -28,6 +31,14 @@ var _narrow := 0
 var _gave_up := 0
 var _taken := 0
 var _feeler := PhysicsShapeQueryParameters3D.new()
+## Folder for pictures of what the player sees, "" for none.
+var _pictures := ""
+var _every := 20.0
+var _next_picture := 3.0
+var _next_empty := 0.0
+## Metres from the event at which to stand and watch it, 0 to keep away as the story asks.
+var _watch := 0.0
+var _watching := false
 
 
 func _ready() -> void:
@@ -50,6 +61,18 @@ func _run() -> void:
 			Game.chapter = StringName(value)
 		elif argument.begins_with("--limit="):
 			_limit = float(value) * 60.0
+		elif argument.begins_with("--every="):
+			_every = float(value)
+		elif argument.begins_with("--watch="):
+			_watch = float(value)
+		elif argument.begins_with("--pictures=") and DisplayServer.get_name() != "headless":
+			_pictures = value
+	if not _pictures.is_empty():
+		DirAccess.make_dir_recursive_absolute(_pictures)
+		Settings.set_quality(Settings.Quality.MEDIUM)
+		Settings.set_value(&"graphics", &"auto_resolution", false)
+		await ViewPoint.first_frame(self)
+		ViewPoint.draw(false)
 	var session := (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
 	get_tree().root.add_child(session)
 	if not session.is_ready:
@@ -90,6 +113,13 @@ func _pursue(goal: StringName) -> void:
 			if await _walk_to(way.global_position, 2.2, true, changed):
 				await _use(way, func() -> bool: return not Game.is_in_session())
 		&"warn", &"clear", &"away", &"quiet", &"run":
+			if _watch > 0.0 and Emergence.primary != null:
+				if not _watching:
+					ViewPoint.stand(_watch)
+				_watching = true
+				await _stand(1.0)
+				return
+			_watching = false
 			if _flat(_player.global_position, _story.centre()) < SAFE_DISTANCE - 20.0:
 				await _walk_to(_safe_place(), 6.0, true, changed)
 			await _stand(1.0)
@@ -279,6 +309,35 @@ func _stand(seconds: float) -> void:
 func _step() -> void:
 	await get_tree().physics_frame
 	_clock += get_physics_process_delta_time()
+	if _watching and Emergence.primary != null and Emergence.primary.is_running():
+		ViewPoint.face("event", 12.0 + 14.0 * Emergence.primary.get_rise_progress())
+	if _pictures.is_empty():
+		return
+	if _clock >= _next_picture:
+		_next_picture = _clock + _every
+		await _keep_picture()
+	elif _clock >= _next_empty:
+		_next_empty = _clock + 1.0
+		await ViewPoint.draw_empty()
+
+
+## What the player sees at this moment, with everything that is on the screen.
+func _keep_picture() -> void:
+	var speed := Engine.time_scale
+	Engine.time_scale = 1.0
+	ViewPoint.draw(true)
+	for i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var triangles := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0
+	var memory := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
+	ViewPoint.draw(false)
+	Engine.time_scale = speed
+	image.save_jpg("%s/%02d%02d.jpg" % [_pictures, int(_clock) / 60, int(_clock) % 60], 0.92)
+	_say("picture at %s, %d draws, %.2f M triangles, %.0f MB  %s" % [_player.global_position.snapped(Vector3.ONE) if is_instance_valid(_player) else Vector3.ZERO,
+		draws, triangles, memory, PhoneBudget.verdict(Settings.Quality.MEDIUM, draws, triangles, memory)])
 
 
 func _nearest_first(things: Array) -> Array:

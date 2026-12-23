@@ -11,8 +11,29 @@ static func draw(on: bool) -> void:
 	(Engine.get_main_loop() as SceneTree).root.disable_3d = not on
 
 
-## Let the game run on without drawing it. The renderer gives memory back only while it draws, so
-## an empty picture is drawn once a second.
+## The renderer gives memory back only while it draws: one empty picture for games that are not drawn.
+static func draw_empty() -> void:
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = false
+
+
+## The renderer builds some tables during its very first 3D frame and runs waiting commands in the
+## middle of it. The game's menu draws that frame long before the valley exists; so does this. With
+## glow, like every picture of the game: one single frame without it, and the engine builds each
+## material's program a second time for a way of drawing that is never used.
+static func first_frame(owner: Node) -> void:
+	var camera := Camera3D.new()
+	camera.environment = Environment.new()
+	camera.environment.glow_enabled = true
+	owner.add_child(camera)
+	camera.make_current()
+	await RenderingServer.frame_post_draw
+	camera.queue_free()
+	await owner.get_tree().process_frame
+
+
+## Let the game run on without drawing it, with an empty picture once a second.
 static func play(seconds: float) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var clock := 0.0
@@ -23,9 +44,7 @@ static func play(seconds: float) -> void:
 		clock += 1.0 / Engine.physics_ticks_per_second
 		if clock - drawn >= 1.0:
 			drawn = clock
-			RenderingServer.render_loop_enabled = true
-			await RenderingServer.frame_post_draw
-			RenderingServer.render_loop_enabled = false
+			await draw_empty()
 
 
 static func subject(what := "event") -> Vector3:

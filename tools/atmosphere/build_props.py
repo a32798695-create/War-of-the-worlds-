@@ -231,7 +231,7 @@ def flare():
 
 def supply_box():
     reset()
-    paint = material("box_paint", (0.50, 0.085, 0.030), 0.55, 0.0, 0.45)
+    paint = material("box_paint", (0.23, 0.020, 0.013), 0.55, 0.0, 0.45)
     pale = material("box_white", (0.62, 0.60, 0.54), 0.6, 0.0, 0.4)
     w, d, h = 0.62, 0.40, 0.30
     body = [block("floor", (w, d, 0.012), (0, 0, 0.026), paint, 0.003)]
