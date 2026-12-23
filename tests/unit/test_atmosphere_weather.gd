@@ -77,6 +77,22 @@ func test_whole_day() -> void:
 	check(midnight > 0.8, "midnight is dark (%.2f)" % midnight)
 
 
+## Where the finest zone of the shadow map ends, shadows change their edges; five metres away
+## the side of a parked car was half in the shade and half in the sun.
+func test_shadows_stay_the_same_up_close() -> void:
+	var before := int(Settings.gfx(&"quality"))
+	var key := weather.lighting.key
+	for quality: int in [Settings.Quality.LOW, Settings.Quality.MEDIUM, Settings.Quality.HIGH, Settings.Quality.ULTRA]:
+		Settings.set_quality(quality)
+		weather.lighting.apply_settings()
+		check(key.directional_shadow_mode != DirectionalLight3D.SHADOW_ORTHOGONAL, "level %d: near shadows have a zone of their own" % quality)
+		check(key.directional_shadow_max_distance * key.directional_shadow_split_1 >= 8.0, "level %d: the finest zone reaches past a parked car" % quality)
+		check(key.directional_shadow_blend_splits, "level %d: one zone fades into the next" % quality)
+		check(key.shadow_normal_bias >= 2.0, "level %d: a wall the sun brushes does not shade itself" % quality)
+	Settings.set_quality(before)
+	weather.lighting.apply_settings()
+
+
 func test_rooms_are_dimmer_and_the_eye_opens() -> void:
 	weather.set_weather(&"overcast", 0.0)
 	weather.set_time_of_day(14.0)

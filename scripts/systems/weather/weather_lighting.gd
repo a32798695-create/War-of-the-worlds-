@@ -117,9 +117,15 @@ func apply_settings() -> void:
 	var view := float(Settings.gfx(&"view_distance"))
 	# Everything inside this distance is drawn a second time for its shadow.
 	key.directional_shadow_max_distance = [55.0, 110.0, 190.0, 340.0][shadows] * clampf(view, 0.7, 1.3)
-	key.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL, DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][shadows]
-	key.directional_shadow_blend_splits = shadows >= 2
+	# The shadow map is shared by zones, the nearest one finest. That one has to reach past the
+	# things a player looks at up close: where a zone ends, shadows change their edges.
+	var four := shadows >= 2
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if four else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	key.directional_shadow_split_1 = 0.05 if four else 0.22
+	key.directional_shadow_blend_splits = true
+	# Measured in pixels of the shadow map: enough to step over what one lookup covers, or walls
+	# that the sun only brushes shade themselves in a pattern of scales.
+	key.shadow_normal_bias = 3.0 if shadows == 3 else 2.0
 	_environment.glow_enabled = Settings.gfx(&"glow")
 	_brightness = float(Settings.get_value(&"graphics", &"brightness"))
 

@@ -238,9 +238,10 @@ func _apply_graphics() -> void:
 	RenderingServer.global_shader_parameter_set(&"cover_cut", 0.08 if aa >= 2 else 0.5)
 	var shadow := int(g[&"shadows"])
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048, 4096][shadow], true)
-	RenderingServer.directional_soft_shadow_filter_set_quality([
-		RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW,
-		RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][shadow])
+	# Phones take one plain sample. One in a random direction costs more and lays grain over every
+	# wall the sun brushes.
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow == 3 else RenderingServer.SHADOW_QUALITY_HARD)
 	viewport.positional_shadow_atlas_size = [0, 1024, 2048, 2048][shadow]
 	viewport.mesh_lod_threshold = [3.0, 2.0, 1.4, 1.0][shadow]
 

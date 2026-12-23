@@ -98,8 +98,8 @@ func _shots() -> Array:
 func _take(shot: Dictionary) -> void:
 	if not str(shot.get("run", "")).is_empty():
 		var expression := Expression.new()
-		if expression.parse(shot["run"], ["Game", "Events", "Emergence", "Settings", "scene", "tree"]) == OK:
-			var result: Variant = expression.execute([Game, Events, Emergence, Settings, _scene, get_tree()], self)
+		if expression.parse(shot["run"], ["Game", "Events", "Emergence", "Settings", "scene", "tree", "RenderingServer"]) == OK:
+			var result: Variant = expression.execute([Game, Events, Emergence, Settings, _scene, get_tree(), RenderingServer], self)
 			if expression.has_execute_failed():
 				push_error("shot: run failed: %s" % expression.get_error_text())
 			elif result is Signal:
