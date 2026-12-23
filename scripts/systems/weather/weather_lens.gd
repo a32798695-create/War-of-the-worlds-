@@ -5,7 +5,8 @@ extends CanvasLayer
 
 const GHOSTS := 3
 const GHOST_SECONDS := 2.6
-const GHOST_POINTS := 26
+## The eye shows the trace of a bolt only when the bolt itself has gone out.
+const GHOST_DELAY := 0.6
 
 @export var rect: ColorRect
 
@@ -27,11 +28,18 @@ func _ready() -> void:
 	_material = rect.material as ShaderMaterial
 	Events.player_exposure_changed.connect(func(ratio: float) -> void: _burn_target = ratio)
 	Events.game_phase_changed.connect(_on_phase_changed)
+	var across := GradientTexture2D.new()
+	across.width = 4
+	across.height = 32
+	across.fill_to = Vector2(0.0, 1.0)
+	across.gradient = Gradient.new()
+	across.gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	across.gradient.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)])
 	for i in GHOSTS:
 		var line := Line2D.new()
-		line.joint_mode = Line2D.LINE_JOINT_ROUND
-		line.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		line.end_cap_mode = Line2D.LINE_CAP_ROUND
+		line.joint_mode = Line2D.LINE_JOINT_BEVEL
+		line.texture = across
+		line.texture_mode = Line2D.LINE_TEXTURE_STRETCH
 		line.visible = false
 		add_child(line)
 		_ghosts.append(line)
@@ -59,15 +67,18 @@ func _process(delta: float) -> void:
 		if _ages[i] == INF:
 			continue
 		_ages[i] += delta
+		if _ages[i] < 0.0:
+			continue
+		_ghosts[i].visible = true
 		var t := _ages[i] / GHOST_SECONDS
 		if t >= 1.0:
 			_ages[i] = INF
 			_ghosts[i].visible = false
 			continue
 		# A green-white trace that sinks to violet, as eyes do.
-		var strength := smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.8)
-		_ghosts[i].default_color = Color(0.42, 0.52, 0.62).lerp(Color(0.32, 0.12, 0.42), smoothstep(0.05, 0.45, t)) * Color(1, 1, 1, 0.42 * strength)
-		_ghosts[i].width = lerpf(5.0, 9.0, t)
+		var strength := smoothstep(0.0, 0.12, t) * pow(1.0 - t, 1.8)
+		_ghosts[i].default_color = Color(0.42, 0.52, 0.62).lerp(Color(0.32, 0.12, 0.42), smoothstep(0.05, 0.45, t)) * Color(1, 1, 1, 0.55 * strength)
+		_ghosts[i].width = lerpf(16.0, 26.0, t)
 
 
 ## 1 when the camera is below the surface of a lake or river.
@@ -80,20 +91,21 @@ func _depth_of_eye() -> float:
 
 
 ## Burn the shape of a bolt into the view, where it stood on the screen.
-func add_ghost(channel: PackedVector3Array, power: float, distance: float) -> void:
+func add_ghost(channel: PackedVector3Array, distance: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or channel.size() < 2 or distance > 2600.0:
 		return
+	var view := get_viewport().get_visible_rect().grow(200.0)
 	var points := PackedVector2Array()
-	for i in GHOST_POINTS:
-		var at := channel[roundi(float(i) / (GHOST_POINTS - 1) * (channel.size() - 1))]
+	for at in channel:
 		if camera.is_position_behind(at):
-			return
-		points.append(camera.unproject_position(at))
-	var line := _ghosts[_next]
-	line.points = points
-	line.visible = true
-	line.default_color = Color.TRANSPARENT
-	line.scale = Vector2.ONE
-	_ages[_next] = 0.12 / maxf(power, 0.3)
+			continue
+		var point := camera.unproject_position(at)
+		if view.has_point(point) and (points.is_empty() or points[-1].distance_squared_to(point) > 64.0):
+			points.append(point)
+	if points.size() < 2:
+		return
+	_ghosts[_next].points = points
+	_ghosts[_next].visible = false
+	_ages[_next] = -GHOST_DELAY
 	_next = (_next + 1) % GHOSTS
