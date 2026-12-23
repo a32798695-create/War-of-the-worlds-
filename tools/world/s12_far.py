@@ -22,7 +22,7 @@ from common import *
 TILE, SHADE, WIDE = 128.0, 256.0, 1024.0
 GROUPS = "homes shops farm industry ruins vehicles props country".split()
 # Things other than buildings that show from afar.
-ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "sail_boat", "tent", "hop_row"]
+ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "sail_boat", "tent", "hop_row", "container_stack", "container_pair", "semi_box", "semi_flat", "spoil_heap"]
 VEHICLES = ALSO[:10]
 # Name -> how much the top is drawn in, across and along.
 BLOCKS = {"bale_round": (0.0, 0.36), "bale_square": (0.03, 0.03), "hop_row": (0.0, 0.08), "muck_heap": (0.9, 0.9)}
@@ -65,9 +65,10 @@ def colours(code, tint, look, mean):
     table[36] = mean[WALL2_LAYER[wall]] * WALL2_TINT[wall]
     table[37] = mean[17] * PAINT_TINT[int(seed * 251) % 12] * 1.15
     table[38] = mean[16] * ACCENT_TINT[int(seed * 251) & 7]
-    table[54] = FREIGHT_TINT[(int(look[4]) * 5 >> 2) & 7] * 0.95
     fixed = {40: (0.030, 0.034, 0.038), 41: (0.3, 0.29, 0.26), 42: (0.12, 0.11, 0.09), 43: (0.02,) * 3, 44: (0.30,) * 3, 45: (0.022,) * 3, 46: (0.12, 0.02, 0.015), 47: (0.012,) * 3, 48: (0.03, 0.04, 0.03), 49: (0.4, 0.42, 0.42), 50: (0.15,) * 3, 51: (0.25,) * 3}
-    c = np.where(((code < 39) | (code == 54))[:, None], table[np.minimum(code, 63)] * tint, 0)
+    c = np.where((code < 39)[:, None], table[np.minimum(code, 63)] * tint, 0)
+    freight = code % 64 == 54
+    c[freight] = FREIGHT_TINT[((int(look[4]) * 5 >> 2) + code[freight] // 64) & 7] * tint[freight]
     for k, v in fixed.items():
         c[code == k] = v
     return c * 0.95
@@ -225,6 +226,12 @@ def block(m, taper):
     return join(box((lo[0], max(lo[1], 0.0), lo[2]), hi, base, m["C"][t][code == base][:, :3].mean(0), taper))
 
 
+def own_colour(u2):
+    """Material codes; freight has its step to another colour in the bits above."""
+    code = np.round(u2[:, 0]).astype(int)
+    return np.where(code == 54, code + 64 * (np.round(u2[:, 1]).astype(int) >> 1), code)
+
+
 def main():
     mean = layer_means()
     kit = {}
@@ -246,7 +253,7 @@ def main():
                 else:
                     t = np.asarray(min((l for l in m["lists"] if len(l)), key=len)).reshape(-1, 3)
                     u, inv = np.unique(t, return_inverse=True)
-                    a = [m["P"][u], m["N"][u], np.zeros((len(u), 2)), np.round(m["U2"][u, 0]).astype(int), m["C"][u], inv.reshape(-1, 3), np.zeros(len(u), int)]
+                    a = [m["P"][u], m["N"][u], np.zeros((len(u), 2)), own_colour(m["U2"][u]), m["C"][u], inv.reshape(-1, 3), np.zeros(len(u), int)]
                 b = np.zeros(len(a[5]), bool)
             else:
                 a, b = massing(m)

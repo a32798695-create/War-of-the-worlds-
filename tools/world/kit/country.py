@@ -41,12 +41,36 @@ def striped(k, pts, n, code, tints, **kw):
 
 # --- The autumn fair -----------------------------------------------------------------------------
 
+# Both turn, see WorldRotors: what goes round is a model of its own with its origin in the hub.
+HUB, REACH, CARS = 17.6, 14.6, 14
+
+
 def big_wheel(k):
-    """Wheel of 15 m radius between two A frames, with hanging cars under little roofs."""
-    n, hub, R = few(k, 28, 20, 14, 12), 17.6, 14.6
+    """Two A frames, deck and pay box of the big wheel; wheel_ring() turns between the frames."""
     s = few(k, 5, 4, 3, 3)
     for z in (-1.35, 1.35):
-        c = np.array([0, hub, z])
+        for x in (-7.6, 7.6):
+            k.tube([(x, -0.3, z * 2.4), (0, HUB, z * 1.25)], 0.20, s, "paint_metal", tint=TEAL)
+        if k.lod < 2:
+            k.beam((-3.9, 9.0, z * 1.86), (3.9, 9.0, z * 1.86), 0.12, 0.16, "paint_metal", tint=TEAL, caps=False)
+    k.tube([(0, HUB, -2.0), (0, HUB, 2.0)], 0.42, few(k, 10, 8, 5), "paint_metal", tint=GOLD, caps=True)
+    # Boarding deck and pay box.
+    k.box(-4.6, 4.6, -0.5, 0.75, -3.2, 3.2, "planks", skip="b")
+    k.box(-0.9, 0.9, 0.75, 2.9, -3.1, -1.9, "paint_metal", tint=RED, skip="b") if k.lod < 3 else None
+    if k.lod < 2:
+        for i in range(3):
+            k.box(-1.6, 1.6, -0.3, 0.55 - 0.22 * i, -3.5 - 0.3 * i, -3.2 - 0.3 * i, "planks", skip="b")
+        for x0, x1 in ((-4.5, -1.7), (1.7, 4.5)):
+            k.beam((x0, 1.75, -3.1), (x1, 1.75, -3.1), 0.05, 0.05, "paint_metal", tint=CREAM)
+            for x in np.linspace(x0, x1, 5):
+                k.box(x - 0.025, x + 0.025, 0.75, 1.75, -3.125, -3.075, "paint_metal", skip="tb", tint=CREAM)
+
+
+def wheel_ring(k):
+    """The wheel itself, 15 m in radius, with hanging cars under little roofs that stay upright."""
+    n, R = few(k, 28, 20, 14, 12), REACH
+    for z in (-1.35, 1.35):
+        c = np.array([0, 0, z])
         rim = ring(n, 1.0) @ np.array([[1, 0, 0], [0, 0, 0], [0, 1, 0]])
         for i in range(n):
             j = (i + 1) % n
@@ -54,25 +78,22 @@ def big_wheel(k):
             if k.lod < 2:
                 k.beam(c + rim[i] * R * 0.86, c + rim[j] * R * 0.86, 0.07, 0.09, "paint_metal", caps=False, tint=CREAM, up=np.array([0, 0, 1.0]))
             if k.lod == 0:
-                k.box(*np.repeat(c + rim[i] * (R + 0.02), 2)[[0, 1]] + (-0.10, 0.10), *(c[1] + rim[i][1] * (R + 0.02) + np.array([-0.10, 0.10])), z - 0.16, z + 0.16, "LAMP")
+                x, y = rim[i][:2] * (R + 0.02)
+                k.box(x - 0.10, x + 0.10, y - 0.10, y + 0.10, z - 0.16, z + 0.16, "LAMP")
         m = few(k, 14, 14, 7, 6)
         for i in range(m):
             a = i / m * 2 * np.pi
             d = np.array([np.sin(a), np.cos(a), 0])
             k.tube([c + d * 0.7, c + d * R], 0.05 if k.lod < 2 else 0.09, 3, "paint_metal", tint=RED if i % 2 else CREAM)
-        for x in (-7.6, 7.6):
-            k.tube([(x, -0.3, z * 2.4), (0, hub, z * 1.25)], 0.20, s, "paint_metal", tint=TEAL)
-        if k.lod < 2:
-            k.beam((-3.9, 9.0, z * 1.86), (3.9, 9.0, z * 1.86), 0.12, 0.16, "paint_metal", tint=TEAL, caps=False)
-    k.tube([(0, hub, -2.0), (0, hub, 2.0)], 0.42, few(k, 10, 8, 5), "paint_metal", tint=GOLD, caps=True)
     if k.lod == 0:
-        for i in range(14):
-            a = (i + 0.5) / 14 * 2 * np.pi
-            k.tube([(np.sin(a) * 13.2, hub + np.cos(a) * 13.2, -1.35), (np.sin(a) * 13.2, hub + np.cos(a) * 13.2, 1.35)], 0.04, 3, "paint_metal", tint=CREAM)
-    for i in range(14):
-        a = i / 14 * 2 * np.pi
-        x, y = np.sin(a) * R, hub + np.cos(a) * R
+        for i in range(CARS):
+            a = (i + 0.5) / CARS * 2 * np.pi
+            k.tube([(np.sin(a) * 13.2, np.cos(a) * 13.2, -1.35), (np.sin(a) * 13.2, np.cos(a) * 13.2, 1.35)], 0.04, 3, "paint_metal", tint=CREAM)
+    for i in range(CARS):
+        a = i / CARS * 2 * np.pi
+        x, y = np.sin(a) * R, np.cos(a) * R
         t = (RED, TEAL, GOLD)[i % 3]
+        k.ride = 16.0 + i
         if k.lod >= 3:
             k.box(x - 0.9, x + 0.9, y - 1.9, y - 0.3, -0.8, 0.8, "paint_metal", tint=t)
             continue
@@ -85,16 +106,7 @@ def big_wheel(k):
             for sx in (-0.8, 0.8):
                 for sz in (-0.7, 0.7):
                     k.box(x + sx - 0.025, x + sx + 0.025, y - 1.15, y - 0.25, sz - 0.025, sz + 0.025, "paint_metal", skip="tb", tint=CREAM)
-    # Boarding deck and pay box.
-    k.box(-4.6, 4.6, -0.5, 0.75, -3.2, 3.2, "planks", skip="b")
-    k.box(-0.9, 0.9, 0.75, 2.9, -3.1, -1.9, "paint_metal", tint=RED, skip="b") if k.lod < 3 else None
-    if k.lod < 2:
-        for i in range(3):
-            k.box(-1.6, 1.6, -0.3, 0.55 - 0.22 * i, -3.5 - 0.3 * i, -3.2 - 0.3 * i, "planks", skip="b")
-        for x0, x1 in ((-4.5, -1.7), (1.7, 4.5)):
-            k.beam((x0, 1.75, -3.1), (x1, 1.75, -3.1), 0.05, 0.05, "paint_metal", tint=CREAM)
-            for x in np.linspace(x0, x1, 5):
-                k.box(x - 0.025, x + 0.025, 0.75, 1.75, -3.125, -3.075, "paint_metal", skip="tb", tint=CREAM)
+    k.ride = 0.0
 
 
 def horse(k, x, y, z, yaw, tint):
@@ -113,9 +125,15 @@ def horse(k, x, y, z, yaw, tint):
 
 
 def carousel(k):
-    """Roundabout with horses, mirrors in the middle and a striped tent roof."""
+    """The step around the roundabout; carousel_top() turns on it."""
     n = few(k, 20, 14, 10, 8)
-    k.lathe([(5.0, -0.4), (5.0, 0.42), (0.0, 0.44)], n, ["planks", "planks"], smooth=False)
+    k.lathe([(5.75, -0.4), (5.75, 0.20), (4.6, 0.22)], n, ["planks", "planks"], smooth=False, tint=(0.8, 0.8, 0.8))
+
+
+def carousel_top(k):
+    """Platform with horses, mirrors in the middle and a striped tent roof."""
+    n = few(k, 20, 14, 10, 8)
+    k.lathe([(5.0, 0.0), (5.0, 0.42), (0.0, 0.44)], n, ["planks", "planks"], smooth=False)
     k.lathe([(1.25, 0.4), (1.25, 3.6)], few(k, 10, 8, 6), ["CHROME"], smooth=False)
     if k.lod < 2:
         k.lathe([(1.32, 0.4), (1.32, 0.9)], 10, "paint_metal", smooth=False, tint=RED)
@@ -136,7 +154,10 @@ def carousel(k):
         a = i / m * 2 * np.pi
         for r, o in ((4.15, 0.0), (2.75, 0.5)) if k.lod < 2 else ((4.15, 0.0),):
             b = a + o / m * 2 * np.pi
+            # Every horse gallops in its own time.
+            k.ride = 40.0 + (i * 5 + int(r)) % 12
             horse(k, r * np.sin(b), 1.45 + 0.22 * np.sin(3 * b + r), r * np.cos(b), b + np.pi / 2, tones[(i + int(r)) % 4])
+    k.ride = 0.0
 
 
 def big_top(k):
@@ -1080,7 +1101,7 @@ def hop_row(k):
         k.lathe(prof, n, "leaves", x, rng.uniform(-0.1, 0.1), tint=tuple(np.array([0.95, 1.9, 1.5]) * rng.uniform(0.75, 1.05)))
 
 
-ALL = {f.__name__: f for f in (big_wheel, carousel, big_top, helter_skelter, fair_booth, light_string, dodgems, windmill, sails, turbine, turbine_blades, sawmill, plank_stack, log_deck, hangar, control_tower, lost_plane, windsock, observatory,
+ALL = {f.__name__: f for f in (big_wheel, wheel_ring, carousel, carousel_top, big_top, helter_skelter, fair_booth, light_string, dodgems, windmill, sails, turbine, turbine_blades, sawmill, plank_stack, log_deck, hangar, control_tower, lost_plane, windsock, observatory,
                                caravan, awning, tent, jetty, rowing_boat, sail_boat, barge, grandstand, floodlight, market_cross, village_pump, phone_box, notice_board, cafe_table, flower_tub, pumpkins, road_works, digger,
                                polytunnel, beehives, haycock, stooks, scrap_cars, scrap_crane, orchard_set, hop_row)}
-OPTIONS = {"turbine_blades": dict(ao=False), "sails": dict(floor=False)}
+OPTIONS = {"turbine_blades": dict(ao=False), "sails": dict(floor=False), "wheel_ring": dict(floor=False)}

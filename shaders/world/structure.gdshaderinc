@@ -329,7 +329,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	}
 	if (code == 54) {
 		// The folds of a container are four times as wide as those of a roof.
-		layer = par > 0.5 ? S_PAINT_METAL : 10;
+		layer = (int(par + 0.5) & 1) == 1 ? S_PAINT_METAL : 10;
 		uv *= 0.27;
 		dux *= 0.27;
 		duy *= 0.27;
@@ -344,7 +344,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	}
 	if (code == 54) {
 		float rust = smoothstep(0.55, 0.70, mid.r * 0.50 + big.b * 0.38 + 0.20 * smoothstep(0.7, 0.0, above) + 0.10 * s.height);
-		vec3 paint = FREIGHT_TINT[(int(seed * 255.0 + 0.5) * 5 >> 2) & 7] * (0.72 + 0.55 * s.height);
+		vec3 paint = FREIGHT_TINT[((int(seed * 255.0 + 0.5) * 5 >> 2) + (int(par + 0.5) >> 1)) & 7] * (0.72 + 0.55 * s.height);
 		s.albedo = mix(paint, vec3(0.155, 0.068, 0.032) * (0.6 + 0.8 * mid.g), rust);
 		s.roughness = mix(0.52, 0.85, rust);
 		layer = S_PAINT_METAL;

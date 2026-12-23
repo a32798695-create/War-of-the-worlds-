@@ -199,6 +199,14 @@ void fragment() {
 		// pale horizon like ice.
 		low *= mix(1.0, 0.68, step(0.5, grassy));
 		float near_rough = r.x;
+		// In yards and wheel ruts the last rain still stands in pools with a damp rim.
+		if (main_id == 6 || track > 0.5) {
+			float pool = low + 0.09 * track;
+			near *= 1.0 - 0.42 * smoothstep(0.54, 0.665, pool);
+			pool = smoothstep(0.675, 0.70, pool);
+			near_rough = mix(near_rough, 0.07, pool);
+			bump *= 1.0 - 0.94 * pool;
+		}
 		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden);
 		albedo = mix(near, albedo, blend_far);
 		rough = mix(near_rough, rough, blend_far);

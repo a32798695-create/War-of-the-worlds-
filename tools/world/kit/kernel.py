@@ -33,6 +33,7 @@ class Kit:
         self.M = [np.eye(4)]
         self.shade = 1.0          # multiplies occlusion of whatever is added
         self.choice = 0           # which buildings show it, 0: all
+        self.ride = 0.0           # how plain surfaces move on a fairground ride, see structure_body.gdshaderinc
 
     # --- Placement -------------------------------------------------------------------------
 
@@ -93,6 +94,8 @@ class Kit:
                 uv = uv[:, ::-1] * np.array([1.0, -1.0])
             uv = uv + np.array(shift)
         m = self.M[-1]
+        if self.ride and not isinstance(code, str) or self.ride and CODE[code] < 32:
+            par = self.ride
         r = m[:3, :3]
         q = p @ r.T + m[:3, 3]
         scale = np.linalg.norm(r[:, 0])

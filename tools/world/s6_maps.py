@@ -18,6 +18,7 @@ import design_places as dp
 from common import *
 from places_lib import BUILT
 from s4_land import *
+from s7_meshes import joined
 
 LAYER = {n: i for i, n in enumerate(["meadow", "dry_grass", "leaf_litter", "needles", "dirt", "mud", "gravel", "plough", "stubble", "rock_a", "rock_b", "sand", "moss", "scree", "wheat", "moor"])}
 H_LOW, H_RANGE = 20.0, 500.0
@@ -242,7 +243,17 @@ def biomes(land, h, wet, forest, town):
     return b[2::4, 2::4]
 
 
-def detail_tiles(net, drives, patches):
+def metres(q):
+    """The middles of 1 m cells out of a 2 m grid of corners."""
+    p = np.pad(q, ((0, 1), (0, 1)), mode="edge")
+    rows = np.empty((2 * N, N + 1), np.float32)
+    rows[0::2], rows[1::2] = 0.75 * p[:-1] + 0.25 * p[1:], 0.25 * p[:-1] + 0.75 * p[1:]
+    out = np.empty((2 * N, 2 * N), np.float32)
+    out[:, 0::2], out[:, 1::2] = 0.75 * rows[:, :-1] + 0.25 * rows[:, 1:], 0.25 * rows[:, :-1] + 0.75 * rows[:, 1:]
+    return out
+
+
+def detail_tiles(net, drives, D, W, K):
     """1 m surface codes under and beside roads: 1 asphalt, 2 pavement, 3 gravel, 4 concrete, 5 track."""
     code = np.zeros((8192, 8192), np.uint8)
     roads = net["roads"] + drives
@@ -280,6 +291,11 @@ def detail_tiles(net, drives, patches):
                     stamp_road(offset(r["p"], s), r["half"], 1)
             else:
                 stamp_road(r["p"], r["half"], 4 if r["kind"] == "yard" else 1)
+    # Rounded corners, from the height grid to the middles of 1 m cells.
+    drive, walk = (metres(q) < 0 for q in (D, W))
+    yard = np.repeat(np.repeat(K == 6, 2, 0), 2, 1)
+    code[drive] = np.where(yard, 4, 1)[drive]
+    code[walk & (code == 0)] = 2
     for r in roads:
         if r["kind"] in ("rail", "siding"):
             q = r["p"] if r.get("tunnel") is None else r["p"][:r["tunnel"]]
@@ -306,6 +322,13 @@ def main():
     for i, p in enumerate([r["p"][:, :2] for r in net["roads"] if r["kind"] == "path"] + P["paths"]):
         f.add(p, i, 1.25)
     soft = np.minimum(soft, f.dist)
+    f = PolylineField(8.0)
+    for i, (p, half) in enumerate(P["tracks"]):
+        f.add(p, i, half)
+    soft = np.minimum(soft, f.dist)
+    # The carriageways as they are drawn, with rounded corners: nothing grows or lies in their way.
+    D, W, K = joined(net)
+    paved = np.minimum(paved, np.minimum(D, W))
     gz, gx = np.gradient(h, CELL)
     slope = np.hypot(gx, gz).astype(np.float32)
     built = load("s5_occ") == BUILT
@@ -336,7 +359,7 @@ def main():
     raster("aux_map", np.dstack([steps(grass[::2, ::2] / 1.2, 52), steps(dry[::2, ::2], 32), steps(ang2 / np.pi, 256), steps((np.minimum(paved, 11.9) + 4)[::2, ::2] / 16, 64)]), "RGBA")
     raster("land", land.astype(np.uint8)[::2, ::2], "L")
     raster("biome", biomes(land, h, wet, forest, town), "L")
-    tiles, data = detail_tiles(net, P["drives"], P["patches"])
+    tiles, data = detail_tiles(net, P["drives"], D, W, K)
     np.savez(cache_path("s6_tiles.npz"), tiles=tiles, data=data)
     far = far_colours(a, b, w, dry, land, h, canopy, forest, water, np.load(cache_path("s6_code.npy")))
     save("s6_far", far.astype(np.float16))

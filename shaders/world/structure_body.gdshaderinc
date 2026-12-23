@@ -7,7 +7,7 @@
 uniform sampler2D object_state : filter_nearest, repeat_disable;
 
 #ifdef SINGLE
-// x: object row (65535: none), y: 1 when it is wrecked and without power.
+// x: object row (65535: none), y: 1 when it is wrecked and without power, z: how far a ride has turned.
 instance uniform vec4 self_ = vec4(65535.0, 0.0, 0.0, 0.0);
 #endif
 
@@ -26,8 +26,24 @@ void vertex() {
 	code = int(UV2.x + 0.5) & 63;
 	int choice = int(UV2.x + 0.5) >> 6;
 	par = UV2.y;
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	bool gone = false;
+#ifdef SINGLE
+	if (code < 32 && par > 15.5) {
+		if (par < 39.5) {
+			// The cars of the big wheel hang upright from its rim (wheel_ring in kit/country.py).
+			float a = (par - 16.0) / 14.0 * TAU;
+			vec2 hook = vec2(sin(a), cos(a)) * 14.6;
+			float c = cos(self_.z);
+			float s = sin(self_.z);
+			mat2 back = mat2(vec2(c, -s), vec2(s, c));
+			VERTEX.xy = hook + back * (VERTEX.xy - hook);
+			NORMAL.xy = back * NORMAL.xy;
+		} else {
+			VERTEX.y += 0.26 * sin(self_.z * 4.0 + par * 2.4);
+		}
+	}
+#endif
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef SINGLE
 	int row = int(self_.x + 0.5);
 	int flags = int(self_.y + 0.5) * 2;
