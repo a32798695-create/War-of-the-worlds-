@@ -55,7 +55,8 @@ def shrink(part, level):
         kind, delta = part.morph
         extras += [delta * (kind == k)[:, None] for k in range(1, KINDS)]
     uvs, corners = part.uv.reshape(-1, 2), np.arange(len(part.uv) * 3).reshape(-1, 3)
-    v, t, uv, w, extra = reduce(piece.verts, piece.tris, uvs, corners, piece.weights, target, part.keep, np.concatenate(extras, 1))
+    v, t, uv, w, extra = reduce(piece.verts, piece.tris, uvs, corners, piece.weights, target, part.keep, np.concatenate(extras, 1),
+                                0.2 if level else 1.0)
     n = extra[:, :3] / np.maximum(np.linalg.norm(extra[:, :3], axis=1, keepdims=True), 1e-9)
     kinds, moves = np.zeros(len(v)), np.zeros((len(v), 3))
     if part.morph is not None:

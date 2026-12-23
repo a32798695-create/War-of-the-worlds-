@@ -9,6 +9,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 import catalogue as cat
 import design_places as dp
+import s5_country as country
 import s5_greens as greens
 from common import *
 from places_lib import *
@@ -910,6 +911,8 @@ def level_pads():
     todo = [(x, z, yaw, hw, hd, None, blend) for x, z, yaw, hw, hd, _, blend in S.pads]
     for rec in S.buildings:
         b = cat.B[rec["type"]]
+        if "afloat" in rec:
+            continue
         todo.append((rec["x"], rec["z"], rec["yaw"], b["w"] / 2 + b["pad"], b["d"] / 2 + b["pad"], rec, 3.0 + b["pad"] * 2))
     for x, z, yaw, hw, hd, rec, blend in todo:
         R = np.hypot(hw, hd) + blend + 4
@@ -945,7 +948,11 @@ def level_pads():
         fx, fz = S.local(rec["x"], rec["z"], rec["yaw"], 0, -b["d"] / 2 - 0.4)
         near_walk = 0.12 if -3.1 < sample(S.paved, [fx], [fz])[0] < 0 else 0.0
         front = float(sample(h, [fx], [fz])[0]) + near_walk
-        if b["open"] or b["group"] in ("ruin", "yard", "landmark"):
+        if "afloat" in rec:
+            rec["y"] = rec["afloat"]
+        elif b["group"] == "country":
+            rec["y"] = float(np.percentile(q, 40))
+        elif b["open"] or b["group"] in ("ruin", "yard", "landmark"):
             rec["y"] = float(np.percentile(q, 80)) + 0.02
         else:
             rec["y"] = max(float(np.percentile(q, 55)), front) + 0.14
@@ -967,6 +974,8 @@ def paint():
     gd = np.hypot(X, Z - 600)
     land[(gd < 62) & (S.paved > 0.0)] = GREEN
     greens.mow(land, GARDEN, MEADOW)
+    for x, z, yaw, hw, hd, value, over in S.stamps:
+        stamp(land, x, z, yaw, hw, hd, value, over)
     f = PolylineField(30.0)
     for i, d in enumerate(S.drives):
         f.add(d["p"], i, d["half"])
@@ -1020,6 +1029,7 @@ def main():
     power()
     railway()
     greens.dress(S)
+    country.dress(S, spots)
     S.h = level_pads()
     S.land = paint()
     save("s5_height", S.h)

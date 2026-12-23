@@ -9,10 +9,10 @@ def _clear():
             block.remove(item)
 
 
-def reduce(verts, tris, uvs, tri_uvs, weights, target, keep=None, extras=None):
+def reduce(verts, tris, uvs, tri_uvs, weights, target, keep=None, extras=None, strength=1.0):
     """Return (verts, tris, corner_uvs (n,3,2), weights, extras) with about `target` triangles.
 
-    keep: per vertex 0..1, higher keeps more detail. extras: (n, k) more numbers per vertex to carry along.
+    keep: per vertex 0..1, higher keeps more detail; strength: how much that counts. extras: (n, k) more numbers per vertex to carry along.
     """
     _clear()
     mesh = bpy.data.meshes.new("part")
@@ -35,7 +35,8 @@ def reduce(verts, tris, uvs, tri_uvs, weights, target, keep=None, extras=None):
     bpy.context.scene.collection.objects.link(item)
     if keep is not None:
         group = item.vertex_groups.new(name="keep")
-        levels = np.round(np.clip(keep, 0, 1) * 20).astype(int)
+        # At 1 a point is never given up; only the finest level can afford that.
+        levels = np.round(np.clip(keep, 0, 1 if strength >= 1 else 0.9) * 20).astype(int)
         for value in np.unique(levels):
             group.add(np.where(levels == value)[0].tolist(), float(value) / 20.0, "REPLACE")
     if target < len(tris):
@@ -45,7 +46,7 @@ def reduce(verts, tris, uvs, tri_uvs, weights, target, keep=None, extras=None):
         if keep is not None:
             modifier.vertex_group = "keep"
             modifier.invert_vertex_group = True
-            modifier.vertex_group_factor = 1.0
+            modifier.vertex_group_factor = strength
     graph = bpy.context.evaluated_depsgraph_get()
     result = item.evaluated_get(graph).to_mesh()
     result.calc_loop_triangles()

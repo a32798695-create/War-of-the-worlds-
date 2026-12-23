@@ -16,10 +16,10 @@ class Marker:
 		process_physics_priority = process_priority
 
 	func _process(_delta: float) -> void:
-		process_at = Time.get_ticks_usec()
+		process_at = TestCase.work_clock()
 
 	func _physics_process(_delta: float) -> void:
-		physics_at = Time.get_ticks_usec()
+		physics_at = TestCase.work_clock()
 
 
 func after_each() -> void:

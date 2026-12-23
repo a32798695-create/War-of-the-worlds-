@@ -1,7 +1,8 @@
 class_name HarrowBreath
 extends RefCounted
 ## What the machine gives off: red smoke from its seven stacks, steam from its
-## joints, and the uneven fire behind its slits.
+## joints, and the uneven fire behind its slits. The long trail of smoke is one
+## ribbon (MachinePlume); close by, puffs give its root some body.
 
 const STACKS := 7
 const _CAPS: Array[StringName] = [&"cap_0", &"cap_1", &"cap_2", &"cap_3", &"cap_4", &"cap_5", &"cap_6"]
@@ -17,6 +18,8 @@ var rings := 0.0
 var smoke := 1.0
 ## No hiss with the steam.
 var silent := false
+## The trail behind the crown.
+var plume: MachinePlume
 
 var _config: HarrowConfig
 var _rng := RandomNumberGenerator.new()
@@ -35,17 +38,11 @@ func _init(config: HarrowConfig, seed_value: int) -> void:
 ## age draws smoke that left the stacks that many seconds ago.
 func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harrow.Tier, age := 0.0) -> void:
 	_clock += dt
-	if smoke <= 0.0:
+	if plume and age == 0.0:
+		plume.advance(_mouth(rig), smoke, agitation, fx.clock, fx.wind, dt)
+	if smoke <= 0.0 or tier != Harrow.Tier.NEAR:
 		return
 	var rate := lerpf(_config.smoke_rate.x, _config.smoke_rate.y, agitation) * smoke
-	# Far away a few larger puffs draw the same plume.
-	var bulk := 1.0
-	if tier == Harrow.Tier.FAR:
-		rate *= 0.35
-		bulk = 1.8
-	elif tier == Harrow.Tier.MIDDLE:
-		rate *= 0.6
-		bulk = 1.35
 	_due -= dt * rate
 	while _due <= 0.0:
 		# Spread what a slow frame has to make up for, or the plume breaks into dots.
@@ -54,9 +51,7 @@ func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harr
 		var stack := _rng.randi() % STACKS
 		var at := rig.bone_transform(_CAPS[stack])
 		var push := at.basis.y * _rng.randf_range(2.4, 4.0) * (1.0 + agitation)
-		fx.puff(fx.crown_smoke, at.origin, push, ground, bulk * lerpf(0.8, 1.25, agitation) * _rng.randf_range(0.75, 1.15), age + late)
-	if tier != Harrow.Tier.NEAR:
-		return
+		fx.puff(fx.crown_smoke, at.origin, push, ground, lerpf(0.8, 1.25, agitation) * _rng.randf_range(0.75, 1.15), age + late)
 	_vent_due -= dt * (1.0 + agitation)
 	if _vent_due <= 0.0:
 		_vent_due = _rng.randf_range(2.5, 8.0)
@@ -65,6 +60,11 @@ func advance(dt: float, rig: HarrowRig, fx: MachineFx, ground: float, tier: Harr
 		fx.vent(rig.hip[leg] + Vector3.DOWN, (way.normalized() + Vector3.DOWN * 0.4).normalized(), 1.0)
 		if not silent:
 			Sfx.play_3d(&"machine_vent", rig.hip[leg])
+
+
+## Somewhere in the middle of the seven stacks.
+static func _mouth(rig: HarrowRig) -> Vector3:
+	return (rig.bone_transform(_CAPS[0]).origin + rig.bone_transform(_CAPS[2]).origin + rig.bone_transform(_CAPS[4]).origin) / 3.0
 
 
 ## Write the fire into the material: every slit burns on its own.

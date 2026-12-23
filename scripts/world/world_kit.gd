@@ -4,7 +4,7 @@ extends RefCounted
 ## for the few objects close by, and as loose arrays for merging into map cells.
 
 const DIR := "res://models/world/kit/"
-const LIBRARIES: Array[String] = ["homes", "shops", "farm", "industry", "ruins", "vehicles", "props"]
+const LIBRARIES: Array[String] = ["homes", "shops", "farm", "industry", "ruins", "vehicles", "props", "country"]
 const VARIANTS: Dictionary[String, Array] = {"car": ["car_a", "car_b", "car_c"]}
 ## Drawn by WorldSpans instead.
 const RESIDENT: Array[String] = ["pylon"]

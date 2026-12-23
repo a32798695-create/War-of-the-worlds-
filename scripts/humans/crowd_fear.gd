@@ -4,8 +4,6 @@ extends CrowdStorm
 ## door, freeze, help somebody up, follow whoever seems to know the way; and once it is clear that a place is
 ## lost, walk out over the roads to an evacuation site.
 
-signal left_valley(person: int, site: SiteInfo)
-
 enum Temper { STEADY, FROZEN, HELPER, LEADER, FAST, SLOW, CURIOUS }
 
 ## A door is worth running to up to this far.
@@ -88,6 +86,8 @@ func decide(i: int) -> void:
 			if fear[i] > 0.45 and rng.randf() < 0.75:
 				_start_running(i, at)
 			elif fear[i] > 0.3:
+				if clip_once[clip_of(i)] == 1:
+					stay(i, yaw_of(i), clip_cower if rng.randf() < 0.4 else clip_idle[0])
 				wake_in(i, rng.randf_range(1.5, 4.0))
 			else:
 				_calm_again(i)
@@ -319,64 +319,24 @@ func _wait_inside(i: int, at: Vector3, threat: Vector3) -> void:
 		else:
 			wake_in(i, rng.randf_range(5.0, 18.0))
 	elif gives_up(i):
-		if rng.randf() < 0.5:
+		# Not all at once, and some never dare to: they sit behind the curtains until the end.
+		if i % 7 != 0 and rng.randf() < 0.4:
 			_leave_house(i)
 			start_leaving(i)
 		else:
-			wake_in(i, rng.randf_range(4.0, 25.0))
+			wake_in(i, rng.randf_range(8.0, 40.0))
 	else:
 		super.decide(i)
 
 
-# -- leaving --------------------------------------------------------------------------------
+# -- leaving, see CrowdLeaving ---------------------------------------------------------------
 
-func start_leaving(i: int) -> void:
-	_release_spot(i)
-	node[i] = -1
-	var here := places[home[i]]
-	here.find_exit()
-	if here.exit_site == null:
-		mode[i] = Mode.STAND
-		_stroll(i, 6)
-		return
-	mode[i] = Mode.LEAVE
-	var at := where(i)
-	var join := here.exit_from(at)
-	var way := here.graph.find_path(at, here.exit_road[join])
-	way.append_array(here.exit_road.slice(join))
-	path[i] = way
-	path_at[i] = 0
-	_leave_on(i, at, Vector3.INF)
+func start_leaving(_i: int) -> void:
+	pass
 
 
-func _leave_on(i: int, at: Vector3, threat: Vector3) -> void:
-	var way := path[i]
-	var k := path_at[i]
-	while k < way.size() and Vector2(way[k].x - at.x, way[k].z - at.z).length_squared() < 9.0:
-		k += 1
-	path_at[i] = k
-	if k >= way.size():
-		left_valley.emit(i, places[home[i]].exit_site)
-		return
-	# Never into a machine: get away from it first, or wait until it has passed.
-	if threat != Vector3.INF:
-		var ahead := way[mini(k + 3, way.size() - 1)]
-		var d := Vector2(at.x - threat.x, at.z - threat.z).length()
-		if d < tuning.danger * 1.3:
-			_run_over_land(i, at, threat)
-			return
-		if Vector2(ahead.x - threat.x, ahead.z - threat.z).length() < tuning.danger * 1.6:
-			stay(i, _facing(at, threat), clip_cower if i % 3 == 0 else clip_idle[i % clip_idle.size()])
-			wake_in(i, rng.randf_range(2.0, 6.0))
-			return
-	# People who walk together keep the pace of the slower one ahead.
-	var speed := pace[i] * 1.12
-	for other in people_in(at, 6.0):
-		if other < i and mode[other] == Mode.LEAVE and home[other] == home[i]:
-			speed = pace[other] * 1.12
-			break
-	speed += maxf(fear[i] - 0.15, 0.0) * 2.6
-	walk_to(i, at, way[k], true, speed, gait[i] if speed < 2.1 else run_clip(i, speed))
+func _leave_on(_i: int, _at: Vector3, _threat: Vector3) -> void:
+	pass
 
 
 ## Somebody shouted to come along.

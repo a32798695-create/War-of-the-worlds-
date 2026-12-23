@@ -59,9 +59,11 @@ STANDS = [
     ("wave", "077_02", None, 2.8, 0.4, "loop", "wave"),
     ("flinch", "077_02", None, 1.3, 0.3, "once", "flinch"),
     ("cower", "041_10", None, 4.0, 0.8, "loop", "cower"),
+    ("stumble", "077_02", None, 2.3, 0.3, "once", "stumble"),
+    ("help_up", "041_10", None, 2.0, 0.3, "once", "help_up"),
 ]
 # Hand shapes: 0 at rest, 1 closed, 2 the index finger points, 3 flat.
-HANDS = {"point": 2, "shield": 3, "cower": 3, "run": 1, "run_b": 1, "run_back": 1, "jog": 1, "flinch": 3, "wave": 3}
+HANDS = {"point": 2, "shield": 3, "cower": 3, "run": 1, "run_b": 1, "run_back": 1, "jog": 1, "flinch": 3, "wave": 3, "stumble": 3, "help_up": 3}
 
 
 def lean(take, degrees, bones=SPINE, axis=(1, 0, 0)):

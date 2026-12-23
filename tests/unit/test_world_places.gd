@@ -82,19 +82,19 @@ func test_doors_and_spots() -> void:
 
 
 func test_queries_are_quick() -> void:
-	var started := Time.get_ticks_usec()
+	var started := TestCase.work_clock()
 	var sum := 0.0
 	for i in 2000:
 		sum += world.get_height(-300.0 + i * 0.37, 400.0 + i * 0.21)
-	var each := (Time.get_ticks_usec() - started) / 2000.0
+	var each := (TestCase.work_clock() - started) / 2000.0
 	check(each < 12.0 and sum > 0.0, "a height takes %.1f microseconds" % each)
-	started = Time.get_ticks_usec()
+	started = TestCase.work_clock()
 	for i in 200:
 		world.get_blockers(Vector3(-300.0 + i * 3.0, 0, 500.0), 20.0)
-	each = (Time.get_ticks_usec() - started) / 200.0
+	each = (TestCase.work_clock() - started) / 200.0
 	check(each < 160.0, "buildings around a point take %.0f microseconds" % each)
-	started = Time.get_ticks_usec()
+	started = TestCase.work_clock()
 	for i in 100:
 		world.has_line_of_sight(Vector3(-40, 90, 650), Vector3(-300.0 + i * 6.0, 75, 300.0))
-	each = (Time.get_ticks_usec() - started) / 100.0
+	each = (TestCase.work_clock() - started) / 100.0
 	check(each < 700.0, "a line of sight takes %.0f microseconds" % each)

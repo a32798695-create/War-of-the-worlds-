@@ -67,7 +67,9 @@ class Box:
 
 
 def load_all():
-    get = lambda kind, spec: pickle.load(open(models.path(kind, spec["name"]), "rb"))
+    def get(kind, spec):
+        with open(models.path(kind, spec["name"]), "rb") as handle:
+            return models.light(pickle.load(handle))
     return [get("head", s) for s in cast.HEADS], [get("body", s) for s in cast.BODIES]
 
 
@@ -181,7 +183,8 @@ def build():
         for i in range(len(group)):
             p = rows[i, start[1]:start[1] + tris[1].max() + 1]
             bones, share = p[:, 0, 3].astype(int), p[:, 1, 3]
-            box.put("shade_%s_%d_pos" % (kind, i), p[:, 0, :3] * TURN)
+            # A little inside what is seen, or people would throw specks of shadow on themselves.
+            box.put("shade_%s_%d_pos" % (kind, i), (p[:, 0, :3] - p[:, 1, :3] * (0.022 if kind == "body" else 0.014)) * TURN)
             box.put("shade_%s_%d_bones" % (kind, i), np.stack([bones % 32, bones // 32, bones * 0, bones * 0], 1), np.int32)
             box.put("shade_%s_%d_weights" % (kind, i), np.stack([1 - share, share, share * 0, share * 0], 1))
             box.put("shade_%s_%d_tris" % (kind, i), tris[1][:, [0, 2, 1]], np.int32)

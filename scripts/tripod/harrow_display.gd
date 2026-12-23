@@ -33,6 +33,8 @@ func _ready() -> void:
 	lamps = HarrowLamps.new(config, seed_value)
 	breath = HarrowBreath.new(config, seed_value)
 	breath.silent = true
+	breath.plume = Harrow.PLUME.instantiate() as MachinePlume
+	add_child(breath.plume)
 	_clock = seed_value * 7.3
 	_yaw = global_basis.get_euler().y
 	# Poses and particles are in world space, whatever the parent is turned to.
@@ -107,7 +109,7 @@ func _process(delta: float) -> void:
 	lamps.show(rig, fx, self, eye, true)
 	if not _smoking:
 		_smoking = true
-		for k in 48:  # the plume has been hanging there for a while
-			breath.advance(0.25, rig, fx, _middle.y, Harrow.Tier.NEAR, 12.0 - k * 0.25)
+		for k in 20:  # it has been standing there for a while
+			breath.advance(0.25, rig, fx, _middle.y, Harrow.Tier.NEAR, 5.0 - k * 0.25)
 	breath.advance(delta, rig, fx, _middle.y, Harrow.Tier.NEAR)
 	breath.light(model, lamps)

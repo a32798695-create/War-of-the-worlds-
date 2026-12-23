@@ -133,11 +133,7 @@ func _take(shot: Dictionary) -> void:
 	_set_hud_visible(shot.get("hud", false))
 	if shot.has("stand"):
 		ViewPoint.stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
-	var until := float(shot.get("advance", 0.0))
-	var simulated := 0.0
-	while simulated < until:
-		await get_tree().physics_frame
-		simulated += get_physics_process_delta_time()
+	await ViewPoint.play(float(shot.get("advance", 0.0)))
 	var guard := Time.get_ticks_msec() + 45000
 	if shot.has("stand"):
 		from = (Game.player as Node3D).global_position

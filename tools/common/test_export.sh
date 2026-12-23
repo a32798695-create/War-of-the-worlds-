@@ -12,7 +12,7 @@ mkdir -p "$out"
 touch "$ROOT/build/.gdignore"
 rm -f "$game" "$out/HollowGround.pck"
 log="$out/export.log"
-"$ROOT/tools/common/heavy.sh" "$GODOT" --headless --path "$ROOT" --export-release Linux "$game" >"$log" 2>&1
+heavy_blind "$GODOT" --headless --path "$ROOT" --export-release Linux "$game" >"$log" 2>&1
 [ -x "$game" ] || { echo "EXPORT FAIL: nothing was made"; tail -20 "$log"; exit 1; }
 echo "EXPORT made $(( $(stat -c %s "$out/HollowGround.pck") / 1048576 )) MB of game data"
 [ $# = 0 ] && set -- menu died leave prologue invasion

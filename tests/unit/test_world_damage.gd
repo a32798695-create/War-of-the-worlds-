@@ -14,10 +14,10 @@ func test_state_survives_saving() -> void:
 		world.apply_impact(Vector3(-1518.0 + i * 3.0, world.get_height(-1518.0 + i * 3.0, -694.0), -694.0), 2.2, 1.0, &"foot")
 	await wait_physics(3)
 	var state: Dictionary
-	var started := Time.get_ticks_usec()
+	var started := TestCase.work_clock()
 	for i in 10:
 		state = world.save_state()
-	var each := (Time.get_ticks_usec() - started) / 10.0
+	var each := (TestCase.work_clock() - started) / 10.0
 	check(each < 1000.0, "saving takes %.0f microseconds" % each)
 	var bytes := var_to_bytes(state)
 	check(bytes.size() < 14000, "the state has %d bytes" % bytes.size())
@@ -59,10 +59,10 @@ func test_impacts_are_cheap() -> void:
 	check(await go(-150, 480), "the street is ready")
 	var spent := PackedInt64Array()
 	for i in 60:
-		var started := Time.get_ticks_usec()
+		var started := TestCase.work_clock()
 		var p := Vector2(-160.0 - i * 1.1, 470.0 - i * 1.7)
 		world.apply_impact(Vector3(p.x, world.get_height(p.x, p.y) + 1.0, p.y), 1.4, 1.0, &"beam")
-		spent.append(Time.get_ticks_usec() - started)
+		spent.append(TestCase.work_clock() - started)
 		await get_tree().process_frame
 	spent.sort()
 	check(spent[-3] < 6000, "a touch of the beam takes up to %d microseconds" % spent[-3])

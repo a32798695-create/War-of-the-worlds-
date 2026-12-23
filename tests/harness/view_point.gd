@@ -4,6 +4,24 @@ extends RefCounted
 ## and measurements.
 
 
+## Let the game run on without drawing it. The renderer gives memory back only while it draws, so
+## an empty picture is drawn once a second.
+static func play(seconds: float) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var clock := 0.0
+	var drawn := 0.0
+	while clock < seconds:
+		await tree.physics_frame
+		clock += 1.0 / Engine.physics_ticks_per_second
+		if clock - drawn >= 1.0:
+			drawn = clock
+			tree.root.disable_3d = true
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			RenderingServer.render_loop_enabled = false
+			tree.root.disable_3d = false
+
+
 static func subject(what := "event") -> Vector3:
 	if what == "machine" and not Game.machines.get_machines().is_empty():
 		return Game.machines.get_machines()[0].global_position

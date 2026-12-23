@@ -20,10 +20,12 @@ import meshpack
 from common import *
 
 TILE, SHADE, WIDE = 128.0, 256.0, 1024.0
-GROUPS = "homes shops farm industry ruins vehicles props".split()
+GROUPS = "homes shops farm industry ruins vehicles props country".split()
 # Things other than buildings that show from afar.
-ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate"]
+ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "sail_boat", "tent", "hop_row"]
 VEHICLES = ALSO[:10]
+# Name -> how much the top is drawn in, across and along.
+BLOCKS = {"bale_round": (0.0, 0.36), "bale_square": (0.03, 0.03), "hop_row": (0.0, 0.08), "muck_heap": (0.9, 0.9)}
 CARS = ["car_a", "car_b", "car_c"]
 UP = np.array([0.0, 1.0, 0.0])
 # Share of its field that a window fills, by class.
@@ -212,6 +214,15 @@ def vehicle(m):
     return join(parts)
 
 
+def block(m, taper):
+    """One tapered box in the main colour, for small things that stand about in hundreds."""
+    t = np.unique(np.asarray(min((l for l in m["lists"] if len(l)), key=len)))
+    P, code = m["P"][t], np.round(m["U2"][t, 0]).astype(int)
+    base = int(np.bincount(code).argmax())
+    lo, hi = P.min(0), P.max(0)
+    return join(box((lo[0], max(lo[1], 0.0), lo[2]), hi, base, m["C"][t][code == base][:, :3].mean(0), taper))
+
+
 def main():
     mean = layer_means()
     kit = {}
@@ -228,6 +239,8 @@ def main():
             if k >= nb:
                 if name in VEHICLES:
                     a = vehicle(m)
+                elif name in BLOCKS:
+                    a = block(m, BLOCKS[name])
                 else:
                     t = np.asarray(min((l for l in m["lists"] if len(l)), key=len)).reshape(-1, 3)
                     u, inv = np.unique(t, return_inverse=True)

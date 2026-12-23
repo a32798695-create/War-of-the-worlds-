@@ -38,6 +38,9 @@ const SLOTS := 1024
 
 var count := 0
 var now := 0.0
+## The camera and where it looks; INF while there is none. Only small courtesies to the eye depend on it.
+var eye := Vector3.INF
+var gaze := Vector3.FORWARD
 var record := PackedFloat32Array()
 var mode := PackedByteArray()
 ## Settlement a person belongs to.
@@ -50,6 +53,8 @@ var coarse_count := PackedInt32Array()
 ## Clip data of the cast: seconds per round and metres per round.
 var clip_seconds := PackedFloat32Array()
 var clip_way := PackedFloat32Array()
+## 1: a gesture that is played from its first picture, and only one time.
+var clip_once := PackedByteArray()
 ## Size of a person: how much longer their steps are than the captured ones.
 var stride := PackedFloat32Array()
 
@@ -80,6 +85,7 @@ func setup(people: int, clips: PackedVector4Array) -> void:
 	for clip in clips:
 		clip_seconds.append(clip.z)
 		clip_way.append(clip.w)
+	clip_once.resize(clips.size())
 
 
 static func cell_at(x: float, z: float) -> int:
@@ -255,6 +261,8 @@ func play(i: int, clip: int, rate: float) -> void:
 
 ## Where in a clip somebody starts, so that neighbours never move together.
 func start_phase(i: int, clip: int) -> float:
+	if clip_once[clip] == 1:
+		return 0.0
 	return fposmod(i * 0.618034 + clip * 0.37 + now * 0.013, 1.0) if clip_way[clip] <= 0.0 else fposmod(i * 0.618034, 1.0)
 
 
@@ -283,6 +291,15 @@ func _move_cell(i: int, cell: int) -> void:
 	cell_head[cell] = i
 	@warning_ignore("integer_division")
 	coarse_count[(cell / SIDE / COARSE) * COARSE_SIDE + (cell % SIDE) / COARSE] += 1
+
+
+## Could somebody at this place be watched from close by?
+func is_seen(at: Vector3, reach: float) -> bool:
+	if eye == Vector3.INF:
+		return false
+	var to := at - eye
+	var far := to.length()
+	return far < 6.0 or far < reach and to.dot(gaze) > far * 0.3
 
 
 ## Take somebody out of the neighbour lists.

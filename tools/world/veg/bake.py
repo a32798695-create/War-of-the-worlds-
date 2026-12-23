@@ -32,17 +32,15 @@ HEDGES = {"hedge_field": (3.0, 0.62, 2.12), "hedge": (3.0, 0.44, 1.86), "hedge_l
 
 
 def bake_trees():
-    """Levels 1 and 2 in trees.res, the finest one apart: only strong devices load it."""
-    out, fine, sizes = {}, {}, {}
+    """Levels 1 and 2. The finest one only serves for the pictures of the far trees."""
+    out, sizes = {}, {}
     for name, make in trees.TREES.items():
         for v, p in enumerate(make()):
-            fine["%s_%d:0" % (name, v)] = [p.single(0)]
             for lod in (1, 2):
                 out["%s_%d:%d" % (name, v, lod)] = [p.single(lod)]
             sizes["%s_%d" % (name, v)] = [round(float(p.height()), 2), round(float(p.spread()), 2)]
             log(name, v, "%.1f m" % p.height(), p.triangles())
     write("trees", out, "res://models/world/veg/trees.res")
-    write("trees_fine", fine, "res://models/world/veg/trees_fine.res")
     return sizes
 
 
