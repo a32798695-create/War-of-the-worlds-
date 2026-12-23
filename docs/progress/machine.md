@@ -83,7 +83,24 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - Map -4096..4096, terrain grid 2 m. `get_height` includes pavements and craters, not bridges.
 - `apply_impact` is cheap at our rates.
 
+## Numbers (23 December, this computer)
+- Three machines in the storm at 120, 205 and 330 m cost 27 draws and about 50 k triangles (same picture with and
+  without them). One at 60 m and two within 250 m come to about 105 k with shadows, by the triangle counts above.
+- Script for three hunting machines per phone picture (one process, two physics ticks): about 0.8 ms, over the share of
+  0.6. Rig 0.25, lamps 0.15, walk 0.13, brain 0.08, smoke and light 0.07, shared effects 0.06, the rest 0.1. What is
+  left is mostly the 78 bones; fewer pictures per solve would show as stutter at 150 m.
+
+## Pictures
+- `tools/tripod/pose_shot.sh` is the common picture harness with helpers to stage a scene (`walk`, `ray`, `people`,
+  `portrait`). `tools/tripod/portrait.json` takes the two best angles, both at dusk under the storm:
+  - app icon: 60 m away on the green, azimuth 210 degrees from the site, eye height, looking up 35 m, fov 66, 18.45 h;
+    two legs like a gate, the ray gathered under the bell in the middle, a lamp to either side;
+  - start picture: 90 m away in the street, azimuth 0, fov 48, 18.7 h, with the ray landing beside the viewer.
+
+## Never checked
+- Nobody has listened to the sounds: only their spectrograms and levels were looked at. Nothing has run on a real phone.
+
 ## Tests
 `tools/common/test.sh machine`: emergence (6), hunt (6), ten minutes in the real valley (1), walk, budget and solid legs (3),
-far shadow (2), menu display (1), saved session (1, core). Paths are awaited after every tick, so a busy computer changes
+smoke ribbon (1), far shadow (2), menu display (1), saved session (1, core). Paths are awaited after every tick, so a busy computer changes
 nothing.
