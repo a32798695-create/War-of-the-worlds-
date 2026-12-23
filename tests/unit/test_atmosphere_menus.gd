@@ -94,6 +94,33 @@ func _copy_report(page: UiReport) -> void:
 	check_eq(button.caption, "Copy", "and offers it again")
 
 
+## After a run that stopped by itself the menu says so once, and the report is one press away.
+func test_menu_tells_about_a_run_that_died() -> void:
+	var report := Game.report
+	report.ended_badly = true
+	report.eased = true
+	report.told = false
+	var menu := (load(Game.MENU_SCENE) as PackedScene).instantiate() as UiMainMenu
+	add_child(menu)
+	menu.tell_about_last_run()
+	await _settle()
+	check_eq(menu.stack.top(), menu.question, "told")
+	for node: Node in menu.question.find_children("*", "UiEntry", true, false):
+		if (node as UiEntry).caption == "Show the report":
+			(node as UiEntry).grab_focus()
+	await tap(&"ui_accept")
+	await _settle()
+	check(menu.stack.top() is UiReport, "and the report opens")
+	var depth := menu.stack.depth()
+	menu.tell_about_last_run()
+	await _settle()
+	check_eq(menu.stack.depth(), depth, "told once only")
+	menu.queue_free()
+	report.ended_badly = false
+	report.eased = false
+	report.told = false
+
+
 func test_settings_pages_change_and_keep_focus() -> void:
 	await start(&"free_roam")
 	var stack := hud().stack

@@ -20,6 +20,9 @@ var log_folder := "user://logs"
 
 ## The last run stopped in the middle of the game, without being closed or put away.
 var ended_badly := false
+## The graphics preset went one step down for it, and the player has been told.
+var eased := false
+var told := false
 
 var _run := {}
 var _last := {}
@@ -34,6 +37,8 @@ func _ready() -> void:
 	if not on_a_device:
 		return
 	open()
+	if ended_badly and OS.has_feature("mobile"):
+		ease_off()
 	Events.game_phase_changed.connect(func(phase: int, _previous: int) -> void:
 		if phase == Game.Phase.LOADING:
 			_loading_since = Time.get_ticks_msec())
@@ -69,6 +74,16 @@ func open() -> void:
 	ended_badly = _last.has("closed") and not _last["closed"]
 	_run = {"started": Time.get_datetime_string_from_system(false, true), "closed": false, "parts": {}}
 	keep(false)
+
+
+## A phone that gave up gets an easier picture: too little memory is the likeliest cause, and
+## the presets differ most in that.
+func ease_off() -> void:
+	var level := Settings.level()
+	eased = level > 0
+	if eased:
+		Settings.set_quality((level - 1) as Settings.Quality)
+		Settings.save_settings()
 
 
 func keep(closed: bool) -> void:
