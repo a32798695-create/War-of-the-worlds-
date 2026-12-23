@@ -164,6 +164,13 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 	ground.set_shader_parameter(&"under_depth", clampf(6.0 - body_height, 7.0, 24.0))
 
 
+## The point on the land so far from the middle of the site.
+func spot(away: Vector3) -> Vector3:
+	var at := site + away
+	at.y = site.y + land_at(at.x, at.z)
+	return at
+
+
 ## Brightness of the light that shines up the shaft, 0..1.
 static func light_below(seconds: float) -> float:
 	var flicker := 0.86 + 0.14 * sin(seconds * 5.3) * sin(seconds * 3.1 + 1.0)

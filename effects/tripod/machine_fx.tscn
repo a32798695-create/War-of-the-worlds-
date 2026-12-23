@@ -122,8 +122,8 @@ spread = 0.7
 
 [sub_resource type="Resource" id="crown_smoke"]
 script = ExtResource("2")
-tint = Color(0.42, 0.185, 0.155, 1)
-opacity = 0.6
+tint = Color(0.47, 0.19, 0.155, 1)
+opacity = 0.8
 size = Vector2(3.4, 12)
 life = Vector2(3.2, 5.2)
 drag = 0.8
