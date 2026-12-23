@@ -8,6 +8,12 @@ const MAX_SLOTS := 12
 ## Reading the finished picture or its depth makes a phone copy all of it. Only the
 ## two higher presets may do that, with shaders named *_high.gdshader.
 const COPIES: Array[String] = ["hint_screen_texture", "hint_depth_texture", "hint_normal_roughness_texture"]
+## Words no shader may use, and why not.
+const BANNED: Dictionary[String, String] = {
+	"diffuse_burley": "is drawn without sunlight until its own program is compiled, use diffuse_lambert",
+	"ALPHA_ANTIALIASING_EDGE": "makes the engine break the rules of Vulkan, use COVER() of coverage.gdshaderinc",
+	"alpha_to_coverage_and_one": "needs something many phones lack, use alpha_to_coverage",
+}
 var _include := RegEx.create_from_string("#include\\s+\"([^\"]+)\"")
 var _comment := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
 var _varying := RegEx.create_from_string("varying\\s+(?:(?:flat|smooth|lowp|mediump|highp)\\s+)*(\\w+)\\s+\\w+\\s*(?:\\[(\\d+)\\])?\\s*;")
@@ -58,3 +64,10 @@ func test_only_the_higher_presets_copy_the_picture() -> void:
 		var code := _text(path)
 		var copies := COPIES.any(func(hint: String) -> bool: return code.contains(hint))
 		check(not copies or path.ends_with("_high.gdshader"), "%s reads the picture or its depth on every phone" % path)
+
+
+func test_no_shader_uses_what_phones_may_get_wrong() -> void:
+	for path in _game_shaders():
+		var code := _text(path)
+		for word in BANNED:
+			check(not code.contains(word), "%s: %s %s" % [path, word, BANNED[word]])

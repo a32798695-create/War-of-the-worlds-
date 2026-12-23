@@ -1,7 +1,7 @@
 // Hedges beyond the reach of leaf cards: a simple body of unit size that wears the picture of
 // its kind. INSTANCE_CUSTOM: random number, burnt, crushed, kind (field, trimmed, low).
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage_and_one;
+render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage;
 
 #include "picture.gdshaderinc"
 

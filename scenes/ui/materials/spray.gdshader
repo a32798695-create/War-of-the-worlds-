@@ -1,6 +1,7 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, depth_draw_always, alpha_to_coverage;
 // Leaves of the trees behind the main menu.
+#include "res://shaders/world/coverage.gdshaderinc"
 
 global uniform vec2 wind_direction;
 global uniform float wind_strength;
@@ -20,9 +21,7 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(leaves, UV);
-	ALPHA = c.a;
-	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	ALPHA_ANTIALIASING_EDGE = 0.25;
+	COVER((c.a - 0.42) / max(fwidth(c.a), 0.08) + 0.5)
 	ALBEDO = c.rgb;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.3;

@@ -768,6 +768,10 @@ rain_amount={
 "type": "float",
 "value": 0.0
 }
+cover_cut={
+"type": "float",
+"value": 0.08
+}
 storm_darkness={
 "type": "float",
 "value": 0.0
