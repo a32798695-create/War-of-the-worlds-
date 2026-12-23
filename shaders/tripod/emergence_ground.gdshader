@@ -20,6 +20,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 
 /// 0 open shaft .. 1 filled up to the final crater.
 uniform float settle = 0.0;
+// A blow from below has thrown the lid up by so many metres.
+uniform float jolt = 0.0;
 /// Height change of the terrain by the crater, every 2 m from its centre.
 uniform float bowl[13];
 /// Light of the furnace shining up the shaft, and how deep the body is.
@@ -51,7 +53,7 @@ vec3 spin(vec3 p, vec3 axis, float angle) {
 // the hole never moves, so it always meets the terrain.
 float heave_height() {
 	float sag = -0.42 * smoothstep(-172.0, -40.0, now) * (1.0 - smoothstep(0.0, 5.0, now));
-	return sag + 4.4 * smoothstep(1.0, 16.0, now) - 2.8 * smoothstep(17.0, 36.0, now);
+	return sag + jolt + 4.4 * smoothstep(1.0, 16.0, now) - 2.8 * smoothstep(17.0, 36.0, now);
 }
 
 float heave(float r) {

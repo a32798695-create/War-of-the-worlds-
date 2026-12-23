@@ -18,7 +18,7 @@ const FAR := 1500.0
 ## Seconds the light in the crater takes to die once the machine stands free.
 const AFTERGLOW := 24.0
 
-enum Beat { TREMOR, KNOCK, FALL, BURST, SLAM, HAUL, FREE, LIFT, LAND, SLIT, LAMP }
+enum Beat { TREMOR, KNOCK, BLOW, FALL, BURST, SLAM, HAUL, FREE, LIFT, LAND, SLIT, LAMP }
 
 @export var beats: MachineBeats
 
@@ -67,6 +67,8 @@ func _make_plan() -> void:
 		_plan.append(Vector3(t + _rng.randf_range(4.0, 7.0), Beat.KNOCK, k))
 		t += lerpf(19.0, 8.0, (t + 172.0) / 158.0) * _rng.randf_range(0.85, 1.15)
 		k += 1
+	for i in MachineGround.BLOWS.size():
+		_plan.append(Vector3(MachineGround.BLOWS[i].x, Beat.BLOW, i))
 	for i in range(0, beats.falls.size(), MachineBeats.STRIDE):
 		_plan.append(Vector3(beats.falls[i], Beat.FALL, i))
 	for leg in HarrowRise.LEGS:
@@ -254,6 +256,8 @@ func _quake(t: float) -> float:
 		match beat.y as int as Beat:
 			Beat.TREMOR:
 				sum += _tremor_strength(beat.x) * exp(-age * 1.2)
+			Beat.BLOW:
+				sum += 1.4 * exp(-age * 1.6)
 			Beat.BURST, Beat.SLAM:
 				sum += 1.2 * exp(-age * 2.0)
 			Beat.FALL:
@@ -299,12 +303,14 @@ func _beat(kind: Beat, which: int, age: float, when: float) -> void:
 	match kind:
 		Beat.TREMOR:
 			var strength := _tremor_strength(when)
-			_hop(int(14.0 * strength), age)
+			_hop(int(14.0 * strength), 1.0, age)
 			if age < 0.5:
 				Events.camera_shake.emit(site, 0.30 * strength, 170.0, 1.6)
 			_sound(&"ground_rumble_hit", site, lerpf(-9.0, 0.0, strength), age)
 		Beat.KNOCK:
 			_sound(&"machine_knock", site + Vector3.DOWN * 12.0, lerpf(-10.0, 0.0, _tremor_strength(when)), age)
+		Beat.BLOW:
+			_blow(MachineGround.BLOWS[which].y, age)
 		Beat.FALL:
 			_fall(which, age)
 		Beat.BURST:
@@ -314,10 +320,12 @@ func _beat(kind: Beat, which: int, age: float, when: float) -> void:
 				machine.land(rise.bites[which] if kind == Beat.SLAM else rise.stands[which], 1.3 if kind == Beat.SLAM else 0.95)
 		Beat.HAUL:
 			_shed(18, age)
+			_strain(0.20, age)
 			_sound(&"machine_groan", pose.yoke.origin, 2.0, age, 0.85 + 0.05 * which)
 			_sound(&"machine_servo", pose.yoke.origin, 0.0, age, 0.75)
 		Beat.FREE:
 			_shed(40, age)
+			_strain(0.38, age)
 			_sound(&"machine_groan", pose.yoke.origin, 4.0, age, 0.7)
 			_sound(&"debris_fall", site, 0.0, age)
 		Beat.LIFT:
@@ -329,10 +337,28 @@ func _beat(kind: Beat, which: int, age: float, when: float) -> void:
 
 
 ## Clods jump on the shaking ground.
-func _hop(count: int, age: float) -> void:
+func _hop(count: int, force: float, age: float) -> void:
 	for k in int(ceilf(count * fx.share())):
 		var at := _spot(3.0, 26.0)
-		fx.chunk(at + Vector3.UP * 0.1, Vector3(_rng.randfn(), 0.0, _rng.randfn()) * 0.5 + Vector3.UP * _rng.randf_range(1.2, 3.0), _rng.randf_range(0.06, 0.20), _tone * 0.5, at.y, _rng.randf_range(3.0, 5.0), 0.35, age)
+		fx.chunk(at + Vector3.UP * 0.1, Vector3(_rng.randfn(), 0.0, _rng.randfn()) * 0.5 + Vector3.UP * _rng.randf_range(1.2, 3.0) * force, _rng.randf_range(0.06, 0.20) * force, _tone * 0.5, at.y, _rng.randf_range(3.0, 5.0), 0.35, age)
+
+
+## The body strikes the lid from below: turf jumps, dust is pressed out of the cracks.
+func _blow(force: float, age: float) -> void:
+	_hop(int(46.0 * force), 1.0 + 1.2 * force, age)
+	for k in int(ceilf(9.0 * force * fx.share())):
+		var at := _spot(4.0, 21.0)
+		fx.puff(fx.pit_dust, at, _around() * 1.2 + Vector3.UP * _rng.randf_range(3.0, 8.0) * force, at.y - 0.5, _rng.randf_range(0.5, 0.9), age, 0.9)
+	_strain(0.6 * force, age)
+	_sound(&"ground_rumble_hit", ground.site, 3.0 * force, age, 0.8)
+	_sound(&"machine_knock", ground.site + Vector3.DOWN * 4.0, 4.0 * force, age, 0.75)
+	_sound(&"ground_crack", ground.site, 1.0, age, 0.7)
+
+
+## The ground carries what the body does down there to everybody around.
+func _strain(force: float, age: float) -> void:
+	if age < 0.5:
+		Events.camera_shake.emit(ground.site, force, 230.0, 2.0)
 
 
 ## A slab breaks away: dust from its edges, crumbs after it, a thud from below.
