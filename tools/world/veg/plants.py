@@ -205,10 +205,14 @@ def reed():
         b, a = spots(rng, n, 0.42)
         l = rng.uniform(1.5, 2.3, n)
         end = ribbons(p, lod, b, a, l, 0.013 * w, 0.985, PLAIN["reed"], segs=segs, droop=0.05, seed=4, tip=0.6, ao0=0.35)
-        ribbons(p, lod, end - UP * 0.05, a, 0.30, 0.055 * w, 0.9, PLAIN["dock"] if lod else PLAIN["cattail"], segs=2, droop=0.5, seed=5, ao0=0.9, sway=1.0)
+        # The plume: rising threads in two tones, all leaning to the same side.
+        m = n * (6 if lod == 0 else 3)
+        k = np.arange(m) % n
+        q = end[k] - UP * (0.26 * (np.arange(m) // n + 0.5) / (m // n) - 0.02)[:, None]
+        ribbons(p, lod, q, a[k] + rng.normal(0, 0.55, m), rng.uniform(0.14, 0.25, m) * (1.0 + 0.25 * lod), 0.019 * w, 0.97, np.where(np.arange(m) // n % 3 < 2, PLAIN["heather"], PLAIN["reed"]), segs=2 - lod, droop=0.42 - 0.12 * lod, seed=5, tip=0.3, ao0=0.9, sway=1.0)
         m = n * (3 if lod == 0 else 2)
         k = np.arange(m) % n
-        q = b[k] + UP * (l[k] * rng.uniform(0.12, 0.75, m))[:, None]
+        q = b[k] + UP * (l[k] * np.random.default_rng(31).uniform(0.12, 0.75, m))[:, None]
         ribbons(p, lod, q, rng.uniform(0, 6.3, m), rng.uniform(0.35, 0.65, m), 0.020 * w, 0.75, np.where(rng.random(m) < 0.35, PLAIN["reed_green"], PLAIN["reed"]), segs=2, droop=0.55, seed=6, ao0=0.6)
     return p
 

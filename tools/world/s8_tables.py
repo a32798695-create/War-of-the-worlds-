@@ -349,6 +349,44 @@ def outside(x, z, boxes, room=0.35):
     return x, z
 
 
+def depth_in(p, q, boxes, room):
+    """Metres of the straight way p-q that lie inside each box, grown by `room`."""
+    c, s = np.cos(boxes[:, 4]), np.sin(boxes[:, 4])
+    local = lambda x: np.stack([(x[0] - boxes[:, 0]) * c - (x[1] - boxes[:, 1]) * s, (x[0] - boxes[:, 0]) * s + (x[1] - boxes[:, 1]) * c], 1)
+    a, half = local(p), boxes[:, 2:4] + room
+    d = local(q) - a
+    d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+    u, v = (-half - a) / d, (half - a) / d
+    enter, leave = np.minimum(u, v).max(1).clip(0, 1), np.maximum(u, v).min(1).clip(0, 1)
+    return np.maximum(leave - enter, 0) * np.hypot(q[0] - p[0], q[1] - p[1])
+
+
+def go_round(pts, edges, boxes, room=0.3):
+    """Bends the ways of a walk graph round whatever stands on them: parked cars, house corners."""
+    pts = [np.array(outside(p[0], p[1], boxes)) for p in pts]
+    out = []
+    for a, b in edges:
+        hit = np.nonzero(depth_in(pts[a], pts[b], boxes, room) > 0.02)[0]
+        best = None
+        if len(hit):
+            near = boxes[np.hypot(boxes[:, 0] - pts[a][0], boxes[:, 1] - pts[a][1]) < 60]
+            clear = lambda p, q: depth_in(p, q, near, room).max() <= 0.02
+            corners = []
+            for x, z, hw, hd, yaw, _ in boxes[hit]:
+                c, s = np.cos(yaw), np.sin(yaw)
+                corners += [np.array([x + u * c + v * s, z - u * s + v * c]) for u in (-hw - room - 0.1, hw + room + 0.1) for v in (-hd - room - 0.1, hd + room + 0.1)]
+            ways = [[p] for p in corners] + [[p, q] for p in corners for q in corners if p is not q]
+            ways.sort(key=lambda w: sum(np.hypot(*(q - p)) for p, q in zip([pts[a]] + w, w + [pts[b]])))
+            best = next((w for w in ways if all(clear(p, q) for p, q in zip([pts[a]] + w, w + [pts[b]]))), None)
+        last = a
+        for p in best or ():
+            pts.append(p)
+            out.append((last, len(pts) - 1))
+            last = len(pts) - 1
+        out.append((last, b))
+    return np.array(pts).reshape(-1, 2), np.array(out, int).reshape(-1, 2)
+
+
 def streams(water, h):
     """Middle of the river and of every stream, from source to mouth, a point every ~12 m."""
     out = []
@@ -525,6 +563,7 @@ def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
                     break
         close = A["blockers"][np.hypot(A["blockers"][:, 0] - c[0], A["blockers"][:, 1] - c[1]) < R * 1.3]
         doors = [outside(x, z, close) for x, z in doors]
+        pts, edges = go_round(pts, edges, close.astype(float))
         A[f"walk_points_{i}"] = np.column_stack([pts, np.zeros(len(pts))]).astype(np.float32) if len(pts) else np.zeros((0, 3), np.float32)
         A[f"walk_edges_{i}"] = np.asarray(edges, np.int32).reshape(-1, 2)
         A[f"doors_{i}"] = np.array(doors, np.float32).reshape(-1, 2)

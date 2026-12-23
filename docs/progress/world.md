@@ -45,3 +45,22 @@ tables` and 12; one that moves trees or paves ground needs 5 to 12.
 - Map x, z in -4096..4096. Height sample (row, col) sits at x = -4096 + 2 col, z = -4096 + 2 row.
 - Both the GPU and the CPU split every 2 m cell along the (x, z) to (x+1, z+1) diagonal, like Jolt.
 - A model's front faces -Z. Yaw turns about +Y.
+
+## Measured on 23 December, MEDIUM, on a busy desktop processor with software graphics
+| What | Number | Budget |
+|---|---|---|
+| Six places, whole game: draws, triangles | 86 to 207, 0.12 to 0.31 M | 500, 0.55 M |
+| Video memory, ordinary memory, whole game | 387 to 394 MB, 288 to 299 MB | 450 MB, 480 MB |
+| Ordinary memory of the valley alone | 128 MB (207 MB with engine and autoloads) | 250 MB |
+| Ride at 20 m/s, 30 s, whole game: 95 of 100 phone frames | under 3.7 ms | 4.0 ms |
+| The same ride: worst process time in a frame, worst phone frame | 9.1 ms, 19.9 ms | |
+
+Not measured: a real phone, and LOW, HIGH and ULTRA beyond a first look.
+
+## Known weaknesses
+- Woods reach the triangle share of the valley (0.31 M). Trees 30 to 100 m away are made of few, large clumps
+  that can look like huge leaves against the sky, the willow most of all.
+- Up close: blurred bark and hedge leaves, large orchard leaves, mown grass like specks.
+- The yard of the works is empty, containers are plain boxes, the wide path of the fair has a grey streak in
+  its middle, bridge abutments show wedges.
+- Fair rides stand still. Buildings burn but are not crushed. Night, rain and burning streets were looked at little.
