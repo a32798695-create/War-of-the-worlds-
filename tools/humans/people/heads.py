@@ -2,6 +2,7 @@
 import zlib
 
 import numpy as np
+from scipy.spatial import cKDTree
 import bpy  # noqa: F401  (makes mathutils importable)
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -230,6 +231,7 @@ class Look:
         self.brow_y = max(e.verts[:, 1].max() for e in eyes) + 0.012
         self.brow = self._cards(source, move, points, "eyebrows_" + spec.get("brow", "eyebrow001"), "eyebrows")
         self.lash = self._cards(source, move, points, "eyelashes_eyelashes01", "eyelashes")
+        self.eyes = [e.verts.mean(0) for e in eyes]
         self.middle_skin = None
         self.normals = vertex_normals(face.verts, face.tris)
         self.scalp = np.zeros(len(face.verts))
@@ -240,6 +242,8 @@ class Look:
                 self.scalp = self._soften(self.scalp)
         elif spec.get("scalp"):
             self.scalp = self._natural_scalp()
+        covered = face.verts[self.scalp > 0.6]
+        self.hairline = cKDTree(covered) if len(covered) else None
         self.rng = np.random.default_rng(zlib.crc32(spec["name"].encode()))
 
     def _natural_scalp(self):
@@ -301,6 +305,25 @@ class Look:
         lips = np.clip((mouth - 0.85) / 0.3, 0, 1)
         return jaw * low * side * cheek * lips
 
+    def _lively(self, rgb, point, mask):
+        """Blood under the skin, deeper eyes and shade below the hair: what a face shows from three steps away."""
+        side, y, z = np.abs(point[:, 0]), point[:, 1], point[:, 2]
+        spot = lambda at, size: np.exp(-((side - abs(at[0])) ** 2 + (y - at[1]) ** 2 + (z - at[2]) ** 2) / size ** 2)
+        nose = self.nose
+        wide = np.abs(self.face.verts[np.abs(self.face.verts[:, 1] - nose[1]) < 0.03, 0]).max()
+        ear = np.clip((side - wide + 0.016) / 0.008, 0, 1) * np.clip(1.4 - np.abs(y - nose[1] - 0.018) / 0.035, 0, 1) * (z < self.middle[2] + 0.05)
+        warm = spot((0.043, nose[1] - 0.001, nose[2] - 0.036), 0.025) + spot((0, nose[1], nose[2]), 0.018) + 1.1 * ear + 0.4 * spot((0, self.chin_y, nose[2] - 0.022), 0.02)
+        rgb = rgb * (1 + np.clip(warm, 0, 1.3)[:, None] * np.array([0.09, -0.11, -0.14]) * self.spec.get("blush", 1.0))
+        deep = np.max([spot(e, 0.021) for e in self.eyes], axis=0)
+        rgb = rgb * (1 - deep[:, None] * np.array([0.13, 0.17, 0.14]))
+        if self.spec["macro"]["sex"] > 0.5:
+            rgb = rgb * (1 - np.clip(self.beard(point), 0, 1)[:, None] * np.array([0.15, 0.12, 0.08]))
+        if self.hairline is not None:
+            far = self.hairline.query(point, distance_upper_bound=0.03)[0]
+            edge = np.clip(1 - far / 0.022, 0, 1) ** 1.5 * (1 - mask)
+            rgb = rgb * (1 - edge[:, None] * np.array([0.42, 0.46, 0.48]))
+        return rgb
+
     def paint(self, rgb, point, n, uv, t, b):
         face = self.face
         if self.middle_skin is None:
@@ -326,6 +349,7 @@ class Look:
         mask = np.maximum(mask, brow)
         rgb = rgb * (1 - 0.72 * lash[:, None])
         # Where hair takes over, the skin below only gives grain.
+        rgb = self._lively(rgb, point, mask)
         strand = np.sin(point[:, 0] * 2100 + 2.0 * np.sin(point[:, 1] * 310)) * 0.5 + 0.5
         hairy = np.repeat((0.24 + 0.14 * grain + 0.12 * strand)[:, None], 3, 1)
         rgb = rgb * (1 - mask[:, None]) + hairy * mask[:, None]

@@ -103,8 +103,8 @@ func _find_shelter(i: int, at: Vector3) -> bool:
 		if way > SHELTER_REACH or _is_towards(at, middle, scare[i]) and at.distance_squared_to(scare[i]) < 60.0 * 60.0:
 			continue
 		var inside := 0
-		for other in people_in(middle, 6.0):
-			inside += 1 if legs[other] == SHELTERED else 0
+		for other in people_in(middle, SHELTER_REACH + 4.0):
+			inside += 1 if legs[other] == SHELTERED and goal[other] == s else 0
 		if inside >= SHELTER_ROOM:
 			continue
 		# A place of one's own under the roof, not all in a heap.
