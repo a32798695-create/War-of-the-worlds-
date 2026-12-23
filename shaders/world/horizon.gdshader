@@ -2,7 +2,7 @@
 // Seen beyond the cells of StructureLayer; the caster of all building shadows everywhere.
 // UV: window field across and up; UV2: object row, map cell + 16384 * window pattern.
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
 
 #include "world_common.gdshaderinc"
 

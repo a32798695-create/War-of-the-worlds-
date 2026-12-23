@@ -5,7 +5,7 @@
 //   UV: current in m/s. UV2: skyline to the south and west. COLOR: rapids, square root of
 //   depth / 8 m, skyline to the north and east. A skyline is the sine of its height angle.
 shader_type spatial;
-render_mode blend_premul_alpha, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx, skip_vertex_transform, shadows_disabled;
+render_mode blend_premul_alpha, depth_draw_never, cull_back, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, shadows_disabled;
 
 #include "world_common.gdshaderinc"
 

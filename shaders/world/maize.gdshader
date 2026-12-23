@@ -2,7 +2,7 @@
 // inside its 16 m frame. Plants outside the field, or inside craters, fold away.
 // INSTANCE_CUSTOM.x: random number.
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx, skip_vertex_transform;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform;
 
 #include "world_common.gdshaderinc"
 #include "coverage.gdshaderinc"
