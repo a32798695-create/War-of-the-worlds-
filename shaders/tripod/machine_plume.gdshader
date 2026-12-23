@@ -9,6 +9,8 @@ uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 /// Birthplace and birth of each knot, youngest first, and the smoke it carries.
 uniform vec4 knots[18];
 uniform float carry[18];
+/// Metres of smoke laid out up to each knot; the pattern is fixed to them.
+uniform float laid[18];
 uniform float clock = 0.0;
 /// Seconds until the last wisp is gone.
 uniform float life = 16.0;
@@ -17,21 +19,29 @@ uniform vec3 wind = vec3(4.0, 1.2, 0.0);
 uniform float push = 4.0;
 uniform float drag = 0.8;
 uniform vec2 half_width = vec2(3.2, 17.0);
+/// How far no two breaths take quite the same way, m/s.
+uniform float stray = 0.38;
 uniform vec3 fresh : source_color = vec3(0.45, 0.190, 0.158);
 uniform vec3 stale : source_color = vec3(0.27, 0.215, 0.205);
 uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.05);
 uniform float opacity = 0.95;
 
 varying float age;
+varying float along;
 varying float dense;
 varying vec3 side;
 
 vec3 place(vec4 knot, float now) {
 	float a = max(now - knot.w, 0.0);
 	vec3 up = vec3(0.0, push, 0.0);
-	// No two breaths take quite the same way.
-	vec3 stray = vec3(sin(knot.w * 1.9), 0.6 * sin(knot.w * 1.3 + 1.0), cos(knot.w * 1.6)) * a * 0.38;
-	return knot.xyz + (up - wind) * (1.0 - exp(-drag * a)) / drag + wind * a + stray;
+	vec3 off = vec3(sin(knot.w * 0.55), 0.6 * sin(knot.w * 0.43 + 1.0), cos(knot.w * 0.49)) * a * stray;
+	return knot.xyz + (up - wind) * (1.0 - exp(-drag * a)) / drag + wind * a + off;
+}
+
+// The way the smoke takes in the large around a knot. Taken over six seconds: the
+// ribbon is broader than a second is long, and would fold with every small bend.
+vec3 course(int i) {
+	return place(knots[min(i + 3, 17)], clock) - place(knots[max(i - 3, 0)], clock);
 }
 
 void vertex() {
@@ -43,8 +53,9 @@ void vertex() {
 	vec3 a = i > 0 ? place(knots[i - 1], clock) : b * 2.0 - c;
 	vec3 d = i < 16 ? place(knots[i + 2], clock) : c * 2.0 - b;
 	vec3 at = b + 0.5 * f * (c - a + f * (2.0 * a - 5.0 * b + 4.0 * c - d + f * (3.0 * (b - c) + d - a)));
-	vec3 way = 0.5 * (c - a + f * (2.0 * (2.0 * a - 5.0 * b + 4.0 * c - d) + f * 3.0 * (3.0 * (b - c) + d - a)));
+	vec3 way = mix(course(i), course(i + 1), f);
 	age = clock - mix(knots[i].w, knots[i + 1].w, f);
+	along = mix(laid[i], laid[i + 1], f);
 	float t = clamp(age / life, 0.0, 1.0);
 
 	vec3 eye = CAMERA_POSITION_WORLD - at;
@@ -59,17 +70,16 @@ void vertex() {
 	side = (VIEW_MATRIX * vec4(across, 0.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	// Seen end on it is nothing but an edge; the puffs at the crown show there.
-	dense = mix(carry[i], carry[i + 1], f) * smoothstep(0.10, 0.42, broad) * smoothstep(wide * 0.3, wide * 1.2, far);
+	dense = mix(carry[i], carry[i + 1], f) * smoothstep(-0.1, 0.5, dot(normalize(c - b), normalize(way))) * smoothstep(0.10, 0.42, broad) * smoothstep(wide * 0.3, wide * 1.2, far);
 }
 
 void fragment() {
 	float x = UV.x * 2.0 - 1.0;
 	float t = clamp(age / life, 0.0, 1.0);
-	float birth = clock - age;
 	float far = length(VERTEX);
 	// Broad billows, then smaller ones that boil slowly. Both are read blurred: smoke
 	// has no grit. A second look towards the sky tells which side of a billow is lit.
-	vec2 p = vec2(birth * 0.20, x * 0.34 * (0.6 + 0.4 * t) + birth * 0.017);
+	vec2 p = vec2(along * 0.020, x * 0.34 * (0.6 + 0.4 * t) + along * 0.002);
 	float blur = max(log2(far * 0.032), 3.0);
 	float sway = textureLod(noise_map, p * 0.5 + vec2(0.4, 0.0), 4.0).g - 0.5;
 	float big = textureLod(noise_map, p, blur).r;
