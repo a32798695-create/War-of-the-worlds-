@@ -151,7 +151,7 @@ func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, sol
 			who |= DEAD << 16
 		place.origin -= origin
 		var turn := Transform3D(place.basis.inverse().transposed(), Vector3.ZERO)
-		var levels: Dictionary = kit.parts.get(kit.model_name(kind, look[row * 5 + 4]), {})
+		var levels: Dictionary = kit.part(kit.model_name(kind, look[row * 5 + 4]))
 		if not levels.has("mid"):
 			continue
 		var mid: Dictionary = levels["mid"]
@@ -195,7 +195,7 @@ func _runs(key: int, damage: WorldDamage.CellDamage, origin: Vector3, solid: Poo
 			continue
 		var turn := Transform3D(place.basis.inverse().transposed(), Vector3.ZERO)
 		var who := NOBODY | FOLLOWS_GROUND << 16 | int(luck * 255.0) << 24
-		var levels: Dictionary = kit.parts.get(name, {})
+		var levels: Dictionary = kit.part(name)
 		for pair: Array in [["mid", solid, solid.near], ["far", solid, solid.far], ["mid_lace", lace, lace.near], ["far_lace", lace, lace.far]]:
 			if levels.has(pair[0]):
 				(pair[1] as Pool).add(levels[pair[0]], place, turn, who, pair[2])
