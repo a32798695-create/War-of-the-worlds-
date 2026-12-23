@@ -31,10 +31,10 @@ class Marker:
 		process_physics_priority = process_priority
 
 	func _process(_delta: float) -> void:
-		process_at = Time.get_ticks_usec()
+		process_at = TestCase.work_clock()
 
 	func _physics_process(_delta: float) -> void:
-		physics_at = Time.get_ticks_usec()
+		physics_at = TestCase.work_clock()
 
 
 func _ready() -> void:
@@ -68,14 +68,14 @@ func _run() -> void:
 	var process_ms := PackedFloat32Array()
 	var physics_ms := PackedFloat32Array()
 	var travelled := 0.0
-	var previous := Time.get_ticks_usec()
+	var previous := TestCase.work_clock()
 	for i in WARMUP_FRAMES + int(seconds * 60.0):
 		travelled += speed / 60.0
 		var at := _along(route, travelled)
 		at.y = Game.world.get_floor_height(at.x, at.z) + 1.7
 		rider.global_position = at
 		await get_tree().process_frame
-		var now := Time.get_ticks_usec()
+		var now := TestCase.work_clock()
 		if i >= WARMUP_FRAMES:
 			frame_ms.append((now - previous) / 1000.0)
 			process_ms.append(maxi(last.process_at - first.process_at, 0) / 1000.0)

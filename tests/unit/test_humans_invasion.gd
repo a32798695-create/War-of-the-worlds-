@@ -18,9 +18,9 @@ func test_long_invasion_adds_up() -> void:
 	for step in 90:
 		var angle := step * 0.13
 		fake.machine.global_position = Vector3(cos(angle) * 90.0, 0.0, sin(angle) * 90.0)
-		var before := Time.get_ticks_usec()
+		var before := TestCase.work_clock()
 		people._process(1.0 / 30.0)
-		slowest = maxi(slowest, Time.get_ticks_usec() - before)
+		slowest = maxi(slowest, TestCase.work_clock() - before)
 		await _live(4.0)
 		fled = maxi(fled, _modes().get(CrowdState.Mode.FLEE, 0))
 		if step % 3 == 1:
