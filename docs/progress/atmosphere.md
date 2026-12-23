@@ -10,8 +10,10 @@
   report, credits, question, loading, HUD, map, pause, capture, results, photo mode,
   debug overlay. Works by finger, keys and pad.
 - Continue: `save_state` / `load_state` on player, story and weather.
-- Sound: 288 files, 87 ids; peaks, seams and ends checked with
+- Sound: 283 files, 86 ids; peaks, seams and ends checked with
   `tools/audio/review.py`. The bank `tripod.tres` belongs to the machine team.
+  The people's voices come from `AudioPeople`: groups murmur, worry or scream by
+  their fear, single voices answer strikes, horns and the light.
 - Player: movement, stairs, water, view, exposure, tools, reach: working and tested.
 - Story director: gauges, radio, goals, supplies, ways out, both endings. Works
   with a population of zero.
@@ -46,6 +48,24 @@
   (`terrain_heightmap`, two bytes per height), so they end where the ground is.
 - **The power fails with the 26th strike.** `night_factor` (lamps and windows on)
   falls to 0 and stays there; before that it follows night and storm gloom.
+
+- **What the sky costs per pixel** at MEDIUM: 7 texture reads on a fair day, 9 with
+  the moon, 3 under closed cloud (it was 17 to 19). Clouds are looked up first and
+  what they hide is not worked out. Cloud edges take 4 reads more per picture. The
+  software renderer works through both sides of many branches, so its times say
+  little about this.
+- **Dome schedule**: LOW 32 tiles of 64x128 and MEDIUM 48 tiles of 96x128, one every second
+  frame, so a new picture takes 2.1 and 3.2 s; HIGH and ULTRA draw one every frame.
+  Light inside a cloud is worked out at fewer and fewer steps further in.
+
+## Decisions: sound
+- **Long loops stay on the disk.** Banks name them (`SoundEntry.loop_file`);
+  `fetch()` reads one in the background, `pick()` gives it, and it leaves the memory
+  25 s after its last voice. The banks take 9 MB instead of 21. Short sounds stay
+  loaded, because they have to start at once.
+- At most 14, 20, 28 or 48 voices from the pool by quality, no echo at LOW.
+- The church clock strikes the quarters, so a player hears it within the first
+  minute. Windows burst and trunks snap under the tread of a machine by chance.
 
 ## Decisions: player, story, interface
 - **What the player knows is not the truth.** Compass and map show machines where

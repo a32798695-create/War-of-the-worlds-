@@ -25,6 +25,10 @@ var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
+func _ready() -> void:
+	Events.ground_impact.connect(_on_impact)
+
+
 func update(delta: float, scene: AudioScene) -> void:
 	_clock += delta
 	if not scene.in_session:
@@ -195,6 +199,19 @@ func _wail(scene: AudioScene) -> void:
 		if _siren.volume_db < -40.0:
 			_siren.queue_free()
 			_siren = null
+
+
+## Under a heavy tread windows burst in the streets and trunks snap in the woods.
+func _on_impact(position: Vector3, radius: float, strength: float) -> void:
+	if strength < 0.5 or _rng.randf() > 0.4 or not Game.is_in_session():
+		return
+	var aside := Vector2.from_angle(_rng.randf() * TAU) * radius * 2.0
+	var at := position + Vector3(aside.x, 2.5, aside.y)
+	match Game.world.get_biome(position.x, position.z):
+		WorldProvider.Biome.TOWN, WorldProvider.Biome.INDUSTRIAL:
+			Sfx.play_3d(&"glass_break", at, linear_to_db(clampf(strength, 0.5, 1.0)))
+		WorldProvider.Biome.FOREST:
+			Sfx.play_3d(&"tree_break", at, linear_to_db(clampf(strength, 0.5, 1.0)))
 
 
 func _silence() -> void:
