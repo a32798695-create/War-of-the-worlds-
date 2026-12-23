@@ -67,6 +67,36 @@ func test_walk_graphs_are_connected() -> void:
 		check(drowned == 0, "%s: %d points under water" % [info.name, drowned])
 
 
+## Cars are parked half on the pavement: the ways lead round them, and round every house corner.
+func test_walk_graphs_go_round_things() -> void:
+	for info in world.get_settlements():
+		var graph := world.get_walk_graph(info.index)
+		var through := PackedStringArray()
+		for i in graph.points.size():
+			for next in graph.neighbors(i):
+				if next < i:
+					continue
+				var a := graph.points[i]
+				var b := graph.points[next]
+				var list := world.get_blockers((a + b) * 0.5, a.distance_to(b) * 0.5)
+				if not list.is_empty() and _runs_through(Vector2(a.x, a.z), Vector2(b.x, b.z), list):
+					through.append("(%.0f, %.0f)" % [(a.x + b.x) * 0.5, (a.z + b.z) * 0.5])
+		check(through.is_empty(), "%s: %d ways lead through something solid: %s" % [info.name, through.size(), " ".join(through.slice(0, 6))])
+
+
+func _runs_through(a: Vector2, b: Vector2, boxes: PackedFloat32Array) -> bool:
+	var n := maxi(int(a.distance_to(b) / 0.2), 1)
+	for o in range(0, boxes.size(), 6):
+		var middle := Vector2(boxes[o], boxes[o + 1])
+		var from := (a - middle).rotated(boxes[o + 4])
+		var to := (b - middle).rotated(boxes[o + 4])
+		for k in n + 1:
+			var p := from.lerp(to, float(k) / n).abs()
+			if p.x < boxes[o + 2] - 0.02 and p.y < boxes[o + 3] - 0.02:
+				return true
+	return false
+
+
 func test_doors_and_spots() -> void:
 	var town := world.get_settlements()[0]
 	check(world.get_doors(0).size() > 200, "%s has doors: %d" % [town.name, world.get_doors(0).size()])
