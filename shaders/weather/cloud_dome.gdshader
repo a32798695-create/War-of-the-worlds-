@@ -443,6 +443,10 @@ void blit() {
 		t += dt;
 	}
 	through = smoothstep(0.012, 1.0, through);
+	// Right beside the sun a cloud shines twenty times as bright as white. Every texel of its edge would
+	// burn out and the edge show as steps. Held near three times white it glares just as much.
+	float glare = dot(light, vec3(0.2126, 0.7152, 0.0722)) / (max(1.0 - through, 0.001) * 3.0);
+	light /= sqrt(1.0 + glare * glare);
 
 	float mean = weight_sum > 0.0 ? distance_sum / weight_sum : low / mu;
 	// Far cloud sinks into the haze of the air in front of it.
