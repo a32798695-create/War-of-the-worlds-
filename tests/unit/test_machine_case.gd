@@ -116,9 +116,11 @@ func simulate(machine: Harrow, seconds: float, extra := Callable()) -> void:
 			extra.call(STEP)
 		machine._physics_process(STEP)
 		director._physics_process(STEP)
+		# Paths come from a worker thread. Waiting for them after every tick makes the
+		# run the same on a busy computer as on an idle one.
+		director.get_nav().finish_work()
 		if k % 6 == 5:
 			machine._process(STEP * 6.0)
-			director.get_nav().finish_work()
 
 
 func wait_for_path(nav: MachineNav, ticket: int) -> void:

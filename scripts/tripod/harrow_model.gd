@@ -20,12 +20,15 @@ const PART_BONES: PackedStringArray = ["shin_0", "shin_1", "shin_2", "bell"]
 
 var skeleton: Skeleton3D
 var material: ShaderMaterial
+## Its shadow where the shadow maps do not reach.
+var shade: MachineShade
 
 var _parts: Array[Array] = []
 var _shadows: Array[Array] = []
 var _level := PackedInt32Array([-1, -1, -1, -1])
 var _shadow := PackedInt32Array([-1, -1, -1, -1])
 var _anchor := PackedInt32Array([-1, -1, -1, -1])
+var _soil := 0.0
 
 
 func _ready() -> void:
@@ -65,6 +68,11 @@ func setup() -> void:
 		_parts.append(levels)
 		_shadows.append(casters)
 		_anchor[p] = skeleton.find_bone(PART_BONES[p])
+	var simplest: Array[MeshInstance3D] = []
+	for p in PARTS.size():
+		simplest.append(_parts[p][LEVELS - 1])
+	shade = MachineShade.new()
+	shade.setup(skeleton, simplest)
 	set_uniform_level(0)
 
 
@@ -81,7 +89,14 @@ func set_heat(heat: Vector4) -> void:
 
 ## 0 clean .. 1 buried under fresh earth.
 func set_soil(amount: float) -> void:
+	_soil = amount
 	material.set_shader_parameter(&"soil_cover", amount)
+
+
+## Walking shakes the earth off little by little.
+func shed_soil(amount: float) -> void:
+	if _soil > 0.0:
+		set_soil(maxf(_soil - amount, 0.0))
 
 
 ## Pick levels from the viewer position. detail > 1 keeps detail for longer.

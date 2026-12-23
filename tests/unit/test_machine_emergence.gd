@@ -123,3 +123,24 @@ func test_the_ground_is_opened_once_and_given_back() -> void:
 	check(ground.is_open(), "the hole is open in the middle of the rise")
 	event.skip_to(EmergenceEvent.Phase.COMPLETE)
 	check(not ground.is_open(), "the hole is closed at the end")
+
+
+func test_dust_pours_in_real_time_as_it_does_after_a_skip() -> void:
+	var event := Emergence.begin_primary(_site())
+	event.skip_to(EmergenceEvent.Phase.EMERGENCE, 0.0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var seen := _watch(event)
+	seen.set_process(false)
+	var before := director.fx.born
+	var t := seen.get_shown_seconds()
+	while t < 40.0:
+		seen.show_moment(t, 1.0 / 30.0)
+		t += 1.0 / 30.0
+	var slowly := director.fx.born - before
+	check(slowly > 80, "a rise watched from the start has its pillar of dust: %d puffs in 40 s" % slowly)
+	check(slowly < 400, "and does not drown in it: %d" % slowly)
+	before = director.fx.born
+	seen.show_moment(75.0, 0.0)
+	var at_once := director.fx.born - before
+	check(at_once > 12 and at_once < 120, "after a skip the dust of the last seconds hangs there: %d" % at_once)

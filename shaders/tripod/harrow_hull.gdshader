@@ -94,7 +94,7 @@ void fragment() {
 		}
 		ALBEDO = vec3(0.012, 0.013, 0.016);
 		ROUGHNESS = v_kind == 7 ? 0.08 : 0.6;
-		EMISSION = min(light, vec3(2.0));
+		EMISSION = min(light, vec3(2.0)) / EXPOSURE;
 	} else {
 		vec4 bake = texture(bake_map, vec3(UV2, part.w));
 		vec4 blot = texture(noise_map, side * 0.071 + v_random.xy);
@@ -183,9 +183,9 @@ void fragment() {
 		AO = occlusion;
 		AO_LIGHT_AFFECT = 0.45;
 		NORMAL_MAP = vec3(bump * 0.5 + 0.5, 1.0);
-		EMISSION = slit_color * (albedo + 0.03) * v_emitter * occlusion;
+		EMISSION = slit_color * (albedo + 0.03) * v_emitter * occlusion / EXPOSURE;
 		if (v_level > 0.0) {
-			EMISSION += slit_color * (albedo * 2.0 + 0.10) * v_level * COLOR.g * COLOR.g * 1.6;
+			EMISSION += slit_color * (albedo * 2.0 + 0.10) * v_level * COLOR.g * COLOR.g * 1.6 / EXPOSURE;
 		}
 	}
 }

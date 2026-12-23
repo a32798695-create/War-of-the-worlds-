@@ -10,6 +10,7 @@ extends Node3D
 enum Tier { NEAR, MIDDLE, FAR }
 
 const RAY := preload("res://effects/tripod/machine_ray.tscn")
+const PLUME := preload("res://effects/tripod/machine_plume.tscn")
 
 ## Physics ticks per simulation step and rendered frames per rig solve, by tier.
 const TICKS: PackedInt32Array = [1, 2, 4]
@@ -55,6 +56,8 @@ func _ready() -> void:
 	walk.foot_landed.connect(_on_foot_landed)
 	lamps = HarrowLamps.new(config, seed_value)
 	breath = HarrowBreath.new(config, seed_value)
+	breath.plume = PLUME.instantiate() as MachinePlume
+	add_child(breath.plume)
 	var ray := RAY.instantiate() as MachineRay
 	add_child(ray)
 	brain = HarrowBrain.new(self, nav, ray)
@@ -165,6 +168,7 @@ func land(foot: Transform3D, strength: float) -> void:
 	var world := Game.world
 	fx.footfall(at, strength, world.get_surface(at.x, at.z), world.get_water_depth(at.x, at.z), tier == Tier.NEAR)
 	voice.step(at, strength)
+	model.shed_soil(0.02)
 	Events.machine_footfall.emit(self, at, strength)
 	Events.ground_impact.emit(at, 5.5, strength)
 	Events.camera_shake.emit(at, strength, 170.0, 0.8)
