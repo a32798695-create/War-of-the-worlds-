@@ -20,9 +20,9 @@ import meshpack
 from common import *
 
 TILE, SHADE, WIDE = 128.0, 256.0, 1024.0
-GROUPS = "homes shops farm industry ruins vehicles props".split()
+GROUPS = "homes shops farm industry ruins vehicles props country".split()
 # Things other than buildings that show from afar.
-ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate"]
+ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "sail_boat", "tent", "hop_row"]
 VEHICLES = ALSO[:10]
 CARS = ["car_a", "car_b", "car_c"]
 UP = np.array([0.0, 1.0, 0.0])
