@@ -72,7 +72,8 @@ Not measured: a real phone, and LOW, HIGH and ULTRA beyond a first look.
 - Up close: blurred bark, large orchard leaves, mown grass like specks.
 - Buildings burn but are not crushed.
 - At LOW walls and trunks that the sun only grazes show a fine pattern of dots: they shade themselves in the
-  small shadow map.
+  small shadow map. `shadow_normal_bias` 4 instead of 1.5 on the sun clears the walls and nearly the trunks (tried
+  in pictures; `atmosphere.tscn` belongs to another team).
 - HIGH, ULTRA, night, rain and burning streets were looked at little; airfield, scrapyard, football ground,
   sawmill, barges and observatory hardly at all.
 - Nothing stands beyond the edge of the valley. Side walls lose their creeper and patches beyond the range of
