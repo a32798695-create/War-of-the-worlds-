@@ -141,6 +141,9 @@ func go_on(i: int) -> bool:
 	# Not earlier, as on the pavement: who turns too soon brushes the corner of the house.
 	crowd.wake_in(i, maxf(crowd.left_of(i), CrowdState.TICK))
 	guide.stretch = crowd.target_of(i)
+	if guide.clip == crowd.clip_run_back:
+		# One look over the shoulder, then on.
+		guide.clip = crowd.clip_run[i % crowd.clip_run.size()]
 	return true
 
 

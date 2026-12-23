@@ -10,11 +10,13 @@ instanced figures. Sources and licences: `docs/credits/humans.md`.
 |---|---|---|
 | Records | `crowd_state.gd` | 20 floats per person: from, to, start, seconds, two clips with their phases. Written only when somebody decides something; the shader works out place and pose in between, so a person who walks costs nothing until the stretch ends. |
 | Places | `crowd_place.gd` | Ways, spots, doors and the way out of one settlement; street corners to meet at. |
-| Afternoon | `crowd_daily.gd` | Strolls, errands, benches, talks in a ring with one speaker at a time, work, time indoors (55 %). |
+| Afternoon | `crowd_daily.gd` | Strolls, errands, talks in a ring with one speaker at a time, work, time indoors (55 %). |
+| Benches | `crowd_benches.gd` | Two seats each: walk to the front, turn round, sit down; up and a step forward before anything else. |
 | Storm | `crowd_storm.gd` | Looking up, pointing, going in when the wind rises, flinching, the ring of the curious, stepping back. |
 | Fear | `crowd_fear.gd` | Seven tempers, fear per person and in the air, running along the ways away from the nearest machine, doors, cowering. |
 | Together | `crowd_together.gd` | Somebody trips, a helpful one stops and pulls them up; small groups crouch in the sheds and barns the map calls shelters. |
 | Leaving | `crowd_leaving.gd` | Each settlement gives itself up some time after the first machine; its people walk to the evacuation site and round any machine in their way, and wait there together as long as somebody looks on. |
+| Ways round things | `crowd_guides.gd` | Eight `NavigationAgent3D` for people who leave the pavement within 40 m of the player: fleeing, to a door, a shelter, somebody who fell, or home through the garden. |
 | Drawing | `crowd_renderer.gd`, `shaders/humans/crowd*.gdshader*` | Sorts ten times a second into near (24 m), middle (60 m) and far (210 m) figures and shadows: one draw call each. |
 | Near people | `crowd_avatars.gd`, `civ_avatar.gd`, `civ_look.gd` | A pool of skeletons with AnimationTree, blinking, glances, a look at the player, hands that open and close. |
 | Capture | `crowd_dissolve.gd` | Sixteen slots of figures that turn into motes, one light. |
@@ -38,10 +40,14 @@ repository; without them the finished files in `models/`, `textures/` and
 - The three crowd figures share one mesh per level. Where a point lies on each outfit
   and head stands in one small float picture, read with `texelFetch`.
 - Clip phases follow the metres walked, so feet do not slide (checked in a test).
-- Nobody stops for a talk on asphalt. Doors are walked through while somebody looks on;
+- Nobody stops for a talk on asphalt or in a wall. Doors are walked through while somebody looks on;
   farther away people simply go in.
 - Where no camera is within 330 m, people on the road decide only every 26 m, and only
   where the road runs straight: who cuts a corner ends up in a house.
+- A search on the walking map looks at every polygon of it (19,000 round Fennick: about
+  1 ms), so an agent asks only when a ray at knee height finds something in the straight
+  way, and at most one agent per picture. Without an answer (cell not loaded) people go
+  straight, as they do everywhere else. No avoidance simulation.
 - Who left the road because of a machine comes back to it at the nearest point ahead.
   Going back to where they left it kept half the village from ever getting away.
 
@@ -58,5 +64,4 @@ prints how many people are out in the village at each stage of the story.
 
 - Steering between walkers who meet head on: they pass through each other now and then.
 - Rubber boots fade into the trousers on the simpler figures (colour per point only).
-- People sit at the height of the captured bench; real benches were not compared.
 - Both hands point when somebody points.

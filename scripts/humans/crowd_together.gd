@@ -37,6 +37,8 @@ func setup_fear(cast: CivCast) -> void:
 
 
 func decide(i: int) -> void:
+	if rises(i, fear[i] < 0.3 and homewards <= 1.0 and (storm == null or not storm.is_running())):
+		return
 	if guides != null and guides.leads(i):
 		if _keeps_on(i) and guides.go_on(i):
 			return

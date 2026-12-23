@@ -135,13 +135,13 @@ func make_plan(i: int) -> void:
 	if here.doors.size() > 0 and rng.randf() < (0.45 if empty else 0.12):
 		_go_home(i)
 		return
+	if rng.randf() < 0.06 and _find_bench(i):
+		return
 	var dice := rng.randf()
 	if here.jobs.size() > 0 and dice < 0.6:
 		_errand(i, here.jobs[rng.randi() % here.jobs.size()], Plan.WORK)
 	elif dice < 0.36 or here.errands.is_empty():
 		_stroll(i, rng.randi_range(5, 18))
-	elif dice < 0.44 and here.benches.size() > 0:
-		_errand(i, here.benches[rng.randi() % here.benches.size()], Plan.SIT)
 	elif dice < 0.90:
 		_meet(i)
 	elif here.errands.size() > 0:
@@ -326,11 +326,7 @@ func _arrive(i: int) -> void:
 		Plan.CHAT:
 			_join(i)
 		Plan.SIT:
-			var bench := here.spots[goal[i]]
-			mode[i] = Mode.SIT
-			var clip := clip_sit if clip_sit >= 0 else clip_idle[0]
-			stay(i, bench.yaw, clip, rng.randf_range(0.9, 1.1))
-			wake_in(i, rng.randf_range(18.0, 50.0))
+			_sit_down(i)
 		Plan.WORK:
 			var job := here.spots[goal[i]]
 			mode[i] = Mode.WORK
@@ -354,15 +350,23 @@ func _join(i: int) -> void:
 			var p := target_of(other)
 			taken.append(atan2(p.x - spot.position.x, p.z - spot.position.z))
 	var room := ELBOW_ROOM[mini(taken.size(), ELBOW_ROOM.size() - 1)]
+	var ring := 0.66 + 0.07 * minf(taken.size() + 1.0, 5.0) + rng.randf_range(0.0, 0.10)
+	var at := Vector3.INF
 	for n in 9:
 		var free := true
 		for other in taken:
 			free = free and absf(angle_difference(angle, other)) > room
 		if free:
-			break
+			# Not in the wall of the house beside.
+			var stand := spot.position + Vector3(sin(angle), 0.0, cos(angle)) * ring
+			if CrowdFear.is_free(stand):
+				at = stand
+				break
 		angle += 0.7
-	var ring := 0.66 + 0.07 * minf(taken.size() + 1.0, 5.0) + rng.randf_range(0.0, 0.10)
-	var at := spot.position + Vector3(sin(angle), 0.0, cos(angle)) * ring
+	if at == Vector3.INF:
+		_release_spot(i)
+		_stroll(i, rng.randi_range(3, 9))
+		return
 	at.y = Game.world.get_floor_height(at.x, at.z)
 	legs[i] = rng.randi_range(8, 26)
 	var span := go(i, at, 0.9, gait[i])
@@ -401,6 +405,16 @@ func _release_spot(i: int) -> void:
 	if goal[i] >= 0 and plan[i] in [Plan.CHAT, Plan.SIT, Plan.WORK, Plan.STAND]:
 		places[home[i]].book(goal[i], -1)
 	goal[i] = -1
+
+
+# -- benches, see CrowdBenches --------------------------------------------------------------
+
+func _find_bench(_i: int) -> bool:
+	return false
+
+
+func _sit_down(_i: int) -> void:
+	pass
 
 
 # -- houses ---------------------------------------------------------------------------------
