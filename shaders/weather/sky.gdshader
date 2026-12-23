@@ -11,6 +11,9 @@ uniform sampler2D dome_b : repeat_disable, filter_linear;
 uniform sampler2D aux_a : repeat_disable, filter_linear;
 uniform sampler2D aux_b : repeat_disable, filter_linear;
 uniform float dome_blend = 1.0;
+// Four reads for one, so that the squares of the pictures stay hidden: 0 nowhere,
+// 1 at the edges of clouds, 2 everywhere and with finer shapes laid over them.
+uniform int rounding = 2;
 // Movement since each picture: xyz eye, then xz wind drift and storm turn.
 uniform vec3 eye_moved_a = vec3(0.0);
 uniform vec3 eye_moved_b = vec3(0.0);
@@ -171,79 +174,102 @@ vec3 fray(vec3 dir, float pixel, float cells) {
 vec2 dome_lookup(vec3 dir, float far, vec3 moved, vec3 carried) {
 	vec3 p = dir * far + moved;
 	p.xz -= carried.xy;
-	vec2 rel = p.xz + eye.xz - moved.xz - storm_center.xz;
-	float turn = carried.z * storm_core * exp(-dot(rel, rel) / 12960000.0);
-	float c = cos(turn);
-	float s = sin(turn);
-	p.xz += mat2(vec2(c, -s), vec2(s, c)) * rel - rel;
-	return dome_encode(normalize(vec3(p.x, max(p.y, 0.002 * far), p.z)));
+	if (storm_core > 0.0) {
+		vec2 rel = p.xz + eye.xz - moved.xz - storm_center.xz;
+		float turn = carried.z * storm_core * exp(-dot(rel, rel) / 12960000.0);
+		float c = cos(turn);
+		float s = sin(turn);
+		p.xz += mat2(vec2(c, -s), vec2(s, c)) * rel - rel;
+	}
+	return dome_encode(vec3(p.x, max(p.y, 0.002 * far), p.z));
+}
+
+vec4 cloud_tap(sampler2D picture, vec2 uv, int care) {
+	if (care < 2) {
+		vec4 plain = textureLod(picture, uv, 0.0);
+		if (care == 0 || plain.a < 0.02 || plain.a > 0.98) {
+			return plain;
+		}
+	}
+	return smooth_tap(picture, uv);
 }
 
 void sky() {
 	vec3 dir = EYEDIR;
 	vec3 up_dir = normalize(vec3(dir.x, max(dir.y, 0.0012), dir.z));
-	vec3 sky_color = clear_sky(up_dir);
-	sky_color = mix(sky_color, vec3(dot(sky_color, vec3(0.2126, 0.7152, 0.0722))), air_grey);
-	sky_color = rim_light(sky_color, up_dir);
-	vec3 color = sky_color;
 	float below = 1.0 - smoothstep(-0.10, 0.0, dir.y);
+	float pixel = length(fwidth(EYEDIR));
 	// Far clouds sink into the haze before the picture ends at the horizon: from a
 	// hill one looks past that edge, and its last ring would hang down as tall bars.
 	float above_haze = smoothstep(0.012, 0.055, dir.y);
 
-	if (!AT_CUBEMAP_PASS) {
-		if (stars_gain > 0.001) {
-			float pixel = length(fwidth(EYEDIR));
-			color += star_field(up_dir, pixel) * stars_gain * smoothstep(0.0, 0.14, dir.y);
+	// The clouds first: what they hide need not be worked out.
+	vec4 cloud = vec4(0.0, 0.0, 0.0, 1.0);
+	vec2 answer = vec2(0.0);
+	if (above_haze > 0.0) {
+		float mean = textureLod(aux_b, dome_encode(up_dir), 0.0).b;
+		float far = max(mean * mean * 40000.0, 900.0);
+		int care = AT_CUBEMAP_PASS ? 0 : rounding;
+		vec2 bend = vec2(0.0);
+		float nibble = 0.0;
+		if (care > 1) {
+			// Only where a texel of the picture covers several pixels.
+			float texels = float(textureSize(dome_b, 0).x);
+			float fine = 1.0 - smoothstep(0.14, 0.62, pixel * texels / 2.5);
+			if (fine > 0.0) {
+				vec3 noise = fray(up_dir, pixel, texels / 20.0);
+				bend = noise.xy * fine * 2.6 / texels;
+				nibble = (0.5 - noise.z) * fine * 0.34;
+			}
 		}
-		if (moon_light > 0.0 && moon_direction.y > -0.05) {
-			vec4 disc = moon_disc(dir);
-			color = mix(color, color * 0.5 + disc.rgb * moon_light, disc.a);
+		bool flashes = !AT_CUBEMAP_PASS && flash.w > 0.0;
+		vec2 uv_b = dome_lookup(up_dir, far, eye_moved_b, carried_b) + bend;
+		cloud = cloud_tap(dome_b, uv_b, care);
+		if (flashes) {
+			answer = textureLod(aux_b, uv_b, 0.0).rg;
 		}
-	}
-	if (cirrus_amount > 0.0) {
-		vec4 c = high_cloud(up_dir, sky_color);
-		color = mix(color, c.rgb, c.a);
+		if (dome_blend < 1.0) {
+			vec2 uv_a = dome_lookup(up_dir, far, eye_moved_a, carried_a) + bend;
+			cloud = mix(cloud_tap(dome_a, uv_a, care), cloud, dome_blend);
+			if (flashes) {
+				answer = mix(textureLod(aux_a, uv_a, 0.0).rg, answer, dome_blend);
+			}
+		}
+		cloud = mix(vec4(0.0, 0.0, 0.0, 1.0), cloud, above_haze);
+		answer *= answer * above_haze;
+		if (nibble > 0.0) {
+			float body = 1.0 - cloud.a;
+			float kept = clamp((body - nibble) / (1.0 - nibble), 0.0, 1.0);
+			cloud = vec4(cloud.rgb * kept / max(body, 0.0001), 1.0 - kept);
+		}
 	}
 
-	vec2 uv = dome_encode(up_dir);
-	vec4 near = textureLod(aux_b, uv, 0.0);
-	float far = max(near.b * near.b * 40000.0, 900.0);
-	vec2 bend = vec2(0.0);
-	float nibble = 0.0;
-	if (!AT_CUBEMAP_PASS) {
-		// Only where a texel of the picture covers several pixels.
-		float texels = float(textureSize(dome_b, 0).x);
-		float pixel = length(fwidth(EYEDIR));
-		float fine = 1.0 - smoothstep(0.14, 0.62, pixel * texels / 2.5);
-		if (fine > 0.0) {
-			vec3 noise = fray(up_dir, pixel, texels / 20.0);
-			bend = noise.xy * fine * 2.6 / texels;
-			nibble = (0.5 - noise.z) * fine * 0.34;
+	vec3 color = vec3(0.0);
+	if (cloud.a > 0.002) {
+		vec3 sky_color = clear_sky(up_dir);
+		sky_color = mix(sky_color, vec3(dot(sky_color, vec3(0.2126, 0.7152, 0.0722))), air_grey);
+		sky_color = rim_light(sky_color, up_dir);
+		color = sky_color;
+		if (!AT_CUBEMAP_PASS) {
+			if (stars_gain > 0.001) {
+				color += star_field(up_dir, pixel) * stars_gain * smoothstep(0.0, 0.14, dir.y);
+			}
+			if (moon_light > 0.0 && moon_direction.y > -0.05) {
+				vec4 disc = moon_disc(dir);
+				color = mix(color, color * 0.5 + disc.rgb * moon_light, disc.a);
+			}
 		}
-	}
-	vec2 uv_b = dome_lookup(up_dir, far, eye_moved_b, carried_b) + bend;
-	vec4 cloud = AT_CUBEMAP_PASS ? textureLod(dome_b, uv_b, 0.0) : smooth_tap(dome_b, uv_b);
-	vec4 aux = textureLod(aux_b, uv_b, 0.0);
-	if (dome_blend < 1.0) {
-		vec2 uv_a = dome_lookup(up_dir, far, eye_moved_a, carried_a) + bend;
-		cloud = mix(AT_CUBEMAP_PASS ? textureLod(dome_a, uv_a, 0.0) : smooth_tap(dome_a, uv_a), cloud, dome_blend);
-		aux = mix(textureLod(aux_a, uv_a, 0.0), aux, dome_blend);
-	}
-	cloud = mix(vec4(0.0, 0.0, 0.0, 1.0), cloud, above_haze);
-	aux.rg *= aux.rg * above_haze;
-	if (nibble > 0.0) {
-		float body = 1.0 - cloud.a;
-		float kept = clamp((body - nibble) / (1.0 - nibble), 0.0, 1.0);
-		cloud = vec4(cloud.rgb * kept / max(body, 0.0001), 1.0 - kept);
-	}
-
-	if (!AT_CUBEMAP_PASS) {
-		float away = acos(clamp(dot(dir, sun_direction), -1.0, 1.0)) / SUN_RADIUS;
-		if (away < 1.4) {
-			float rim = sqrt(max(1.0 - away * away, 0.0));
-			float disc = (1.0 - smoothstep(0.97, 1.06, away)) * (0.42 + 0.58 * rim);
-			color += sun_disc_light * disc * smoothstep(-0.004, 0.004, dir.y);
+		if (cirrus_amount > 0.0) {
+			vec4 c = high_cloud(up_dir, sky_color);
+			color = mix(color, c.rgb, c.a);
+		}
+		if (!AT_CUBEMAP_PASS) {
+			float away = acos(clamp(dot(dir, sun_direction), -1.0, 1.0)) / SUN_RADIUS;
+			if (away < 1.4) {
+				float rim = sqrt(max(1.0 - away * away, 0.0));
+				float disc = (1.0 - smoothstep(0.97, 1.06, away)) * (0.42 + 0.58 * rim);
+				color += sun_disc_light * disc * smoothstep(-0.004, 0.004, dir.y);
+			}
 		}
 	}
 	color = color * cloud.a + cloud.rgb;
@@ -254,8 +280,8 @@ void sky() {
 		float far_flash = length(to_flash);
 		float near_line = max(dot(up_dir, to_flash / far_flash), 0.0);
 		float sheet = pow(near_line, 7.0) + 0.10;
-		float open = aux.g * sheet * 0.55;
-		float core = aux.r * flash_in_core;
+		float open = answer.g * sheet * 0.55;
+		float core = answer.r * flash_in_core;
 		float scale = 1.0 / (1.0 + pow(far_flash / 5200.0, 2.0));
 		// Bend the brightest parts over, so folds stay visible inside the glare.
 		core = core / (1.0 + core * 1.1);

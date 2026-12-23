@@ -16,10 +16,15 @@ const LUMA := Vector3(0.2126, 0.7152, 0.0722)
 const STARLIGHT := Color(0.012, 0.0165, 0.025)
 ## Soft light from above under a closed deck, relative to what the open sky
 ## would give. It keeps ground and walls apart when nothing else has direction.
-const DECK_LIGHT := 0.40
+const DECK_LIGHT := 0.68
 ## Share of all daylight that gets through ordinary closed cloud.
 const DECK_PASSES := 0.34
+## Share of the light that is lost while the ground opens: to land and sky, and
+## to the pale strip along the horizon. People still have to see where they run.
+const DRAINED := Vector2(0.22, 0.25)
 const SULPHUR := Color(1.0, 0.74, 0.27)
+## What the yellow heart does to the light everywhere, at even brightness.
+const SICKLY := Color(1.10, 1.01, 0.62)
 const FIRE := Color(1.0, 0.36, 0.13)
 ## The two colours the horizon wanders between after a rising, relative to grey.
 const COPPER := Color(1.26, 0.72, 0.38)
@@ -124,7 +129,7 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 
 	var direct := _calm_red(TABLE.sample(sun_elevation, SkyTable.Column.SUN_GROUND) * (SUN_POWER / PI))
 	var by_moon := TABLE.sample(moon_elevation, SkyTable.Column.SUN_GROUND) * (SUN_POWER / PI) * moon_gain * 1.5 * Color(0.72, 0.86, 1.12)
-	var through := look.sunlight * (1.0 - smoothstep(0.22, 0.66, storm.cover))
+	var through := look.sunlight * (1.0 - smoothstep(0.30, 0.86, storm.cover))
 	var by_day := _luma(direct) >= _luma(by_moon)
 	beam = (direct if by_day else by_moon) * through * cloud_shadow
 	beam_direction = sun_direction if by_day else moon_direction
@@ -139,7 +144,7 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 	var closed := smoothstep(0.78, 1.15, look.coverage) * (1.0 - smoothstep(0.2, 0.7, storm.cover))
 	var falling := (direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0)) * PI + sky_e
 	sky_e = sky_e.lerp(Color(0.95, 0.985, 1.03) * _luma(falling) * DECK_PASSES, closed)
-	sky_e *= look.sky_gain * look.tint * (1.0 - 0.62 * storm.blackness)
+	sky_e *= look.sky_gain * look.tint * (1.0 - DRAINED.x * storm.blackness)
 	rim_tint = Color.WHITE.lerp(COPPER.lerp(OLIVE, 0.5 - 0.5 * cos(storm.invasion_time * 0.007)), storm.aftermath)
 	_update_cloud_light(look, storm, sky_e, direct * through + by_moon * through)
 	# Under a closed sky distance is grey, not the blue of open air.
@@ -167,7 +172,7 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	var open_direction := sun_direction if sun_side else moon_direction
 	var open_light := (by_sun if sun_side else moonlit) * look.sky_gain
 	var strip := TABLE.sample(sun_elevation, SkyTable.Column.HORIZON_NEAR_SUN) * SUN_POWER * look.sky_gain
-	strip = (strip + moonlit * 0.02) * rim_tint * (1.0 - 0.55 * storm.blackness)
+	strip = (strip + moonlit * 0.02) * rim_tint * (1.0 - DRAINED.y * storm.blackness)
 	var flat := Vector3(open_direction.x, 0.0, open_direction.z).normalized()
 	var low_direction := (flat + Vector3.DOWN * 0.10).normalized()
 	var shut := smoothstep(0.25, 0.85, storm.cover)
@@ -193,7 +198,8 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float)
 	var low_sun := (1.0 - smoothstep(deg_to_rad(3.0), deg_to_rad(16.0), sun_elevation)) * (1.0 - night * 0.6)
 	# In the minutes around sunrise the ground has nothing but the glowing sky.
 	low_sun += 1.5 * smoothstep(deg_to_rad(-9.0), deg_to_rad(-1.0), sun_elevation) * (1.0 - smoothstep(deg_to_rad(0.5), deg_to_rad(5.0), sun_elevation))
-	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
+	var cast := Color.WHITE.lerp(SICKLY, 0.55 * minf(storm.yellow, 1.0))
+	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), cast, STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
 	_environment.fog_density = log(2.0) / look.land_visibility
 	_environment.fog_light_color = _to_srgb(air_light)
 	# The engine exposes lights and sky, but not the flat colours.
@@ -207,11 +213,11 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float)
 ## The engine scales only flat fill light; light taken from the sky picture keeps
 ## its own strength. What a look asks for beyond that is added as flat colour.
 ## `open` is the share of the sky that reaches the eye's surroundings.
-func _set_fill(amount: float, extra: Color, open: float) -> void:
+func _set_fill(amount: float, cast: Color, extra: Color, open: float) -> void:
 	var share := 1.0 / sqrt(amount)
 	if _luma(extra) > 0.00001:
 		share = minf(share, 0.85)
-	var fill := (ambient_high * (amount - share) + extra) * open
+	var fill := (ambient_high * cast * (amount - share) + extra) * open
 	share *= open
 	fill *= 1.0 / maxf(1.0 - share, 0.0001)
 	_environment.ambient_light_sky_contribution = share
@@ -225,9 +231,9 @@ func _set_fill(amount: float, extra: Color, open: float) -> void:
 func _add_storm(storm: WeatherStorm, eye: Vector3, sky_e: Color) -> void:
 	var from := storm.center + Vector3.UP * 980.0 - eye
 	var distance := from.length()
-	var shut := smoothstep(0.35, 0.9, storm.cover)
+	var shut := smoothstep(0.12, 0.8, storm.cover)
 	var deck := Color(0.80, 0.92, 1.10) * _luma(sky_e) * DECK_LIGHT * shut
-	var glow := SULPHUR * storm.yellow * 0.20 / (1.0 + pow(distance / 2100.0, 2.0))
+	var glow := SULPHUR * storm.yellow * 0.15 / (1.0 + pow(distance / 2100.0, 2.0))
 	glow += FIRE * storm.ember * 0.085 / (1.0 + pow(distance / 1500.0, 2.0))
 	var pale := Vector3(sun_direction.x, 0.0, sun_direction.z).normalized()
 	_mix.add((Vector3.UP + pale * 0.45).normalized(), deck, 0.0, 3.0)
