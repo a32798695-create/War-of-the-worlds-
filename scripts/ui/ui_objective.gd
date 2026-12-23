@@ -19,6 +19,8 @@ var _title: Label
 var _detail: Label
 ## Holds the explanation and closes behind it, so that what stands below moves up.
 var _fold := Control.new()
+## Leaves, bricks and bright sky behind the words.
+var _ground := UiStyle.ground(0.5)
 var _shown := 0.0
 var _open := 0.0
 
@@ -40,6 +42,11 @@ func _ready() -> void:
 		(_fold if part == _detail else self).add_child(UiStyle.halo(part, 0.6))
 	add_child(_fold)
 	Events.objective_changed.connect(set_goal)
+
+
+func _draw() -> void:
+	if not title.is_empty():
+		draw_style_box(_ground, Rect2(Vector2.ZERO, size))
 
 
 func set_goal(new_title: String, new_detail: String) -> void:
@@ -64,6 +71,7 @@ func _break_lines() -> void:
 	UiStyle.even(_title, widest)
 	UiStyle.even(_detail, widest)
 	_detail.reset_size()
+	queue_redraw()
 
 
 ## Show the whole goal again for a while.

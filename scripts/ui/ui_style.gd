@@ -137,5 +137,15 @@ static func halo(label: Label, share := 0.42) -> Label:
 	return label
 
 
+## Shade with soft edges for words that stand straight on the world.
+static func ground(strength: float) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(color(&"ink"), 0.0)
+	box.shadow_color = color(&"ink", strength)
+	box.shadow_size = 30
+	box.set_corner_radius_all(14)
+	return box
+
+
 static func text_width(style: StringName, content: String) -> float:
 	return font(style).get_string_size(content, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size(style)).x
