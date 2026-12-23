@@ -109,7 +109,7 @@ void fragment() {
 	// Foam where the water shoals and in rapids.
 	float shore = 1.0 - smoothstep(0.02, 0.16 + 0.10 * patches.r, depth);
 	float bubbles = texture(macro_noise, (xz - carry * (w2 < 0.5 ? p1 : p2)) / 2.6).a;
-	float foam = smoothstep(0.62, 0.90, bubbles + shore * 0.16 * (0.3 + min(speed, 1.0)) + rapid * 0.42) * clamp(rapid * 1.5 + shore * (0.25 + 0.5 * wind + min(speed, 1.2) * 0.4), 0.0, 1.0);
+	float foam = smoothstep(0.62, 0.90, bubbles + shore * 0.16 * (0.3 + min(speed, 1.0)) + rapid * 0.13) * clamp(rapid * 0.7 + shore * (0.25 + 0.5 * wind + min(speed, 1.2) * 0.4), 0.0, 1.0);
 	foam *= smoothstep(140.0, 40.0, dist) * edge;
 
 	float through = dot(pass, vec3(0.30, 0.45, 0.25));

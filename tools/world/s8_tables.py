@@ -1,7 +1,9 @@
 """Stage 8: everything that is not a raster, sorted by 128 m chunk, written to
 _cache/tables.pack. pack_tables.gd turns it into resources/world/valley_tables.res."""
 import json
+import os
 import pickle
+import sys
 
 import numpy as np
 
@@ -349,6 +351,15 @@ def decks(net):
     return np.array(pts, np.float32), info
 
 
+def walls(info):
+    """The side walls of underpasses, for the collision."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "kit"))
+    import bridges
+    for D, q in zip(bridges.DECKS, info):
+        if q["style"] == "underpass":
+            q["walls"] = [v for w in bridges.Passage(bridges.Deck(D.road, D.b, True)).solid() for v in w]
+
+
 def blockers(P):
     rows = []
     for b in P["buildings"]:
@@ -501,6 +512,7 @@ def main():
     A["wire_data"], A["wire_start"] = wires(P, h)
     A["road_points"], A["road_edges"], A["road_cost"] = road_graph(net)
     A["deck_points"], meta["decks"] = decks(net)
+    walls(meta["decks"])
     b = blockers(P)
     b[len([1 for q in P["buildings"] for _ in cat.B[q["type"]]["boxes"]]):, 5] += sample(h, *[b[len([1 for q in P["buildings"] for _ in cat.B[q["type"]]["boxes"]]):, i].astype(float) for i in (0, 1)])
     A["blockers"] = b

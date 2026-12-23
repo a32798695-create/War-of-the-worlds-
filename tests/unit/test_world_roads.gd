@@ -131,7 +131,7 @@ func test_every_bridge_can_be_crossed() -> void:
 			centre.append(p)
 		var place := middle[middle.size() / 2]
 		check(await go(place.x, place.y), "%s gets ready" % name)
-		var worst := {"step": 0.0, "felt step": 0.0, "slope": 0.0, "difference": 0.0, "water": 0.0}
+		var worst := {"step": 0.0, "felt step": 0.0, "slope": 0.0, "difference": 0.0, "water": 0.0, "blocked": 0.0}
 		var where: Dictionary[String, Vector2] = {}
 		for off in lines:
 			for back: bool in [false, true]:
@@ -144,12 +144,14 @@ func test_every_bridge_can_be_crossed() -> void:
 		check(worst["slope"] <= STEEPEST, "%s: %.0f degrees steep at %s" % [name, rad_to_deg(atan(worst["slope"])), where.get("slope")])
 		check(worst["difference"] <= 0.2, "%s: crowd and body stand %.2f m apart at %s" % [name, worst["difference"], where.get("difference")])
 		check(worst["water"] <= 0.12, "%s: %.2f m of water at %s" % [name, worst["water"], where.get("water")])
+		check(worst["blocked"] == 0.0, "%s: something stands in the middle of the road at %s" % [name, where.get("blocked")])
 
 
 ## Walks along `way`, `off` metres to its right, and notes the worst of everything.
 func _cross(way: PackedVector2Array, off: float, level: float, worst: Dictionary, where: Dictionary[String, Vector2]) -> void:
 	var told := PackedFloat32Array()
 	var feels := level
+	var before := Vector2.INF
 	var first := true
 	var walked := 0.0
 	for i in way.size() - 1:
@@ -165,12 +167,24 @@ func _cross(way: PackedVector2Array, off: float, level: float, worst: Dictionary
 				# The end of an approach may lie far below or above the deck.
 				level = world.get_height(p.x, p.y)
 			var floor_ := floor_beside(p, level)
+			if _occupied(p):
+				# A car parked at the kerb: people walk round it. None may stand in the middle.
+				if off == 0.0:
+					_note(worst, where, "blocked", 1.0, p)
+				before = Vector2.INF
+				level = floor_
+				feels = floor_
+				continue
 			var feel := _felt_from(p, floor_ + 1.4)
 			_note(worst, where, "difference", absf(feel - floor_), p)
 			_note(worst, where, "water", world.get_water_height(p.x, p.y) - floor_, p)
-			if not first:
+			# Beside a corner of the road two samples lie further apart: no step, only a longer stride.
+			if p.distance_to(before) > 0.75:
+				told.clear()
+			elif not first:
 				_note(worst, where, "step", absf(floor_ - level), p)
 				_note(worst, where, "felt step", absf(feel - feels), p)
+			before = p
 			told.append(floor_)
 			if told.size() > 8:
 				_note(worst, where, "slope", absf(told[-1] - told[-9]) / 4.0, p)
@@ -178,6 +192,15 @@ func _cross(way: PackedVector2Array, off: float, level: float, worst: Dictionary
 			feels = feel
 			first = false
 		walked -= length
+
+
+func _occupied(p: Vector2) -> bool:
+	var list := world.get_blockers(Vector3(p.x, 0, p.y), 0.6)
+	for o in range(0, list.size(), 6):
+		var inside := (p - Vector2(list[o], list[o + 1])).rotated(list[o + 4])
+		if absf(inside.x) < list[o + 2] + 0.1 and absf(inside.y) < list[o + 3] + 0.1:
+			return true
+	return false
 
 
 func _note(worst: Dictionary, where: Dictionary[String, Vector2], what: String, size: float, at: Vector2) -> void:

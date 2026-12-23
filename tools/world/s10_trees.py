@@ -220,6 +220,14 @@ def wood_cards(A, rng, tile=32.0, least=6):
                         wood_start=np.searchsorted(tile_of[order], np.arange(1025)).astype(np.int32))
 
 
+def on_road(A):
+    """Trees of hedges and gardens that would stand on a carriageway or a track."""
+    ways = [r for r in pickle.load(open(cache_path("s3_network.pkl"), "rb"))["roads"] if r["kind"] not in ("rail", "siding", "highway")]
+    half = np.concatenate([np.full(len(r["p"]), r["half"]) for r in ways])
+    d, i = cKDTree(np.vstack([r["p"][:, :2] for r in ways])).query(A[:, :2], distance_upper_bound=9.0)
+    return d < np.append(half, 0.0)[i] + 0.3
+
+
 def main():
     rng = np.random.default_rng(1010)
     h, water, land, forest = load("s6_height"), load("s6_water"), load("s6_land"), load("s6_forest")
@@ -236,7 +244,7 @@ def main():
     near = cKDTree(T[:, :2]).query(W[:, :2], distance_upper_bound=3.6)[0]
     W = W[~np.isfinite(near)]
     A = np.vstack([W, T])
-    A = A[(np.abs(A[:, :2]) < HALF - 0.5).all(1)]
+    A = A[(np.abs(A[:, :2]) < HALF - 0.5).all(1) & ~on_road(A)]
     side = int(2 * HALF / CELL_M)
     cell = ((A[:, 1] + HALF) // CELL_M).astype(int) * side + ((A[:, 0] + HALF) // CELL_M).astype(int)
     A, cell = A[np.argsort(cell, kind="stable")], np.sort(cell, kind="stable")

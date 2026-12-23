@@ -143,6 +143,8 @@ def chunk_fields(roads, x0, z0):
     n = SIDE + 1
     D = np.full((n, n), 50.0)
     W = np.full((n, n), 50.0)
+    # The edge at the side alone, without the square ends at bridges.
+    R = np.full((n, n), 50.0)
     T = np.zeros((n, n, 2))
     pick = np.full((n, n), 99.0)
     owner = np.zeros((n, n), np.int64)
@@ -160,7 +162,7 @@ def chunk_fields(roads, x0, z0):
         f.add(q)
         idx = np.clip(f.idx + a, 0, len(p) - 1.001)
         s = np.interp(idx, np.arange(len(p)), road["_s"])
-        d = f.dist - half
+        d = side = f.dist - half
         # Open ends that continue on a bridge are cut square.
         for lo, hi in road["_gaps"]:
             near = (s > lo - 9) & (s < hi + 9)
@@ -170,6 +172,7 @@ def chunk_fields(roads, x0, z0):
         k = 9.0 * cross * (np.minimum(D, d) < 7) * (cross > 0.25)
         closer = d < D
         D = smooth_union(D, d, k)
+        R = smooth_union(R, side, k)
         T[closer] = t[closer]
         if foot:
             w = d - foot
@@ -185,7 +188,7 @@ def chunk_fields(roads, x0, z0):
         meta.append(road)
     if not meta:
         return None
-    return D, W, pick, owner, np.array(U, float), np.array(S, float), meta
+    return D, W, pick, owner, np.array(U, float), np.array(S, float), meta, R
 
 
 def junction_fade(road, s):
@@ -273,17 +276,17 @@ def main():
             f = chunk_fields(near_chunk(roads, boxes, x0, z0), x0, z0)
             if f is None:
                 continue
-            D, W, pick, owner, U, S, meta = f
+            D, W, pick, owner, U, S, meta, R = f
             entry = {}
-            soup = cut(np.array([D]), 1, x0, z0, CELL, owner, U, S, pick)
+            soup = cut(np.array([D, R]), 1, x0, z0, CELL, owner, U, S, pick)
             if soup:
                 v = np.array(soup)
                 own = v[:, -1].astype(int)
                 rows = np.zeros((len(v), 8))
                 rows[:, 0], rows[:, 1] = v[:, 0] - x0, v[:, 1] - z0
-                rows[:, 2], rows[:, 3] = v[:, 3], v[:, 4]
+                rows[:, 2], rows[:, 3] = v[:, 4], v[:, 5]
                 # How far inside the edge, rounded corners included.
-                rows[:, 7] = np.clip(-v[:, 2], 0, 1)
+                rows[:, 7] = np.clip(-v[:, 3], 0, 1)
                 for i, road in enumerate(meta):
                     m = own == i
                     if m.any():
@@ -292,8 +295,8 @@ def main():
                             # Lanes are drawn from the median outward.
                             rows[m, 2] *= -1
                         rows[m, 5] = road["half"]
-                        rows[m, 6] = junction_fade(road, v[m, 4])
-                        shift = np.floor(v[m, 4].min() / 720.0) * 720.0
+                        rows[m, 6] = junction_fade(road, v[m, 5])
+                        shift = np.floor(v[m, 5].min() / 720.0) * 720.0
                         rows[m, 3] -= shift
                 entry["road"] = weld(rows)
                 total[0] += len(rows) // 3

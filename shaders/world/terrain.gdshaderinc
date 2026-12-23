@@ -35,7 +35,7 @@ void vertex() {
 	vec2 grad = vec2(height_texel(i + ivec2(e, 0)) - height_texel(i - ivec2(e, 0)), height_texel(i + ivec2(0, e)) - height_texel(i - ivec2(0, e))) / (2.0 * terrain_params.w * float(e));
 	// Under paving the ground gives way, so that it never pokes through a road.
 	float paved = textureLod(aux_map, (xz + terrain_params.x) / (terrain_params.x * 2.0) + 0.5 / 2048.0, 0.0).a * 16.0 - 4.0;
-	y -= clamp(-paved, 0.0, 1.0) * (0.05 + 0.0008 * d) * smoothstep(road_end, road_end - 12.0, d);
+	y -= clamp(0.5 - paved, 0.0, 1.0) * (0.05 + 0.0008 * d) * smoothstep(road_end, road_end - 12.0, d);
 	hurt = vec3(0.0);
 	if (scar_count > 0) {
 		hurt.x = scar_mask(xz);

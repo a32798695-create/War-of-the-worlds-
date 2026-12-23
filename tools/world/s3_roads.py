@@ -616,7 +616,8 @@ def grade_land(h, roads, water):
             i0, i1 = int(np.floor(b["at"] - k)), int(np.ceil(b["at"] + k))
             off[max(i0, 0):i1 + 1] = True
         if hasattr(r, "dam"):
-            off |= r.dam
+            # Behind the end of the wall the lane lies in the hillside again.
+            off |= r.dam if PLAN else r.dam & (r.ground < r.h - 0.3)
         if getattr(r, "tunnel", None) is not None:
             off[r.tunnel:] = True
         gone = np.interp(f.idx, np.arange(len(p)), off.astype(float)) > 0.5
@@ -638,7 +639,7 @@ def grade_land(h, roads, water):
 
 # Decks reach further than the opening they span: the ground is a grid of 2 m and needs up to
 # 2.8 m to rise from the bank to the road (see approaches.py).
-REACH = dict(river=4.0, stream=4.0, underpass=4.8)
+REACH = dict(river=4.0, stream=4.0, underpass=7.6)
 
 
 def deck_half(r, b, g):

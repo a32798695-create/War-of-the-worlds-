@@ -1000,7 +1000,30 @@ def settle():
             if np.hypot(*(was - p).T).min() < 2.0 and d.min() > 2.0:
                 log("  %s joined to the road again over %.1f m" % (q["name"], d.min()))
                 q["p"] = resample(np.vstack([line[d.argmin()], q["p"]] if end == 0 else [q["p"], line[d.argmin()]]), 2.0)
-    log("finished land: %d road ends moved" % len(moved))
+    # Poles that would stand on a new road stand beside it.
+    ways = [r for r in S.net["roads"] if r["kind"] not in ("rail", "siding", "highway")]
+    at, half = np.vstack([r["p"][:, :2] for r in ways]), np.concatenate([np.full(len(r["p"]), r["half"]) for r in ways])
+    turn = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    rings = np.vstack([[(0.0, 0.0)]] + [np.column_stack([np.cos(turn), np.sin(turn)]) * r for r in np.arange(0.5, 12.0, 0.5)])
+
+    def beside(q):
+        """The nearest place that is not on a road."""
+        near = np.hypot(*(at - q).T) < 24.0
+        if not near.any():
+            return q
+        room = (np.hypot(*(at[near][None] - (q + rings)[:, None]).transpose(2, 0, 1)) - half[near][None]).min(1)
+        return q + rings[np.argmax(room > 0.9)] if room[0] < 0.9 else q
+    aside = 0
+    for _, run in S.lines:
+        for q in run:
+            to = beside(q.copy())
+            aside += bool((to != q).any())
+            q[:] = to
+    for i, q in enumerate(S.props):
+        if q[0].startswith("sign_"):
+            to = beside(np.array([q[1], q[2]], float))
+            S.props[i] = (q[0], float(to[0]), float(to[1]), *q[3:])
+    log("finished land: %d road ends moved, %d poles set aside" % (len(moved), aside))
 
 
 def bank_up(h, free):

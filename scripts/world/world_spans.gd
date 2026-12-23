@@ -254,6 +254,15 @@ func _build_collision(world: ValleyWorld) -> void:
 				_box(body, turn, mid + z * s * (wide + 0.22) + Vector3(0, 0.4, 0), Vector3(l, 0.7, 0.2))
 			if style == "dam":
 				_box(body, turn, mid + Vector3(0, -24.0, 0), Vector3(l, 23.0, 3.6))
+		# Side walls of an underpass: x, z of both ends, foot and top.
+		var walls: Array = deck.get("walls", [])
+		for o in range(0, walls.size(), 6):
+			var low := float(walls[o + 4])
+			var high := float(walls[o + 5])
+			var from := Vector3(walls[o], (low + high) * 0.5, walls[o + 1])
+			var to := Vector3(walls[o + 2], (low + high) * 0.5, walls[o + 3])
+			var along := (to - from).normalized()
+			_box(body, Basis(along, Vector3.UP, along.cross(Vector3.UP)), (from + to) * 0.5, Vector3(from.distance_to(to) * 0.5, (high - low) * 0.5, 0.25))
 	PhysicsServer3D.body_set_space(body, space)
 
 

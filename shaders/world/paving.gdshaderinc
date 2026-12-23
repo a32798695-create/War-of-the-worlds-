@@ -32,14 +32,15 @@ void vertex() {
 			ivec2 i = ivec2((w.xz + terrain_params.x) / terrain_params.w + 0.5);
 			n = normalize(vec3(height_texel(i - ivec2(1, 0)) - height_texel(i + ivec2(1, 0)), 4.0 * terrain_params.w * 0.5, height_texel(i - ivec2(0, 1)) - height_texel(i + ivec2(0, 1))));
 		}
-		// Without a kerb the edge sinks into the verge, here more and there less.
+		// Without a kerb the edge sinks a little into the verge. No more than that: the triangles
+		// are as large as those of the ground, and the edge would turn into a row of teeth.
 		float rim = 1.0;
 		if (kind == 2 || kind == 5) {
 			rim = COLOR.g;
 		} else if (kind == 22 || kind >= 25) {
 			rim = extra.x;
 		}
-		w.y -= smoothstep(0.30, 0.0, rim) * (0.02 + 0.10 * textureLod(macro_noise, w.xz / 5.3, 0.0).r);
+		w.y -= smoothstep(0.30, 0.0, rim) * 0.012;
 		// The painted roads of the far map take over.
 		w.y -= smoothstep(road_end - 12.0, road_end, d) * 0.35;
 		if (scar_count > 0) {
@@ -172,6 +173,12 @@ void fragment() {
 			q.albedo = mix(q.albedo, l.rgb, litter);
 			q.height = mix(q.height, 1.0, litter);
 			painted *= 1.0 - litter;
+		}
+		if ((k == 2 || k == 5) && follow > 0.5) {
+			// Earth of the verge lies over the broken edge, here more and there less.
+			float soil = smoothstep(0.0, 0.10, 0.42 * mid.g + 0.30 * small.b - 0.20 - rim);
+			q.albedo = mix(q.albedo, vec3(0.088, 0.066, 0.040) * (0.65 + 0.7 * small.r), soil);
+			painted *= 1.0 - soil;
 		}
 		low = 0.36 + 0.30 * wheel + 0.38 * smoothstep(1.0, 0.1, rim) + 0.35 * (big.a - 0.5);
 	} else if (layer == S_CONCRETE) {
