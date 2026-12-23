@@ -94,7 +94,9 @@ func _hurry_home(i: int) -> void:
 		_stroll(i, 6)
 		return
 	# Any door will do that is not far.
-	var door := here.door_near(where(i), 60.0)
+	var door := here.door_near(where(i), 20.0)
+	if door < 0:
+		door = here.door_near(where(i), 45.0)
 	if door < 0 or rng.randf() < 0.2:
 		_go_home(i)
 		return

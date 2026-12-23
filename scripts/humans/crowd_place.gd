@@ -137,6 +137,19 @@ func meeting_near(at: Vector3, reach: float) -> int:
 	return best
 
 
+## Something to do, mostly close by: a few looked at, the nearest with room taken.
+func errand_near(from: Vector3, rng: RandomNumberGenerator) -> int:
+	var best := -1
+	var value := INF
+	for n in 6:
+		var spot := errands[rng.randi() % errands.size()]
+		var cost := spots[spot].position.distance_to(from) * (5.0 if spot_used[spot] >= spots[spot].capacity else 1.0)
+		if cost < value:
+			value = cost
+			best = spot
+	return best
+
+
 ## Nearest door within `reach`, or -1.
 func door_near(at: Vector3, reach: float) -> int:
 	var best := -1

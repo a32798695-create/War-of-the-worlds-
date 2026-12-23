@@ -132,7 +132,7 @@ func make_plan(i: int) -> void:
 	elif dice < 0.90:
 		_meet(i)
 	elif here.errands.size() > 0:
-		var spot := _best_of(here, here.errands, 5, where(i))
+		var spot := here.errand_near(where(i), rng)
 		_errand(i, spot, Plan.CHAT if here.spots[spot].capacity > 1 else Plan.STAND)
 	else:
 		_stroll(i, rng.randi_range(4, 10))
@@ -159,23 +159,6 @@ func _meet(i: int) -> void:
 				if asked > i % 3:
 					break
 	_errand(i, spot, Plan.CHAT)
-
-
-## Some of the spots looked at, and the one that draws most.
-func _best_of(here: CrowdPlace, list: PackedInt32Array, tries: int, from: Vector3) -> int:
-	var best := list[rng.randi() % list.size()]
-	for n in tries:
-		var other := list[rng.randi() % list.size()]
-		if _pull(here, other, from) < _pull(here, best, from):
-			best = other
-	return best
-
-
-## Lower is better: near, and best with somebody there to talk to.
-func _pull(here: CrowdPlace, spot: int, from: Vector3) -> float:
-	var used := here.spot_used[spot]
-	var room := here.spots[spot].capacity - used
-	return here.spots[spot].position.distance_to(from) * (0.3 if used > 0 and room > 0 else (5.0 if room <= 0 else 1.0))
 
 
 func _stroll(i: int, count_of_legs: int) -> void:

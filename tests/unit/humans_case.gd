@@ -17,6 +17,10 @@ class FakeMachines extends MachineProvider:
 
 var session: GameSession
 var people: CrowdPopulation
+## Microseconds the crowd took since these were last set to 0, the longest single step, and the steps.
+var spent := 0
+var slowest := 0
+var steps := 0
 var _real: MachineProvider
 
 
@@ -49,7 +53,12 @@ func after_each() -> void:
 ## Let the crowd live without waiting for pictures.
 func _live(seconds: float) -> void:
 	for step in int(seconds * 30.0):
+		var before := Time.get_ticks_usec()
 		people._process(1.0 / 30.0)
+		var took := Time.get_ticks_usec() - before
+		spent += took
+		slowest = maxi(slowest, took)
+		steps += 1
 		if step % 300 == 0:
 			await get_tree().process_frame
 
