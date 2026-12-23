@@ -19,13 +19,21 @@ class Job:
 	var key := 0
 	var task := -1
 	var payload: Variant
+	## Out of reach by now; wanted again if the focus comes back before the work is done.
 	var cancelled := false
+	## Begun before a change of settings: a new job takes its place.
+	var outdated := false
+	## Distance times priority at the last survey: the lowest is built first.
+	var rank := 0.0
 
 var layers: Array[WorldLayer] = []
 var focus := Vector3(INF, 0, INF)
 
 var _last := Vector3(INF, 0, INF)
 var _jumped_at := 0
+## Layers the survey still has to look at, and the work it has found so far.
+var _due: Array[WorldLayer] = []
+var _found: Array[Job] = []
 var _queue: Array[Job] = []
 var _running: Array[Job] = []
 var _waiting: Array[Job] = []
@@ -63,7 +71,9 @@ func follow(at: Vector3, delta: float) -> void:
 	focus = at
 	if Vector2(at.x - _last.x, at.z - _last.z).length_squared() > step * step:
 		_last = at
-		_survey()
+		_review()
+		_due = layers.duplicate()
+	_survey(2 if settled else layers.size())
 	_collect()
 	_start()
 	var now := Time.get_ticks_usec()
@@ -79,12 +89,14 @@ func reload(layer: WorldLayer) -> void:
 	for job in _queue + _running + _waiting:
 		if job.layer == layer:
 			job.cancelled = true
+			job.outdated = true
 	for key: int in layer.state.keys():
 		if layer.state[key] == WorldLayer.READY or layer.state[key] == WorldLayer.WAITING:
 			layer.drop(key)
 	layer.state.clear()
 	_queue = _queue.filter(func(j: Job) -> bool: return not j.cancelled)
 	_waiting = _waiting.filter(func(j: Job) -> bool: return not j.cancelled)
+	_found = _found.filter(func(j: Job) -> bool: return j.layer != layer)
 	_last = Vector3(INF, 0, INF)
 
 
@@ -105,7 +117,7 @@ func is_ready_at(at: Vector3, radius: float) -> bool:
 
 
 func pending() -> int:
-	return _queue.size() + _running.size() + _waiting.size()
+	return _due.size() + _found.size() + _queue.size() + _running.size() + _waiting.size()
 
 
 # --- Internals -----------------------------------------------------------------------------------
@@ -117,40 +129,71 @@ func _distance(layer: WorldLayer, key: int, at: Vector3) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-## Compares what should be loaded with what is.
-func _survey() -> void:
-	for layer in layers:
-		var n := layer.side()
-		var r := layer.reach
-		for cz in range(maxi(int((focus.z - r + WorldData.HALF) / layer.cell), 0), mini(int((focus.z + r + WorldData.HALF) / layer.cell), n - 1) + 1):
-			for cx in range(maxi(int((focus.x - r + WorldData.HALF) / layer.cell), 0), mini(int((focus.x + r + WorldData.HALF) / layer.cell), n - 1) + 1):
-				var key := cz * n + cx
-				if layer.state.get(key, WorldLayer.ABSENT) != WorldLayer.ABSENT or _distance(layer, key, focus) > r or not layer.wants(key):
-					continue
-				var job := Job.new()
-				job.layer = layer
-				job.key = key
-				layer.state[key] = WorldLayer.QUEUED
-				_queue.append(job)
-		for key: int in layer.state.keys():
-			if _distance(layer, key, focus) <= r + layer.slack:
-				continue
-			if layer.state[key] == WorldLayer.READY:
-				var job := Job.new()
-				job.layer = layer
-				job.key = key
-				layer.state.erase(key)
-				_dropping.append(job)
-			else:
-				for job in _queue + _running + _waiting:
-					if job.layer == layer and job.key == key:
-						job.cancelled = true
+func _let_go(job: Job) -> void:
+	job.layer.drop(job.key)
+	if job.layer.on_change.is_valid():
+		job.layer.on_change.call(job.key, false)
+
+
+## The focus has moved on: is what was begun still wanted?
+func _review() -> void:
+	# The focus may turn round sooner than the work is done: what still waits to be dropped has to
+	# go before it is built anew, or it would take the new cell with it.
+	for i in range(_dropping.size() - 1, -1, -1):
+		var job := _dropping[i]
+		if _distance(job.layer, job.key, focus) <= job.layer.reach:
+			_dropping.remove_at(i)
+			_let_go(job)
+	# Work for cells out of reach is given up, and taken up again when they come back.
+	_queue.append_array(_found)
+	_found.clear()
+	for jobs: Array[Job] in [_queue, _running, _waiting]:
+		for job in jobs:
+			var far := _distance(job.layer, job.key, focus)
+			job.rank = far * job.layer.priority
+			job.cancelled = job.outdated or far > job.layer.reach + job.layer.slack
 	_queue = _queue.filter(func(job: Job) -> bool:
 		if job.cancelled:
 			job.layer.state.erase(job.key)
 		return not job.cancelled)
-	_queue.sort_custom(func(a: Job, b: Job) -> bool:
-		return _distance(a.layer, a.key, focus) * a.layer.priority > _distance(b.layer, b.key, focus) * b.layer.priority)
+
+
+## Compares what should be loaded with what is, a few layers in each frame.
+func _survey(count: int) -> void:
+	if _due.is_empty():
+		return
+	for i in mini(count, _due.size()):
+		_survey_layer(_due.pop_back() as WorldLayer)
+	if _due.is_empty():
+		_queue.append_array(_found)
+		_found.clear()
+		_queue.sort_custom(func(a: Job, b: Job) -> bool: return a.rank > b.rank)
+
+
+func _survey_layer(layer: WorldLayer) -> void:
+	var n := layer.side()
+	var r := layer.reach
+	for cz in range(maxi(int((focus.z - r + WorldData.HALF) / layer.cell), 0), mini(int((focus.z + r + WorldData.HALF) / layer.cell), n - 1) + 1):
+		for cx in range(maxi(int((focus.x - r + WorldData.HALF) / layer.cell), 0), mini(int((focus.x + r + WorldData.HALF) / layer.cell), n - 1) + 1):
+			var key := cz * n + cx
+			if layer.state.has(key):
+				continue
+			var far := _distance(layer, key, focus)
+			if far > r or not layer.wants(key):
+				continue
+			var job := Job.new()
+			job.layer = layer
+			job.key = key
+			job.rank = far * layer.priority
+			layer.state[key] = WorldLayer.QUEUED
+			_found.append(job)
+	for key: int in layer.state.keys():
+		if layer.state[key] == WorldLayer.READY and _distance(layer, key, focus) > r + layer.slack:
+			var job := Job.new()
+			job.layer = layer
+			job.key = key
+			layer.state.erase(key)
+			_dropping.append(job)
 
 
 func _start() -> void:
@@ -168,9 +211,10 @@ func _collect() -> void:
 			continue
 		WorkerThreadPool.wait_for_task_completion(job.task)
 		_running.remove_at(i)
+		if job.outdated:
+			continue
 		if job.cancelled:
-			if job.layer.state.get(job.key, WorldLayer.ABSENT) == WorldLayer.BUILDING:
-				job.layer.state.erase(job.key)
+			job.layer.state.erase(job.key)
 			continue
 		job.layer.state[job.key] = WorldLayer.WAITING
 		_waiting.append(job)
@@ -191,7 +235,4 @@ func _commit(until: int) -> void:
 		if job.layer.on_change.is_valid():
 			job.layer.on_change.call(job.key, true)
 	while not _dropping.is_empty() and Time.get_ticks_usec() < until:
-		var job: Job = _dropping.pop_front()
-		job.layer.drop(job.key)
-		if job.layer.on_change.is_valid():
-			job.layer.on_change.call(job.key, false)
+		_let_go(_dropping.pop_front() as Job)

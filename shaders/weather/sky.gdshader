@@ -12,7 +12,7 @@ uniform sampler2D aux_a : repeat_disable, filter_linear;
 uniform sampler2D aux_b : repeat_disable, filter_linear;
 uniform float dome_blend = 1.0;
 // Four reads for one, so that the squares of the pictures stay hidden: 0 nowhere,
-// 1 at the edges of clouds, 2 everywhere and with finer shapes laid over them.
+// 1 where there is cloud, 2 everywhere and with finer shapes laid over them.
 uniform int rounding = 2;
 // Movement since each picture: xyz eye, then xz wind drift and storm turn.
 uniform vec3 eye_moved_a = vec3(0.0);
@@ -187,7 +187,7 @@ vec2 dome_lookup(vec3 dir, float far, vec3 moved, vec3 carried) {
 vec4 cloud_tap(sampler2D picture, vec2 uv, int care) {
 	if (care < 2) {
 		vec4 plain = textureLod(picture, uv, 0.0);
-		if (care == 0 || plain.a < 0.02 || plain.a > 0.98) {
+		if (care == 0 || plain.a > 0.995) {
 			return plain;
 		}
 	}

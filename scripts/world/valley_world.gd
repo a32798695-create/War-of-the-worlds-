@@ -371,6 +371,10 @@ func get_walk_graph(settlement_index: int) -> WalkGraph:
 	return places.graph(settlement_index)
 
 
+func get_walk_layers(from: Vector3, to: Vector3) -> int:
+	return NavLayer.layers_between(from, to)
+
+
 func get_social_spots(settlement_index: int) -> Array[SocialSpot]:
 	return places.spots(settlement_index)
 

@@ -13,6 +13,8 @@ const ELBOW_ROOM: Array[float] = [0.0, 2.2, 1.45, 1.05, 0.95, 0.85]
 
 var tuning: CrowdTuning
 var places: Array[CrowdPlace] = []
+## Leads people round houses and fences where the player can see it.
+var guides: CrowdGuides
 var rng := RandomNumberGenerator.new()
 ## Clip numbers by use.
 var clip_idle := PackedInt32Array()
@@ -133,13 +135,13 @@ func make_plan(i: int) -> void:
 	if here.doors.size() > 0 and rng.randf() < (0.45 if empty else 0.12):
 		_go_home(i)
 		return
+	if rng.randf() < 0.06 and _find_bench(i):
+		return
 	var dice := rng.randf()
 	if here.jobs.size() > 0 and dice < 0.6:
 		_errand(i, here.jobs[rng.randi() % here.jobs.size()], Plan.WORK)
 	elif dice < 0.36 or here.errands.is_empty():
 		_stroll(i, rng.randi_range(5, 18))
-	elif dice < 0.44 and here.benches.size() > 0:
-		_errand(i, here.benches[rng.randi() % here.benches.size()], Plan.SIT)
 	elif dice < 0.90:
 		_meet(i)
 	elif here.errands.size() > 0:
@@ -231,7 +233,11 @@ func _walk_on(i: int) -> void:
 		_arrive(i)
 		return
 	var hurry := _hurry(i)
-	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * hurry, clip_brisk if hurry > 1.3 else -1)
+	var clip := clip_brisk if hurry > 1.3 else gait[i]
+	# Between the door and the pavement there may be a hedge, and the gate is somewhere else.
+	if guides != null and (at == 0 or at == way.size() - 1) and guides.lead(i, from, way[at], pace[i] * hurry, clip):
+		return
+	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * hurry, clip)
 
 
 ## How much faster than usual somebody walks towards a goal.
@@ -276,7 +282,7 @@ func _stroll_on(i: int) -> void:
 
 
 ## Walk straight towards a point, on this person's side of the way, at most STEP metres.
-func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip := -1) -> void:
+func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip := -1, step := STEP) -> void:
 	var dx := to.x - from.x
 	var dz := to.z - from.z
 	var way := sqrt(dx * dx + dz * dz)
@@ -285,8 +291,8 @@ func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip
 		if aside:
 			target.x -= dz / way * lane[i]
 			target.z += dx / way * lane[i]
-		if way > STEP + 3.0:
-			var f := STEP / way
+		if way > step + 3.0:
+			var f := step / way
 			target = Vector3(from.x + (target.x - from.x) * f, target.y, from.z + (target.z - from.z) * f)
 	target.y = Game.world.get_floor_height(target.x, target.z)
 	var span := go(i, target, pace[i] if speed <= 0.0 else speed, gait[i] if clip < 0 else clip)
@@ -320,11 +326,7 @@ func _arrive(i: int) -> void:
 		Plan.CHAT:
 			_join(i)
 		Plan.SIT:
-			var bench := here.spots[goal[i]]
-			mode[i] = Mode.SIT
-			var clip := clip_sit if clip_sit >= 0 else clip_idle[0]
-			stay(i, bench.yaw, clip, rng.randf_range(0.9, 1.1))
-			wake_in(i, rng.randf_range(18.0, 50.0))
+			_sit_down(i)
 		Plan.WORK:
 			var job := here.spots[goal[i]]
 			mode[i] = Mode.WORK
@@ -348,15 +350,23 @@ func _join(i: int) -> void:
 			var p := target_of(other)
 			taken.append(atan2(p.x - spot.position.x, p.z - spot.position.z))
 	var room := ELBOW_ROOM[mini(taken.size(), ELBOW_ROOM.size() - 1)]
+	var ring := 0.66 + 0.07 * minf(taken.size() + 1.0, 5.0) + rng.randf_range(0.0, 0.10)
+	var at := Vector3.INF
 	for n in 9:
 		var free := true
 		for other in taken:
 			free = free and absf(angle_difference(angle, other)) > room
 		if free:
-			break
+			# Not in the wall of the house beside.
+			var stand := spot.position + Vector3(sin(angle), 0.0, cos(angle)) * ring
+			if CrowdFear.is_free(stand):
+				at = stand
+				break
 		angle += 0.7
-	var ring := 0.66 + 0.07 * minf(taken.size() + 1.0, 5.0) + rng.randf_range(0.0, 0.10)
-	var at := spot.position + Vector3(sin(angle), 0.0, cos(angle)) * ring
+	if at == Vector3.INF:
+		_release_spot(i)
+		_stroll(i, rng.randi_range(3, 9))
+		return
 	at.y = Game.world.get_floor_height(at.x, at.z)
 	legs[i] = rng.randi_range(8, 26)
 	var span := go(i, at, 0.9, gait[i])
@@ -397,12 +407,23 @@ func _release_spot(i: int) -> void:
 	goal[i] = -1
 
 
+# -- benches, see CrowdBenches --------------------------------------------------------------
+
+func _find_bench(_i: int) -> bool:
+	return false
+
+
+func _sit_down(_i: int) -> void:
+	pass
+
+
 # -- houses ---------------------------------------------------------------------------------
 
 func _go_inside(i: int, door: int) -> void:
 	var here := places[home[i]]
 	mode[i] = Mode.INSIDE
 	goal[i] = door
+	legs[i] = 0
 	plan[i] = Plan.HOME
 	inside_count += 1
 	var at := here.doors[door] if door < here.doors.size() else here.info.center

@@ -71,6 +71,12 @@ func get_walk_graph(_settlement_index: int) -> WalkGraph:
 	return null
 
 
+## Navigation layers for a search from one place to another nearby. A search looks at every polygon
+## of its layers, so a few cells round the way are much cheaper than the whole map (layer 1).
+func get_walk_layers(_from: Vector3, _to: Vector3) -> int:
+	return 1
+
+
 func get_social_spots(_settlement_index: int) -> Array[SocialSpot]:
 	return []
 

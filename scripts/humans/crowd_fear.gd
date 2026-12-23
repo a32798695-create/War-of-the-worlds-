@@ -81,7 +81,9 @@ func decide(i: int) -> void:
 		Mode.LEAVE:
 			_leave_on(i, at, threat)
 		Mode.FLEE:
-			if _is_safe(i, at):
+			if legs[i] == THROUGH and _is_at_door(i, at):
+				_slip_in(i, at)
+			elif _is_safe(i, at):
 				_calm_again(i)
 			else:
 				_run_on(i, at)
@@ -192,8 +194,12 @@ func _run_on(i: int, at: Vector3) -> void:
 	var from := scare[i]
 	var hard := fear[i]
 	# A door close by is worth it when the machine is not on top of it.
-	if rng.randf() < 0.12 and inside_count < int(count * tuning.hiding) and (from == Vector3.INF or at.distance_squared_to(from) > 45.0 * 45.0) and _run_inside(i, at):
-		return
+	if inside_count < int(count * tuning.hiding) and (from == Vector3.INF or at.distance_squared_to(from) > 45.0 * 45.0):
+		if _is_at_door(i, at):
+			_slip_in(i, at)
+			return
+		if rng.randf() < 0.12 and _run_inside(i, at):
+			return
 	var graph := places[home[i]].graph
 	if graph.points.is_empty():
 		_run_over_land(i, at, from)
@@ -220,7 +226,33 @@ func _run_on(i: int, at: Vector3) -> void:
 		before[i] = node[i]
 		node[i] = best
 	var pace_now := (2.7 + 2.0 * hard) * (0.78 if temper[i] == Temper.SLOW else (1.14 if temper[i] == Temper.FAST else 1.0)) * clampf(pace[i] / 1.3, 0.75, 1.12)
+	if guides != null and guides.reaches(at) and not _is_on_way(i, at) and cross(i, at, graph.points[node[i]], pace_now):
+		return
 	walk_to(i, at, graph.points[node[i]], true, pace_now, run_clip(i, pace_now))
+
+
+## Is somebody on the pavement, between the two points of it that they passed last and head for?
+func _is_on_way(i: int, at: Vector3) -> bool:
+	if before[i] < 0:
+		return false
+	var points := places[home[i]].graph.points
+	var a := points[before[i]]
+	var b := points[node[i]]
+	var here := Vector2(at.x, at.z)
+	return Geometry2D.get_closest_point_to_segment(here, Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_squared_to(here) < 12.0
+
+
+## Off the pavement. Close to the player somebody is led round whatever stands in the way; elsewhere, or where
+## the map has no answer yet, they go straight. False when something stands there and no way leads round it.
+func cross(i: int, at: Vector3, to: Vector3, speed: float, longest := INF, step := STEP) -> bool:
+	var clip := run_clip(i, speed)
+	if guides != null and guides.reaches(at):
+		if guides.lead(i, at, to, speed, clip, longest):
+			return true
+		if guides.is_blocked:
+			return false
+	walk_to(i, at, to, false, speed, clip, step)
+	return true
 
 
 ## Would the way to `to` lead towards what somebody runs from?
@@ -229,7 +261,7 @@ static func _is_towards(at: Vector3, to: Vector3, from: Vector3) -> bool:
 
 
 func _leader_near(i: int, at: Vector3) -> int:
-	if temper[i] == Temper.LEADER or i % 2 == 0:
+	if temper[i] == Temper.LEADER or i % 2 == 0 or not is_seen(at, 90.0):
 		return -1
 	for other in people_in(at, 9.0):
 		if temper[other] == Temper.LEADER and mode[other] == Mode.FLEE and node[other] >= 0 and home[other] == home[i]:
@@ -252,14 +284,37 @@ func _run_inside(i: int, at: Vector3) -> bool:
 		return false
 	plan[i] = Plan.HOME
 	goal[i] = door
-	var to := places[home[i]].doors[door]
-	if Vector2(to.x - at.x, to.z - at.z).length_squared() < 2.5:
-		_go_inside(i, door)
-		wake_in(i, rng.randf_range(20.0, 48.0))
-	else:
+	legs[i] = 0
+	if _is_at_door(i, at):
+		_slip_in(i, at)
+		return true
+	mode[i] = Mode.FLEE
+	if cross(i, at, places[home[i]].doors[door], 3.6):
+		return true
+	goal[i] = -1
+	return false
+
+
+## Has somebody reached the door they ran to?
+func _is_at_door(i: int, at: Vector3) -> bool:
+	var doors := places[home[i]].doors
+	if plan[i] != Plan.HOME or goal[i] < 0 or goal[i] >= doors.size():
+		return false
+	var to := doors[goal[i]]
+	return legs[i] == THROUGH or Vector2(to.x - at.x, to.z - at.z).length_squared() < 2.5
+
+
+## The last steps lead through the door, when somebody looks on.
+func _slip_in(i: int, at: Vector3) -> void:
+	var inner := places[home[i]].behind(goal[i])
+	if legs[i] != THROUGH and inner != Vector3.INF and is_seen(at, 45.0):
+		legs[i] = THROUGH
 		mode[i] = Mode.FLEE
-		walk_to(i, at, to, false, 3.6, run_clip(i, 3.6))
-	return true
+		wake_in(i, go(i, inner, 2.4, run_clip(i, 2.4)) + 0.02)
+		return
+	legs[i] = 0
+	_go_inside(i, goal[i])
+	wake_in(i, rng.randf_range(20.0, 48.0))
 
 
 ## Away from the ways: straight away from the threat, round walls and water.
@@ -268,8 +323,7 @@ func _run_over_land(i: int, at: Vector3, threat: Vector3) -> void:
 	away = away.normalized().rotated(Vector3.UP, rng.randf_range(-0.5, 0.5))
 	for n in 6:
 		var to := at + away * 8.0
-		if is_free(to) and is_free(at + away * 4.0):
-			walk_to(i, at, to, false, 3.2 + fear[i], run_clip(i, 3.6))
+		if is_free(to) and is_free(at + away * 4.0) and cross(i, at, to, 3.2 + fear[i], 14.0):
 			return
 		away = away.rotated(Vector3.UP, 1.0 if i % 2 else -1.0)
 	stay(i, yaw_of(i), clip_cower)

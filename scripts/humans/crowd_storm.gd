@@ -1,5 +1,5 @@
 class_name CrowdStorm
-extends CrowdDaily
+extends CrowdBenches
 ## What the storm does to an ordinary afternoon, stage by stage: glances at the sky, people who stop and point,
 ## uneasy groups, doors that close; a flinch at every strike; then the curious who come to look during the
 ## silence, and who back away when the ground begins to move.

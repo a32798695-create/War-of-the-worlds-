@@ -27,6 +27,40 @@ func test_paths_go_round_fences() -> void:
 	check_eq(through, 0, "steps that lead through a fence")
 
 
+## The cells of the map are baked one by one: where one ends, the next has to go on.
+func test_cells_join_at_their_borders() -> void:
+	var info := world.get_settlements()[0]
+	check(await go(info.center.x, info.center.z), "%s is there" % info.name)
+	await _settle()
+	var map := world.get_world_3d().navigation_map
+	var nav := world.navigation
+	var tried := 0
+	var lost := PackedStringArray()
+	for key: int in nav.regions():
+		for next: int in [key + 1, key + nav.side()]:
+			if not nav.has_cell(next):
+				continue
+			var along := Vector2(0, 1) if next == key + 1 else Vector2(1, 0)
+			for k in range(2, int(nav.cell), 3):
+				var mid := nav.corner(next) + along * k
+				var a := mid - along.orthogonal().abs() * 1.5
+				var b := mid + along.orthogonal().abs() * 1.5
+				# Farther out a garden may have its gate in a cell that is not there.
+				if mid.distance_to(Vector2(info.center.x, info.center.z)) > 150.0 or not _is_open(nav, key, a) or not _is_open(nav, next, b):
+					continue
+				tried += 1
+				var path := _path(map, a, b)
+				if path.is_empty() or Vector2(path[-1].x - b.x, path[-1].z - b.y).length() > 0.7:
+					lost.append("%s" % mid)
+	check(tried > 80, "ways across a border: %d" % tried)
+	check(lost.is_empty(), "%d of %d ways end at the border: %s" % [lost.size(), tried, " ".join(lost.slice(0, 8))])
+
+
+func _is_open(nav: NavLayer, key: int, at: Vector2) -> bool:
+	var p := Vector3(at.x, world.get_floor_height(at.x, at.y), at.y)
+	return NavigationServer3D.region_get_closest_point(nav.regions()[key], p).distance_to(p) < 0.6
+
+
 ## A body walks along many paths of the town: whatever is solid has to be on the map.
 func test_paths_touch_nothing_solid() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -94,6 +128,58 @@ func _reaches_street(at: Vector3, graph: WalkGraph) -> bool:
 			goal = p
 	var path := NavigationServer3D.map_get_path(world.get_world_3d().navigation_map, at, goal, true, 1)
 	return not path.is_empty() and Vector2(path[-1].x - goal.x, path[-1].z - goal.z).length() < 2.0
+
+
+## People ask for a way in the cells near them only: it has to be the way they would get from all.
+func test_near_cells_are_enough() -> void:
+	var info := world.get_settlements()[0]
+	check(await go(info.center.x, info.center.z), "%s is there" % info.name)
+	await _settle()
+	var map := world.get_world_3d().navigation_map
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var longer := PackedStringArray()
+	for i in 60:
+		var a := Vector2(info.center.x, info.center.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(10.0, 60.0)
+		var b := a + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(15.0, 50.0)
+		var from := Vector3(a.x, world.get_height(a.x, a.y), a.y)
+		var to := Vector3(b.x, world.get_height(b.x, b.y), b.y)
+		var near := NavigationServer3D.map_get_path(map, from, to, true, NavLayer.layers_between(from, to))
+		if absf(_length(near) - _length(_path(map, a, b))) > 1.0 or near.is_empty():
+			longer.append("%s to %s" % [a, b])
+	check(longer.size() <= 1, "%d of 60 ways differ: %s" % [longer.size(), " ".join(longer.slice(0, 5))])
+
+
+func test_pieces_are_large_convex_and_whole() -> void:
+	# A floor of 6 x 6 squares with a hole of 2 x 2, two triangles to a square.
+	var mesh := NavigationMesh.new()
+	var points := PackedVector3Array()
+	for z in 7:
+		for x in 7:
+			points.append(Vector3(x, 0.02 * x, z))
+	mesh.vertices = points
+	for z in 6:
+		for x in 6:
+			if x in [2, 3] and z in [2, 3]:
+				continue
+			var a := z * 7 + x
+			mesh.add_polygon(PackedInt32Array([a, a + 1, a + 8]))
+			mesh.add_polygon(PackedInt32Array([a, a + 8, a + 7]))
+	NavPieces.join(mesh)
+	check(mesh.get_polygon_count() <= 10, "64 triangles become %d pieces" % mesh.get_polygon_count())
+	var area := 0.0
+	var dents := 0
+	for i in mesh.get_polygon_count():
+		var ring := PackedVector2Array()
+		for corner in mesh.get_polygon(i):
+			ring.append(Vector2(points[corner].x, points[corner].z))
+		for k in ring.size():
+			var double := ring[k - 1].cross(ring[k])
+			area += double * 0.5
+			if (ring[k] - ring[k - 1]).cross(ring[(k + 1) % ring.size()] - ring[k]) < -0.001:
+				dents += 1
+	check(absf(absf(area) - 32.0) < 0.01, "they cover the same ground: %.2f of 32 square metres" % absf(area))
+	check(dents == 0, "corners that point inward: %d" % dents)
 
 
 func test_a_trodden_fence_opens_the_way() -> void:

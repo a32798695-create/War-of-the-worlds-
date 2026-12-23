@@ -17,8 +17,8 @@ from common import ROOT, cache_path, log  # noqa: E402
 PX = 512
 CELLS = ["oak", "beech", "maple", "birch", "ash", "lime", "willow", "pine", "spruce", "larch", "hawthorn", "box", "fern", "bramble", "bare", "gorse"]
 # Sprays per clump, their length relative to the clump, how much they hang.
-SHAPE = {"birch": (19, 0.40, 0.55), "willow": (22, 0.44, 0.9), "pine": (20, 0.38, -0.3), "spruce": (22, 0.42, 0.1), "larch": (24, 0.42, 0.1), "bare": (16, 0.50, 0.0), "ash": (16, 0.42, 0.1), "maple": (18, 0.38, 0.1), "hawthorn": (22, 0.36, 0.0), "box": (24, 0.36, 0.0),
-         "oak": (18, 0.38, 0.1), "beech": (18, 0.38, 0.1), "lime": (18, 0.38, 0.1)}
+SHAPE = {"birch": (19, 0.40, 0.55), "willow": (22, 0.44, 0.9), "pine": (20, 0.38, -0.3), "spruce": (22, 0.42, 0.1), "larch": (24, 0.42, 0.1), "bare": (16, 0.50, 0.0), "ash": (34, 0.27, 0.1), "maple": (28, 0.29, 0.1), "hawthorn": (38, 0.25, 0.0), "box": (34, 0.28, 0.0),
+         "oak": (18, 0.38, 0.1), "beech": (18, 0.38, 0.1), "lime": (28, 0.29, 0.1)}
 
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)

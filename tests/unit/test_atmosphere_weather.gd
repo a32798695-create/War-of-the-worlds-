@@ -161,3 +161,22 @@ func test_remote_storm_moves_the_vortex() -> void:
 		guard += 1
 	check_eq(weather.lightning.bolts_fired - bolts, 26, "a remote site gets its 26 bolts")
 	check_near(Vector2(weather.storm.center.x, weather.storm.center.z).distance_to(Vector2(900, -700)), 0.0, 1.0, "the vortex stands over it")
+
+
+## Open ground must stay readable through the whole event by day, and what stands
+## upright must get far less light than the ground, or the machine melts into the
+## sky. Pictures of the valley were judged at these values.
+func test_a_storm_can_be_read() -> void:
+	for moment: Array in [["dark clouds", 1, 0.93], ["yellow clouds", 2, 0.8], ["lightning", 3, 0.5], ["wait", 4, 0.5], ["end of the wait", 4, 0.95], ["rise", 5, 0.6], ["after it", 6, 0.0]]:
+		weather.set_time_of_day(16.5)
+		weather.storm.stage(moment[1], moment[2], Vector3(80.0, 0.0, -60.0))
+		for i in 3:
+			await get_tree().process_frame
+		var l := weather.lighting
+		var environment := l.holder.environment
+		var share := environment.ambient_light_sky_contribution
+		var sides := WeatherLighting._luma(environment.ambient_light_color.srgb_to_linear()) * environment.ambient_light_energy * (1.0 - share)
+		sides += WeatherLighting._luma(l.ambient_high) * l.exposure * share
+		var above := WeatherLighting._luma(l.key.light_color.srgb_to_linear()) * l.key.light_energy * l.exposure * maxf(l.key.basis.z.y, 0.0)
+		check(sides + above > 0.85 and sides + above < 1.35, "%s: ground gets %.2f" % [moment[0], sides + above])
+		check(sides < 0.45 * (sides + above), "%s: a wall gets %.0f%% of that" % [moment[0], 100.0 * sides / (sides + above)])

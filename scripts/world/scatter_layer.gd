@@ -102,7 +102,7 @@ func gather_view(view: WorldView) -> void:
 	var sets: Array[PackedFloat32Array] = []
 	sets.resize(_lists.size())
 	var slip := WorldViewer.VIEW_STEP + 1.0
-	for key in snapshot:
+	for key in order:
 		var c := snapshot[key] as Cell
 		if c.kinds.is_empty():
 			continue

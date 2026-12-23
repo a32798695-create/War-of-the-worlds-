@@ -58,8 +58,8 @@ uniform vec3 ambient_high = vec3(0.3, 0.4, 0.6);
 uniform vec3 ambient_low = vec3(0.12, 0.12, 0.1);
 uniform vec3 air_tint = vec3(1.0);
 uniform float air_grey = 0.0;
-uniform vec3 yellow_light = vec3(0.40, 0.268, 0.010);
-uniform vec3 ember_light = vec3(0.26, 0.080, 0.003);
+uniform vec3 yellow_light = vec3(0.62, 0.415, 0.016);
+uniform vec3 ember_light = vec3(0.40, 0.124, 0.005);
 uniform float black_albedo = 0.55;
 
 const float STORM_TOP = 2900.0;

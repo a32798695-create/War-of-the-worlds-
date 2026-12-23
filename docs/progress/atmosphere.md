@@ -34,14 +34,23 @@
   most 2.0, so `CameraAttributes.exposure_multiplier` follows the light. Unshaded
   shaders that make their own light divide by `EXPOSURE`.
 - **Fill light.** `Environment.ambient_light_energy` only scales a flat colour, not
-  light taken from the sky, so `WeatherLighting` mixes the two itself. A storm is
-  lit by soft light from everywhere and has almost no shadows.
+  light taken from the sky, so `WeatherLighting` mixes the two itself.
+- **A storm is lit from above.** Two thirds of its light on the ground come from the
+  deck straight above (`DECK_LIGHT`), one third from all sides (`ambient` of the
+  look). So grass and road can be read while walls and the machine, which stand
+  upright, stay darker than the sky behind them. The far deck sinks into pale haze
+  after 8 km (`cloud_visibility`), which gives the machine its light background.
 - **One key light.** `Lighting/Key` is the only `DirectionalLight3D`; it changes from
   sun to moon to the storm's glow. Lights are never added or removed: a new number
   of lights compiles every shader again, which stops a phone.
 - **`diffuse_lambert` instead of `diffuse_burley`** in our lit shaders: cheaper, and
   the general program that draws until the special one is ready loses the key light
   with Burley.
+- **One particle program for everything thrown** (`thrown.gdshader`): sparks, dust,
+  flares, splashes. `ParticleProcessMaterial` is not used: Godot writes and compiles
+  a new program for every set of choices. All particle shaders are compiled on the
+  main thread by `ShaderGate` before a scene loads on another thread, because
+  Godot 4.8 has no lock there: two threads at once ruin the program or stop the game.
 - **Screen and depth are read only in `*_high.gdshader`** (HIGH and ULTRA). The plain
   versions fade by height, distance and view angle.
 - **Bolts and pools read the ground** from the world's height map

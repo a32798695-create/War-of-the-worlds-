@@ -6,6 +6,9 @@ if [ -f /usr/share/vulkan/icd.d/lvp_icd.json ]; then
   export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}"
 fi
 export LP_NUM_THREADS="${LP_NUM_THREADS:-4}"
+# The software driver builds programs on many threads; with a heap for each of them it keeps
+# gigabytes it no longer needs.
+export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}" MALLOC_TRIM_THRESHOLD_="${MALLOC_TRIM_THRESHOLD_:-1048576}"
 # Heavy jobs queue in heavy.sh. Imports, and runs without a picture, have a lane of
 # their own each: they need not wait for somebody's long render.
 heavy_import() { HEAVY_DIR="${HEAVY_DIR:-/tmp/hollow_ground_locks/import}" HEAVY_SLOTS=1 "$ROOT/tools/common/heavy.sh" "$@"; }
