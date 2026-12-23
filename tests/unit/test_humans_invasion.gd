@@ -32,6 +32,16 @@ func test_long_invasion_adds_up() -> void:
 	print("invasion: %d taken, %d away, %d left, modes %s, longest step %d us" % [taken, people.get_evacuated_count(), people.get_active_count(), _modes(), slowest])
 
 
+func test_rain_empties_the_street() -> void:
+	await _start()
+	await _live(40.0)
+	var dry := people.crowd.count - people.crowd.inside_count
+	Events.weather_changed.emit(&"rain")
+	await _live(80.0)
+	var wet := people.crowd.count - people.crowd.inside_count
+	check(wet < dry * 0.7, "%d people out in the rain, %d before" % [wet, dry])
+
+
 func test_storm_changes_the_day() -> void:
 	await _start()
 	await _live(5.0)

@@ -75,6 +75,7 @@ func prepare() -> void:
 	Events.settings_changed.connect(_on_settings_changed)
 	Events.emergence_strike.connect(_on_strike)
 	Events.emergence_phase_changed.connect(_on_phase_changed)
+	Events.weather_changed.connect(_on_weather_changed)
 	Events.ground_impact.connect(_on_impact)
 	Events.machine_horn.connect(_on_horn)
 	Events.machine_weapon_fired.connect(_on_weapon_fired)
@@ -331,6 +332,12 @@ func _on_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> voi
 		crowd.storm = event
 		if phase == EmergenceEvent.Phase.EMERGENCE:
 			crowd.rouse(event.position(), 260.0)
+
+
+## Bad weather empties the streets. The states are those of the atmosphere.
+func _on_weather_changed(state: StringName) -> void:
+	var bad := {&"rain": 0.8, &"storm": 0.82, &"unnatural": 0.7, &"fog": 0.62}
+	crowd.set_weather(bad.get(state, tuning.indoors), state == &"rain" or state == &"storm")
 
 
 func _on_impact(at: Vector3, radius: float, strength: float) -> void:

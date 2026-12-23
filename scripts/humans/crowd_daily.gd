@@ -36,10 +36,15 @@ var legs := PackedInt32Array()
 ## Who has the word at a spot, and until when: settlement * 4096 + spot -> [person, time].
 var speakers: Dictionary[int, Vector2] = {}
 var inside_count := 0
+## Share of the people who are at home now, and how much faster than usual the others walk there. Rain and wind
+## change both.
+var indoors := 0.5
+var homewards := 1.0
 
 
 func setup_daily(cast: CivCast, numbers: CrowdTuning) -> void:
 	tuning = numbers
+	indoors = numbers.indoors
 	pace.resize(count)
 	lane.resize(count)
 	gait.resize(count)
@@ -71,7 +76,7 @@ func setup_daily(cast: CivCast, numbers: CrowdTuning) -> void:
 func settle(i: int) -> void:
 	var here := places[home[i]]
 	var ways := here.graph.points.size()
-	if ways == 0 or (here.doors.size() > 0 and rng.randf() < tuning.indoors):
+	if ways == 0 or (here.doors.size() > 0 and rng.randf() < indoors):
 		_go_inside(i, rng.randi_range(0, maxi(here.doors.size() - 1, 0)))
 		wake_in(i, rng.randf_range(1.0, 50.0))
 		return
@@ -103,7 +108,7 @@ func decide(i: int) -> void:
 	match mode[i]:
 		Mode.INSIDE:
 			# So many stay in that the streets look like an ordinary afternoon.
-			if inside_count < int(count * tuning.indoors) and rng.randf() < 0.96:
+			if inside_count < int(count * indoors) and rng.randf() < 0.96:
 				wake_in(i, rng.randf_range(15.0, 50.0))
 			else:
 				_leave_house(i)
@@ -120,7 +125,7 @@ func decide(i: int) -> void:
 
 func make_plan(i: int) -> void:
 	var here := places[home[i]]
-	var empty := inside_count < int(count * tuning.indoors * 0.97)
+	var empty := inside_count < int(count * indoors * 0.97)
 	if here.doors.size() > 0 and rng.randf() < (0.45 if empty else 0.12):
 		_go_home(i)
 		return
@@ -227,7 +232,7 @@ func _walk_on(i: int) -> void:
 
 ## How much faster than usual somebody walks towards a goal.
 func _hurry(i: int) -> float:
-	return 1.2 if plan[i] == Plan.WATCH else 1.0
+	return 1.2 if plan[i] == Plan.WATCH else (homewards if plan[i] == Plan.HOME else 1.0)
 
 
 func _stroll_on(i: int) -> void:
