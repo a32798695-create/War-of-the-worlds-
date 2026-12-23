@@ -14,9 +14,10 @@ const MOON_POWER := 0.030
 const LUMA := Vector3(0.2126, 0.7152, 0.0722)
 ## What is left on a night without a moon, so the land never turns pure black.
 const STARLIGHT := Color(0.012, 0.0165, 0.025)
-## Soft light from above under a closed deck, relative to what the open sky
-## would give. It keeps ground and walls apart when nothing else has direction.
-const DECK_LIGHT := 0.68
+## Light from straight above under a closed deck, relative to what the open sky would
+## give. Two thirds of what reaches the ground: one can see where to walk, while
+## walls and machines stand dark before the sky.
+const DECK_LIGHT := 1.15
 ## Share of all daylight that gets through ordinary closed cloud.
 const DECK_PASSES := 0.34
 ## Share of the light that is lost while the ground opens: to land and sky, and
@@ -208,6 +209,8 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float)
 	var low_sun := (1.0 - smoothstep(deg_to_rad(3.0), deg_to_rad(16.0), sun_elevation)) * (1.0 - night * 0.6)
 	# In the minutes around sunrise the ground has nothing but the glowing sky.
 	low_sun += 1.5 * smoothstep(deg_to_rad(-9.0), deg_to_rad(-1.0), sun_elevation) * (1.0 - smoothstep(deg_to_rad(0.5), deg_to_rad(5.0), sun_elevation))
+	# A closed storm hides the glow, and the eye has opened far enough already.
+	low_sun *= 1.0 - smoothstep(0.25, 0.85, storm.cover)
 	var cast := Color.WHITE.lerp(SICKLY, 0.55 * minf(storm.yellow, 1.0))
 	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), cast, STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
 	_environment.fog_density = log(2.0) / look.land_visibility
@@ -243,10 +246,10 @@ func _add_storm(storm: WeatherStorm, eye: Vector3, sky_e: Color) -> void:
 	var distance := from.length()
 	var shut := smoothstep(0.12, 0.8, storm.cover)
 	var deck := Color(0.80, 0.92, 1.10) * _luma(sky_e) * DECK_LIGHT * shut
-	var glow := SULPHUR * storm.yellow * 0.15 / (1.0 + pow(distance / 2100.0, 2.0))
+	var glow := SULPHUR * storm.yellow * 0.11 / (1.0 + pow(distance / 2100.0, 2.0))
 	glow += FIRE * storm.ember * 0.085 / (1.0 + pow(distance / 1500.0, 2.0))
 	var pale := Vector3(sun_direction.x, 0.0, sun_direction.z).normalized()
-	_mix.add((Vector3.UP + pale * 0.45).normalized(), deck, 0.0, 3.0)
+	_mix.add((Vector3.UP + pale * 0.25).normalized(), deck, 0.0, 3.0)
 	_mix.add(from / maxf(distance, 1.0), glow, 0.0, 3.0)
 
 
