@@ -24,6 +24,7 @@ var spot_node := PackedInt32Array()
 var door_node := PackedInt32Array()
 ## Doors by map cell of DOOR_CELL metres, for people who need one quickly.
 var door_cells: Dictionary[Vector2i, PackedInt32Array] = {}
+var _inner: Dictionary[int, Vector3] = {}
 ## People at a spot right now.
 var spot_used := PackedInt32Array()
 ## Way out over the roads, found when somebody first needs it, and the site it leads to.
@@ -134,6 +135,48 @@ func meeting_near(at: Vector3, reach: float) -> int:
 				if spot_used[spot] == 0 and d < nearest and d > 9.0:
 					nearest = d
 					best = spot
+	return best
+
+
+## Something to do, mostly close by: a few looked at, the nearest with room taken.
+func errand_near(from: Vector3, rng: RandomNumberGenerator) -> int:
+	var best := -1
+	var value := INF
+	for n in 6:
+		var spot := errands[rng.randi() % errands.size()]
+		var cost := spots[spot].position.distance_to(from) * (5.0 if spot_used[spot] >= spots[spot].capacity else 1.0)
+		if cost < value:
+			value = cost
+			best = spot
+	return best
+
+
+## Just behind a door, where the wall hides who comes or goes; INF if no house is known there.
+func behind(door: int) -> Vector3:
+	if _inner.has(door):
+		return _inner[door]
+	var at := doors[door]
+	var walls := Game.world.get_blockers(at, 3.0)
+	var best := Vector3.INF
+	var nearest := 2.5
+	for k in range(0, walls.size(), 6):
+		var dx := at.x - walls[k]
+		var dz := at.z - walls[k + 1]
+		var c := cos(walls[k + 4])
+		var s := sin(walls[k + 4])
+		var u := dx * c - dz * s
+		var v := dx * s + dz * c
+		# How far outside each pair of walls the door point lies.
+		var a := absf(u) - walls[k + 2]
+		var b := absf(v) - walls[k + 3]
+		if maxf(a, b) < nearest and minf(walls[k + 2], walls[k + 3]) > 1.2:
+			nearest = maxf(a, b)
+			if a > b:
+				u -= signf(u) * (a + 0.9)
+			else:
+				v -= signf(v) * (b + 0.9)
+			best = Vector3(walls[k] + u * c + v * s, at.y, walls[k + 1] - u * s + v * c)
+	_inner[door] = best
 	return best
 
 

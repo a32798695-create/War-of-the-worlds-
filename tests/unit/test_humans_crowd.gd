@@ -40,9 +40,9 @@ func test_saved_and_back() -> void:
 	await _live(6.0)
 	var at: Vector3 = people.get_hotspots(1)[0].position
 	var taken := people.capture_along(at - Vector3(20.0, 0.0, 0.0), at + Vector3(20.0, 0.0, 0.0), 14.0)
-	var before := Time.get_ticks_usec()
+	var before := TestCase.work_clock()
 	var state := people.save_state()
-	var cost := Time.get_ticks_usec() - before
+	var cost := TestCase.work_clock() - before
 	check(cost < 6000, "saving took %d us" % cost)
 	check(var_to_bytes(state).size() < 6000, "%d bytes to save" % var_to_bytes(state).size())
 	await after_each()

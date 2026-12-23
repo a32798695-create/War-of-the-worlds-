@@ -25,7 +25,10 @@ func _scene(title: String) -> Dictionary:
 				out.watch += 1
 		if crowd.clip_of(i) in [crowd.clip_look_up, crowd.clip_point, crowd.clip_shield]:
 			out.up += 1
-	print("%-26s %s  away %d taken %d" % [title, out, people.get_evacuated_count(), people.get_captured_count()])
+	print("%-24s %s  away %d taken %d, script %.2f ms, longest %.1f" % [title, out, people.get_evacuated_count(), people.get_captured_count(), spent * 0.001 / maxi(steps, 1), slowest * 0.001])
+	spent = 0
+	slowest = 0
+	steps = 0
 	return out
 
 

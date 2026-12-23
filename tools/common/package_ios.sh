@@ -14,7 +14,7 @@ out="$ROOT/build/ios"
 mkdir -p "$out"
 echo "== making the Xcode project"
 log="$work/export_ios.log"
-"$ROOT/tools/common/heavy.sh" timeout "${T:-1500}" "$GODOT" --headless --path "$src" --export-release iOS "$out/HollowGround.ipa" >"$log" 2>&1 || true
+heavy_blind timeout "${T:-1500}" "$GODOT" --headless --path "$src" --export-release iOS "$out/HollowGround.ipa" >"$log" 2>&1 || true
 project="$out/HollowGround.xcodeproj/project.pbxproj"
 [ -f "$project" ] && [ -f "$out/HollowGround.pck" ] || { echo "no project was made:"; grep -vE '^$' "$log" | tail -25; exit 1; }
 echo "XCODE project $out/HollowGround.xcodeproj, $(( $(stat -c %s "$out/HollowGround.pck") / 1048576 )) MB of game data"

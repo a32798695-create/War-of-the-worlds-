@@ -33,10 +33,10 @@ func test_ten_minutes_between_the_settlements() -> void:
 	var slowest := 0
 	for second in SECONDS:
 		for k in 60:
-			var t := Time.get_ticks_usec()
+			var t := TestCase.work_clock()
 			machine._physics_process(STEP)
 			director._physics_process(STEP)
-			var took := Time.get_ticks_usec() - t
+			var took := TestCase.work_clock() - t
 			spent += took
 			slowest = maxi(slowest, took)
 		machine._process(STEP)

@@ -47,7 +47,7 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
   shows slabs, soil, cracks and scorch, `HarrowRise` the machine. `t` = seconds of the rise, negative before it.
 - Beats in `resources/tripod/emergence_beats.tres`. Slits from 90 s, lamps at 95 and 100.5 s, horn at 120 s and only when
   the end was lived through.
-- Streams of dust, embers and soil: `_rate()` per second, added up over the time in `_pour()`, so watching from the start
+- Streams of dust, embers and soil: `rate()` per second, added up over the time in `MachineStreams.pour()`, so watching from the start
   and skipping give the same. The pillar (`Stream.PLUME`) never gets thinner than on MEDIUM; it is lit from the pit by
   height, see `lift` in `machine_puff.gdshader`.
 - Gale: dust follows only a fifth of the wind, and wind counts as 12 m/s at most, or the pillar is gone before one sees it.

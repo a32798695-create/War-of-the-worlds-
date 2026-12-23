@@ -64,11 +64,11 @@ func test_five_machines_stay_within_the_budget() -> void:
 		simulate(machine, 8.0)
 	var spent := 0
 	for tick in 1200:
-		var t := Time.get_ticks_usec()
+		var t := TestCase.work_clock()
 		for machine in list:
 			machine._physics_process(STEP)
 		director._physics_process(STEP)
-		spent += Time.get_ticks_usec() - t
+		spent += TestCase.work_clock() - t
 		if tick % 30 == 0:
 			director.get_nav().finish_work()
 	var each := spent / 1200.0 / 5.0

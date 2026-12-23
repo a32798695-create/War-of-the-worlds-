@@ -24,6 +24,8 @@ class Mark:
 ## Heading in degrees, clockwise from north.
 var heading := 0.0
 var marks: Array[Mark] = []
+## Bright clouds stand behind it half of the time.
+var _ground := UiStyle.ground(0.34)
 
 
 func _init() -> void:
@@ -56,6 +58,7 @@ func _stroke(from: Vector2, to: Vector2, tint: Color, width: float) -> void:
 
 
 func _draw() -> void:
+	draw_style_box(_ground, Rect2(size.x * 0.12, 14.0, size.x * 0.76, 58.0))
 	var paper := UiStyle.color(&"paper")
 	var first := int(floorf((heading - SWEEP * 0.5) / 15.0)) * 15
 	for d in range(first, first + int(SWEEP) + 30, 15):

@@ -1,4 +1,5 @@
 """Hats, modelled on the head that wears them: woolly hat, flat cap, hard hat. The hair under a hat is cut away.
+Short curls are made the same way: a soft shell instead of cards.
 
 Every function: (source, rig, spec, info, hair) -> list of parts, and it shortens hair.piece where needed.
 """
@@ -12,7 +13,7 @@ from .bodies import cut
 from .source import BONE_INDEX as B
 from .tailor import facing_out, grain, grid_piece
 
-HAT = 7
+HAIR, HAT = 6, 7
 COLUMNS = 28
 
 
@@ -153,3 +154,28 @@ def hard_hat(source, rig, spec, info, hair):
         tone = np.where(np.abs(np.abs(point[:, 0]) - 0.022) < 0.0025, 0.42, 0.5)
         return np.repeat(tone[:, None], 3, 1).astype(np.float32), np.zeros(len(t), np.float32)
     return [Part(_piece(rows, "hard_hat"), HAT, HAT, 0.32, 0.9, paint, (300, 110))]
+
+
+def curls(thick=0.024):
+    """Short curly hair as a shell that follows the head."""
+    def make(source, rig, spec, info, hair):
+        skull = Skull(info, hair)
+        turn, high = (0, 35, 60, 80, 100, 125, 150, 180), (34, 31, 9, -9, -15, -27, -34, -37)
+        rim = lambda a: np.radians(np.interp(np.degrees(np.abs((a + np.pi) % (2 * np.pi) - np.pi)), turn, high))
+        rows, count = [], 12
+        for k in range(count):
+            t = k / (count - 1)
+            tilt = lambda a, t=t: rim(a) * (1 - t) + np.radians(89.0) * t
+            a, ways, r = skull.ring(tilt)
+            s = min(t / 0.5, 1.0)
+            full = thick * (0.16 + 0.84 * s * s * (3 - 2 * s)) * (1.0 + 0.10 * np.sin(5 * a + 7 * t) * np.sin(9 * t + 3 * a))
+            rows.append(skull.middle + ways * (r + full)[:, None])
+        rows.insert(0, skull.middle + skull.ring(rim)[1] * (skull.ring(rim)[2] - 0.004)[:, None])
+
+        def paint(rgb, point, n, uv, t, b):
+            x, y, z = (point * 1.0).T
+            bend = np.sin(x * 390 + 2.2 * np.sin(y * 270)) * np.sin(y * 430 + 2.2 * np.sin(z * 290)) * np.sin(z * 410 + 2.2 * np.sin(x * 250))
+            tone = 0.5 * (0.70 + 0.75 * np.clip(bend, -0.6, 1.0) + 0.16 * grain(point, 0.0025))
+            return np.repeat(np.clip(tone, 0.05, 1)[:, None], 3, 1).astype(np.float32), np.zeros(len(t), np.float32)
+        return [Part(_piece(rows, "curls"), HAIR, HAIR, 0.95, 1.2, paint, (420, 150))]
+    return make
