@@ -4,11 +4,17 @@ extends WorldLayer
 ## region per cell, baked in a background thread from the analytic ground, the footprints of
 ## buildings, and everything else that stops a person: fences, walls, hedges, trunks and open
 ## holes. A cell is baked again once things have been knocked down in it.
+##
+## Along their common border two cells have the same corners at the same height (_sew), so the map
+## joins them by comparing corners. Left to itself the engine compares every loose edge with every
+## other one: seconds of work for each cell that comes, a hundred times as much.
 
 const STEP := 4.0
 const BORDER := 4.0
 ## Thinner things would slip between the cells of the bake.
 const THIN := 0.16
+## Neighbours meet in pieces of this length.
+const SEAM := 1.0
 ## Seconds without further damage before a cell is baked again, and the longest wait.
 const CALM := 1.5
 const PATIENCE := 6.0
@@ -89,7 +95,54 @@ func build(key: int) -> Variant:
 	mesh.border_size = BORDER
 	mesh.filter_baking_aabb = AABB(Vector3(from.x, -50, from.y), Vector3(cell + BORDER * 2.0, 700, cell + BORDER * 2.0))
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
+	_sew(mesh, at)
 	return mesh
+
+
+## Cuts every edge on the border of the cell at whole metres. What is left over at the ends of an
+## edge, less than a piece, leads nowhere.
+func _sew(mesh: NavigationMesh, at: Vector2) -> void:
+	var points := mesh.get_vertices()
+	var polygons: Array[PackedInt32Array] = []
+	for i in points.size():
+		if _is_seam(points[i].x, at.x) and is_equal_approx(points[i].z, snappedf(points[i].z, SEAM)) or _is_seam(points[i].z, at.y) and is_equal_approx(points[i].x, snappedf(points[i].x, SEAM)):
+			points[i].y = _seam_height(points[i])
+	for p in mesh.get_polygon_count():
+		var ring := mesh.get_polygon(p)
+		var out := PackedInt32Array()
+		for i in ring.size():
+			out.append(ring[i])
+			var a := points[ring[i]]
+			var b := points[ring[(i + 1) % ring.size()]]
+			var axis := Vector3.AXIS_Z if a.x == b.x and _is_seam(a.x, at.x) else (Vector3.AXIS_X if a.z == b.z and _is_seam(a.z, at.y) else -1)
+			if axis < 0:
+				continue
+			var way := signf(b[axis] - a[axis])
+			var cut := snappedf(a[axis] + way * SEAM * 0.501, SEAM)
+			while (b[axis] - cut) * way > 0.01:
+				if absf(cut - a[axis]) > 0.01:
+					var corner_ := a.lerp(b, (cut - a[axis]) / (b[axis] - a[axis]))
+					corner_[axis] = cut
+					corner_.y = _seam_height(corner_)
+					out.append(points.size())
+					points.append(corner_)
+				cut += way * SEAM
+		polygons.append(out)
+	mesh.clear_polygons()
+	mesh.vertices = points
+	for ring in polygons:
+		mesh.add_polygon(ring)
+
+
+func _is_seam(value: float, from: float) -> bool:
+	return absf(value - from) < 0.01 or absf(value - from - cell) < 0.01
+
+
+## The same from both sides: the ground there, or the bridge.
+func _seam_height(p: Vector3) -> float:
+	var low := world.ground.height(p.x, p.z)
+	var high := world.ground.floor_height(p.x, p.z)
+	return low if absf(low - p.y) < absf(high - p.y) else high
 
 
 ## Whatever else is in the way, also just beyond the border of the cell.
@@ -158,6 +211,7 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 	var mesh := payload as NavigationMesh
 	var region := NavigationServer3D.region_create()
 	NavigationServer3D.region_set_navigation_layers(region, 1)
+	NavigationServer3D.region_set_use_edge_connections(region, false)
 	NavigationServer3D.region_set_navigation_mesh(region, mesh)
 	NavigationServer3D.region_set_map(region, world.get_world_3d().navigation_map)
 	_regions[key] = region
@@ -167,6 +221,11 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 
 func has_cell(key: int) -> bool:
 	return _regions.has(key)
+
+
+## The region of every cell that is there.
+func regions() -> Dictionary[int, RID]:
+	return _regions
 
 
 func drop(key: int) -> void:

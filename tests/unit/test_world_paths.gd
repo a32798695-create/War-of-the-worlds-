@@ -27,6 +27,40 @@ func test_paths_go_round_fences() -> void:
 	check_eq(through, 0, "steps that lead through a fence")
 
 
+## The cells of the map are baked one by one: where one ends, the next has to go on.
+func test_cells_join_at_their_borders() -> void:
+	var info := world.get_settlements()[0]
+	check(await go(info.center.x, info.center.z), "%s is there" % info.name)
+	await _settle()
+	var map := world.get_world_3d().navigation_map
+	var nav := world.navigation
+	var tried := 0
+	var lost := PackedStringArray()
+	for key: int in nav.regions():
+		for next: int in [key + 1, key + nav.side()]:
+			if not nav.has_cell(next):
+				continue
+			var along := Vector2(0, 1) if next == key + 1 else Vector2(1, 0)
+			for k in range(2, int(nav.cell), 3):
+				var mid := nav.corner(next) + along * k
+				var a := mid - along.orthogonal().abs() * 1.5
+				var b := mid + along.orthogonal().abs() * 1.5
+				# Farther out a garden may have its gate in a cell that is not there.
+				if mid.distance_to(Vector2(info.center.x, info.center.z)) > 150.0 or not _is_open(nav, key, a) or not _is_open(nav, next, b):
+					continue
+				tried += 1
+				var path := _path(map, a, b)
+				if path.is_empty() or Vector2(path[-1].x - b.x, path[-1].z - b.y).length() > 0.7:
+					lost.append("%s" % mid)
+	check(tried > 100, "ways across a border: %d" % tried)
+	check(lost.is_empty(), "%d of %d ways end at the border: %s" % [lost.size(), tried, " ".join(lost.slice(0, 8))])
+
+
+func _is_open(nav: NavLayer, key: int, at: Vector2) -> bool:
+	var p := Vector3(at.x, world.get_floor_height(at.x, at.y), at.y)
+	return NavigationServer3D.region_get_closest_point(nav.regions()[key], p).distance_to(p) < 0.6
+
+
 ## A body walks along many paths of the town: whatever is solid has to be on the map.
 func test_paths_touch_nothing_solid() -> void:
 	var rng := RandomNumberGenerator.new()
