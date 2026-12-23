@@ -25,6 +25,8 @@ const CLOSE_AT := 114.0
 const SAMPLES := 62
 const SPACING := 2.0
 const BOWL_STEPS := 13
+## The body strikes the lid from below before it breaks: moment and strength.
+const BLOWS: Array[Vector2] = [Vector2(0.5, 1.0), Vector2(4.6, 0.55), Vector2(8.1, 0.65), Vector2(11.0, 0.75), Vector2(13.5, 0.9)]
 const _ALBEDO := "res://textures/world/ground_albedo.webp"
 const _RELIEF := "res://textures/world/ground_normal.webp"
 
@@ -155,11 +157,14 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 		front = 0.5 + 0.13 * far_along
 	else:
 		ember = 0.08 + 1.35 * smoothstep(0.0, 5.0, seconds) - 0.75 * smoothstep(22.0, 56.0, seconds) - 0.62 * smoothstep(74.0, 116.0, seconds)
+		# Every blow from below lets the light flare up in the cracks.
+		ember += 3.2 * jolt(seconds)
 		front = 0.63 + 0.42 * smoothstep(0.0, 34.0, seconds)
 	_show(seconds, EmergenceProfile.STRIKE_COUNT, 100.0, front, ember, tremor)
 	var ground := _materials[0]
 	ground.set_shader_parameter(&"settle", smoothstep(SETTLE_FROM, CLOSE_AT - 0.5, seconds))
 	ground.set_shader_parameter(&"closed", smoothstep(CLOSE_AT, HarrowRise.SECONDS - 0.5, seconds) if _closed else 0.0)
+	ground.set_shader_parameter(&"jolt", jolt(seconds))
 	ground.set_shader_parameter(&"under", light_below(seconds))
 	ground.set_shader_parameter(&"under_depth", clampf(6.0 - body_height, 7.0, 24.0))
 
@@ -169,6 +174,17 @@ func spot(away: Vector3) -> Vector3:
 	var at := site + away
 	at.y = site.y + land_at(at.x, at.z)
 	return at
+
+
+## How far a blow of the body from below throws the lid up, above its slow swelling,
+## in metres.
+static func jolt(seconds: float) -> float:
+	var sum := 0.0
+	for blow in BLOWS:
+		var age := seconds - blow.x
+		if age > 0.0 and age < 6.0:
+			sum += 0.36 * blow.y * (1.0 - exp(-age * 10.0)) * exp(-age * 1.5)
+	return sum
 
 
 ## Brightness of the light that shines up the shaft, 0..1.
