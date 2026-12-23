@@ -65,7 +65,7 @@ def spots(rng, n, radius, power=0.5):
 
 # --- Shrubs -----------------------------------------------------------------------------------------
 
-def shrub(seed, height, radius, cell, counts, size, extra=None, stems=5, shape=0.55, low=0.30, flat_bottom=0.12, flowers=None, rough=0.35, crown=0.6):
+def shrub(seed, height, radius, cell, counts, size, extra=None, stems=5, shape=0.55, low=0.46, flat_bottom=0.12, flowers=None, rough=0.35, crown=0.6):
     """A leafy mound on several stems."""
     rng = np.random.default_rng(seed)
     p = Plant(3)
@@ -90,7 +90,8 @@ def shrub(seed, height, radius, cell, counts, size, extra=None, stems=5, shape=0
         q = slice(0, count)
         b = at[q] - axis[q] * s[:, None] * 0.55
         b[:, 1] = np.maximum(b[:, 1], 0.02)
-        p.cards(lod, b, axis[q], ref[q], s, s, cells[q] + (CLUMP if lod else 0), light(at[q]), 0.25 + 0.5 * np.clip(b[:, 1] / height, 0, 1), (a[q] * 0.159) % 1, np.random.default_rng(3), folded=lod == 0, crown=crown, fold=0.4)
+        kind = np.where((cells[q] == CELLS.index("bare")) & (lod > 0), CELLS.index(cell), cells[q])
+        p.cards(lod, b, axis[q], ref[q], s, s, kind + (CLUMP if lod else 0), light(at[q]), 0.25 + 0.5 * np.clip(b[:, 1] / height, 0, 1), (a[q] * 0.159) % 1, np.random.default_rng(3), folded=lod == 0, crown=crown, fold=0.4)
     for j in range(stems):
         g = 2 * np.pi * (j + rng.uniform(-0.3, 0.3)) / stems
         t = np.linspace(0, 1, 4)
@@ -174,13 +175,15 @@ def hedge(seed, length, width, height, cells, counts, size, ragged=0.0, bottom=0
     cell = np.array([CELLS.index(names[i]) for i in rng.choice(len(names), n, p=share / share.sum())])
     if ragged:
         cell = np.where((y < 0.55) & (rng.random(n) < 0.45), CELLS.index("bramble"), cell)
-    ao = np.clip(0.42 + 0.58 * np.clip(at[:, 1] / height, 0, 1) ** 0.7, 0, 1)
+    ao = np.clip(0.52 + 0.48 * np.clip(at[:, 1] / height, 0, 1) ** 0.7, 0, 1)
     for lod, count in enumerate(counts):
         q = slice(0, count)
         s = size * (1.0, 1.75, 2.6)[lod] * rng.uniform(0.75, 1.2, count)
         b = at[q] - axis[q] * s[:, None] * 0.5
         b[:, 1] = np.maximum(b[:, 1], 0.0)
-        p.cards(lod, b, axis[q], ref[q], s, s, cell[q] + (CLUMP if lod else 0), ao[q], 0.15 + 0.35 * np.clip(b[:, 1] / height, 0, 1), (x[q] * 0.37) % 1, np.random.default_rng(3), folded=False, crown=0.0)
+        # Thin twigs seen from afar would close to a brown sheet.
+        kind = np.where((cell[q] == CELLS.index("bare")) & (lod > 0), CELLS.index(names[0]), cell[q])
+        p.cards(lod, b, axis[q], ref[q], s, s, kind + (CLUMP if lod else 0), ao[q], 0.15 + 0.35 * np.clip(b[:, 1] / height, 0, 1), (x[q] * 0.37) % 1, np.random.default_rng(3), folded=False, crown=0.0)
         # Outward normals: the sheet should read as one leafy wall.
         part = list(p.parts[lod][-1])
         part[1] = unit(np.repeat(nrm[q], 4, 0) + part[1] * 0.35 + UP * 0.25).astype(np.float32)
@@ -355,7 +358,7 @@ def boulder(seed, stretch, cuts, rough=0.10):
 
 PLANTS = {
     "shrub_round": lambda: [shrub(1, 1.7, 1.05, "box", (120, 48, 18), 0.52)], "shrub_flower": lambda: [shrub(2, 1.45, 0.95, "box", (104, 42, 16), 0.50, flowers=("violet", 26, 0.075))],
-    "shrub_rose": lambda: [shrub(3, 1.25, 0.75, "hawthorn", (72, 30, 12), 0.48, extra=("bare", 0.2), flowers=("red", 12, 0.05), low=0.4)], "shrub_wild": lambda: [shrub(4, 2.5, 1.45, "hawthorn", (130, 52, 20), 0.72, extra=("bare", 0.22), stems=7, rough=0.55)],
+    "shrub_rose": lambda: [shrub(3, 1.25, 0.75, "hawthorn", (72, 30, 12), 0.48, extra=("bare", 0.2), flowers=("red", 12, 0.05), low=0.5)], "shrub_wild": lambda: [shrub(4, 2.5, 1.45, "hawthorn", (130, 52, 20), 0.72, extra=("bare", 0.22), stems=7, rough=0.55)],
     "shrub_box": lambda: [shrub(5, 1.0, 0.55, "box", (96, 36, 14), 0.34, rough=0.05, shape=0.2)], "bramble": lambda: [shrub(6, 1.05, 1.45, "bramble", (120, 50, 20), 0.66, rough=0.5, stems=4, extra=("bare", 0.08))],
     "gorse": lambda: [shrub(7, 1.45, 1.10, "gorse", (120, 50, 20), 0.60, rough=0.4, extra=("bare", 0.05))], "fern": lambda: [bracken(), bracken(9)], "stump": lambda: [stump()],
     "hedge_low": lambda: [hedge(11, 2.0, 0.55, 0.92, [("box", 1.0)], (210, 72, 26), 0.34)], "hedge": lambda: [hedge(12, 3.0, 0.85, 1.72, [("box", 0.80), ("beech", 0.20)], (400, 140, 48), 0.46)],

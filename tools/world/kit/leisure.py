@@ -18,16 +18,26 @@ def goal(k):
     w, h, d = 2.5, 2.1, 1.5
     n = {0: 8, 1: 5}.get(k.lod, 3)
     for x in (-w, w):
-        k.tube([(x, -0.3, 0), (x, h, 0)], 0.05, n, "TRIM", tint=(1.1, 1.1, 1.1))
+        k.tube([(x, -0.3, 0), (x, h, 0)], 0.05, n, "paint_metal", tint=(1.55, 1.55, 1.5))
         if k.lod < 3:
             k.tube([(x, h, 0), (x, h * 0.96, 0.6), (x, 0.0, d)], 0.022, 3, "galvanised")
-    k.tube([(-w, h, 0), (w, h, 0)], 0.05, n, "TRIM", tint=(1.1, 1.1, 1.1))
+    k.tube([(-w, h, 0), (w, h, 0)], 0.05, n, "paint_metal", tint=(1.55, 1.55, 1.5))
     if k.lod < 2:
         k.tube([(-w, 0.03, d), (w, 0.03, d)], 0.02, 3, "galvanised")
-        for flip in (1, -1):
-            for q in ([(-w, 0, d), (w, 0, d), (w, h * 0.95, 0.62), (-w, h * 0.95, 0.62)], [(-w, h * 0.95, 0.62), (w, h * 0.95, 0.62), (w, h, 0), (-w, h, 0)],
-                      [(-w, 0, 0), (-w, 0, d), (-w, h * 0.95, 0.62), (-w, h, 0)], [(w, 0, d), (w, 0, 0), (w, h, 0), (w, h * 0.95, 0.62)]):
-                k.face(q[::flip], "MESH", tint=(1.6, 1.6, 1.6))
+    if k.lod == 0:
+        # The net is made of real cords: nothing here can be seen through. From farther away
+        # than this level it would not show.
+        cord = dict(tint=(1.05, 1.05, 1.0))
+        back = lambda x, f: (x, h * 0.95 * (1 - f), 0.62 + (d - 0.62) * f - 0.10 * np.sin(np.pi * f))
+        for x in np.linspace(-w, w, 9)[1:-1]:
+            k.tube([(x, h, 0), back(x, 0.0), back(x, 0.5), back(x, 1.0)], 0.009, 3, "canvas", smooth=False, **cord)
+        for f in (0.0, 0.27, 0.52, 0.77):
+            k.tube([back(-w, f), back(w, f)], 0.009, 3, "canvas", smooth=False, **cord)
+        for x in (-w, w):
+            for f in (0.27, 0.52, 0.77):
+                q = back(x, f)
+                k.tube([(x, q[1], 0.0), q], 0.009, 3, "canvas", smooth=False, **cord)
+            k.tube([(x, 0.0, 0.55), (x, h * 0.96, 0.55)], 0.009, 3, "canvas", smooth=False, **cord)
 
 
 def swings(k):

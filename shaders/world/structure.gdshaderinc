@@ -26,6 +26,8 @@ const vec3 DOOR_TINT[12] = { vec3(0.07, 0.13, 0.09), vec3(0.30, 0.05, 0.05), vec
 	vec3(0.16, 0.22, 0.28), vec3(0.24, 0.14, 0.20), vec3(0.12, 0.24, 0.24), vec3(0.34, 0.20, 0.10) };
 const vec3 PAINT_TINT[12] = { vec3(0.27, 0.28, 0.30), vec3(0.035, 0.038, 0.042), vec3(0.52, 0.52, 0.49), vec3(0.24, 0.025, 0.02), vec3(0.03, 0.065, 0.16), vec3(0.03, 0.085, 0.055), vec3(0.12, 0.025, 0.03), vec3(0.11, 0.12, 0.135),
 	vec3(0.09, 0.17, 0.24), vec3(0.45, 0.36, 0.20), vec3(0.20, 0.10, 0.06), vec3(0.30, 0.33, 0.30) };
+// Containers and trailers: paint that has seen many summers.
+const vec3 FREIGHT_TINT[8] = { vec3(0.21, 0.065, 0.04), vec3(0.075, 0.13, 0.20), vec3(0.34, 0.215, 0.075), vec3(0.075, 0.13, 0.085), vec3(0.25, 0.26, 0.26), vec3(0.125, 0.075, 0.05), vec3(0.40, 0.39, 0.35), vec3(0.06, 0.165, 0.165) };
 const vec3 ACCENT_TINT[8] = { vec3(0.030, 0.085, 0.052), vec3(0.17, 0.026, 0.024), vec3(0.028, 0.055, 0.12), vec3(0.035), vec3(0.36, 0.28, 0.15), vec3(0.055, 0.105, 0.12), vec3(0.24, 0.225, 0.20), vec3(0.085, 0.030, 0.055) };
 
 // Which of the four dresses a side wall without openings wears (tools/world/kit/sidewalls.py).
@@ -325,6 +327,13 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		colour *= ACCENT_TINT[int(seed * 251.0) & 7];
 		gloss = 0.35;
 	}
+	if (code == 54) {
+		// The folds of a container are four times as wide as those of a roof.
+		layer = par > 0.5 ? S_PAINT_METAL : 10;
+		uv *= 0.27;
+		dux *= 0.27;
+		duy *= 0.27;
+	}
 	Skin s = skin_grad(layer & 31, uv, dux, duy);
 	if (layer == 11) {
 		// Rust comes in drifts, not in every sheet alike.
@@ -332,6 +341,13 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		float k = smoothstep(0.34, 0.60, drift.r * 0.65 + s.height * 0.10 + drift.b * 0.25);
 		s.albedo = mix(vec3(0.30, 0.30, 0.295) * (0.75 + 0.5 * s.height), s.albedo, k);
 		s.roughness = mix(0.55, s.roughness, k);
+	}
+	if (code == 54) {
+		float rust = smoothstep(0.55, 0.70, mid.r * 0.50 + big.b * 0.38 + 0.20 * smoothstep(0.7, 0.0, above) + 0.10 * s.height);
+		vec3 paint = FREIGHT_TINT[(int(seed * 255.0 + 0.5) * 5 >> 2) & 7] * (0.72 + 0.55 * s.height);
+		s.albedo = mix(paint, vec3(0.155, 0.068, 0.032) * (0.6 + 0.8 * mid.g), rust);
+		s.roughness = mix(0.52, 0.85, rust);
+		layer = S_PAINT_METAL;
 	}
 	f.albedo = s.albedo * colour * (0.84 + 0.32 * big.r) * (1.0 - rim);
 	f.roughness = mix(s.roughness, 0.24, gloss);

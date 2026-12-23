@@ -17,12 +17,14 @@ const vec3 PLAIN[16] = {
 	vec3(0.36, 0.27, 0.13), vec3(0.16, 0.18, 0.05), vec3(0.10, 0.045, 0.02), vec3(0.62, 0.60, 0.52),
 	vec3(0.62, 0.42, 0.04), vec3(0.26, 0.10, 0.30), vec3(0.15, 0.065, 0.085), vec3(0.17, 0.06, 0.025),
 	vec3(0.30, 0.235, 0.10), vec3(0.50, 0.33, 0.08), vec3(0.40, 0.29, 0.17), vec3(0.085, 0.115, 0.04),
-	vec3(0.42, 0.32, 0.14), vec3(0.42, 0.06, 0.03), vec3(0.30, 0.02, 0.012), vec3(0.020, 0.026, 0.011)
+	vec3(0.42, 0.32, 0.14), vec3(0.42, 0.06, 0.03), vec3(0.30, 0.02, 0.012), vec3(0.034, 0.044, 0.018)
 };
 
 struct Leaf {
 	vec3 albedo;
-	vec3 through;
+	// Light from behind that comes through, as a share of what the leaf reflects from the front
+	// (the engine multiplies BACKLIGHT by the albedo).
+	float through;
 	vec2 slope;
 	float roughness;
 	float ao;
@@ -61,7 +63,7 @@ Leaf plain_part(float code, vec4 info, float seed) {
 	l.slope = vec2(0.0);
 	l.ao = info.r;
 	l.albedo = PLAIN[clamp(int(code + 0.5) - 8, 0, 15)] * (0.75 + 0.5 * info.g) * (0.85 + 0.30 * fract(seed * 31.0));
-	l.through = code < 22.5 ? l.albedo * 0.7 : vec3(0.0);
+	l.through = code < 22.5 ? 0.45 : 0.0;
 	l.roughness = 0.75;
 	return l;
 }
@@ -72,7 +74,7 @@ Leaf bark_part(float code, vec2 uv, vec4 info, float seed) {
 	vec4 c = texture(bark_albedo, vec3(uv, code));
 	vec4 n = texture(bark_normal, vec3(uv, code));
 	l.albedo = c.rgb * (0.80 + 0.35 * fract(seed * 57.0));
-	l.through = vec3(0.0);
+	l.through = 0.0;
 	l.slope = n.rg * 2.0 - 1.0;
 	l.roughness = n.a;
 	l.ao = info.r * n.b;
@@ -92,7 +94,7 @@ Leaf leaf_part(float code, vec2 uv, vec4 info, float seed, out float cover) {
 	float cell = mod(code - 100.0, 16.0);
 	l.albedo = c.rgb * plant_tint(seed, cell) * mix(1.0, 0.72 + 0.56 * fract(info.g * 7.3), clump ? 0.35 : 0.65);
 	l.slope = n.rg * 2.0 - 1.0;
-	l.through = l.albedo * n.b;
+	l.through = n.b;
 	l.roughness = n.a;
 	l.ao = info.r;
 	return l;

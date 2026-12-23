@@ -265,7 +265,7 @@ def spruce():
         t = rng.uniform(0.03, 1.0, n)
         q, d = at(p, t)
         a = d + rng.choice([-1, 1], n) * rng.uniform(0.35, 1.05, n)
-        s.needles(q[:, :2], q[:, 2] + rng.uniform(-0.004, 0.012, n), a, rng.uniform(0.018, 0.028, n), 0.0034, pal(rng, n, ["#2f4a2c", "#3c5a35", "#243a24", "#4d6a3e"], [4, 4, 3, 1.5], 0.2))
+        s.needles(q[:, :2], q[:, 2] + rng.uniform(-0.004, 0.012, n), a, rng.uniform(0.018, 0.028, n), 0.0034, pal(rng, n, ["#365532", "#45673d", "#294229", "#587947"], [4, 4, 3, 1.5], 0.2))
     return s
 
 
@@ -289,7 +289,7 @@ def hawthorn():
     s = Spray(11)
     rng = s.rng
     b = branchlets(s, 13, 0.46, 0.95, 0.25, radius=0.006, color="#4c4036", start_t=0.05, wobble=0.09)
-    dress(s, b, 0.022, "haw", (0.036, 0.056), ["#4d5c28", "#5f6b2d", "#3d4a22", "#84702c", "#8d4a24"], [5, 5, 4, 2.5, 1.5], count=30, whorl=2, stalk=0.2)
+    dress(s, b, 0.022, "haw", (0.036, 0.056), ["#6d7d38", "#85903f", "#58682f", "#a88c38", "#a85a2c"], [5, 5, 4, 2.5, 1.5], count=30, whorl=2, stalk=0.2)
     n = 34
     k = rng.integers(1, len(b), n)
     c = np.array([at(b[i], [rng.uniform(0.2, 1)])[0][0] for i in k]) + np.column_stack([rng.normal(0, 0.014, (n, 2)), np.full(n, 0.05)])
@@ -300,7 +300,7 @@ def hawthorn():
 def box():
     s = Spray(12)
     b = branchlets(s, 17, 0.50, 0.95, 0.3, radius=0.005, color="#4d4a34", start_t=0.03)
-    dress(s, b, 0.017, "beech", (0.034, 0.054), ["#33491f", "#425a28", "#28391b", "#557033", "#6a7a38"], [4, 5, 3, 3, 1.2], whorl=2, tilt=0.5, count=18, rough=0.42)
+    dress(s, b, 0.017, "beech", (0.034, 0.054), ["#4a662c", "#5c7a38", "#3d5528", "#6f8d42", "#85964a"], [4, 5, 3, 3, 1.2], whorl=2, tilt=0.5, count=18, rough=0.42)
     return s
 
 
@@ -340,7 +340,7 @@ def bramble():
         q, d = at(p, np.linspace(0.12, 1, k))
         a = d + np.where(np.arange(k) % 2, 1, -1) * rng.normal(0.85, 0.2, k)
         sz = rng.uniform(0.052, 0.082, k)
-        tone = pal(rng, k, ["#3f5226", "#52622b", "#6b6a2e", "#8a3a24", "#2f3f1f"], [5, 5, 2.5, 2, 3])
+        tone = pal(rng, k, ["#5a7036", "#6f803c", "#8c883f", "#a04a2e", "#46592c"], [5, 5, 2.5, 2, 3])
         c = q[:, :2] + np.stack([np.cos(a), np.sin(a)], 1) * 0.03
         for turn, reach in ((0.0, 0.62), (1.15, 0.45), (-1.15, 0.45)):
             f = a + turn
