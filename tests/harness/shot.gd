@@ -14,7 +14,9 @@ extends Node
 ## Shot keys: name, cam [x,y,z], look [x,y,z], fov, frames (rendered before the
 ## capture, default 10), advance (seconds simulated first without rendering),
 ## ground (true: cam/look heights are above the terrain), hud (default false),
-## run (expression evaluated first with Game, Events, Emergence, Settings, scene).
+## run (expression evaluated first with Game, Events, Emergence, Settings, scene),
+## stand (put the player this many metres from the event, with a free view of it),
+## at ("event" or "machine"), aim (metres above its foot to look at, default 14).
 
 var _options: Dictionary[String, String] = {}
 var _scene: Node
@@ -130,7 +132,7 @@ func _take(shot: Dictionary) -> void:
 		Game.weather.set_focus(_camera)
 	_set_hud_visible(shot.get("hud", false))
 	if shot.has("stand"):
-		_stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
+		ViewPoint.stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
 	var until := float(shot.get("advance", 0.0))
 	var simulated := 0.0
 	while simulated < until:
@@ -139,7 +141,7 @@ func _take(shot: Dictionary) -> void:
 	var guard := Time.get_ticks_msec() + 45000
 	if shot.has("stand"):
 		from = (Game.player as Node3D).global_position
-		_face(str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
+		ViewPoint.face(str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
 	while not Game.world.is_ready_at(from) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
@@ -159,45 +161,6 @@ func _take(shot: Dictionary) -> void:
 		view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000000.0,
 		PhoneBudget.verdict(int(_options.get("quality", "1")), draws, triangles, memory)])
-
-
-## Where the event or the nearest machine is.
-func _subject(what: String) -> Vector3:
-	if what == "machine" and not Game.machines.get_machines().is_empty():
-		return Game.machines.get_machines()[0].global_position
-	return Emergence.primary.position() if Emergence.primary else Vector3.ZERO
-
-
-## Put the player on open ground, this far from the event or machine and with a free view of it.
-func _stand(far: float, what: String, aim: float) -> void:
-	var goal := _subject(what)
-	var best := goal + Vector3(far, 0.0, 0.0)
-	var best_score := -INF
-	for ring: float in [1.0, 0.88, 1.12, 0.76, 1.24]:
-		for k in 40:
-			var p := goal + Vector3(cos(TAU * k / 40.0), 0.0, sin(TAU * k / 40.0)) * far * ring
-			p.y = Game.world.get_height(p.x, p.z)
-			if Game.world.get_water_depth(p.x, p.z) > 0.05 or Game.world.is_sheltered(p):
-				continue
-			var score := -absf(ring - 1.0) * 6.0
-			for up: float in [3.0, 12.0, 28.0]:
-				if Game.world.has_line_of_sight(p + Vector3.UP * 1.7, Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + up, goal.z)):
-					score += 5.0
-			if Game.world.get_surface(p.x, p.z) == WorldProvider.Surface.ASPHALT:
-				score += 2.0
-			if score > best_score:
-				best_score = score
-				best = p
-	(Game.player as PlayerBody).place(best + Vector3.UP * 0.1, 0.0)
-	_face(what, aim)
-
-
-func _face(what: String, aim: float) -> void:
-	var view := (Game.player as PlayerBody).view
-	var goal := _subject(what)
-	var away := Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + aim, goal.z) - view.global_position
-	view.yaw = atan2(-away.x, -away.z)
-	view.pitch = asin(clampf(away.normalized().y, -1.0, 1.0))
 
 
 func _vector(a: Array) -> Vector3:
