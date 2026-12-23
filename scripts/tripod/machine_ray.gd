@@ -37,7 +37,9 @@ func shine(from: Vector3, to: Vector3, power: float, fx: MachineFx, delta: float
 	_material.set_shader_parameter(&"to", to)
 	_material.set_shader_parameter(&"power", power)
 	_material.set_shader_parameter(&"clock", _clock)
-	var flicker := 0.85 + 0.15 * sin(_clock * 47.0) * sin(_clock * 31.0)
+	var calm: bool = Settings.get_value(&"gameplay", &"reduce_flashes")
+	_material.set_shader_parameter(&"beat", floorf(_clock * (5.0 if calm else 22.0)))
+	var flicker := 1.0 if calm else 0.85 + 0.15 * sin(_clock * 47.0) * sin(_clock * 31.0)
 	_light.global_position = to + (from - to).normalized() * 3.5
 	_light.light_energy = light_energy * power * flicker
 	fx.show_glow(to + (from - to).normalized() * 1.2, 7.5 * flicker, Color(0.28, 0.52, 1.0) * (0.95 * power), 0.5)

@@ -13,8 +13,9 @@ const RAY := preload("res://effects/tripod/machine_ray.tscn")
 const PLUME := preload("res://effects/tripod/machine_plume.tscn")
 
 ## Physics ticks per simulation step and rendered frames per rig solve, by tier. Two
-## ticks are one picture on a phone: a step more would only be blended away.
-const TICKS: PackedInt32Array = [2, 2, 4]
+## ticks are one picture on a phone: a step more would only be blended away. Blending
+## over four ticks moves a swinging foot by millimetres from its true way.
+const TICKS: PackedInt32Array = [2, 4, 4]
 const FRAMES: PackedInt32Array = [1, 1, 3]
 
 @export var config: HarrowConfig
