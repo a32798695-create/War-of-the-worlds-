@@ -78,7 +78,8 @@ func test_no_garden_is_sealed() -> void:
 					continue
 				tried += 1
 				if not _reaches_street(at, world.get_walk_graph(place)):
-					sealed.append("(%.0f, %.0f)" % [at.x, at.z])
+					var near := NavigationServer3D.map_get_closest_point(world.get_world_3d().navigation_map, at)
+					sealed.append("(%.1f, %.1f), map %.1f m away" % [at.x, at.z, near.distance_to(at)])
 			if sealed.is_empty():
 				break
 			await _settle()

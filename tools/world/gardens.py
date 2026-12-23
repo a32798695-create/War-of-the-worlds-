@@ -53,8 +53,9 @@ def block(free, x0, z0, x, z, hw, hd, yaw):
     free[p:q, a:b] &= ~((np.abs(X * c - Z * s) < hw) & (np.abs(X * s + Z * c) < hd))
 
 
-def open_up(runs, lengths, boxes, doors, center, radius, name):
+def open_up(runs, lengths, boxes, doors, center, radius, name, trunks=()):
     """runs: {kind: [(x, z, yaw, scale)]} with the middle of each piece; changed in place.
+    trunks: (x, z) of trees, which can stand in the way of a gate too.
     Returns gates as (x, z, yaw)."""
     R = radius * 1.12 + 40
     x0, z0 = center[0] - R, center[1] - R
@@ -63,6 +64,9 @@ def open_up(runs, lengths, boxes, doors, center, radius, name):
     for x, z, hw, hd, yaw, _ in boxes:
         if abs(x - center[0]) < R + 40 and abs(z - center[1]) < R + 40:
             block(free, x0, z0, x, z, hw + AGENT, hd + AGENT, yaw)
+    for x, z in trunks:
+        if abs(x - center[0]) < R and abs(z - center[1]) < R:
+            block(free, x0, z0, x, z, 0.24 + AGENT, 0.24 + AGENT, 0.0)
     near = []
     for kind, half in SOLID.items():
         for i, (x, z, yaw, k) in enumerate(runs[kind]):

@@ -393,11 +393,12 @@ def main():
     P["props"] += [("gate_field", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in gates]
     todo = places(P, rng)
     boxes = blockers(P)
+    trunks = [q[:2] for q in P["trees"] if not (q[2].startswith("shrub") or q[2] in ("bramble", "hawthorn"))]
     for t in todo:
         R = t["radius"] * 1.12
         doors = [w for b in P["buildings"] if np.hypot(b["x"] - t["center"][0], b["z"] - t["center"][1]) < R and b["type"] not in NO_DOOR and cat.B[b["type"]]["group"] != "ruin" for w, _ in doors_of(b)]
         doors = [outside(x, z, boxes[np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 40]) for x, z in doors]
-        P["props"] += [("gate_small", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in open_up(runs, RUNS, boxes, doors, t["center"], t["radius"], t["name"])]
+        P["props"] += [("gate_small", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in open_up(runs, RUNS, boxes, doors, t["center"], t["radius"], t["name"], trunks)]
     log("boundary pieces", {k: len(v) for k, v in runs.items()}, "gates", len(gates), "hedgerow trees", len(hedge_trees))
     names, rows, look, kind, start, order, nb = objects(P, h, paved)
     A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)
