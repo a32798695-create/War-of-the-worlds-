@@ -1,6 +1,7 @@
 #!/bin/bash
 # Play the story from beginning to end with an automatic player.
 #   tools/common/playthrough.sh [--chapter=prologue] [--speed=10] [--limit=40]
+# --chapter=emergence --watch=60 --linger=60 lets the machine catch the player.
 source "$(dirname "$0")/env.sh"
 log="$(mktemp)"
 heavy_blind timeout "${T:-600}" "$GODOT" --headless --path "$ROOT" --audio-driver Dummy --fixed-fps 60 res://tests/harness/playthrough.tscn -- "$@" >"$log" 2>&1

@@ -7,7 +7,8 @@ extends Node
 ## Options: --speed=10 (game speed), --chapter=prologue, --limit=40 (minutes);
 ## with a screen also --pictures=/abs/folder --every=20 (seconds of play), see
 ## tools/common/storyboard.sh. --watch=130 stays so many metres from the green
-## with a free view of it until the machine stands, instead of keeping away.
+## with a free view of it until the machine stands, instead of keeping away;
+## --linger=40 stands still for so many seconds after that, so that it gets caught.
 
 const TURN_RATE := 5.0
 ## Directions tried around the wanted one, in radians.
@@ -16,6 +17,8 @@ const LOOK_AHEAD := 3.2
 ## World, props and vegetation.
 const SOLID := 1 | 2 | 64
 const SAFE_DISTANCE := 320.0
+## Seconds after the light has taken the player until he presses the button on the page.
+const ANSWER_AFTER := 6.0
 
 var _player: PlayerBody
 var _story: StoryDirector
@@ -30,6 +33,10 @@ var _stuck: PackedVector3Array = []
 var _narrow := 0
 var _gave_up := 0
 var _taken := 0
+## When to answer the page that follows, and whether the player was put elsewhere since the
+## route was made.
+var _answer_at := INF
+var _moved := false
 var _feeler := PhysicsShapeQueryParameters3D.new()
 ## Folder for pictures of what the player sees, "" for none.
 var _pictures := ""
@@ -39,6 +46,8 @@ var _next_empty := 0.0
 ## Metres from the event at which to stand and watch it, 0 to keep away as the story asks.
 var _watch := 0.0
 var _watching := false
+## Seconds to stand still once the machine has risen.
+var _linger := 0.0
 
 
 func _ready() -> void:
@@ -65,6 +74,8 @@ func _run() -> void:
 			_every = float(value)
 		elif argument.begins_with("--watch="):
 			_watch = float(value)
+		elif argument.begins_with("--linger="):
+			_linger = float(value)
 		elif argument.begins_with("--pictures=") and DisplayServer.get_name() != "headless":
 			_pictures = value
 	if not _pictures.is_empty():
@@ -83,7 +94,10 @@ func _run() -> void:
 	_player = Game.player as PlayerBody
 	_story = get_tree().get_first_node_in_group(&"story") as StoryDirector
 	_heading = _player.view.yaw
-	Events.player_captured.connect(func(_by: Node3D) -> void: _taken += 1)
+	Events.player_captured.connect(func(_by: Node3D) -> void:
+		_taken += 1
+		_answer_at = _clock + ANSWER_AFTER
+		_say("taken at %s" % _player.global_position.snapped(Vector3.ONE)))
 	while Game.is_in_session() and _clock < _limit:
 		if _story.goal != _goal:
 			_goal = _story.goal
@@ -109,6 +123,9 @@ func _pursue(goal: StringName) -> void:
 			if await _walk_to(_story.centre(), 24.0, false, changed):
 				await _stand(5.0)
 		&"leave":
+			if _linger > 0.0:
+				await _stand(_linger)
+				_linger = 0.0
 			var way: StoryExit = _nearest_first(_story.exits)[0]
 			if await _walk_to(way.global_position, 2.2, true, changed):
 				await _use(way, func() -> bool: return not Game.is_in_session())
@@ -147,6 +164,16 @@ func _walk_to(place: Vector3, near: float, hurry: bool, until: Callable) -> bool
 	var idle := 0.0
 	var tries := 0
 	while not until.call() and _clock < _limit:
+		if _answer_at != INF:
+			_let_go()
+			idle = 0.0
+			await _step()
+			continue
+		if _moved:
+			_moved = false
+			route = _route(place)
+			next = 0
+			best = INF
 		var here := _player.global_position
 		if _flat(here, place) <= near:
 			_let_go()
@@ -309,6 +336,9 @@ func _stand(seconds: float) -> void:
 func _step() -> void:
 	await get_tree().physics_frame
 	_clock += get_physics_process_delta_time()
+	if _clock >= _answer_at:
+		_answer_at = INF
+		_go_on()
 	if _watching and Emergence.primary != null and Emergence.primary.is_running():
 		ViewPoint.face("event", 12.0 + 14.0 * Emergence.primary.get_rise_progress())
 	if _pictures.is_empty():
@@ -319,6 +349,18 @@ func _step() -> void:
 	elif _clock >= _next_empty:
 		_next_empty = _clock + 1.0
 		await ViewPoint.draw_empty()
+
+
+## Press the button that lets the player go on, on the page as it stands on the screen.
+func _go_on() -> void:
+	for entry: UiEntry in get_tree().root.find_children("*", "UiEntry", true, false):
+		if entry.is_visible_in_tree() and entry.caption.begins_with("Go on from"):
+			entry.pressed.emit()
+			_moved = true
+			_say("went on from %s" % _player.global_position.snapped(Vector3.ONE))
+			return
+	_gave_up += 1
+	_say("no way to go on after being taken")
 
 
 ## What the player sees at this moment, with everything that is on the screen.

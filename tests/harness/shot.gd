@@ -125,8 +125,10 @@ func _take(shot: Dictionary) -> void:
 		ViewPoint.stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
 	await ViewPoint.play(float(shot.get("advance", 0.0)))
 	var guard := Time.get_ticks_msec() + 45000
+	if not shot.has("cam"):
+		# Ground nobody goes to never gets ready, and the story would run on while waiting for it.
+		from = Game.get_focus_position()
 	if shot.has("stand"):
-		from = (Game.player as Node3D).global_position
 		ViewPoint.face(str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
 	while not Game.world.is_ready_at(from) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
