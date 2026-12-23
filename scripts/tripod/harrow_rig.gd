@@ -166,6 +166,27 @@ func hinge_of(leg: int, yoke: Transform3D, ankle: Vector3) -> Vector3:
 	return pin + (out - frame.y * out.dot(frame.y)).normalized() * _hinge_x
 
 
+## A raised ankle close under its hip would fold the leg past its limit: slide it
+## outwards, away from the coxa pin, just far enough. Smooth, and without effect
+## where the leg has room.
+func clear_of_hip(leg: int, yoke: Transform3D, ankle: Vector3) -> Vector3:
+	var frame := yoke.basis * _leg_basis[leg]
+	var off := ankle - (yoke.origin + frame * Vector3(_pin_r, _pin_y, 0.0))
+	var fall := off.dot(frame.y)
+	var room := reach.x * reach.x - fall * fall
+	if room <= 0.0:
+		return ankle
+	var out := off - frame.y * fall
+	var have := out.length()
+	var need := sqrt(room) + _hinge_x
+	var soft := minf(3.0, sqrt(room))
+	if have > need + soft:
+		return ankle
+	var x := clampf(0.5 + 0.5 * (have - need) / soft, 0.0, 1.0)
+	var far := lerpf(need, have, x) + soft * x * (1.0 - x)
+	return ankle + (out / have if have > 0.01 else frame.x) * (far - have)
+
+
 static func _aim_basis(along: Vector3, side: Vector3) -> Basis:
 	var z := along.normalized()
 	var x := (side - z * side.dot(z)).normalized()

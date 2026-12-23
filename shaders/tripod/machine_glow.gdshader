@@ -24,5 +24,5 @@ void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	float r = dot(q, q);
 	float body = max(1.0 - r, 0.0);
-	ALBEDO = dither(shine * (body * body * 0.35 + exp(-r * 26.0) * 1.4) * body, FRAGCOORD.xy);
+	ALBEDO = dither(shine * (body * body * 0.35 + exp(-r * 26.0) * 1.4) * body, FRAGCOORD.xy) / EXPOSURE;
 }

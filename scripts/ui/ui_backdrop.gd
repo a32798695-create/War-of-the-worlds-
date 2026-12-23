@@ -10,7 +10,9 @@ extends Node3D
 ## Lightning struck; power 0..1 for the pen line under the title.
 signal thundered(power: float)
 
+## The machine team's own display piece is used as soon as it exists.
 const DISPLAY := "res://scenes/tripod/harrow_display.tscn"
+const MACHINE := "res://scenes/ui/menu_machine.tscn"
 ## Clumps of grass by model: how many, and from where to where they stand (metres).
 const TUFTS: Array[Array] = [[1500, 1.5, 17.0], [1500, 1.5, 17.0], [4800, 14.0, 62.0]]
 ## Where the storm turns, far enough ahead to stand inside the picture.
@@ -34,6 +36,9 @@ const MOMENTS: Dictionary[StringName, Dictionary] = {
 @export var machine_spot: Marker3D
 ## Everything that has to be set down on the field.
 @export var grounded: Array[Node3D] = []
+## Weathered wood and stone. Rough as they are, the engine would still mirror the
+## bright horizon along their edges.
+@export var dull: Array[Node3D] = []
 @export var tuft_model: PackedScene
 ## Height and growth of the field, baked together with the model.
 @export var field_map: Image
@@ -55,7 +60,14 @@ func _ready() -> void:
 	atmosphere.clock_scale = 0.0
 	for node: Node3D in grounded:
 		node.position.y += height_at(node.position.x, node.position.z)
-	place_machine(DISPLAY)
+	for node: Node3D in dull:
+		for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (part as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var material := mesh.surface_get_material(i) as StandardMaterial3D
+				if material:
+					material.metallic_specular = 0.1
+	place_machine(DISPLAY if ResourceLoader.exists(DISPLAY) else MACHINE)
 	_plant()
 	_begin(MOMENTS[&""], 0.0)
 	Events.lightning_struck.connect(func(_position: Vector3, intensity: float) -> void: thundered.emit(intensity))
@@ -76,12 +88,14 @@ func show_chapter(id: StringName) -> void:
 
 ## Stand a machine in the field.
 func place_machine(path: String) -> void:
-	if not ResourceLoader.exists(path):
-		return
 	if _machine:
 		_machine.queue_free()
 	_machine = (load(path) as PackedScene).instantiate() as Node3D
 	machine_spot.position.y = height_at(machine_spot.position.x, machine_spot.position.z)
+	var standing := _machine as UiMenuMachine
+	if standing:
+		standing.ground = height_at
+		standing.viewer = _rest.origin
 	machine_spot.add_child(_machine)
 
 

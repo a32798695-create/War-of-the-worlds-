@@ -9,6 +9,8 @@ extends Node3D
 
 enum Tier { NEAR, MIDDLE, FAR }
 
+const RAY := preload("res://effects/tripod/machine_ray.tscn")
+
 ## Physics ticks per simulation step and rendered frames per rig solve, by tier.
 const TICKS: PackedInt32Array = [1, 2, 4]
 const FRAMES: PackedInt32Array = [1, 1, 3]
@@ -17,12 +19,18 @@ const FRAMES: PackedInt32Array = [1, 1, 3]
 @export var model: HarrowModel
 @export var seed_value := 1
 
-## Shared effects. Set before the node enters the tree.
+## Shared effects and map. Set before the node enters the tree.
 var fx: MachineFx
+var nav: MachineNav
 var rig: HarrowRig
 var walk: HarrowLocomotion
 var lamps: HarrowLamps
 var breath: HarrowBreath
+var brain: HarrowBrain
+var voice: HarrowVoice
+var shins: HarrowShins
+## Set to false to steer the walk by hand, as tests and pictures do.
+var thinking := true
 var tier := Tier.NEAR
 ## True for the few machines whose lamps are true light sources.
 var real_lamps := false
@@ -47,6 +55,11 @@ func _ready() -> void:
 	walk.foot_landed.connect(_on_foot_landed)
 	lamps = HarrowLamps.new(config, seed_value)
 	breath = HarrowBreath.new(config, seed_value)
+	var ray := RAY.instantiate() as MachineRay
+	add_child(ray)
+	brain = HarrowBrain.new(self, nav, ray)
+	voice = HarrowVoice.new(self)
+	shins = HarrowShins.new(self)
 	_tick = seed_value
 
 
@@ -93,13 +106,17 @@ func _physics_process(delta: float) -> void:
 	if _tick % TICKS[tier] != 0:
 		return
 	_before.copy_from(_after)
+	if thinking:
+		brain.advance(_elapsed)
 	walk.tick(_elapsed)
+	brain.weapon.advance(_elapsed)
 	lamps.ahead = walk.face_yaw
 	lamps.advance(_elapsed, walk.pose)
 	_after.copy_from(walk.pose)
 	_step_seconds = _elapsed
 	_elapsed = 0.0
 	_move_node()
+	shins.advance()
 
 
 func _move_node() -> void:
@@ -120,9 +137,22 @@ func _process(delta: float) -> void:
 ## Lamps, smoke and furnace light for this frame, from the pose on show.
 func show_effects(delta: float) -> void:
 	lamps.show(rig, fx, self, Game.get_focus_position(), real_lamps)
+	brain.weapon.show(delta)
+	voice.advance(delta)
 	breath.advance(delta, rig, fx, global_position.y, tier)
 	if tier != Tier.FAR or _frame % 6 == 0:
 		breath.light(model, lamps)
+
+
+## Middle of the crown, where smoke and voice come from.
+func get_crown() -> Vector3:
+	return shown.yoke.origin + Vector3.UP * 14.0
+
+
+## The call that carries over the whole valley.
+func sound_horn() -> void:
+	Sfx.play_3d(&"machine_horn", get_crown())
+	Events.machine_horn.emit(self, get_crown())
 
 
 func _on_foot_landed(leg: int, strength: float) -> void:
@@ -134,6 +164,7 @@ func land(foot: Transform3D, strength: float) -> void:
 	var at := foot.origin - foot.basis.y * rig.ankle_height
 	var world := Game.world
 	fx.footfall(at, strength, world.get_surface(at.x, at.z), world.get_water_depth(at.x, at.z), tier == Tier.NEAR)
+	voice.step(at, strength)
 	Events.machine_footfall.emit(self, at, strength)
 	Events.ground_impact.emit(at, 5.5, strength)
 	Events.camera_shake.emit(at, strength, 170.0, 0.8)

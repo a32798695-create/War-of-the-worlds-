@@ -52,14 +52,15 @@ func knock_out(at: Vector3) -> void:
 
 
 func follow(focus: Vector3, delta: float) -> void:
-	var on := Game.weather != null and Game.weather.get_darkness() > threshold
+	var on := Game.weather != null and Game.weather.get_darkness() > threshold and Game.weather.get_power() > 0.0
+	var power := Game.weather.get_power() if on else 0.0
 	_wait -= delta
 	if _wait <= 0.0:
 		_wait = 0.4
 		_choose(focus, on)
 	for i in _lights.size():
 		var light := _lights[i]
-		var wanted := energy if on and _target[i].x < INF else 0.0
+		var wanted := energy * power if _target[i].x < INF else 0.0
 		if not light.position.is_equal_approx(_target[i]) and _target[i].x < INF:
 			# Fade out where it is before it moves on.
 			wanted = 0.0

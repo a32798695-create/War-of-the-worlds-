@@ -44,6 +44,12 @@ def puff(seed, stretch, dense):
     bil += np.abs(band(rng, 17.0, 46.0)) * 0.13
     bil += band(rng, 46.0, 120.0) * 0.035
     rho = np.clip((1.0 - r) * 2.3 + (bil - 0.70) * 0.95, 0, None)
+    # What one sees through is far thinner than what casts the shadows: the density
+    # falls off over a third of the puff, so it never shows an outline.
+    thin = np.clip((1.12 - r) * 1.0 + (bil - 0.70) * 0.62, 0, None) ** 1.6
+    thin *= ss(1.0, 0.55, np.sqrt(x * x + y * y))
+    alpha = 1.0 - np.exp(-thin.sum(2) * (2.0 / D) * 3.4)
+    del thin
     rho = ss(0.0, 0.62, rho) * ss(1.0, 0.82, np.maximum(np.abs(x), np.abs(y)))
     del bil, big, r
     k = dense / N * 2.0
@@ -54,13 +60,17 @@ def puff(seed, stretch, dense):
     # Multiple scattering: a second, softer transmittance lifts the shadow side.
     lit = lambda t: ((0.78 * t + 0.22 * np.sqrt(np.sqrt(np.clip(t, 0, 1)))) * w).sum(2) / total
     right, left, top = lit(depth(1, True)), lit(depth(1, False)), lit(depth(0, False))
-    alpha = 1.0 - view[:, :, -1]
+    alpha = alpha / alpha.max()
     out = np.dstack([right, left, top, alpha])
     # Bleed colour outwards so mip-mapped edges do not darken.
     from scipy.ndimage import gaussian_filter
-    a = alpha[..., None]
-    soft = np.dstack([gaussian_filter(out[..., c] * alpha, 9) for c in range(3)]) / np.maximum(gaussian_filter(alpha, 9), 1e-3)[..., None]
-    out[..., :3] = out[..., :3] * np.clip(a * 6, 0, 1) + soft * (1 - np.clip(a * 6, 0, 1))
+    seen = 1.0 - view[:, :, -1]
+    soft = np.dstack([gaussian_filter(out[..., c] * seen, 14) for c in range(3)]) / np.maximum(gaussian_filter(seen, 14), 1e-3)[..., None]
+    solid = np.clip(seen[..., None] * 1.6 - 0.5, 0, 1)
+    out[..., :3] = out[..., :3] * solid + soft * (1 - solid)
+    # Billows shade softly: no hard outlines inside the cloud either.
+    for c in range(3):
+        out[..., c] = 0.3 * out[..., c] + 0.7 * gaussian_filter(out[..., c], 5)
     return out
 
 

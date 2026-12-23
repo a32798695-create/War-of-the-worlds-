@@ -22,7 +22,7 @@ const SHAPE_EVERY := 2.0
 const SETTLE_FROM := 99.0
 const CLOSE_AT := 114.0
 ## Samples of the undisturbed terrain, on its own two metre lattice.
-const SAMPLES := 52
+const SAMPLES := 62
 const SPACING := 2.0
 const BOWL_STEPS := 13
 const _ALBEDO := "res://textures/world/ground_albedo.webp"
@@ -152,7 +152,7 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 		ember *= 1.0 - 0.85 * smoothstep(-14.0, -7.0, seconds)
 		front = 0.5 + 0.13 * far_along
 	else:
-		ember = 0.08 + 1.35 * smoothstep(0.0, 5.0, seconds) - 0.65 * smoothstep(24.0, 60.0, seconds) - 0.55 * smoothstep(80.0, 118.0, seconds)
+		ember = 0.08 + 1.35 * smoothstep(0.0, 5.0, seconds) - 0.75 * smoothstep(22.0, 56.0, seconds) - 0.62 * smoothstep(74.0, 116.0, seconds)
 		front = 0.63 + 0.42 * smoothstep(0.0, 34.0, seconds)
 	_show(seconds, EmergenceProfile.STRIKE_COUNT, 100.0, front, ember, tremor)
 	var ground := _materials[0]
@@ -165,7 +165,7 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 ## Brightness of the light that shines up the shaft, 0..1.
 static func light_below(seconds: float) -> float:
 	var flicker := 0.86 + 0.14 * sin(seconds * 5.3) * sin(seconds * 3.1 + 1.0)
-	return smoothstep(7.0, 22.0, seconds) * (1.0 - smoothstep(78.0, 100.0, seconds)) * flicker
+	return smoothstep(5.0, 22.0, seconds) * (1.0 - 0.45 * smoothstep(78.0, 96.0, seconds)) * (1.0 - smoothstep(107.0, 119.5, seconds)) * flicker
 
 
 func _show(now: float, strikes: float, since: float, front: float, ember: float, tremor: float) -> void:

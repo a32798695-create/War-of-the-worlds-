@@ -6,7 +6,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 // documents the vertex data:
 // CUSTOM0  pivot x, pivot z, time or strike, random 0..1
 // CUSTOM1  kind, and by kind
-//   0 FALL    how fast it tips, twist, thickness
+//   0 FALL    how fast it tips, speed at which the burst throws it up, thickness
 //   1 RIM     final tilt (+ inner side up), lift, thickness
 //   2 SHAFT   radius in the final crater, roughness, 0 rim .. 1 bottom;
 //             pivot is the direction here
@@ -107,11 +107,12 @@ void vertex() {
 		vec3 hinge = vec3(pivot.x, -0.5 * more.z, pivot.y);
 		if (kind == 0) {
 			float fall = max(s, 0.0);
-			lean -= more.x * fall * fall;
-			twist = more.y * fall * 0.4;
-			drop = 0.22 * fall * fall + 4.2 * pow(max(fall - 0.9, 0.0), 2.0);
+			bool thrown = more.y > 0.0;
+			lean -= thrown ? (random - 0.35) * 3.4 * fall : more.x * fall * fall;
+			twist = (random - 0.5) * fall * (thrown ? 2.2 : 0.5);
+			drop = thrown ? 4.9 * fall * fall - more.y * fall : 0.22 * fall * fall + 4.2 * pow(max(fall - 0.9, 0.0), 2.0);
 			gone = drop > 46.0 || now < -300.0;
-			pivot -= dir * min(fall * 0.55, 3.0);
+			pivot += dir * (thrown ? fall * 1.4 * (random - 0.4) : -min(fall * 0.55, 3.0));
 		} else {
 			float k = lurch(s, 1.5);
 			lean += more.x * k;
@@ -172,8 +173,11 @@ void vertex() {
 	if (kind > 1) {
 		col.b = 0.0;
 	}
-	v_top = NORMAL.y > 0.99 && kind != 5 && kind != 6 ? 1.0 : 0.0;
+	v_top = NORMAL.y > 0.99 && COLOR.g > 0.5 ? 1.0 : 0.0;
 	v_random = random;
+	if (kind == 5) {
+		v_rest.xz += pivot;
+	}
 	v_color = col;
 	v_normal = (MODEL_MATRIX * vec4(n, 0.0)).xyz;
 	// The furnace below shines on whatever faces down the shaft.
@@ -190,7 +194,7 @@ void vertex() {
 
 void fragment() {
 	float depth = v_color.a * 8.0;
-	vec4 blot = texture(noise_map, v_rest.xz * 0.043 + v_random * 3.7);
+	vec4 blot = texture(noise_map, v_rest.xz * 0.043 + (v_top > 0.5 ? 0.0 : v_random * 3.7));
 	float r = length(v_rest.xz);
 	// Layers of soil, their borders wavering: sod, topsoil, clay, gravel, rock.
 	float d = depth + (blot.r - 0.5) * 1.1 + (blot.g - 0.5) * 0.5;
@@ -234,8 +238,12 @@ void fragment() {
 		// Burnt like the terrain around it, see WorldImpacts and terrain.gdshaderinc.
 		float burn = 0.9 * smoothstep(34.8, 12.2, r);
 		albedo = mix(albedo, vec3(0.018, 0.016, 0.015) + albedo * 0.10, smoothstep(0.05, 0.75, burn + (color.a - 0.5) * 0.35 * burn));
-		if (now < 40.0) {
-			crack = crack_state(v_rest.xz, glass_heat);
+		crack = crack_state(v_rest.xz, glass_heat);
+		albedo = mix(albedo, vec3(0.016, 0.013, 0.011), 0.90 * scorch(v_rest.xz, crack));
+		if (now >= 40.0) {
+			crack = vec4(0.0);
+			glass_heat = 0.0;
+		} else {
 			crack *= 1.0 - smoothstep(6.0, 20.0, now) * vec4(1.0, 1.0, 0.0, 0.0);
 			albedo = mix(albedo, vec3(0.012, 0.010, 0.009), max(crack.x, crack.z * 0.5));
 			rough = mix(rough, 0.18, crack.w * (1.0 - crack.x));

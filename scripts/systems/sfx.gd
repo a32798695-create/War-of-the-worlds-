@@ -6,7 +6,10 @@ extends Node
 ## Ambience, score and the mix itself live in `director`.
 
 const SPEED_OF_SOUND := 343.0
-const POOL_SIZE := 56
+const POOL_SIZE := 48
+## Voices of the pool that may sound at once, by quality. With the layers of the
+## ambience, the places and the score a phone never mixes more than 32.
+const VOICES: PackedInt32Array = [14, 20, 28, 48]
 const UI_VOICES := 6
 ## The same caption is not repeated within this time.
 const CAPTION_GAP := 9.0
@@ -29,6 +32,7 @@ var _delayed: Array[Dictionary] = []
 var _captioned: Dictionary[String, float] = {}
 var _clock := 0.0
 var _reported: Dictionary[StringName, bool] = {}
+var _limit := POOL_SIZE
 
 
 func _ready() -> void:
@@ -37,7 +41,7 @@ func _ready() -> void:
 			register_bank(load(path))
 	for i in POOL_SIZE:
 		var voice := AudioStreamPlayer3D.new()
-		voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		_prepare(voice)
 		add_child(voice)
 		voice.finished.connect(_release.bind(voice))
 		_pool.append(voice)
@@ -50,6 +54,20 @@ func _ready() -> void:
 	director.name = "Director"
 	add_child(director)
 	Events.game_phase_changed.connect(_on_phase_changed)
+	Events.settings_changed.connect(_on_settings_changed)
+	_on_settings_changed(&"graphics")
+
+
+## Slow phones mix fewer voices and leave out the echo of hills and streets.
+func _on_settings_changed(section: StringName) -> void:
+	if section != &"graphics":
+		return
+	var quality := Settings.level()
+	_limit = VOICES[quality]
+	for bus in AudioServer.bus_count:
+		for i in AudioServer.get_bus_effect_count(bus):
+			if AudioServer.get_bus_effect(bus, i) is AudioEffectReverb:
+				AudioServer.set_bus_effect_enabled(bus, i, quality > 0)
 
 
 func _process(delta: float) -> void:
@@ -110,7 +128,7 @@ func attach(id: StringName, parent: Node3D, autoplay := true) -> AudioStreamPlay
 	if entry == null or entry.streams.is_empty():
 		return null
 	var voice := AudioStreamPlayer3D.new()
-	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	_prepare(voice)
 	parent.add_child(voice)
 	_configure(voice, entry, 0.0, 1.0)
 	if autoplay:
@@ -189,6 +207,12 @@ func _on_phase_changed(phase: int, _previous: int) -> void:
 	_playing.clear()
 
 
+## No areas change our sound, so the voices need not ask the physics for any.
+func _prepare(voice: AudioStreamPlayer3D) -> void:
+	voice.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	voice.area_mask = 0
+
+
 func _configure(voice: AudioStreamPlayer3D, entry: SoundEntry, volume_db: float, pitch: float) -> void:
 	voice.stream = entry.streams.pick_random()
 	voice.volume_db = entry.volume_db + volume_db + randf_range(-entry.volume_jitter_db, entry.volume_jitter_db)
@@ -227,7 +251,7 @@ func _claim(id: StringName, entry: SoundEntry, position: Vector3) -> AudioStream
 			return null
 		furthest_same.stop()
 		return furthest_same
-	if free:
+	if free and _playing.size() < _limit:
 		return free
 	if float(entry.priority) - position.distance_to(listener) * 0.002 <= weakest_score:
 		return null

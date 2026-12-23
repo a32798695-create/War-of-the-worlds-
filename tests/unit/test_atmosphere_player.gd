@@ -233,6 +233,49 @@ func test_shaking_fades_with_distance() -> void:
 	check_eq(amount.call(140.0), 0.0, "nothing beyond the radius")
 
 
+## However much happens at once, the motor has more pauses than pulses.
+func test_pulses_never_become_a_hum() -> void:
+	var buzz := player.get_node("Buzz") as PlayerBuzz
+	var pulses: Array[Vector2] = []
+	buzz.motor = func(length: float, force: float) -> void: pulses.append(Vector2(length, force))
+	Settings.set_value(&"controls", &"vibration", true)
+	var here := player.global_position
+	for i in 40:
+		Events.camera_shake.emit(here, 1.0, 170.0, 0.8)
+		Events.lightning_struck.emit(here, 1.0)
+		await seconds(0.05)
+	var running := 0.0
+	for pulse in pulses:
+		running += pulse.x
+		check(pulse.y > 0.0 and pulse.y <= 1.0, "strength %.2f" % pulse.y)
+	check(pulses.size() >= 4 and pulses.size() <= 12, "%d pulses in two seconds" % pulses.size())
+	check(running < 2.0 * 0.5, "the motor runs %.2f of 2 s" % running)
+	await seconds(0.5)
+	pulses.clear()
+	Events.camera_shake.emit(here + Vector3(20, 0, 0), 1.0, 170.0, 0.8)
+	await seconds(0.4)
+	Events.camera_shake.emit(here + Vector3(90, 0, 0), 1.0, 170.0, 0.8)
+	await seconds(0.4)
+	Events.camera_shake.emit(here + Vector3(400, 0, 0), 1.0, 170.0, 0.8)
+	await seconds(0.4)
+	check(pulses.size() == 2 and pulses[0].y > pulses[1].y, "a near foot is felt more than a far one, a very far one not at all")
+	pulses.clear()
+	for i in 10:
+		Events.player_exposure_changed.emit(0.3 + i * 0.05)
+		await seconds(0.1)
+	check(pulses.size() >= 2, "the beam beats in the hand")
+	pulses.clear()
+	for i in 10:
+		Events.player_exposure_changed.emit(0.7 - i * 0.05)
+		await seconds(0.1)
+	check(pulses.size() <= 1, "getting better is quiet")
+	pulses.clear()
+	Settings.set_value(&"controls", &"vibration", false)
+	Events.camera_shake.emit(here, 1.0, 170.0, 0.8)
+	await seconds(0.3)
+	check(pulses.is_empty(), "off is off")
+
+
 func test_tools_run_out() -> void:
 	var tools := player.tools
 	var flares := tools.flares

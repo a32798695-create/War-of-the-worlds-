@@ -11,6 +11,7 @@ const SMALL: Array[Array] = [
 
 var _trace := UiTrace.new()
 var _continue: UiEntry
+var _play: UiEntry
 
 
 func _ready() -> void:
@@ -31,13 +32,15 @@ func _ready() -> void:
 	var push := UiStyle.gap(0)
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(push)
-	var list := UiStyle.column(&"xs")
-	list.custom_minimum_size.x = 760.0
-	list.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var first := UiStyle.row(&"m")
 	_continue = UiEntry.make("Continue", chosen.emit.bind(&"continue"))
-	list.add_child(_continue)
-	list.add_child(UiEntry.make("Play", chosen.emit.bind(&"play")))
-	page.add_child(list)
+	_play = UiEntry.make("Play", chosen.emit.bind(&"play"))
+	for entry: UiEntry in [_continue, _play]:
+		entry.framed = true
+		entry.custom_minimum_size.x = 460.0
+		entry.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		first.add_child(entry)
+	page.add_child(first)
 	var small := UiStyle.row(&"s")
 	for entry in SMALL:
 		if entry[0] == &"exit" and not can_exit():
@@ -57,12 +60,13 @@ static func can_exit() -> bool:
 
 func _opened() -> void:
 	_continue.visible = Game.has_saved_session()
+	_play.quiet = _continue.visible
 	if _continue.visible:
 		_continue.note = saved_moment(SavedSession.read())
 
 
 func _first_focus() -> Control:
-	return _continue if _continue.visible else super()
+	return _continue if _continue.visible else _play
 
 
 ## Chapter and hour of a stored day, e.g. "The Storm, 15:41".

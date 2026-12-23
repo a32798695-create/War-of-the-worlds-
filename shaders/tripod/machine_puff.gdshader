@@ -65,12 +65,13 @@ void fragment() {
 	// Lit crowns over dark undersides, whatever the light. Old smoke mixes with air
 	// and turns grey.
 	float grey = dot(tint.rgb, vec3(0.3, 0.5, 0.2));
-	ALBEDO = mix(tint.rgb, vec3(grey * 1.15 + 0.012), old * 0.62) * (0.42 + 0.85 * billow.b);
+	// The heart of a cloud lies in its own shade, its thin edges let light through.
+	ALBEDO = mix(tint.rgb, vec3(grey * 1.15 + 0.012), old * 0.62) * (0.42 + 0.85 * billow.b) * (1.25 - 0.55 * billow.a);
 	EMISSION = heat * (1.15 - billow.b) * (1.15 - billow.b) * billow.a;
 	ROUGHNESS = 1.0;
 	// Density falls off smoothly: thick only in the heart of a billow.
 	float thick = clamp((billow.a - wear) / (1.0 - wear), 0.0, 1.0);
-	ALPHA = thick * thick * (3.0 - 2.0 * thick) * mix(0.55, 1.0, thick) * tint.a * clamp(over_ground, 0.0, 1.0);
+	ALPHA = thick * tint.a * clamp(over_ground, 0.0, 1.0);
 }
 
 void light() {
