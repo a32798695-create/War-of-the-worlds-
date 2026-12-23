@@ -24,11 +24,15 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 
 - `MachineShade`: level 3 of all parts in one mesh, pressed onto the land along the light where the shadow maps end; one
   draw call, a stencil keeps overlaps from darkening twice. Nothing under a storm. The light is found under `Game.weather`.
+- `MachineFooting`: a soft dark disc under each foot, pressed onto the land, all three in one draw call. It is what makes
+  the machine heavy under a storm, where nothing else casts a shadow. It fades as the foot lifts and beyond 300 m.
 
 ## Walk
 - A planted foot is never touched, so it cannot slide. A swing is a pure function of its progress. `clear_of_hip` keeps
   raised feet out of the zone where the leg would have to fold through itself; `_knee_ceiling` keeps knees above the yoke.
 - Three gaits come from curves over speed in `HarrowConfig` (4, 8 and 13 m/s), not from separate states.
+- The world presses the ground down by up to 0.45 m where a foot lands. `Harrow.land()` returns by how much, and the
+  foot follows (`HarrowStep.sink`, `HarrowRise.sink`), or it would hang above its own print.
 
 - `HarrowShins`: the legs are solid for the player within 120 m; a landing foot throws him aside.
 
@@ -41,6 +45,8 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - Ray: 3.4 s warning, 5.5 s fire, lands short of its target and crawls at most 9 m/s, stops at walls, 11 s to cool down.
   People go through `Game.population.capture_along`, the player through `expose`. `Events.civilians_captured` is the
   population's to emit.
+- The ray is one ribbon, 2.6 times as broad as its sheath: the room is for two arcs that strike anew 22 times a second
+  (5 with `reduce_flashes`). Packets of light run along it and swell it. Eight texture reads, no more.
 
 ## Emergence
 - Pure function of `phase`, `phase_time`, `strikes_done` and `get_rise_progress()`. `MachineEmergence` leads, `MachineGround`
@@ -66,7 +72,9 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - MEDIUM, three machines: 110 k triangles, 60 draws, 55 MB, script 0.6 ms per picture here. No depth or screen reads, no
   volumetric fog; brightness ends at 2.0, glow from 0.9; only the lamps of the two nearest machines are real lights.
 - Smoke: few large sprites, limits follow `Settings.gfx(&"particles")`. The long red trail is one ribbon (`MachinePlume`)
-  through 18 knots, one a second; puffs at the crown only close by.
+  through 18 knots, one a second; puffs at the crown only close by. The knots follow the even course of the crown, not
+  its nodding: a line that bends sharper than it is broad folds into black shards.
+- One simulation step covers two physics ticks (four beyond 150 m, `Harrow.TICKS`); pictures are blended in between.
 - Exposure is applied while drawing: everything that shines by itself is divided by `EXPOSURE` in its shader.
 
 ## Agreed with the world team

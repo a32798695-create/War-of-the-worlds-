@@ -62,7 +62,7 @@ void vertex() {
 	bool from_below = INSTANCE_CUSTOM.w < 0.0;
 	float glow = floor(abs(INSTANCE_CUSTOM.w)) * 0.125 * (from_below ? 1.0 - t : exp(-7.0 * t));
 	// In the dark the eye opens, and smoke that glows would read as flames.
-	heat = (from_below ? furnace : ember * (1.0 - 0.6 * night_factor)) * glow;
+	heat = (from_below ? furnace : ember * vec3(1.0 - 0.7 * night_factor, 1.0 - 0.85 * night_factor, 1.0 - 0.7 * night_factor)) * glow;
 	lift = from_below ? (at.y + right.y * corner.x + up.y * corner.y - MODEL_MATRIX[3].y) / 12.0 : 0.0;
 }
 
