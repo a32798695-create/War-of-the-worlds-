@@ -112,6 +112,8 @@ func test_village_through_the_day() -> void:
 				var at := fake.machine.global_position
 				people.capture_along(at, at + Vector3(sin(step + minute), 0.0, cos(step + minute)) * 70.0, 8.0)
 		left = _scene("invasion, minute %d" % (minute + 1)).out
-	check(left < calm.out * 0.35, "the streets are quiet at the end (%d of %d)" % [left, calm.out])
+	# People already live while the session waits for its workers, so no two days are the same: 110 to 170 of
+	# 500 are left. When something keeps them from getting away it is more than two thirds.
+	check(left < calm.out * 0.5, "the streets are quiet at the end (%d of %d)" % [left, calm.out])
 	check(people.get_evacuated_count() > 150, "%d people got out" % people.get_evacuated_count())
 	_check_sum("at the end of the village")
