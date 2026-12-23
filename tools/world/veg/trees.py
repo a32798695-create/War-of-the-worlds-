@@ -196,6 +196,17 @@ def spread_out(points, count):
     return np.array(pick)
 
 
+def gathered(at, others, reach, center):
+    """Tufts far away from all others look like balloons on sticks: they move inward until some are near."""
+    at = at.copy()
+    for _ in range(9):
+        gap = np.linalg.norm(at[:, None] - np.concatenate([at, others])[None], axis=2) / reach[:, None]
+        # Several on the same twig are one tuft.
+        near = ((gap < 1.0) & (gap > 0.35)).sum(1)
+        at += np.where(near < 3, 0.06, 0.0)[:, None] * (center - at)
+    return at
+
+
 def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, spread=0.6, aspect=1.0, crown=0.62, growth=(1.0, 1.42, 2.0, 2.7), extra=None, fold=0.35, outward=0.25, clump=(2.0, 1.0)):
     """Cards on the thin ends of the branches, for each level fewer and larger ones."""
     heads = sk.heading()
@@ -230,7 +241,10 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
             rim = rim[:max(int(count * (1.0, 0.8)[lod - 1]), 6)]
             s = size * (0.95, 0.78 * (clump or (2.0,))[0])[lod - 1] * jitter[rim]
             up = unit(axis[rim] * 0.6 + out[rim] * 0.9 + np.array([0, 0.25, 0]))
-            plant.cards(lod, sk.pos[order[rim]] - up * s[:, None] * 0.15, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * (aspect if lod == 1 else 1.0), cells[rim] + (0 if lod == 1 else CLUMP), np.clip(light(sk.pos[order[rim]]) * 1.08, 0, 1), sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown, folded=False)
+            at = sk.pos[order[rim]]
+            if lod == 2:
+                at = gathered(at, sk.pos[even[:int(counts[0] * 0.20 * clump[1])]], s * 1.15, plant.center)
+            plant.cards(lod, at - up * s[:, None] * 0.15, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * (aspect if lod == 1 else 1.0), cells[rim] + (0 if lod == 1 else CLUMP), np.clip(light(sk.pos[order[rim]]) * 1.08, 0, 1), sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown, folded=False)
         if clump is None:
             continue
         # Clumps: a few fill the crown up close, further away they are all of it.
@@ -413,7 +427,7 @@ def willow():
     ends = np.nonzero((sk.load <= 3) & (sk.pos[:, 1] > 3.6))[0]
     order = ends[rng.permutation(len(ends))]
     out = unit((sk.pos[order] - p.center) * np.array([1, 0, 1]))
-    for lod, (count, grow) in enumerate(((420, 1.0), (200, 1.35), (84, 1.9), (36, 2.7))):
+    for lod, (count, grow) in enumerate(((420, 1.0), (200, 1.35), (120, 2.2), (48, 2.9))):
         k = order[:count]
         n = len(k)
         r = np.random.default_rng(9)
@@ -422,12 +436,17 @@ def willow():
         l = np.minimum(r.uniform(1.3, 2.1, n), np.maximum(top[:, 1] - 1.0, 0.5))
         ax = unit(out[:n] * 0.28 + np.array([0, -1.0, 0]) + r.normal(0, 0.12, (n, 3)))
         ref = unit(out[:n] + r.normal(0, 0.5, (n, 3)))
-        p.cards(lod, top, ax, ref, l, 0.72 * grow, CELLS.index("willow"), light(top), np.clip(sk.sway[k] + 0.15, 0, 1), sk.phase[k], np.random.default_rng(1), folded=lod < 1, crown=0.7)
-        if lod < 3:
-            low_ = top + ax * l[:, None] * 0.86
-            m = low_[:, 1] > 1.9
-            l2 = np.minimum(l * 0.9, np.maximum(low_[:, 1] - 0.7, 0.3))
-            p.cards(lod, low_[m], unit(ax[m] * 0.6 + np.array([0, -1.0, 0])), ref[m], l2[m], 0.66 * grow, CELLS.index("willow"), light(low_[m]) * 0.95, 0.85, sk.phase[k][m], np.random.default_rng(2), folded=False, crown=0.7)
+        sway, phase = np.clip(sk.sway[k] + 0.15, 0, 1), sk.phase[k]
+        if lod > 1:
+            # Whole bunches, drawn out: a single twig of this size looks like one leaf a metre long.
+            l = np.minimum(l * 1.9, np.maximum(top[:, 1] - 0.6, 0.8))
+            p.cards(lod, top + ax * l[:, None] * 0.88, -ax, ref, l, 0.72 * grow, CELLS.index("willow") + CLUMP, light(top), sway, phase, np.random.default_rng(1), folded=False, crown=0.7)
+            continue
+        p.cards(lod, top, ax, ref, l, 0.72 * grow, CELLS.index("willow"), light(top), sway, phase, np.random.default_rng(1), folded=lod < 1, crown=0.7)
+        low_ = top + ax * l[:, None] * 0.86
+        m = low_[:, 1] > 1.9
+        l2 = np.minimum(l * 0.9, np.maximum(low_[:, 1] - 0.7, 0.3))
+        p.cards(lod, low_[m], unit(ax[m] * 0.6 + np.array([0, -1.0, 0])), ref[m], l2[m], 0.66 * grow, CELLS.index("willow"), light(low_[m]) * 0.95, 0.85, phase[m], np.random.default_rng(2), folded=False, crown=0.7)
     return p
 
 
