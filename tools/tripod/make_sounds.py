@@ -369,11 +369,11 @@ def ground():
 
 # id: (files, volume dB, unit size m, max distance m, other fields)
 BANK = {
-    "machine_step": ("step_?", 3, 46, 900, {"travel_delay": True, "distance_cutoff_hz": 3200, "max_voices": 5, "priority": 8, "pitch_jitter": 0.06}),
-    "machine_step_far": ("step_far_?", 2, 330, 3400, {"travel_delay": True, "distance_cutoff_hz": 1200, "max_voices": 4, "priority": 6, "pitch_jitter": 0.06, "caption": "[something heavy walks in the distance]"}),
+    "machine_step": ("step_?", 5, 56, 900, {"travel_delay": True, "distance_cutoff_hz": 3200, "max_voices": 5, "priority": 8, "pitch_jitter": 0.06}),
+    "machine_step_far": ("step_far_?", 3, 180, 3400, {"travel_delay": True, "distance_cutoff_hz": 1200, "max_voices": 4, "priority": 6, "pitch_jitter": 0.06, "caption": "[something heavy walks in the distance]"}),
     "machine_horn": ("horn_?", 6, 330, 8000, {"travel_delay": True, "distance_cutoff_hz": 2400, "max_voices": 3, "priority": 10, "volume_jitter_db": 0.0, "pitch_jitter": 0.0, "caption": "[a deep call of seven pipes rolls over the valley]"}),
     "machine_servo": ("servo_?", -4, 26, 380, {"distance_cutoff_hz": 3600, "max_voices": 5, "priority": 4, "pitch_jitter": 0.09}),
-    "machine_groan": ("groan_?", 0, 52, 900, {"distance_cutoff_hz": 2600, "max_voices": 3, "priority": 6, "pitch_jitter": 0.07, "caption": "[metal groans]"}),
+    "machine_groan": ("groan_?", -3, 52, 900, {"distance_cutoff_hz": 2600, "max_voices": 3, "priority": 6, "pitch_jitter": 0.07, "caption": "[metal groans]"}),
     "machine_idle": ("idle", -3, 26, 330, {"distance_cutoff_hz": 1600, "max_voices": 3, "priority": 5, "volume_jitter_db": 0.0, "pitch_jitter": 0.0}),
     "machine_vent": ("vent_?", -5, 24, 330, {"distance_cutoff_hz": 6000, "max_voices": 3, "priority": 3}),
     "machine_slit": ("slit_?", 1, 46, 700, {"distance_cutoff_hz": 2800, "max_voices": 3, "priority": 6}),
@@ -404,7 +404,7 @@ def bank():
             streams.append('ExtResource("%s")' % ids[path])
         assert streams, name
         lines = ['[sub_resource type="Resource" id="%s"]' % name, 'script = ExtResource("entry")', "streams = Array[AudioStream]([%s])" % ", ".join(streams),
-                 "volume_db = %.1f" % volume, 'bus = &"Machines"', "unit_size = %.1f" % unit, "max_distance = %.1f" % reach]
+                 "volume_db = %.1f" % volume, 'bus = &"Machines"', "unit_size = %.1f" % unit, "near_db = 5.0", "max_distance = %.1f" % reach]
         for key, value in extra.items():
             text = '"%s"' % value if isinstance(value, str) else str(value).lower() if isinstance(value, bool) else str(value if key in ("max_voices", "priority") else float(value))
             lines.append("%s = %s" % (key, text))

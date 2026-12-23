@@ -26,31 +26,33 @@
 [sub_resource type="Resource" id="crowd_murmur"]
 script = ExtResource("entry")
 loop_file = "res://audio/crowd/murmur.ogg"
-volume_db = 0.0
+volume_db = -6.0
 bus = &"Crowd"
 unit_size = 16.0
 max_distance = 170.0
 volume_jitter_db = 0.0
 pitch_jitter = 0.0
+near_db = 0.0
 distance_cutoff_hz = 4200.0
 caption = "[people talking]"
 
 [sub_resource type="Resource" id="crowd_uneasy"]
 script = ExtResource("entry")
 loop_file = "res://audio/crowd/uneasy.ogg"
-volume_db = 1.0
+volume_db = -4.0
 bus = &"Crowd"
 unit_size = 22.0
 max_distance = 260.0
 volume_jitter_db = 0.0
 pitch_jitter = 0.0
+near_db = 0.0
 distance_cutoff_hz = 4500.0
 caption = "[uneasy voices]"
 
 [sub_resource type="Resource" id="crowd_panic"]
 script = ExtResource("entry")
 loop_file = "res://audio/crowd/panic.ogg"
-volume_db = 3.0
+volume_db = -1.0
 bus = &"Crowd"
 unit_size = 34.0
 max_distance = 620.0
@@ -62,7 +64,7 @@ caption = "[a crowd panicking]"
 [sub_resource type="Resource" id="civilian_gasp"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4"), ExtResource("s5"), ExtResource("s6")])
-volume_db = -4.0
+volume_db = -8.0
 bus = &"Crowd"
 unit_size = 5.0
 max_distance = 45.0
@@ -73,7 +75,7 @@ pitch_jitter = 0.09
 [sub_resource type="Resource" id="civilian_shout"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s7"), ExtResource("s8"), ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12"), ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16")])
-volume_db = 0.0
+volume_db = -6.0
 bus = &"Crowd"
 unit_size = 15.0
 max_distance = 300.0
@@ -83,7 +85,7 @@ distance_cutoff_hz = 4500.0
 [sub_resource type="Resource" id="civilian_dissolve"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s17"), ExtResource("s18"), ExtResource("s19"), ExtResource("s20")])
-volume_db = 0.0
+volume_db = -2.0
 bus = &"Crowd"
 unit_size = 15.0
 max_distance = 260.0

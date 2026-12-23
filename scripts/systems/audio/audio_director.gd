@@ -2,6 +2,10 @@ class_name AudioDirector
 extends Node
 ## Mixes the whole game by ear: who may be loud now, what walls and fear do to
 ## hearing, and when everything falls quiet. Lives under the Sfx autoload.
+##
+## The compressor on "World" (default_bus_layout.tres) has a ratio of 1.22 on purpose. The engine
+## counts every decibel over the threshold twice, so that is about 1.6 to 1. From a ratio of 1.92 on,
+## what comes in louder goes out quieter: at 2.2 thunder was softer than the wind.
 
 ## How far a horn or a close bolt pushes other sound down, in dB.
 const DUCK_AMBIENCE := 7.0
@@ -17,6 +21,9 @@ var score := AudioScore.new()
 
 var _duck := 0.0
 var _duck_hold := 0.0
+## Loud sounds on their way: when they arrive, how much room they need, for how long.
+var _coming: Array[Vector3] = []
+var _clock := 0.0
 var _dull := 0.0
 var _exposure := 0.0
 var _gather := 0.0
@@ -27,8 +34,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for part: Node in [beds, places, people, score]:
 		add_child(part)
-	Events.machine_horn.connect(func(_machine: Node3D, position: Vector3) -> void: duck(1.0 - smoothstep(300.0, 2200.0, _away(position)), 3.0))
-	Events.lightning_struck.connect(func(position: Vector3, intensity: float) -> void: duck(0.8 * intensity * (1.0 - smoothstep(200.0, 2600.0, _away(position))), 0.9))
+	Events.machine_horn.connect(func(_machine: Node3D, position: Vector3) -> void: _make_room(position, 1.0 - smoothstep(300.0, 2200.0, _away(position)), 3.0))
+	Events.lightning_struck.connect(func(position: Vector3, intensity: float) -> void: _make_room(position, 0.8 * intensity * (1.0 - smoothstep(200.0, 2600.0, _away(position))), 1.6))
 	Events.player_exposure_changed.connect(func(ratio: float) -> void: _exposure = ratio)
 	Events.game_phase_changed.connect(func(phase: int, _previous: int) -> void:
 		if phase == Game.Phase.LOADING or phase == Game.Phase.MENU:
@@ -40,6 +47,11 @@ func duck(amount: float, hold: float) -> void:
 	if amount > _duck:
 		_duck = clampf(amount, 0.0, 1.0)
 	_duck_hold = maxf(_duck_hold, hold * amount)
+
+
+## The same, at the moment a sound from there arrives.
+func _make_room(position: Vector3, amount: float, hold: float) -> void:
+	_coming.append(Vector3(_clock + maxf(_away(position) / Sfx.SPEED_OF_SOUND - 0.12, 0.0), amount, hold))
 
 
 func _away(position: Vector3) -> float:
@@ -63,6 +75,11 @@ func _process(delta: float) -> void:
 
 
 func _mix(delta: float) -> void:
+	_clock += delta
+	for i in range(_coming.size() - 1, -1, -1):
+		if _coming[i].x <= _clock:
+			duck(_coming[i].y, _coming[i].z)
+			_coming.remove_at(i)
 	_duck_hold -= delta
 	if _duck_hold <= 0.0:
 		_duck = move_toward(_duck, 0.0, delta * 0.45)
@@ -73,10 +90,12 @@ func _mix(delta: float) -> void:
 	_amplify(&"Crowd", -DUCK_CROWD * _duck - hush * 0.4)
 	var indoors := scene.sheltered if scene.in_session else 0.0
 	_cutoff(&"Ambience", OPEN_HZ * pow(0.10, indoors))
+	_cutoff(&"Thunder", OPEN_HZ * pow(0.14, indoors))
 	_cutoff(&"Machines", OPEN_HZ * pow(0.17, indoors))
-	# The beam takes hearing away until only one's own blood is left.
+	# The beam takes hearing away until only one's own blood is left, but not so far down that a phone's
+	# speaker, which plays nothing below some 480 Hz, falls silent.
 	_dull = lerpf(_dull, _exposure, 1.0 - exp(-delta * (6.0 if _exposure > _dull else 1.1)))
-	_cutoff(&"World", OPEN_HZ * pow(0.022, smoothstep(0.05, 1.0, _dull)))
+	_cutoff(&"World", OPEN_HZ * pow(0.034, smoothstep(0.05, 1.0, _dull)))
 
 
 func _heartbeat(delta: float) -> void:

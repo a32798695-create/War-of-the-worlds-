@@ -129,8 +129,14 @@ Written by `Settings`: `cover_cut`, below which cut-out edges are left out.
 ### Sound
 `Sfx.play_3d(id, position)`, `Sfx.attach(id, node)`, `Sfx.play_ui(id)`. Sounds are
 `SoundEntry` resources in a `SoundBank` at `res://audio/banks/{tripod,environment,
-crowd,player,interface}.tres`. Buses: Music, Ambience, Weather, Machines, Crowd,
-Effects, Interface. Shared ids any team may call (missing ids are harmless):
+crowd,player,interface}.tres`. Buses: Music, Ambience, Weather, Thunder, Machines,
+Crowd, Effects, Interface. Wind, music and voices make room when a horn or a strike
+arrives; Thunder has its own bus, or it would turn itself down. Godot's compressor
+counts each decibel over the threshold twice: ratio 1.22 is about 1.6 to 1, and from
+1.92 on louder sounds come out quieter than softer ones (a test guards this).
+A phone's own speaker plays next to nothing below 480 Hz, so `tools/audio/
+small_speaker.py` adds overtones to every deep sound until it carries there too.
+Shared ids any team may call (missing ids are harmless):
 `footstep_{grass,dirt,gravel,asphalt,concrete,wood,forest,water}`,
 `run_{same}`, `crowd_murmur`, `crowd_uneasy`, `crowd_panic`, `civilian_gasp`,
 `civilian_shout`, `civilian_dissolve`, `thunder_{close,mid,far}`, `lightning_crack`,
@@ -335,6 +341,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/growth.sh ...` | Plays with the picture on and notes the memory and the graphics programs built. Both have to level off. |
 | `tools/common/cost.sh ...` | Which part of a picture costs how much: draws the same moment again and again, each time without one part. |
 | `tools/common/memory.sh ...` | What fills the video memory, biggest first. |
+| `tools/common/listen.sh --chapter=storm --phase=3 --stand=180 --seconds=20 --out=/abs/file.wav` | Records what the player hears there and prints, second by second, how loud it is, how loud on a phone's own speaker, and what happened. `--bus=Machines` for one channel. |
 | `tools/common/storyboard.sh /abs/dir` | Plays the whole story by itself and keeps a picture every few seconds. |
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |

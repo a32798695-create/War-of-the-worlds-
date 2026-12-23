@@ -197,3 +197,25 @@ func test_long_loops_leave_the_memory() -> void:
 	check(stream != null and ResourceLoader.has_cached(entry.loop_file), "it is read when it is wanted")
 	stream = null
 	check(not ResourceLoader.has_cached(entry.loop_file), "and gone with its last voice")
+
+
+## Every one of 26 strikes on the same spot is heard, however long the last thunder rolls.
+func test_a_new_strike_is_heard_over_old_thunder() -> void:
+	await start(&"free_roam")
+	var spot := Game.get_focus_position() + Vector3(180.0, 120.0, 0.0)
+	var most := (Sfx.get(&"_entries")[&"thunder_close"] as SoundEntry).max_voices
+	for i in most + 3:
+		check(Sfx.call(&"_start", &"thunder_close", spot, 0.0, 1.0) != null, "strike %d is heard" % (i + 1))
+		await seconds(0.6)
+
+
+## The engine counts each decibel over the threshold twice (see AudioDirector). Louder in must be louder out.
+func test_loud_sounds_stay_loud() -> void:
+	for bus in AudioServer.bus_count:
+		for i in AudioServer.get_bus_effect_count(bus):
+			var press := AudioServer.get_bus_effect(bus, i) as AudioEffectCompressor
+			if press:
+				check(1.0 - 2.0814 * (press.ratio - 1.0) / press.ratio > 0.45, "%s: %.2f to 1 leaves loud sounds loud" % [AudioServer.get_bus_name(bus), press.ratio])
+	check(AudioServer.get_bus_send(AudioServer.get_bus_index(&"Thunder")) == &"World", "wind and rain make room for thunder, not thunder for itself")
+	for id: StringName in [&"lightning_crack", &"thunder_close", &"thunder_mid", &"thunder_far"]:
+		check((Sfx.get(&"_entries")[id] as SoundEntry).bus == &"Thunder", "%s has the thunder's own bus" % id)

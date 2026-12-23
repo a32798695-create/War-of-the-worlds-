@@ -13,6 +13,8 @@ extends Resource
 @export var bus: StringName = &"Effects"
 ## Distance in metres at which the sound plays at its nominal level.
 @export_range(0.1, 400.0, 0.1, "suffix:m") var unit_size := 10.0
+## How much louder than at `unit_size` it may get close by.
+@export_range(0.0, 24.0, 0.1, "suffix:dB") var near_db := 3.0
 ## Inaudible beyond this distance; the voice is not started at all.
 @export_range(1.0, 8000.0, 1.0, "suffix:m") var max_distance := 200.0
 ## High frequencies are lost with distance down to this cutoff.
