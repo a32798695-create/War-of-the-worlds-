@@ -339,8 +339,15 @@ def main():
     farm &= h < 168
     farm = gaussian_filter(farm.astype(np.float32), 2) > 0.55
     farm &= (road > 1.6) & (wet_dist > 4)
-    lab, ang = fields(net, farm, paved, slope)
-    ftype, frow, finfo = field_types(lab, ang, h, plain)
+    if PLAN:
+        lab, ang = fields(net, farm, paved, slope)
+        ftype, frow, finfo = field_types(lab, ang, h, plain)
+        borders = boundaries(lab)
+    else:
+        # The fields of the plan, but for new roads and water.
+        lab = np.where(forest | (road <= 1.6) | (wet_dist <= 4), 0, load("s4_field", True))
+        F = pickle.load(open(cache_path("s4_fields.pkl", True), "rb"))
+        ftype, frow, finfo, borders = F["type"], F["row"], F["info"], F["borders"]
     log("fields:", len(ftype) - 1, {NAMES[k]: int((ftype[1:] == k).sum()) for k in np.unique(ftype)})
 
     land = np.full((N, N), ROUGH, np.uint8)
@@ -378,9 +385,8 @@ def main():
     save("s4_wet", wet_dist)
     save("s4_town", town)
     save("s4_slope", slope)
-    b = boundaries(lab)
-    log("boundaries:", len(b), "km", round(sum(arclength(q)[-1] for *_, q in b) / 1000, 1))
-    pickle.dump(dict(type=ftype, row=frow, info=finfo, borders=b), open(cache_path("s4_fields.pkl"), "wb"))
+    log("boundaries:", len(borders), "km", round(sum(arclength(q)[-1] for *_, q in borders) / 1000, 1))
+    pickle.dump(dict(type=ftype, row=frow, info=finfo, borders=borders), open(cache_path("s4_fields.pkl"), "wb"))
 
 
 PALETTE = np.array([(118, 142, 70), (196, 172, 100), (112, 84, 62), (104, 150, 76), (150, 140, 60), (168, 172, 92), (128, 134, 76), (120, 104, 44),

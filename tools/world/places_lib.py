@@ -40,16 +40,20 @@ class Site:
     """Everything known about the ground, plus what has been placed so far."""
 
     def __init__(self):
-        self.h = load("s3_height")
-        self.water = load("s3_water")
-        self.net = pickle.load(open(cache_path("s3_network.pkl"), "rb"))
-        self.roads = {r["name"]: r for r in self.net["roads"]}
-        self.paved, self.soft, self.rail, self.wet = (load("s4_" + k) for k in ("paved", "soft", "rail", "wet"))
-        self.land = load("s4_land")
+        self.look_at(plan=True)
         self.occ = np.zeros((M, M), np.uint8)
         self.buildings, self.props, self.trees, self.fences, self.patches, self.pads, self.plots = [], [], [], [], [], [], []
         self.drives = []
         self.rng = np.random.default_rng(20)
+
+    def look_at(self, plan):
+        """The land of the first plan while places are chosen, then the finished one."""
+        self.h = load("s3_height", plan)
+        self.water = load("s3_water", plan)
+        self.net = pickle.load(open(cache_path("s3_network.pkl", plan), "rb"))
+        self.roads = {r["name"]: r for r in self.net["roads"]}
+        self.paved, self.soft, self.rail, self.wet = (load("s4_" + k, plan) for k in ("paved", "soft", "rail", "wet"))
+        self.land = load("s4_land", plan)
 
     # --- Occupancy ---------------------------------------------------------------------------
 

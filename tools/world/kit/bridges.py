@@ -9,6 +9,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import catalogue as cat
 import design as d
 from common import arclength, cache_path, load, sample
 from industry import lattice, rails
@@ -18,6 +19,7 @@ FOOT = {"high_street": 3.0, "street": 2.1}
 KIND = {"highway": 0, "slip": 1, "main": 1, "country": 2, "high_street": 3, "street": 4, "lane": 5}
 NET = pickle.load(open(cache_path("s3_network.pkl"), "rb"))
 GROUND = load("s6_height")
+HOUSES = pickle.load(open(cache_path("s5_places.pkl"), "rb"))["buildings"]
 TOWN = {"High Street", "Crossing Street", "Beck Side"}
 Y_ = np.array([0, 1.0, 0])
 
@@ -224,6 +226,40 @@ def girder(k, D):
 def block(k, x0, x1, y0, y1, a, b, code="concrete", skip="b", **kw):
     """Solid end of a bridge between the distances a and b."""
     k.box(x0, x1, y0, y1, -max(a, b), -min(a, b), code, skip=skip, **kw)
+
+
+def quays(D):
+    """Houses whose front stands over the river bank beside a bridge: side, distances, depth, top."""
+    W = D.half + D.foot + 0.42
+    out = []
+    for rec in HOUSES:
+        if np.hypot(rec["x"] - D.origin[0], rec["z"] - D.origin[2]) > D.L / 2 + 30 or "afloat" in rec:
+            continue
+        b, c, s = cat.B[rec["type"]], np.cos(rec["yaw"]), np.sin(rec["yaw"])
+        q, x = [], []
+        for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            u, v = u * b["w"] / 2, v * b["d"] / 2
+            d = np.array([rec["x"] + u * c + v * s, rec["z"] - u * s + v * c])
+            i = int(np.argmin(np.hypot(D.X - d[0], D.Z - d[1])))
+            q.append(D.q[i] + (d - (D.X[i], D.Z[i])) @ D.T[i])
+            x.append(D.T[i, 0] * (d[1] - D.Z[i]) - D.T[i, 1] * (d[0] - D.X[i]))
+        side, near = np.sign(x[0]), min(map(abs, x))
+        first = min(q) < D.L / 2
+        over = max(q) if first else D.L - min(q)
+        if near - W < 3.2 and over > 0.3 and over < 12.0:
+            out.append((side, -D.e, max(q) + 0.35, near + 3.6, rec["y"]) if first else (side, min(q) - 0.35, D.L + D.e, near + 3.6, rec["y"]))
+    return out
+
+
+def quay(k, D, code):
+    """Stone terrace under the front of a house that stands over the bank."""
+    W = D.half + D.foot + 0.36
+    for side, a, b, deep, floor in quays(D):
+        x0, x1 = sorted((side * W, side * deep))
+        top = min(D.rel(floor - 0.12, a), D.rel(floor - 0.12, b))
+        low = min(D.ground(q, x) for q in np.linspace(a, b, 4) for x in (x0, x1)) - 1.0
+        block(k, x0, x1, low, top - 0.16, a, b, code, skip="bt")
+        block(k, x0 - 0.07, x1 + 0.07, top - 0.16, top, a - 0.07, b + 0.07, "ashlar", skip="b")
 
 
 def underpass(k, D):
@@ -551,7 +587,7 @@ def builder(whole):
         a = (D.L - 3.0 - 2 * pier) / 6
         c = D.L / 2
         spans = [(c - 2 * a - pier, a * 0.96), (c, a * 1.04), (c + 2 * a + pier, a * 0.96)]
-        return lambda k: masonry(k, D, spans, code, "ashlar", 1.0)
+        return lambda k: (masonry(k, D, spans, code, "ashlar", 1.0), quay(k, D, code))
     a = min(wide + 0.9, D.L / 2 - 0.9)
     return lambda k: masonry(k, D, [(D.L / 2, a)], code, "ashlar", 0.75 if D.kind == "lane" else 0.95, "ashlar" if D.kind != "lane" else "rubble")
 

@@ -5,8 +5,9 @@ import pickle
 
 import numpy as np
 import scipy.sparse as sp
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import binary_dilation, find_objects, gaussian_filter, gaussian_filter1d, label
 from scipy.sparse.linalg import spsolve
+from scipy.spatial import cKDTree
 
 import design as d
 import design_roads as dr
@@ -54,6 +55,65 @@ def _route(h, wet, cell, r0, c0, r1, c1, limit):
     return np.array(out[::-1])
 
 
+# Sixteen directions in order round the circle, as steps in cells.
+WAYS = np.array([(-2, 0), (-2, 1), (-1, 1), (-1, 2), (0, 2), (1, 2), (1, 1), (2, 1), (2, 0), (2, -1), (1, -1), (1, -2), (0, -2), (-1, -2), (-1, -1), (-2, -1)])
+
+
+@njit(cache=True)
+def _wind(h, wet, cell, r0, c0, r1, c1, limit, ways):
+    """Like _route, but turns cost as well and none is tighter than 45 degrees a step: steep
+    slopes are climbed in long traverses with wide hairpins."""
+    rows, cols = h.shape
+    cost = np.full((rows, cols, 16), np.inf)
+    came = np.full((rows, cols, 16), -1, np.int64)
+    heap = [(0.0, np.int64((r0 * cols + c0) * 16 + k)) for k in range(16)]
+    cost[r0, c0, :] = 0.0
+    last = np.int64(-1)
+    while len(heap) > 0:
+        f, i = heapq.heappop(heap)
+        r, c, w = i // 16 // cols, i // 16 % cols, i % 16
+        if abs(r - r1) + abs(c - c1) <= 1:
+            last = i
+            break
+        if f > cost[r, c, w] + 1e-9:
+            continue
+        for t in range(-2, 3):
+            k = (w + t) % 16
+            a, b = r + ways[k, 0], c + ways[k, 1]
+            if a < 1 or b < 1 or a >= rows - 1 or b >= cols - 1:
+                continue
+            l = cell * np.sqrt(ways[k, 0] ** 2 + ways[k, 1] ** 2)
+            g = abs(h[a, b] - h[r, c]) / l / limit
+            gx = (h[a, b + 1] - h[a, b - 1]) / (2 * cell)
+            gz = (h[a + 1, b] - h[a - 1, b]) / (2 * cell)
+            side = np.sqrt(gx * gx + gz * gz)
+            e = l * (1.0 + 40.0 * max(0.0, g - 0.9) ** 2 + 2.0 * side + (60.0 if wet[a, b] else 0.0)) + 7.0 * abs(t)
+            if f + e < cost[a, b, k]:
+                cost[a, b, k] = f + e
+                came[a, b, k] = i
+                heapq.heappush(heap, (f + e, np.int64((a * cols + b) * 16 + k)))
+    out = [last]
+    while came[out[-1] // 16 // cols, out[-1] // 16 % cols, out[-1] % 16] >= 0:
+        out.append(came[out[-1] // 16 // cols, out[-1] // 16 % cols, out[-1] % 16])
+    return np.array(out[::-1]) // 16
+
+
+def wind(a, b, limit):
+    """A road up a steep slope from a to b."""
+    cell, m = 8.0, N // 4
+    h = gaussian_filter(load("s2_height").reshape(m, 4, m, 4).mean((1, 3)).astype(np.float64), 1.2)
+    w = (load("s2_water") > load("s2_height")).reshape(m, 4, m, 4).mean((1, 3)) > 0.12
+    ix = lambda v: int(np.clip(round((v + HALF - 3) / cell), 2, m - 3))
+    pad = int(260 / cell)
+    c0, c1 = max(min(ix(a[0]), ix(b[0])) - pad, 0), min(max(ix(a[0]), ix(b[0])) + pad, m)
+    r0, r1 = max(min(ix(a[1]), ix(b[1])) - pad, 0), min(max(ix(a[1]), ix(b[1])) + pad, m)
+    path = _wind(h[r0:r1, c0:c1], w[r0:r1, c0:c1], cell, ix(a[1]) - r0, ix(a[0]) - c0, ix(b[1]) - r0, ix(b[0]) - c0, limit, WAYS)
+    cols = c1 - c0
+    q = np.column_stack([(path % cols + c0) * cell - HALF + 3, (path // cols + r0) * cell - HALF + 3]).astype(float)
+    q = gaussian_filter1d(resample(q, 6.0), 1.8, axis=0, mode="nearest")
+    return [tuple(v) for v in resample(q, 18.0)[1:-1]]
+
+
 _coarse = {}
 
 
@@ -83,12 +143,49 @@ def route(points, limit, span):
         cols = c1 - c0
         q = np.column_stack([(path % cols + c0) * cell - HALF + 7, (path // cols + r0) * cell - HALF + 7]).astype(float)
         if len(q) > 6:
-            from scipy.ndimage import gaussian_filter1d
             q = gaussian_filter1d(q, 1.6, axis=0, mode="nearest")
             q = resample(q, 34.0)
             out.extend(map(tuple, q[1:-1]))
         out.append(b)
     return out
+
+
+def bend(p, i, j, corner=None):
+    """Replaces the samples i..j by one curve that leaves and arrives in the old directions."""
+    i, j = max(i, 1), min(j, len(p) - 2)
+    a, b = p[i, :2], p[j, :2]
+    t = np.linspace(0, 1, max(int(np.hypot(*(b - a)) / STEP), 6) + 1)[:, None]
+    if corner is None:
+        out, back = a - p[i - 1, :2], p[j + 1, :2] - b
+        k = np.hypot(*(b - a))
+        out, back = out / np.hypot(*out) * k, back / np.hypot(*back) * k
+        q = (2 * t ** 3 - 3 * t ** 2 + 1) * a + (t ** 3 - 2 * t ** 2 + t) * out + (3 * t ** 2 - 2 * t ** 3) * b + (t ** 3 - t ** 2) * back
+    else:
+        q = (1 - t) ** 2 * a + 2 * t * (1 - t) * corner + t ** 2 * b
+    return resample(np.vstack([p[:i, :2], q, p[j + 1:, :2]]), STEP)
+
+
+def straighten(p, name):
+    """Routed roads must pass their design points exactly. Where one lies off the best way, the road
+    ran up to it and back on its own tracks, or turned on the spot: such spurs are cut off and
+    sharp corners rounded."""
+    p = resample(p[:, :2], STEP)
+    while True:
+        pairs = [(min(q), max(q)) for q in cKDTree(p).query_pairs(9.0) if 14 < abs(q[0] - q[1]) < 200]
+        if not pairs:
+            break
+        i, j = max(pairs, key=lambda q: q[1] - q[0])
+        log(f"  {name}: spur of {(j - i) * STEP:.0f} m cut off at {p[(i + j) // 2].round()}")
+        p = bend(p, i - 15, j + 15)
+    while True:
+        v = np.diff(p, axis=0)
+        v /= np.maximum(np.hypot(*v.T), 1e-9)[:, None]
+        turn = (v[4:] * v[:-4]).sum(1)
+        k = int(np.argmin(turn)) + 2
+        if turn.min() > 0.5:
+            return p
+        log(f"  {name}: corner of {np.degrees(np.arccos(turn.min())):.0f} degrees rounded at {p[k].round()}")
+        p = bend(p, k - 9, k + 9, p[k])
 
 
 class Road:
@@ -101,12 +198,18 @@ class Road:
         pts = spec["pts"]
         if "route" in spec:
             pts = route(pts, self.k["grade"], spec["route"])
+        elif "wind" in spec:
+            limit, first = spec["wind"]
+            legs = [list(pts[:first + 1])] + [wind(p, q, limit) + [q] for p, q in zip(pts[first:-1], pts[first + 1:])]
+            pts = [p for leg in legs for p in leg]
         pts = np.array(pts, float)
         if self.closed:
             p = catmull(pts, STEP, closed=True)
             p[-1] = p[0]
         else:
             p = catmull(pts, STEP)
+            if ("route" in spec or "wind" in spec) and not PLAN:
+                p = straighten(p, self.name)
         self.p = p
         self.nodes = {}          # sample index -> node id
         self.bridges = []
@@ -225,8 +328,10 @@ def build_graph(roads):
                     level.append((t, ti, o, oi))
                     continue
                 n = node_for(x, z)
-                r.nodes[insert_point(r.p, i, nodes[n])] = n
-                q.nodes[insert_point(q.p, j, nodes[n])] = n
+                for o, k in ((r, i), (q, j)):
+                    # Two roads that meet at an end may cross there twice.
+                    if PLAN or not any(m == n and abs(e - k) < 4 for e, m in o.nodes.items()):
+                        o.nodes[insert_point(o.p, k, nodes[n])] = n
     # Ends that sit on another road: give that road the node too.
     for r in drivable:
         if r.closed:
@@ -261,6 +366,84 @@ def build_graph(roads):
                     h.nodes[hi] = n
                 links.append((r.nodes[end], n, r, end, h, hi))
     return nodes, grade, level, links
+
+
+def standing(water, h):
+    """Pools and ponds: every sheet of water of one level that no stream feeds."""
+    lab, count = label((water > -1000) & (water > h - 0.05))
+    out = []
+    for i, box in enumerate(find_objects(lab)):
+        m = lab[box] == i + 1
+        lv = water[box][m]
+        if m.sum() < 20000 and lv.max() - lv.min() < 0.02:
+            box = tuple(slice(max(q.start - 6, 0), min(q.stop + 6, N)) for q in box)
+            out.append((box, lab[box] == i + 1, float(lv.max())))
+    return out
+
+
+def drain(h, water, roads):
+    """Fills pools that lie on a slope or in the way of the railway."""
+    marsh = load("s2_marsh")
+    h, water = h.copy(), water.copy()
+    line = PolylineField(12.0)
+    for r in roads:
+        if r.kind == "rail":
+            line.add(r.p[:, :2])
+    gone = 0
+    for box, m, lv in standing(water, h):
+        g = h[box]
+        ring = binary_dilation(m, iterations=4) & ~m
+        slope = marsh[box][m].max() > 0.25 and (g[ring].max() - lv > 3.0 or lv - g[ring].min() > 1.0)
+        if not slope and line.dist[box][m].min() > 11.0:
+            continue
+        hole = binary_dilation(m, iterations=3)
+        q = np.where(hole, g[ring].mean(), g).astype(np.float64)
+        for _ in range(400):
+            q[1:-1, 1:-1] = np.where(hole[1:-1, 1:-1], 0.25 * (q[2:, 1:-1] + q[:-2, 1:-1] + q[1:-1, 2:] + q[1:-1, :-2]), q[1:-1, 1:-1])
+        h[box] = q
+        water[box] = np.where(hole, -1e5, water[box])
+        gone += 1
+    log(gone, "pools drained")
+    return h, water
+
+
+def stop_at_shore(roads, h, water):
+    """A track that leads to a lake ends beside it, not in it."""
+    for r in roads:
+        if r.kind != "track":
+            continue
+        deep = sample(water, r.p[:, 0], r.p[:, 1]) > sample(h, r.p[:, 0], r.p[:, 1]) - 0.05
+        k = len(r.p)
+        while k > 20 and deep[k - 6:k].any():
+            k -= 1
+        if k < len(r.p):
+            log(f"  {r.name} ends {(len(r.p) - k) * STEP:.0f} m earlier, at the water")
+            r.p = r.p[:k]
+
+
+def causeways(roads, h, water):
+    """Tracks through the marsh run on low banks, a step above the pools beside them."""
+    pools = np.full(h.shape, -1e5, np.float32)
+    for box, m, lv in standing(water, h):
+        pools[box] = np.where(m, lv, pools[box])
+    for r in roads:
+        if r.kind not in ("track", "gravel", "lane"):
+            continue
+        t = np.gradient(r.p[:, :2], axis=0)
+        t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+        need = np.full(len(r.p), -1e5)
+        for o in np.arange(-r.half - 3, r.half + 3.1, 1.0):
+            c = np.clip(np.round((r.p[:, 0] - t[:, 1] * o + HALF) / CELL).astype(int), 0, N - 1)
+            k = np.clip(np.round((r.p[:, 1] + t[:, 0] * o + HALF) / CELL).astype(int), 0, N - 1)
+            need = np.maximum(need, pools[k, c] + 0.42)
+        if (need <= r.h).all():
+            continue
+        s = r.s()
+        up = np.max(need[None, :] - 0.06 * np.abs(s[:, None] - s[None, :]), axis=1)
+        new = np.maximum(r.h, up)
+        soft = gaussian_filter1d(new, 3.0)
+        log(f"  {r.name}: raised by up to {(new - r.h).max():.1f} m on {(new > r.h + 0.02).sum() * STEP:.0f} m beside pools")
+        r.h = np.maximum(np.where(new > r.h, soft, r.h), need)
 
 
 def solve_heights(roads, grade, level, links, courses, terrain, water):
@@ -390,7 +573,7 @@ def solve_heights(roads, grade, level, links, courses, terrain, water):
         log(f"  heights pass {it + 1}: steepest is {worst:.2f} x its limit")
     for r, o in zip(roads, offs):
         r.h = h[o:o + len(r.p)].copy()
-    line = next(r for r in roads if r.kind == "rail")
+    line = next((r for r in roads if r.kind == "rail"), None)
     for r in roads:
         if r.kind == "siding":
             r.h = np.array([np.interp(nearest_on(line.p, *q[:2])[1], np.arange(len(line.p)), line.h) for q in r.p]) - 0.02
@@ -489,9 +672,12 @@ def main():
     water = load("s2_water")
     z = np.load(cache_path("s2_courses.npz"))
     courses = {k.replace("_", " "): z[k] for k in z.files}
-    specs = list(dr.R) + [dict(name=f"Siding {i + 1}", kind="siding", pts=p) for i, p in enumerate(dr.SIDINGS)]
+    specs = (dr.planned() if PLAN else list(dr.R)) + [dict(name=f"Siding {i + 1}", kind="siding", pts=p) for i, p in enumerate(dr.SIDINGS)]
     roads = [Road(s, i) for i, s in enumerate(specs)]
     snap_ends(roads)
+    if not PLAN:
+        h, water = drain(h, water, roads)
+        stop_at_shore(roads, h, water)
     nodes, grade, level, links = build_graph(roads)
     log(len(roads), "roads,", len(nodes), "nodes,", len(grade), "grade separations,", len(level), "level crossings")
     solve_heights(roads, grade, level, links, courses, h, water)
@@ -501,6 +687,8 @@ def main():
     line.tunnel = int(np.argmax(deep)) if deep.any() else None
     if line.tunnel:
         log("tunnel portal at", line.p[line.tunnel].round(1), "rail", round(float(line.h[line.tunnel]), 1), "ground", round(float(line.ground[line.tunnel]), 1))
+    if not PLAN:
+        causeways(roads, h, water)
     g = grade_land(h, roads, water)
     for r in roads:
         for b in r.bridges:

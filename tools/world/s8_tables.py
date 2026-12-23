@@ -239,9 +239,13 @@ def boundaries(P, F, net, h, land, field, forest, paved, soft, occ, deep, slope,
                 i = j
     hw = next(r for r in net["roads"] if r["kind"] == "highway")
     s = arclength(hw["p"])
-    centre = simplify(hw["p"], 0.05)
-    ps = np.array(pieces("guardrail", centre))
-    runs["guardrail"] += [tuple(q) for q in ps]
+    start = 0.0
+    for a, b in barrier_gaps(net) + [(s[-1], s[-1])]:
+        if a - start > 2.0:
+            i = np.nonzero((s > start + 0.1) & (s < a - 0.1))[0]
+            ends = [np.array([[np.interp(q, s, hw["p"][:, k]) for k in (0, 1)]]) for q in (start, a)]
+            runs["guardrail"] += pieces("guardrail", simplify(np.vstack([ends[0], hw["p"][i, :2], ends[1]]), 0.05))
+        start = b
     for r in net["roads"]:
         if r["kind"] in ("rail", "siding"):
             q = r["p"] if r.get("tunnel") is None else r["p"][:r["tunnel"]]
@@ -253,6 +257,37 @@ def boundaries(P, F, net, h, land, field, forest, paved, soft, occ, deep, slope,
                 keep &= d > b["half"] + 0.5
             runs["track"] += [tuple(q) for q in ps[keep]]
     return runs, trees, gates
+
+
+def barrier_gaps(net):
+    """Openings in the crash barrier of the trunk road, as stretches along it: wherever the graph
+    changes from one carriageway to the other, people on foot walk through."""
+    hw = next(r for r in net["roads"] if r["kind"] == "highway")
+    p, s = hw["p"][:, :2], arclength(hw["p"])
+    t = np.gradient(p, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    P, E, _ = road_graph(net)
+
+    def across(q):
+        i = int(np.argmin(np.hypot(*(p - q[[0, 2]]).T)))
+        d = q[[0, 2]] - p[i]
+        # Roads that cross above or below do not count.
+        return s[i] + d @ t[i], t[i, 0] * d[1] - t[i, 1] * d[0], abs(q[1] - hw["h"][i]) < 2.0
+    near = [i for i in range(len(P)) if np.hypot(*(p - P[i, [0, 2]]).T).min() < 14.0]
+    at = {i: across(P[i]) for i in near}
+    found = []
+    for a, b in E:
+        if a in at and b in at and at[a][1] * at[b][1] < 0 and at[a][2] and at[b][2]:
+            u = abs(at[a][1]) / (abs(at[a][1]) + abs(at[b][1]))
+            found.append(at[a][0] + (at[b][0] - at[a][0]) * u)
+    out = []
+    for q in sorted(found):
+        if out and q - out[-1][1] < 14.0:
+            out[-1] = (out[-1][0], q + 1.7)
+        else:
+            out.append((q - 1.7, q + 1.7))
+    log("openings in the crash barrier:", [tuple(int(np.interp((a + b) / 2, s, p[:, k])) for k in (0, 1)) for a, b in out])
+    return out
 
 
 def road_graph(net):
