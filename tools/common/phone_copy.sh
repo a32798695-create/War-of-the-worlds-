@@ -22,4 +22,4 @@ sed -i "s#^version/code=.*#version/code=$build#; s#^application/version=.*#appli
 
 echo "== storing textures for phones"
 log="$work/import.log"
-"$ROOT/tools/common/heavy.sh" "$GODOT" --headless --path "$src" --import >"$log" 2>&1 || { tail -20 "$log"; exit 1; }
+heavy_import "$GODOT" --headless --path "$src" --import >"$log" 2>&1 || { tail -20 "$log"; exit 1; }
