@@ -107,7 +107,7 @@ func build(key: int) -> Variant:
 func gather_ring(view: WorldView) -> void:
 	_near.clear()
 	_ring.begin(view.eye)
-	for key in snapshot:
+	for key in order:
 		var c := snapshot[key] as Cell
 		if c.at.is_empty():
 			continue

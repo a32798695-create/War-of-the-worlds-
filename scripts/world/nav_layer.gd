@@ -9,6 +9,9 @@ extends WorldLayer
 ## joins them by comparing corners. Left to itself the engine compares every loose edge with every
 ## other one: seconds of work for each cell that comes, a hundred times as much.
 
+const SIZE := 128.0
+## The layer of a cell comes again after so many: further than cells are ever loaded.
+const PATTERN := 5
 const STEP := 4.0
 const BORDER := 4.0
 ## Thinner things would slip between the cells of the bake.
@@ -99,6 +102,7 @@ func build(key: int) -> Variant:
 	mesh.border_size = BORDER
 	mesh.filter_baking_aabb = AABB(Vector3(from.x, -50, from.y), Vector3(cell + BORDER * 2.0, 700, cell + BORDER * 2.0))
 	NavigationServer3D.bake_from_source_geometry_data(mesh, source)
+	NavPieces.join(mesh)
 	_sew(mesh, at)
 	return mesh
 
@@ -214,13 +218,34 @@ func _add_decks(at: Vector2, source: NavigationMeshSourceGeometryData3D) -> void
 func commit(key: int, payload: Variant, _until: int) -> bool:
 	var mesh := payload as NavigationMesh
 	var region := NavigationServer3D.region_create()
-	NavigationServer3D.region_set_navigation_layers(region, 1)
+	NavigationServer3D.region_set_navigation_layers(region, 1 | _bit(key % side(), key / side()))
 	NavigationServer3D.region_set_use_edge_connections(region, false)
 	NavigationServer3D.region_set_navigation_mesh(region, mesh)
 	NavigationServer3D.region_set_map(region, world.get_world_3d().navigation_map)
 	_regions[key] = region
 	_meshes[key] = mesh
 	return true
+
+
+## Layers for a search that only looks at the cells round `from` and `to`, instead of at every
+## cell there is: 0.2 ms instead of 1.1 in a town, for the same way. They go into
+## NavigationAgent3D.navigation_layers, or are the last argument of map_get_path(). `room` is how
+## far the way may lead round things. All cells together are layer 1.
+static func layers_between(from: Vector3, to: Vector3, room := 24.0) -> int:
+	var area := Rect2(from.x, from.z, 0.0, 0.0).expand(Vector2(to.x, to.z)).grow(room)
+	var low := ((area.position + Vector2.ONE * WorldData.HALF) / SIZE).floor()
+	var high := ((area.end + Vector2.ONE * WorldData.HALF) / SIZE).floor()
+	if high.x - low.x >= PATTERN or high.y - low.y >= PATTERN:
+		return 1
+	var bits := 0
+	for cz in range(int(low.y), int(high.y) + 1):
+		for cx in range(int(low.x), int(high.x) + 1):
+			bits |= _bit(cx, cz)
+	return bits
+
+
+static func _bit(cx: int, cz: int) -> int:
+	return 2 << (posmod(cz, PATTERN) * PATTERN + posmod(cx, PATTERN))
 
 
 func has_cell(key: int) -> bool:

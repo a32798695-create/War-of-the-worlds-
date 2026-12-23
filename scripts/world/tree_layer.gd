@@ -10,6 +10,8 @@ const FALL_SECONDS := 1.9
 const REST_SECONDS := 1.0
 ## Trees that may still come into a level before the sets are gathered again.
 const SLACK := 4.0
+## Trees inside a wood cast smaller shadows, or no ray of sun would find the ground there.
+const WOOD_SHADE := 0.72
 const BLANK := 16
 
 class Cell:
@@ -20,8 +22,9 @@ class Cell:
 	## One row per tree: for the models, and for the picture (nothing when it has none).
 	var rows := PackedFloat32Array()
 	var cards := PackedFloat32Array()
-	## The pictures without gaps.
+	## The pictures without gaps, and which of them stand inside a wood.
 	var ring := PackedFloat32Array()
+	var wooded := PackedByteArray()
 	var box := AABB()
 
 class Fall:
@@ -113,6 +116,7 @@ func build(key: int) -> Variant:
 			var card := PackedFloat32Array([1, 0, 0, o.x, 0, 1, 0, o.y + 0.04, 0, 0, 1, o.z, far, forest.turn_of(i), state.y, forest.size_of(i)])
 			out.cards.append_array(card)
 			out.ring.append_array(card)
+			out.wooded.append(1 if world.data.land_at(o.x, o.z) in [WorldData.Land.BROADLEAF, WorldData.Land.MIXED, WorldData.Land.CONIFER] else 0)
 		low = minf(low, o.y)
 		high = maxf(high, o.y)
 	var at := corner(key)
@@ -128,7 +132,7 @@ func gather_ring(view: WorldView) -> void:
 	_ring.begin(view.eye)
 	var shade := PackedFloat32Array()
 	var box := AABB()
-	for key in snapshot:
+	for key in order:
 		var c := snapshot[key] as Cell
 		var far := gap(view.eye, corner(key), cell)
 		if far < levels.tree_mid + WorldViewer.RING_STEP + SLACK:
@@ -137,7 +141,10 @@ func gather_ring(view: WorldView) -> void:
 			_ring.add(c.ring, c.box)
 		if far < levels.tree_shadow + WorldViewer.RING_STEP and not c.ring.is_empty():
 			box = c.box if shade.is_empty() else box.merge(c.box)
-			shade.append_array(c.ring)
+			var rows := c.ring.duplicate()
+			for i in c.wooded.size():
+				rows[i * WorldDrawList.WIDTH + 15] *= WOOD_SHADE if c.wooded[i] == 1 else 1.0
+			shade.append_array(rows)
 	_ring.finish()
 	_shadows.put(shade, box)
 

@@ -223,13 +223,14 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         if lod == 0 or clump is None:
             plant.cards(lod, base[k], axis[k], ref[k], s, s * aspect, cells[:count], light(base[k] + axis[k] * s[:, None] * 0.6), sk.sway[order[k]], sk.phase[order[k]], np.random.default_rng(7), fold=fold, crown=crown, folded=lod < 1)
         elif lod < 3:
-            # Single twigs that stick out of the crown all around: they make the outline leafy.
+            # What sticks out of the crown all around makes the outline leafy: single twigs up
+            # close, clumps where a twig would look like one giant leaf.
             reach = np.abs(sk.pos[ends] - plant.center).max(0)
             rim = np.argsort(-np.linalg.norm((sk.pos[order] - plant.center) / reach, axis=1), kind="stable")
             rim = rim[:max(int(count * (1.0, 0.8)[lod - 1]), 6)]
-            s = size * (1.15, 1.55)[lod - 1] * jitter[rim]
+            s = size * (0.95, 0.78 * (clump or (2.0,))[0])[lod - 1] * jitter[rim]
             up = unit(axis[rim] * 0.6 + out[rim] * 0.9 + np.array([0, 0.25, 0]))
-            plant.cards(lod, sk.pos[order[rim]] - up * s[:, None] * 0.15, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * aspect, cells[rim], np.clip(light(sk.pos[order[rim]]) * 1.08, 0, 1), sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown, folded=False)
+            plant.cards(lod, sk.pos[order[rim]] - up * s[:, None] * 0.15, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * (aspect if lod == 1 else 1.0), cells[rim] + (0 if lod == 1 else CLUMP), np.clip(light(sk.pos[order[rim]]) * 1.08, 0, 1), sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown, folded=False)
         if clump is None:
             continue
         # Clumps: a few fill the crown up close, further away they are all of it.

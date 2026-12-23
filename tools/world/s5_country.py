@@ -69,7 +69,7 @@ def fair(S):
     for s in (-1, 1):
         build(S, "fair_booth", *at(s * 5.4, -55), yaw)
         for v in np.arange(-46, -10, 6.2):
-            build(S, "fair_booth", *at(s * 6.6, v), yaw - s * Q)
+            build(S, "fair_booth", *at(s * 6.6, v), yaw + s * Q)
         for v in np.arange(-47, -8, 12.2):
             put(S, "light_string", *at(s * 3.9, v + 6.1), yaw + Q, 0)
         for v in (-40, -20):

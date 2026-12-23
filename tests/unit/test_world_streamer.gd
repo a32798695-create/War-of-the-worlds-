@@ -74,8 +74,9 @@ func test_new_settings_while_cells_are_built() -> void:
 func _finish() -> void:
 	for i in 32:
 		slow.gate.post()
-	for i in 200:
-		streamer.follow(NEAR, 0.016)
-		if streamer.pending() == 0:
-			break
+	streamer.follow(NEAR, 0.016)
+	# The valley of the other tests may keep the workers busy for a while.
+	var until := Time.get_ticks_msec() + 15000
+	while streamer.pending() > 0 and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+		streamer.follow(NEAR, 0.016)

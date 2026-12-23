@@ -93,23 +93,19 @@ func gather_ring(view: WorldView) -> void:
 	if view.eye.distance_squared_to(_last) < STEP * STEP:
 		return
 	_last = view.eye
-	# Near tiles first: what they cover need not be drawn again.
-	var order := PackedVector2Array()
-	for key in snapshot:
-		var far := gap(view.eye, corner(key), TILE)
-		if far < world.levels.wood_far + STEP:
-			order.append(Vector2(far, key))
-	order.sort()
 	_lone.begin(view.eye)
 	_woods.begin(view.eye)
-	for entry in order:
-		var t := snapshot[int(entry.y)] as Tile
+	for key in order:
+		var at := corner(key)
+		var far := gap(view.eye, at, TILE)
+		if far >= world.levels.wood_far + STEP:
+			continue
+		var t := snapshot[key] as Tile
 		# TreeLayer covers the tiles that lie inside its ring completely.
-		var at := corner(int(entry.y))
 		var out := Vector2(absf(at.x + TILE * 0.5 - view.eye.x) + TILE * 0.5, absf(at.y + TILE * 0.5 - view.eye.z) + TILE * 0.5).length()
 		if out < world.levels.tree_ring - WorldMaterials.RING_FADE - STEP:
 			continue
-		if entry.x < world.levels.tree_far + STEP:
+		if far < world.levels.tree_far + STEP:
 			_lone.add(t.lone, t.box)
 		_woods.add(t.woods, t.box)
 	_lone.finish()

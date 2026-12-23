@@ -29,6 +29,7 @@ The files came from the npm packages `@fontsource/<name>` 5.3.1.
 | Ground: grass, litter, soil, gravel, rock | `tex/ground.py`: blades, leaves, twigs and stones modelled and scattered on a wrapping tile |
 | Walls, roofs, wood, metal, cloth | `tex/structure.py`, `tex/raster.py` |
 | Bark | `veg/bark.py` |
+| Noise that breaks up repetition, small waves | `tex/noise.py` |
 | Map of the valley | `s11_map.py`, drawn from the data of the game |
 
 - **Tools.** Blender as the Python module `bpy` (GPL; only its output is used), numpy, scipy,
