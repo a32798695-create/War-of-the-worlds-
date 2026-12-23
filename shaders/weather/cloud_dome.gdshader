@@ -138,6 +138,9 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 				h -= (billows.r - 0.5) * 0.045 + (small - 0.5) * 0.020;
 				heaped = saturate_(room / 0.07) * smoothstep(0.0, 0.035, h);
 				heaped *= 0.35 + 0.65 * smoothstep(0.0, 0.35, h);
+				// Thin where the column of air thins out: crumbs that the shift tears off are a haze
+				// then and not single solid squares of the picture.
+				heaped *= smoothstep(0.03, 0.24, mass);
 			}
 		}
 	}
