@@ -101,7 +101,7 @@ void fragment() {
 	float lit = 0.60 + (big - big_up) * 3.0 + (small - small_up) * 1.35 + lump * 0.8;
 	ALBEDO = mix(fresh, stale, smoothstep(0.03, 0.6, t)) * clamp(lit, 0.15, 1.6) * (1.25 - 0.5 * alpha);
 	// In the dark the eye opens, and a glowing trail would read as flames.
-	EMISSION = ember * 0.010 * exp(-age) * body * body * (1.0 - 0.6 * night_factor) / EXPOSURE;
+	EMISSION = ember * 0.010 * exp(-age) * body * body * (1.0 - 0.7 * night_factor) / EXPOSURE;
 	NORMAL = normalize(side * clamp(edge, -1.0, 1.0) + vec3(0.0, 0.0, sqrt(max(1.0 - edge * edge, 0.05))));
 	ROUGHNESS = 1.0;
 }
