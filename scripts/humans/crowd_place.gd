@@ -40,7 +40,7 @@ static func make(settlement: SettlementInfo) -> CrowdPlace:
 		out.graph = WalkGraph.new()
 	out.spots = Game.world.get_social_spots(settlement.index).duplicate()
 	for k in range(out.spots.size() - 1, -1, -1):
-		if out.spots[k].capacity > 1 and not is_off_road(out.spots[k].position):
+		if out.spots[k].capacity > 1 and not (is_off_road(out.spots[k].position) and CrowdFear.is_free(out.spots[k].position)):
 			out.spots.remove_at(k)
 	out._add_corners()
 	out.doors = Game.world.get_doors(settlement.index)
