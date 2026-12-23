@@ -11,6 +11,8 @@ const DOOR_REACH := 28.0
 
 ## Per person 0..1.
 var fear := PackedFloat32Array()
+## When each one last felt for it, seconds on the crowd's clock.
+var felt_at := PackedFloat64Array()
 ## What somebody runs from, and how far away they feel safe again.
 var scare := PackedVector3Array()
 var safe := PackedFloat32Array()
@@ -27,6 +29,7 @@ var given_up := PackedFloat64Array()
 
 func setup_fear(cast: CivCast) -> void:
 	fear.resize(count)
+	felt_at.resize(count)
 	scare.resize(count)
 	scare.fill(Vector3.INF)
 	safe.resize(count)
@@ -120,7 +123,8 @@ func _feel(i: int, at: Vector3, threat: Vector3) -> void:
 	if level > fear[i]:
 		fear[i] = lerpf(fear[i], level, 0.6)
 	else:
-		fear[i] = maxf(fear[i] - tuning.calm_down * 2.0, 0.0)
+		fear[i] = maxf(fear[i] - tuning.calm_down * clampf(now - felt_at[i], 0.0, 20.0), 0.0)
+	felt_at[i] = now
 	if fear[i] > dread[cell] + 0.05:
 		dread[cell] = lerpf(dread[cell], fear[i], 0.10)
 
