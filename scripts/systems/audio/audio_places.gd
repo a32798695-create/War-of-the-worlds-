@@ -19,7 +19,8 @@ var _next_bird := 4.0
 var _next_rumble := 6.0
 var _next_toll := INF
 var _tolls := 0
-var _last_hour := -1
+var _quarters := false
+var _last_quarter := -1
 var _clock := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -62,7 +63,7 @@ func _find_water(scene: AudioScene) -> void:
 	var kind := &"lake"
 	if biome == WorldProvider.Biome.RIVERSIDE:
 		kind = &"river" if Game.world.get_water_depth(at.x, at.z) > 0.6 else &"stream"
-	if kind != _water_kind or _water == null:
+	if (kind != _water_kind or _water == null) and Sfx.get_entry(kind).fetch():
 		_water_kind = kind
 		if _water:
 			_water.queue_free()
@@ -88,7 +89,7 @@ func _follow_works(scene: AudioScene) -> void:
 			place = settlement
 	# The power fails with the last strike, and the works fall silent.
 	var running := place != null and scene.event_phase < EmergenceEvent.Phase.WAIT
-	if running and _works == null:
+	if running and _works == null and Sfx.get_entry(&"ironworks").fetch():
 		_works = Sfx.attach(&"ironworks", self)
 	if _works:
 		if place:
@@ -141,18 +142,23 @@ func _town() -> SettlementInfo:
 	return best
 
 
-## Tolls the hours while there is peace, and rings on and on once there is not.
+## The church clock: one, two and three strokes at the quarters and the hour in
+## full while there is peace. Later it rings on and on.
 func _bell(scene: AudioScene) -> void:
-	var hour := floori(Game.weather.get_time_of_day())
-	if _last_hour < 0:
-		_last_hour = hour
-	if hour != _last_hour:
-		_last_hour = hour
+	var quarter := floori(Game.weather.get_time_of_day() * 4.0)
+	if _last_quarter < 0:
+		_last_quarter = quarter
+	if quarter != _last_quarter:
+		_last_quarter = quarter
 		if scene.gloom < 0.1:
-			_tolls = (hour + 11) % 12 + 1
+			@warning_ignore("integer_division")
+			var hour := quarter / 4
+			_tolls = quarter % 4 if quarter % 4 > 0 else (hour + 11) % 12 + 1
+			_quarters = quarter % 4 > 0
 			_next_toll = _clock + 0.5
 	if scene.event_phase == EmergenceEvent.Phase.EMERGENCE and scene.event_progress > 0.08 and _next_toll == INF:
 		_tolls = 40
+		_quarters = false
 		_next_toll = _clock + 2.0
 	if _clock < _next_toll:
 		return
@@ -160,7 +166,8 @@ func _bell(scene: AudioScene) -> void:
 	_next_toll = _clock + (_rng.randf_range(1.5, 2.3) if scene.gloom > 0.5 else 2.9) if _tolls > 0 else INF
 	var town := _town()
 	if town:
-		Sfx.play_3d(&"bell_church", town.plaza + Vector3(30.0, 18.0, -20.0), -4.0 if scene.gloom > 0.5 else 0.0)
+		# The quarters are struck on the smaller bell.
+		Sfx.play_3d(&"bell_church", town.plaza + Vector3(30.0, 18.0, -20.0), -4.0 if _quarters or scene.gloom > 0.5 else 0.0, 1.34 if _quarters else 1.0)
 
 
 ## A hand siren over the main town: through the strikes until the power dies,
@@ -173,7 +180,7 @@ func _wail(scene: AudioScene) -> void:
 		if _siren_until == 0.0:
 			_siren_until = _clock + 95.0
 		on = _clock < _siren_until
-	if on and _siren == null:
+	if on and _siren == null and Sfx.get_entry(&"siren_town").fetch():
 		var town := _town()
 		if town:
 			_siren = Sfx.attach(&"siren_town", self, false)
@@ -199,6 +206,6 @@ func _silence() -> void:
 	_siren = null
 	_siren_until = 0.0
 	_next_toll = INF
-	_last_hour = -1
+	_last_quarter = -1
 	_water_at = Vector3.INF
 	_water_kind = &""
