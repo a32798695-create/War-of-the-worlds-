@@ -189,10 +189,11 @@ def chunk_fields(roads, x0, z0):
 
 
 def junction_fade(road, s):
-    """1 in the open, 0 inside a junction (markings stop there)."""
+    """0 inside a junction, 1 from five metres outside it. Markings stop at its edge, wear
+    fades out over the whole way (see paving.gdshaderinc)."""
     out = np.ones_like(s)
     for at, r in road["_nodes"]:
-        out = np.minimum(out, np.clip((np.abs(s - at) - r) / 0.6, 0, 1))
+        out = np.minimum(out, np.clip((np.abs(s - at) - r) / 5.0, 0, 1))
     return out
 
 

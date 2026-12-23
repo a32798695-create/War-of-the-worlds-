@@ -23,12 +23,17 @@ Y_ = np.array([0, 1.0, 0])
 
 
 class Deck:
-    def __init__(self, road, b):
+    """The whole deck, or only the opening it spans: arches, girders and piers belong to the
+    opening, solid ends of `self.e` metres on both sides reach to the full height of the bank."""
+
+    def __init__(self, road, b, opening=False):
         self.road, self.b, self.kind = road, b, road["kind"]
+        reach = b["open"] if opening else b["half"]
+        self.e = b["half"] - reach
         self.foot = FOOT.get(road["kind"], 0.0)
         self.half = road["half"]
         s = arclength(road["p"])
-        self.lo, self.hi = b["at"] - b["half"], b["at"] + b["half"]
+        self.lo, self.hi = b["at"] - reach, b["at"] + reach
         self.L = self.hi - self.lo
         self.q = np.arange(-14.0, self.L + 14.01, 1.0)
         at = np.clip(self.lo + self.q, 0, s[-1])
@@ -93,7 +98,7 @@ def masonry(k, D, spans, code, coping="ashlar", parapet=0.95, ring="ashlar"):
     lod = k.lod
     W = D.half + D.foot + 0.42
     T = 0.40
-    a0, b0 = -3.2, D.L + 3.2
+    a0, b0 = -D.e - 0.4, D.L + D.e + 0.4
     crown, arches = 0.72, []
     for c, a in spans:
         spring = max(D.rel(D.level + 0.15, c), D.ground(c, 0) + 0.2)
@@ -180,13 +185,15 @@ def girder(k, D):
     for side in (-1, 1):
         xa, xb = side * 3.1, side * 15.3
         x0, x1 = min(xa, xb), max(xa, xb)
-        long_box(k, D, x0, x1, -0.42, -0.10, -0.6, D.L + 0.6, "concrete", skip="", **con)
+        far = D.e + 0.2
+        long_box(k, D, x0, x1, -0.42, -0.10, -far, D.L + far, "concrete", skip="", **con)
+        far = D.e + 1.0
         for x in (x0, x1 - 0.34):
-            long_box(k, D, x, x + 0.34, -0.42, 0.62, -1.5, D.L + 1.5, "concrete", **con)
+            long_box(k, D, x, x + 0.34, -0.42, 0.62, -far, D.L + far, "concrete", **con)
             if lod < 2:
                 for y in (0.88, 1.12):
-                    long_box(k, D, x + 0.12, x + 0.22, y - 0.04, y + 0.04, -1.5, D.L + 1.5, "galvanised")
-                for q in D.cuts(-1.2, D.L + 1.2, 2.0 if lod == 0 else 4.0):
+                    long_box(k, D, x + 0.12, x + 0.22, y - 0.04, y + 0.04, -far, D.L + far, "galvanised")
+                for q in D.cuts(0.3 - far, D.L + far - 0.3, 2.0 if lod == 0 else 4.0):
                     k.box(x + 0.13, x + 0.21, 0.62, 1.16, -q - 0.04, -q + 0.04, "galvanised", skip="b")
         for i in range(4):
             x = x0 + 1.5 + i * (x1 - x0 - 3.0) / 3
@@ -206,15 +213,17 @@ def girder(k, D):
                 x = x0 + 1.9 + i * (x1 - x0 - 3.8) / 2
                 k.lathe([(0.62, D.ground(q, x) - 2.5), (0.62, -2.9)], {0: 18, 1: 10}.get(lod, 6), "concrete", x, -q, **con)
         for q, s in ((0.0, 1), (D.L, -1)):
-            lo = min(D.ground(q + s * 6, x) for x in (x0, 0.0, x1)) - 1.5
-            k.box(x0 - 0.3, x1 + 0.3, lo, -0.42, -q - 0.7, -q + 0.7, "concrete", **con)
-            for x in (x0 - 0.3, x1 - 0.1):
-                e = q - s * 7.0
-                k.box(x, x + 0.4, lo, -0.1, min(-q, -e), max(-q, -e), "concrete", **con)
+            lo = min(D.ground(q + s * v, x) for v in (1, 3, 6) for x in (x0, 0.0, x1)) - 1.5
+            block(k, x0 - 0.3, x1 + 0.3, lo, -0.42, q - s * D.e, q + s * 0.7, **con)
     # Wall between the two abutments.
-    for q in (0.0, D.L):
-        k.box(-3.4, 3.4, D.ground(q, 0) - 6, -0.6, -q - 0.5, -q + 0.5, "concrete", **con)
+    for q, s in ((0.0, 1), (D.L, -1)):
+        block(k, -3.4, 3.4, D.ground(q + s * 3, 0) - 3, -0.6, q - s * D.e, q + s * 0.5, **con)
     D.warp(k)
+
+
+def block(k, x0, x1, y0, y1, a, b, code="concrete", skip="b", **kw):
+    """Solid end of a bridge between the distances a and b."""
+    k.box(x0, x1, y0, y1, -max(a, b), -min(a, b), code, skip=skip, **kw)
 
 
 def underpass(k, D):
@@ -224,34 +233,46 @@ def underpass(k, D):
     W = 16.2
     t = 1.0
     low = min(D.ground(q, x) for q in D.cuts(0, D.L, 1.0) for x in (-W, 0, W)) - 1.0
-    long_box(k, D, -W, W, -0.95, -0.10, 0.0, D.L, "concrete", step=6, **con)
-    for q in (0.0, D.L - t):
+    long_box(k, D, -W, W, -0.95, -0.10, -D.e, D.L + D.e, "concrete", step=6, **con)
+    for q, s in ((0.0, 1), (D.L, -1)):
+        # The whole end down to the lane: the slope of the ground lies inside it.
         n = 6 if lod < 2 else 2
+        face = q + s * t
         for i in range(n):
             x0, x1 = -W + 2 * W * i / n, -W + 2 * W * (i + 1) / n
-            k.box(x0, x1, low, -0.95, -q - t, -q, "concrete", skip="t" + ("" if i == 0 else "l") + ("" if i == n - 1 else "r"), **con)
+            block(k, x0, x1, low, -0.95, q - s * D.e, face, skip="bt" + ("" if i == 0 else "l") + ("" if i == n - 1 else "r"), **con)
             if lod == 0:
-                k.box(x1 - 0.02, x1 + 0.02, low, -0.95, -q - t - 0.004, -q + 0.004, "RUBBER", skip="tblr")
+                k.box(x1 - 0.02, x1 + 0.02, low, -0.95, -face - 0.004, -face + 0.004, "RUBBER", skip="tblr")
     for side in (-1, 1):
         x0, x1 = sorted((side * (W - 0.35), side * W))
-        long_box(k, D, x0, x1, -1.0, 0.75, -4.0, D.L + 4.0, "concrete", **con)
+        far = D.e + 1.7
+        long_box(k, D, x0, x1, -1.0, 0.75, -far, D.L + far, "concrete", **con)
         if lod < 2:
-            long_box(k, D, x0 + 0.13, x1 - 0.13, 1.06, 1.14, -4.0, D.L + 4.0, "galvanised")
-            for q in D.cuts(-3.8, D.L + 3.8, 2.0):
+            long_box(k, D, x0 + 0.13, x1 - 0.13, 1.06, 1.14, -far, D.L + far, "galvanised")
+            for q in D.cuts(0.2 - far, D.L + far - 0.2, 2.0):
                 k.box(x0 + 0.13, x1 - 0.13, 0.75, 1.08, -q - 0.04, -q + 0.04, "galvanised", skip="b")
-        # Wing walls follow the batter down.
-        for q, s in ((0.0, -1), (D.L, 1)):
-            for i in range(4):
-                a, b = i / 4, (i + 1) / 4
-                xa, xb = side * (W + a * 9.0), side * (W + b * 9.0)
-                za, zb = -(q + s * a * 5.0), -(q + s * b * 5.0)
-                ya, yb = D.ground(q + s * a * 5.0, xa) + 0.5, D.ground(q + s * b * 5.0, xb) + 0.5
-                ya, yb = min(ya, 0.0), min(yb, 0.0)
-                p = [(xa, low, za), (xb, low, zb), (xb, yb, zb), (xa, ya, za)]
-                k.face(p if (s * side) > 0 else p[::-1], "concrete", **con)
-                p2 = [(x, y, z - 0.35 * s) for x, y, z in p]
-                k.face(p2[::-1] if (s * side) > 0 else p2, "concrete", **con)
-                k.face(([p[3], p[2], p2[2], p2[3]] if (s * side) > 0 else [p2[3], p2[2], p[2], p[3]]), "concrete", **con)
+        # The lane runs in a trench through the slope of the embankment. Walls line it as far as
+        # it is deep; stones fill the ground behind their copings.
+        for q, s in ((0.0, 1), (D.L, -1)):
+            face, back = q + s * t, q - s * D.e
+            v = np.linspace(W, W + 20.0, 11 if lod < 2 else 5)
+            bank = [D.ground(back, side * x) for x in v]
+            foot = [D.ground(face + s * 1.6, side * x) for x in v]
+            top = [min(b + 0.30, 0.0) for b in bank]
+            for i in range(len(v) - 1):
+                if top[i] - foot[i] < 0.45:
+                    break
+                xa, xb = side * v[i], side * v[i + 1]
+                ya, yb = top[i], max(top[i + 1], foot[i + 1] + 0.12)
+                da, db = foot[i] - 1.2, foot[i + 1] - 1.2
+                rim = face - s * 0.45
+                for (ta, tb), (la, lb), at in (((ya, yb), (da, db), face), ((ya, yb), (ya - 0.3, yb - 0.3), rim)):
+                    p = [(xa, la, -at), (xb, lb, -at), (xb, tb, -at), (xa, ta, -at)]
+                    front = (s * side < 0) == (at == face)
+                    k.face(p if front else p[::-1], "concrete", **con)
+                for code, a, b, drop in (("concrete", face, rim, 0.0), ("gravel", rim, back, 0.22)):
+                    p = [(xa, ya - drop, -a), (xb, yb - drop, -a), (xb, yb - drop, -b), (xa, ya - drop, -b)]
+                    k.face(p if s * side < 0 else p[::-1], code, **(con if code == "concrete" else dict(tint=(0.62, 0.62, 0.50))))
     if lod < 2:
         for x in np.linspace(-W + 3, W - 3, 5):
             q = D.L / 2
@@ -356,9 +377,9 @@ def truss(k, D):
     if lod < 2:
         for x0, x1 in ((-2.45, -1.45), (1.45, 2.45)):
             long_box(k, D, x0, x1, -0.05, 0.02, 0, D.L, "planks", tint=(0.6, 0.6, 0.6))
-    sleepers(k, D, -6.0, D.L + 6.0, 0.42)
+    sleepers(k, D, -D.e - 2.0, D.L + D.e + 2.0, 0.42)
     # Ballast on the approaches up to the bridge.
-    for a, b in ((-6.0, 0.0), (D.L, D.L + 6.0)):
+    for a, b in ((-D.e - 2.0, 0.0), (D.L, D.L + D.e + 2.0)):
         prof = [(-2.5, -0.1), (-1.6, 0.36), (1.6, 0.36), (2.5, -0.1)]
         for (x0, y0), (x1, y1) in zip(prof[:-1], prof[1:]):
             k.face([(x0, y0, -a), (x1, y1, -a), (x1, y1, -b), (x0, y0, -b)], "ballast")
@@ -367,9 +388,12 @@ def truss(k, D):
         g = min(D.ground(c + s * 5, x) for x in (-4, 0, 4)) - 2.0
         k.box(-4.1, 4.1, g, -1.05, -c - 1.1, -c + 1.1, "rubble", tint=(0.8, 0.78, 0.76))
         k.box(-4.3, 4.3, -1.35, -1.05, -c - 1.3, -c + 1.3, "ashlar")
-        for x in (-4.1, 3.5):
-            e = c - s * 6
-            k.box(x, x + 0.6, g, 0.1, min(-c, -e), max(-c, -e), "rubble", tint=(0.8, 0.78, 0.76))
+        if c in (0.0, D.L):
+            # Solid end up to the ballast, with low walls beside the track.
+            block(k, -4.1, 4.1, g, -0.12, c - s * 1.1, c - s * (D.e + 0.2), "rubble", tint=(0.8, 0.78, 0.76))
+            for x in (-4.1, 3.5):
+                block(k, x, x + 0.6, -0.3, 0.75, c - s * 0.4, c - s * (D.e + 1.2), "rubble", tint=(0.8, 0.78, 0.76))
+                block(k, x - 0.06, x + 0.66, 0.75, 0.87, c - s * 0.36, c - s * (D.e + 1.24), "ashlar", skip="")
     D.warp(k)
 
 
@@ -508,14 +532,15 @@ def plan():
 DECKS = plan()
 
 
-def builder(D):
+def builder(whole):
+    D = Deck(whole.road, whole.b, True)
     style, wide = D.b["style"], D.b.get("water_half") or 3.0
     if style == "dam":
         return lambda k: dam(k, D)
     if style == "underpass":
         return lambda k: underpass(k, D)
     if style == "overpass":
-        return lambda k: overpass(k, D)
+        return lambda k: overpass(k, whole)
     if D.kind == "rail":
         return lambda k: truss(k, D)
     if D.kind == "highway":

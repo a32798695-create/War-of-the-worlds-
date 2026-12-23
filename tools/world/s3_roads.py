@@ -451,12 +451,37 @@ def grade_land(h, roads, water):
     return h
 
 
+# Decks reach further than the opening they span: the ground is a grid of 2 m and needs up to
+# 2.8 m to rise from the bank to the road (see approaches.py).
+REACH = dict(river=4.0, stream=4.0, underpass=4.8)
+
+
+def deck_half(r, b, g):
+    """Half the length of a deck. One across the trunk road ends where the slopes of the cutting
+    have come up to its own road."""
+    if b["style"] in REACH:
+        return b["half"] + REACH[b["style"]]
+    s = r.s()
+    most = b["half"]
+    t = np.gradient(r.p[:, :2], axis=0)
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    for side in (-1, 1):
+        q = np.arange(b["half"], 70.0, 0.5)
+        at = b["at"] * STEP + side * q
+        x, z, tx, tz, h = (np.interp(at, s, v) for v in (r.p[:, 0], r.p[:, 1], t[:, 0], t[:, 1], r.h))
+        low = np.min([sample(g, x - tz * o, z + tx * o) for o in (-r.half - 0.8, 0.0, r.half + 0.8)], axis=0)
+        gap = np.nonzero(h - low > 0.25)[0]
+        if len(gap):
+            most = max(most, float(q[gap[-1]]) + 2.5)
+    return most
+
+
 def dam_deck(r):
     """The road along the top of the dam counts as a bridge. Positions are in metres."""
     if r.spec.get("bridge") != "dam":
         return []
     lo, hi = d.DAM["deck"]
-    return [dict(at=(lo + hi) / 2, half=(hi - lo) / 2, over="dam", style="dam", angle=1.0, level=d.ISLEY_LEVEL, water_half=None)]
+    return [dict(at=(lo + hi) / 2, half=(hi - lo) / 2, open=(hi - lo) / 2, over="dam", style="dam", angle=1.0, level=d.ISLEY_LEVEL, water_half=None)]
 
 
 def main():
@@ -477,6 +502,9 @@ def main():
     if line.tunnel:
         log("tunnel portal at", line.p[line.tunnel].round(1), "rail", round(float(line.h[line.tunnel]), 1), "ground", round(float(line.ground[line.tunnel]), 1))
     g = grade_land(h, roads, water)
+    for r in roads:
+        for b in r.bridges:
+            b["deck"] = deck_half(r, b, g)
     # Water wins over embankments.
     import s2_water as w2
     keep = water.copy()
@@ -490,7 +518,7 @@ def main():
     for r in roads:
         out.append(dict(name=r.name, kind=r.kind, p=r.p[:, :2].copy(), h=r.h, ground=r.ground, closed=r.closed, nodes=dict(r.nodes), half=r.half,
                         tunnel=getattr(r, "tunnel", None), spec={k: v for k, v in r.spec.items() if k != "pts"},
-                        bridges=dam_deck(r) + [dict(at=float(b["at"]) * STEP, half=b["half"], over=b["over"], style=b["style"], angle=b["angle"], level=b.get("level"),
+                        bridges=dam_deck(r) + [dict(at=float(b["at"]) * STEP, half=b["deck"], open=b["half"], over=b["over"], style=b["style"], angle=b["angle"], level=b.get("level"),
                                       water_half=b.get("water_half")) for b in r.bridges]))
     lv = [dict(rail=t.name, ri=float(ti), road=r.name, i=float(i), pos=tuple(r.p[int(round(i)), :2]), h=float(r.h[int(round(i))])) for t, ti, r, i in level]
     pickle.dump(dict(roads=out, nodes=nodes, links=[(a, b) for a, b, *_ in links], level=lv, metres=True), open(cache_path("s3_network.pkl"), "wb"))
@@ -499,7 +527,7 @@ def main():
         tot[r.kind] = tot.get(r.kind, 0) + r.s()[-1]
         for b in r.bridges:
             i = int(round(min(max(b["at"], 0), len(r.p) - 1)))
-            print(f"   bridge {r.name:22s} over {b['over']:20s} {b['half'] * 2:5.1f} m  deck {r.h[i]:6.1f}  under {b.get('level') or 0:6.1f}")
+            print(f"   bridge {r.name:22s} over {b['over']:20s} {b['deck'] * 2:5.1f} m  deck {r.h[i]:6.1f}  under {b.get('level') or 0:6.1f}")
     log({k: round(v / 1000, 1) for k, v in tot.items()}, "km")
 
 

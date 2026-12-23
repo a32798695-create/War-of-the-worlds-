@@ -12,6 +12,7 @@ import design_places as dp
 import s5_country as country
 import s5_greens as greens
 import s5_yards as yards
+from approaches import raise_approaches
 from common import *
 from places_lib import *
 from s4_land import (GARDEN, GREEN, MEADOW, PLOUGH, QUARRY, ROUGH, WHEAT, YARD, X, Z)
@@ -939,6 +940,9 @@ def level_pads():
         else:
             front = sample(S.h, *[np.array([q]) for q in S.local(x, z, yaw, 0, -hd)])[0]
             level = 0.55 * float(np.mean(win[inside])) + 0.45 * front if inside.any() else front
+            # Beside a bridge a house stands on the embankment, level with its street.
+            if sample(S.raised, *[np.array([q]) for q in S.local(x, z, yaw, 0, -hd)])[0] > 0.4:
+                level = front
             rec["level"] = level if rec["level"] is None else rec["level"]
             target = np.full(win.shape, rec["level"])
         d = np.hypot(np.maximum(np.abs(u) - hw, 0), np.maximum(np.abs(v) - hd, 0))
@@ -1036,6 +1040,9 @@ def main():
     greens.dress(S)
     country.dress(S, spots)
     yards.dress(S)
+    before = S.h
+    S.h = raise_approaches(S.h, S.water, S.net)
+    S.raised = S.h - before
     S.h = level_pads()
     S.land = paint()
     save("s5_height", S.h)
