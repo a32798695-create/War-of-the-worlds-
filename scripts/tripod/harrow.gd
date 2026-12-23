@@ -95,6 +95,7 @@ func show_pose(pose: HarrowPose) -> void:
 	if shown != pose:
 		shown.copy_from(pose)
 	rig.apply(shown, model.skeleton.global_position, tier != Tier.FAR)
+	model.footing.follow(shown.feet, rig.ankle_height, Game.get_focus_position().distance_to(global_position))
 
 
 ## World yaw of the bell's front.
