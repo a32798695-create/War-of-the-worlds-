@@ -63,6 +63,11 @@ func advance(crown: Vector3, smoke: float, eager: float, clock: float, wind: Vec
 	_material.set_shader_parameter(&"push", lerpf(3.6, 7.0, eager))
 
 
+## Forget the past: the next step finds a trail that has been there all the time.
+func restart() -> void:
+	_wind = Vector3.INF
+
+
 ## The trail as it hangs there when the crown has smoked like this for a while.
 func fill(crown: Vector3, smoke: float, clock: float, wind: Vector3) -> void:
 	_wind = wind

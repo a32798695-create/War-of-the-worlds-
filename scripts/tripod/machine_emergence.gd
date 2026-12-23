@@ -145,6 +145,7 @@ func finish() -> void:
 func show_moment(t: float, delta: float) -> void:
 	var entered := _seconds == -INF
 	var from := _seconds
+	var jumped := entered or absf(t - from) > 3.0
 	_seconds = t
 	var quake := _quake(t)
 	ground.show_time(t, quake, rise.height_at(t) if rise else -30.0)
@@ -160,7 +161,7 @@ func show_moment(t: float, delta: float) -> void:
 		_streams.begin(maxf(t - MachineStreams.HISTORY, -WAIT))
 		while _next < _plan.size() and _plan[_next].x < from:
 			_next += 1
-	_show_machine(t, delta, entered)
+	_show_machine(t, delta, jumped)
 	_show_light(t)
 	_let_rumble(t)
 	_threaten(t, delta)
@@ -171,7 +172,8 @@ func show_moment(t: float, delta: float) -> void:
 		_streams.pour(t)
 
 
-func _show_machine(t: float, delta: float, entered: bool) -> void:
+## jumped: the last picture showed another time, so the smoke needs a past.
+func _show_machine(t: float, delta: float, jumped: bool) -> void:
 	machine.visible = t > 9.0
 	if not machine.visible:
 		return
@@ -186,7 +188,8 @@ func _show_machine(t: float, delta: float, entered: bool) -> void:
 	machine.global_position = ground.site
 	machine.model.update_lod(Game.get_focus_position())
 	machine.show_pose(pose)
-	if entered and t > 45.0:
+	if jumped and t > 45.0:
+		machine.breath.plume.restart()
 		for k in 20:
 			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 5.0 - k * 0.25)
 	machine.show_effects(delta)
