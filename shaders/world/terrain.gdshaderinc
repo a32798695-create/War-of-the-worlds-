@@ -195,6 +195,9 @@ void fragment() {
 		}
 		float low = (1.0 - mixed.a) * 0.30 + (1.0 - fine.g) * 0.42 + (1.0 - slow.a) * 0.30;
 		low *= smoothstep(0.16, 0.03, steep) * smoothstep(0.65, 0.25, aux.r * 0.8 + 0.2 * float(main_id == 2));
+		// Rain sinks into a lawn: water stands only in its deepest hollows, or it would mirror the
+		// pale horizon like ice.
+		low *= mix(1.0, 0.68, step(0.5, grassy));
 		float near_rough = r.x;
 		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden);
 		albedo = mix(near, albedo, blend_far);

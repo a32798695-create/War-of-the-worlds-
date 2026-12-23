@@ -149,6 +149,8 @@ struct Storm {
 	float yellow;
 	// Light and shade of the billows in the sulphur cloud, 0 fold .. 1 crest.
 	float crest;
+	// Yellow light that breaks through the dark cloud here, 0..1.
+	float seam;
 };
 
 // Share of the sky the storm has taken above a point, 0..1.
@@ -171,7 +173,7 @@ float storm_presence(vec2 rel, float height) {
 }
 
 Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine) {
-	Storm s = Storm(0.0, 0.0, 0.6);
+	Storm s = Storm(0.0, 0.0, 0.6, 0.0);
 	vec2 rel = p.xz - storm_center.xz;
 	float r = length(rel);
 	float ground = storm_center.y;
@@ -251,13 +253,20 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 			s.crest = smoothstep(0.30, 0.86, boil.r * 0.62 + froth.r * 0.24 + lumps.r * 0.14);
 		}
 		s.yellow = saturate_((m - 1.0 + want * 1.12) / 0.22) * presence * 0.0105 * (1.0 - saturate_(black * 1.4));
+		// The throat is right above whoever stands in the village. What they see without looking up is the
+		// underside kilometres away, so there the light breaks out as well, in patches along the arms.
+		if (fine) {
+			float torn = (1.0 - arms.g) * 0.45 + (1.0 - bulk.g) * 0.35 + lumps.r * 0.20;
+			s.seam = smoothstep(0.50, 0.66, torn) * exp(-pow(r / 7000.0, 2.0)) * smoothstep(300.0, 1400.0, r) * smoothstep(0.1, 0.9, storm_yellow);
+		}
 	}
 	return s;
 }
 
 // Extinction at a point: x everyday cloud, y storm cloud, z sulphur cloud.
-vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm, out float crest, out float presence) {
+vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm, out float crest, out float seam, out float presence) {
 	crest = 0.6;
+	seam = 0.0;
 	presence = any_storm ? storm_presence(p.xz - storm_center.xz, altitude - storm_center.y) : 0.0;
 	vec3 found = vec3(0.0);
 	if (presence < 1.0) {
@@ -267,6 +276,7 @@ vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm, out float cres
 		Storm s = storm_cloud(p, altitude, presence, foot, true);
 		found.yz = vec2(s.black, s.yellow);
 		crest = s.crest;
+		seam = s.seam;
 	}
 	return found;
 }
@@ -345,8 +355,9 @@ void blit() {
 		float altitude = altitude_at(mu, eye_altitude, t);
 		float foot = t * 2.4 / dome_size;
 		float crest = 0.6;
+		float seam = 0.0;
 		float presence = 0.0;
-		vec3 found = cloud_at(p, altitude, foot, any_storm, crest, presence);
+		vec3 found = cloud_at(p, altitude, foot, any_storm, crest, seam, presence);
 		float extinct = found.x + found.y + found.z;
 		if (extinct < 0.00004) {
 			clear_run++;
@@ -365,7 +376,7 @@ void blit() {
 			float clear_side = max(t - dt, 0.0);
 			for (int k = 0; k < 5; k++) {
 				float middle = (clear_side + t) * 0.5;
-				vec3 there = cloud_at(eye + dir * middle, altitude_at(mu, eye_altitude, middle), foot, any_storm, crest, presence);
+				vec3 there = cloud_at(eye + dir * middle, altitude_at(mu, eye_altitude, middle), foot, any_storm, crest, seam, presence);
 				if (there.x + there.y + there.z < 0.00004) {
 					clear_side = middle;
 				} else {
@@ -378,7 +389,7 @@ void blit() {
 		}
 		dt = max(17.0, t * step_growth * 0.5);
 		float fair = found.x;
-		Storm s = Storm(found.y, found.z, crest);
+		Storm s = Storm(found.y, found.z, crest, seam);
 		vec2 rel = p.xz - storm_center.xz;
 		vec3 heart = vec3(-rel.x, heart_altitude - altitude, -rel.y);
 		float d = length(heart);
@@ -410,7 +421,8 @@ void blit() {
 		if (from_heart) {
 			float seen = exp(-shade * 0.7) + 0.16 * exp(-shade * 0.12);
 			float glow = seen / (1.0 + pow(d / 820.0, 2.2));
-			source += yellow_light * storm_yellow * (glow * s.black * 0.50 + s.yellow * (0.10 + 1.25 * glow * exp(-up_depth * 0.10)) * mix(0.22, 1.25, s.crest));
+			source += yellow_light * storm_yellow * (glow * s.black * 0.50 + s.yellow * (0.10 + 1.25 * glow * exp(-up_depth * 0.10)) * mix(0.22, 1.25, s.crest)
+					+ s.seam * s.black * (0.12 + 1.10 * exp(-up_depth * 0.22)));
 			// Fire under the storm lights the lowest cloud.
 			float pit = 1.0 / (1.0 + pow(dot(rel, rel) / 270000.0, 1.3));
 			source += ember_light * storm_ember * pit * exp(-max(altitude - low, 0.0) / 260.0) * (s.black + s.yellow);

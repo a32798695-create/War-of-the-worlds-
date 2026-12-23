@@ -74,7 +74,8 @@ in panic round the player. LOW and HIGH were not measured.
 
 ## Next
 
-- Steering between walkers who meet head on: they pass through each other now and then.
+- Walkers near the camera step aside for each other (`CrowdDaily.past_others`). Several who join
+  the same talk at once, and people running away, still pass through each other now and then.
 - Rubber boots fade into the trousers on the simpler figures (colour per point only).
 - Both hands point when somebody points.
 - The pavement network brushes the corner of a house in Fennick between (-34, 680) and
