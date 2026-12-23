@@ -8,9 +8,9 @@ func test_shaders_of_the_atmosphere_are_ready_before_it_loads() -> void:
 	var names: Array[String] = []
 	for shader in ShaderGate.compile("res://scenes/environment/atmosphere.tscn"):
 		names.append(shader.resource_path.get_file())
-	for wanted: String in ["rain_fall.gdshader", "drift.gdshader", "dust_wall.gdshader", "thrown.gdshader", "lens.gdshader"]:
+	for wanted: String in ["rain_fall.gdshader", "drift.gdshader", "dust_wall.gdshader", "thrown.gdshader"]:
 		check(names.has(wanted), "%s is compiled early" % wanted)
-	check(not names.has("sky.gdshader"), "nothing else uses the compiler for skies")
+	check_eq(names.size(), 4, "surfaces, sky and screen are left to the loading thread")
 
 
 ## Godot writes and compiles a program for each of its own particle materials while a
