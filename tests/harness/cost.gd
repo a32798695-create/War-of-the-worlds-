@@ -39,10 +39,7 @@ func _run() -> void:
 		session.begin_emergence()
 	if _options.has("stand"):
 		ViewPoint.stand(float(_options["stand"]))
-	var played := 0.0
-	while played < float(_options.get("advance", "5")):
-		await get_tree().physics_frame
-		played += get_physics_process_delta_time()
+	await ViewPoint.play(float(_options.get("advance", "5")))
 	if _options.has("stand"):
 		ViewPoint.face()
 	for i in 3:

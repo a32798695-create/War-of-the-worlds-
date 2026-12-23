@@ -28,8 +28,18 @@ my_turn() {
   return 0
 }
 
+# Two pictures at once can need 4 GB each. With little memory left, the next waits
+# for one that is running; if none is, waiting would not help.
+enough_memory() {
+  local i
+  [ "$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)" -gt "${HEAVY_FREE_MB:-4500}" ] && return 0
+  for i in $(seq 1 "$slots"); do
+    flock -n "$dir/slot.$i" true || return 1
+  done
+}
+
 while :; do
-  if my_turn; then
+  if my_turn && enough_memory; then
     for i in $(seq 1 "$slots"); do
       exec {fd}>"$dir/slot.$i"
       if flock -n "$fd"; then
