@@ -151,6 +151,8 @@ func _build() -> void:
 	if not _remote_sites.is_empty():
 		_remote_sites.remove_at(0)
 	Game.weather.set_time_of_day(Game.config.start_hour)
+	await PictureDiet.apply(Settings.level() == Settings.Quality.LOW, get_tree())
+	Events.settings_changed.connect(_on_settings_changed)
 	is_ready = true
 	Events.loading_progress.emit(1.0, "")
 	Game.set_phase(Game.Phase.PROLOGUE)
@@ -162,6 +164,11 @@ func _build() -> void:
 		Game.resume_state = {}
 	_can_keep = true
 	keep()
+
+
+func _on_settings_changed(section: StringName) -> void:
+	if section == &"graphics":
+		PictureDiet.apply(Settings.level() == Settings.Quality.LOW, get_tree())
 
 
 ## Load a subsystem and give it its slot in Game. When there is none, the inert

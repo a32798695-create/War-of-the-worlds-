@@ -190,11 +190,17 @@ says when it is over; `perf.sh` does the same for scripts.
 |---|---|---|---|---|
 | Draw calls | 320 | 500 | 900 | 2000 |
 | Triangles | 300 k | 550 k | 1.1 M | 3 M |
-| Video memory | 300 MB | 450 MB | 700 MB | 1200 MB |
+| Video memory | 350 MB | 450 MB | 700 MB | 1200 MB |
 
 Your share scales in the same proportion. Script time is per picture at 30 fps: one
 `_process` and two `_physics_process`. A phone is about three times slower than this
 machine. No single frame over 12 ms here while streaming.
+
+**What fills the video memory** (`tools/common/memory.sh` lists it): the maps of the valley 64 MB,
+pictures 130 MB, models 85 MB, the picture being drawn 25 to 60 MB, and 40 to 55 MB that the engine
+keeps for uploads. It reserves four times the size of the largest compressed picture layer, rounded
+up to a power of two: one of 2048 x 2048 means 32 MB for good, which is why nothing may be larger.
+At LOW the large pictures go without their finest level (`PictureDiet`), that saves 50 MB.
 
 **Download.** The installed game stays under 300 MB: engine 30, world 120, machines 30,
 people 50, atmosphere and sound 45. Textures are stored on the phone as ASTC 4x4 or ETC2
@@ -328,6 +334,8 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/growth.sh ...` | Plays with the picture on and notes the memory and the graphics programs built. Both have to level off. |
 | `tools/common/cost.sh ...` | Which part of a picture costs how much: draws the same moment again and again, each time without one part. |
+| `tools/common/memory.sh ...` | What fills the video memory, biggest first. |
+| `tools/common/storyboard.sh /abs/dir` | Plays the whole story by itself and keeps a picture every few seconds. |
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |
