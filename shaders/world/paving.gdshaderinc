@@ -35,7 +35,7 @@ void vertex() {
 		// Without a kerb the edge sinks into the verge, here more and there less.
 		float rim = 1.0;
 		if (kind == 2 || kind == 5) {
-			rim = extra.y > 0.5 ? extra.x - abs(UV.x) : 1.0;
+			rim = COLOR.g;
 		} else if (kind == 22 || kind >= 25) {
 			rim = extra.x;
 		}

@@ -28,7 +28,7 @@ COVER = {
     MAIZE: ("dirt", "dry_grass", 0.2, 0.5, 0.0), HAY: ("dry_grass", "meadow", 0.42, 0.5, 0.09), ROUGH: ("meadow", "dry_grass", 0.42, 0.9, 0.55), BROADLEAF: ("leaf_litter", "moss", 0.08, 0.75, 0.10),
     CONIFER: ("needles", "moss", 0.18, 0.9, 0.05), MIXED: ("leaf_litter", "needles", 0.45, 1.0, 0.06), MARSH: ("moss", "mud", 0.35, 0.9, 0.62), PLAIN: ("dry_grass", "meadow", 0.22, 0.6, 0.48),
     MOOR: ("moor", "dry_grass", 0.32, 1.0, 0.32), ROCK: ("rock_a", "rock_b", 0.4, 1.4, 0.0), SCREE: ("scree", "moor", 0.25, 1.0, 0.05), GARDEN: ("meadow", "moss", 0.10, 0.5, 0.09),
-    YARD: ("gravel", "dirt", 0.4, 0.8, 0.0), QUARRY: ("gravel", "scree", 0.35, 1.0, 0.0), SAND: ("sand", "gravel", 0.3, 0.9, 0.0), GREEN: ("meadow", "moss", 0.06, 0.3, 0.07),
+    YARD: ("gravel", "scree", 0.22, 0.8, 0.0), QUARRY: ("gravel", "scree", 0.35, 1.0, 0.0), SAND: ("sand", "gravel", 0.3, 0.9, 0.0), GREEN: ("meadow", "moss", 0.06, 0.3, 0.07),
 }
 BIOME = dict(MEADOW=0, FOREST=1, FARMLAND=2, TOWN=3, INDUSTRIAL=4, HILLS=5, MOUNTAIN=6, WETLAND=7, RIVERSIDE=8, PLAINS=9)
 

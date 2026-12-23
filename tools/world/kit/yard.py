@@ -202,9 +202,19 @@ def heap(k, r, h, code, seed, sx=1.0, sz=1.0, lumps=(), rough=0.12):
         rr = r * (1 - f) * w
         y = h * (1 - (1 - f) ** 1.25) - 0.12 * (j == 0) + h * rough * np.sin(3 * a + f * 7 + ph[3]) * f * (1 - f) * 2
         return np.array([rr * np.cos(a) * sx, y, rr * np.sin(a) * sz])
+    def up(i, j):
+        if j >= m:
+            return np.array([0.0, 1.0, 0.0])
+        v = np.cross(at(i, min(j + 0.4, m - 0.05)) - at(i, max(j - 0.4, 0.0)), at(i + 0.4, j) - at(i - 0.4, j))
+        return v / np.linalg.norm(v) * np.sign(v[1])
+    # Loose stuff has no edges: one smooth surface, its texture laid on from above. Triangles,
+    # because points inside a bent square lie under it and would come out black.
     for j in range(m):
         for i in range(n):
-            k.face([at(i + 1, j), at(i, j), at(i, j + 1), at(i + 1, j + 1)] if j < m - 1 else [at(i + 1, j), at(i, j), at(0, m)], code)
+            a, b, c, d = (i + 1, j), (i, j), (i, j + 1), (i + 1, j + 1)
+            for t in ((a, b, c), (a, c, d)) if j < m - 1 else ((a, b, (0, m)),):
+                p = np.array([at(*q) for q in t])
+                k.face(p, code, uv=p[:, [0, 2]] * 1.15, nrm=[up(*q) for q in t])
     return rng
 
 
@@ -267,7 +277,7 @@ def spoil_heap(k):
             f = rng.uniform(0.0, 0.55) if i % 3 else 0.0
             d = 7.4 * (1 - f) * rng.uniform(0.92, 1.12)
             y = 4.0 * (1 - (1 - f) ** 1.25)
-            with k.at(d * np.cos(a) * 1.15, y - 0.05, d * np.sin(a) * 0.92, rng.uniform(0, 6.28)):
+            with k.at(d * np.cos(a) * 1.15, y - 0.05, d * np.sin(a) * 0.92, rng.uniform(0, 6.28)), k.shadeless():
                 rock(k, rng.uniform(0.28, 0.85), rng, STONE)
 
 
@@ -288,6 +298,10 @@ def stone_blocks(k):
                 k.box(-2.6, 2.7, 0.0, 0.16, z - 0.08, z + 0.08, "timber", skip="b")
 
 
+# Rolled steel is dark: rust with the red taken out of it.
+SCALE = (0.52, 0.66, 0.80)
+
+
 def billet_stack(k):
     """Steel billets of four metres, every second layer crosswise."""
     rng = np.random.default_rng(15)
@@ -298,7 +312,7 @@ def billet_stack(k):
             q = -1.5 + 3.0 * (i + 0.5) / n
             w = 0.085 if k.lod == 0 else 1.45 / n
             off = rng.normal(0, 0.05)
-            e = dict(tint=(0.9, 0.72, 0.62) if (i + j) % 3 else (0.6, 0.6, 0.66))
+            e = dict(tint=SCALE if (i + j) % 3 else (0.40, 0.55, 0.75))
             if j % 2:
                 k.box(-2.0 + off, 2.0 + off, y, y + t, q - w, q + w, "rust", **e)
             else:
@@ -316,8 +330,8 @@ def beam_row(k):
             if k.lod < 2:
                 beam_stack(k)
             else:
-                k.box(-1.02, 1.02, 0.1, 0.45, -3.7, 3.7, "rust", skip="b")
-                k.box(-0.62, 0.62, 0.45, 1.13, -3.7, 3.7, "rust", skip="b")
+                k.box(-1.02, 1.02, 0.1, 0.45, -3.7, 3.7, "rust", skip="b", tint=(0.58, 0.66, 0.74))
+                k.box(-0.62, 0.62, 0.45, 1.13, -3.7, 3.7, "rust", skip="b", tint=(0.58, 0.66, 0.74))
 
 
 def pipe_row(k):
@@ -338,7 +352,7 @@ def pipe_row(k):
 
 def coil_row(k):
     """Coils of sheet steel, two high, axes along z."""
-    n = {0: 20, 1: 11}.get(k.lod, 6)
+    n = {0: 20, 1: 14}.get(k.lod, 7)
     for row in (0, 1):
         for i in range(7 - row):
             if row and i in (0, 5):

@@ -7,7 +7,7 @@ import catalogue as cat
 import s7_meshes as paving
 from common import *
 from places_lib import BUILT, FREE, KEEP, PLOT, sample
-from s4_land import GARDEN, PLAIN, QUARRY, ROUGH, YARD, X, Z
+from s4_land import GARDEN, PLAIN, QUARRY, ROUGH, X, Z, offset
 
 r = np.random.default_rng(4711)
 Q = np.pi / 2
@@ -30,11 +30,19 @@ def stand(S, name, x, z, yaw=0.0, road=0.6, relief=1.8, **kw):
 
 
 def way(S, points, half=2.0):
-    """A way that wheels have worn into the ground; nothing is put on it later."""
-    p = resample(np.array(points, float), 1.0)
-    S.tracks.append((np.array(points, float), half))
+    """A way that wheels have worn into the ground, two ruts; nothing is put on it later."""
+    p = smooth(resample(np.array(points, float), 1.0))
+    S.tracks += [(offset(p[::4], side * (half - 0.85)), 0.95) for side in (-1, 1)]
     for a, b in zip(p[:-1], p[1:]):
         S.claim(*a, float(np.arctan2(*(b - a))), half + 0.4, 0.7, PLOT, only_free=True)
+
+
+def smooth(p, turns=6):
+    """Lorries cut corners."""
+    q = p.copy()
+    for _ in range(turns * 4):
+        q[1:-1] = 0.5 * q[1:-1] + 0.25 * (q[:-2] + q[2:])
+    return q
 
 
 def pad(S, x, z, hw, hd, blend=8.0):
@@ -80,11 +88,11 @@ def works(S):
     pad(S, 2722, 291, 50, 12)
     S.patch("concrete", 2712.4, 290.2, 0.0, 38.0, 11.6)
     S.patch("concrete", 2760.0, 300.4, 0.0, 9.2, 11.4)
-    for name, x, z, yaw in (("semi_box", 2685, 296.1, 0.0), ("semi_box", 2721, 296.1, 0.015), ("semi_flat", 2764, 306.0, -0.01), ("forklift", 2696, 290.5, 2.5), ("forklift", 2734, 294.0, 0.6), ("truck", 2704.5, 285.0, 0.4)):
+    for name, x, z, yaw in (("semi_box", 2685, 295.6, 0.0), ("semi_box", 2721, 295.6, 0.015), ("semi_flat", 2764, 305.6, -0.01), ("forklift", 2696, 290.5, 2.5), ("forklift", 2734, 294.0, 0.6), ("truck", 2704.5, 285.0, 0.4)):
         stand(S, name, x, z, yaw)
     for x0 in (2690, 2726):
         for i, name in enumerate(("pallet_stack", "crates", "pallet_stack")):
-            stand(S, name, x0 - 2.2 + i * 1.95, 300.6, 0.0)
+            stand(S, name, x0 - 2.2 + i * 1.95, 300.1, 0.0)
     for i in range(7):
         stand(S, "pallet_stack" if i % 3 else "crates", 2700.6 + (i % 4) * 2.1, 299.0 - (i // 4) * 2.0, 0.0)
         stand(S, "pallet_stack", 2737.5 + (i % 4) * 2.0, 299.2 - (i // 4) * 1.9, Q)

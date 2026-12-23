@@ -269,7 +269,7 @@ def bench(k):
 
 
 def steel_coils(k):
-    n = {0: 22, 1: 12}.get(k.lod, 8)
+    n = {0: 22, 1: 16}.get(k.lod, 9)
     for x, y in ((-1.2, 0.62), (0.05, 0.62), (1.3, 0.62), (-0.57, 1.70)):
         with k.at(x, y, -0.6, 0, np.pi / 2, 0):
             k.lathe([(0.26, 0.0), (0.62, 0.0), (0.62, 1.2), (0.26, 1.2), (0.26, 0.0)], n, "galvanised" if x != 0.05 else "rust", smooth=True)
@@ -315,6 +315,7 @@ def gate_field(k):
 
 def beam_stack(k):
     """Rolled steel joists along z on timbers."""
+    old = dict(tint=(0.58, 0.66, 0.74))
     for z in (-2.6, 0, 2.6):
         k.box(-1.05, 1.05, 0, 0.12, z - 0.08, z + 0.08, "timber")
     for j in range(3):
@@ -323,11 +324,11 @@ def beam_stack(k):
             y = 0.12 + j * 0.34
             L = 3.8 - 0.1 * ((i * 7 + j * 3) % 4)
             if k.lod < 2:
-                k.box(x - 0.17, x + 0.17, y, y + 0.03, -L, L, "rust")
-                k.box(x - 0.17, x + 0.17, y + 0.30, y + 0.33, -L, L, "rust")
-                k.box(x - 0.015, x + 0.015, y + 0.03, y + 0.30, -L, L, "rust", skip="tb")
+                k.box(x - 0.17, x + 0.17, y, y + 0.03, -L, L, "rust", **old)
+                k.box(x - 0.17, x + 0.17, y + 0.30, y + 0.33, -L, L, "rust", **old)
+                k.box(x - 0.015, x + 0.015, y + 0.03, y + 0.30, -L, L, "rust", skip="tb", **old)
             else:
-                k.box(x - 0.17, x + 0.17, y, y + 0.33, -L, L, "rust", skip="b")
+                k.box(x - 0.17, x + 0.17, y, y + 0.33, -L, L, "rust", skip="b", **old)
 
 
 def pipe_stack(k):
@@ -337,7 +338,7 @@ def pipe_stack(k):
         for i in range(4 - j):
             x, y = -0.78 + i * 0.52 + j * 0.26, r + 0.1 + j * 0.45
             with k.at(x, y, -3.0, 0, np.pi / 2, 0):
-                k.lathe([(r * 0.82, 0.0), (r, 0.0), (r, 6.0), (r * 0.82, 6.0), (r * 0.82, 0.0)] if k.lod < 2 else [(0.0, 0.0), (r, 0.0), (r, 6.0), (0.0, 6.0)], n, "concrete" if False else ("rust" if (i + j) % 3 else "galvanised"))
+                k.lathe([(r * 0.82, 0.0), (r, 0.0), (r, 6.0), (r * 0.82, 6.0), (r * 0.82, 0.0)] if k.lod < 2 else [(0.0, 0.0), (r, 0.0), (r, 6.0), (0.0, 6.0)], n, "rust" if (i + j) % 3 else "galvanised", tint=(0.66, 0.68, 0.72) if (i + j) % 3 else (0.85, 0.85, 0.85))
     for z in (-2.2, 2.2):
         k.box(-1.15, 1.15, 0, 0.1, z - 0.07, z + 0.07, "timber")
         for x in (-1.12, 1.12):

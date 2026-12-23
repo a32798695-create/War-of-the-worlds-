@@ -278,9 +278,11 @@ def main():
             if soup:
                 v = np.array(soup)
                 own = v[:, -1].astype(int)
-                rows = np.zeros((len(v), 7))
+                rows = np.zeros((len(v), 8))
                 rows[:, 0], rows[:, 1] = v[:, 0] - x0, v[:, 1] - z0
                 rows[:, 2], rows[:, 3] = v[:, 3], v[:, 4]
+                # How far inside the edge, rounded corners included.
+                rows[:, 7] = np.clip(-v[:, 2], 0, 1)
                 for i, road in enumerate(meta):
                     m = own == i
                     if m.any():

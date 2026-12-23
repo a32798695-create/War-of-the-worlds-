@@ -33,6 +33,7 @@ class Kit:
         self.M = [np.eye(4)]
         self.shade = 1.0          # multiplies occlusion of whatever is added
         self.choice = 0           # which buildings show it, 0: all
+        self.loose = []           # triangles that throw no shade on the rest, as (first, end)
         self.ride = 0.0           # how plain surfaces move on a fairground ride, see structure_body.gdshaderinc
 
     # --- Placement -------------------------------------------------------------------------
@@ -112,6 +113,14 @@ class Kit:
         self.C.append(np.column_stack([np.broadcast_to(np.asarray(tint, float), (k, 3)), a]))
         self.I.append(np.array([(0, i, i + 1) for i in range(1, k - 1)]) + self.count)
         self.count += k
+
+    @contextmanager
+    def shadeless(self):
+        """What is added inside throws no occlusion on the rest: small things that would
+        darken a whole coarse triangle."""
+        first = sum(map(len, self.I))
+        yield self
+        self.loose.append((first, sum(map(len, self.I))))
 
     def rect(self, x0, x1, y0, y1, z, code, **kw):
         """Rectangle facing +z of the current frame."""
@@ -290,7 +299,10 @@ def bake(build, name, lod_error=(0.045, 0.14, 0.42), lods=3, ao=True, rays=28, r
         if ao and len(P):
             C = C.copy()
             # Pieces that are not always there throw no shade.
-            C[:, 3] *= np.clip(occlude(P, N, I[U2[I[:, 0], 0] < CHOICE], rays if lod == 0 else 16, reach, floor, at=np.vstack(k.Q)), 0.03, 1)
+            solid = U2[I[:, 0], 0] < CHOICE
+            for first, end in k.loose:
+                solid[first:end] = False
+            C[:, 3] *= np.clip(occlude(P, N, I[solid], rays if lod == 0 else 16, reach, floor, at=np.vstack(k.Q)), 0.03, 1)
         P, N, UV, U2, C, I = weld(P, N, UV, U2, C, I)
         parts.append((P, N, UV, U2, C))
         # Godot's front faces are clockwise.

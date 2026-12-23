@@ -12,7 +12,7 @@ WALK, KERB, PATCH0 = 16, 17, 20
 
 def paving(entry):
     """One surface per chunk. UV: metres across / along, UV2: kind, half width or edge
-    distance, colour: r marking fade, g random."""
+    distance, colour: r marking fade, g metres to the edge of a road, random for other paving."""
     P, N_, U, U2, C, I = [], [], [], [], [], []
     base = 0
 
@@ -25,7 +25,7 @@ def paving(entry):
     if "road" in entry:
         v, i = entry["road"]
         n = len(v)
-        push(np.column_stack([v[:, 0], np.zeros(n), v[:, 1]]), up(n), v[:, 2:4], np.column_stack([v[:, 4], v[:, 5]]), np.column_stack([v[:, 6] * 255, np.zeros(n), np.zeros(n), np.full(n, 255)]), i)
+        push(np.column_stack([v[:, 0], np.zeros(n), v[:, 1]]), up(n), v[:, 2:4], np.column_stack([v[:, 4], v[:, 5]]), np.column_stack([v[:, 6] * 255, v[:, 7] * 255, np.zeros(n), np.full(n, 255)]), i)
     if "walk" in entry:
         v, i = entry["walk"]
         n = len(v)
