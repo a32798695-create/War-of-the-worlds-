@@ -284,7 +284,7 @@ func test_menu_offers_the_interrupted_day() -> void:
 	await _settle()
 	var entry := _entry(menu.home, "Continue")
 	check(entry != null and entry.note == "The Storm, 15:42", "Continue says where it goes on")
-	check(entry != null and entry.global_position.y < _entry(menu.home, "Play").global_position.y, "it stands above Play")
+	check(entry != null and entry.global_position.x < _entry(menu.home, "Play").global_position.x, "it stands before Play")
 	await _press(menu.home, "Play")
 	check(menu.stack.top() == menu.chapters, "Play shows the chapters")
 	await _press(menu.chapters, "The Wait")

@@ -113,3 +113,26 @@ func _cutoff_of(director: AudioDirector, bus: StringName) -> float:
 
 func _gain_of(director: AudioDirector, bus: StringName) -> float:
 	return (director.call(&"_effect", bus, "AudioEffectAmplify") as AudioEffectAmplify).volume_db
+
+
+## A phone mixes a limited number of voices, and none of them asks the physics.
+func test_voices_stay_within_the_quality() -> void:
+	var before := int(Settings.gfx(&"quality"))
+	var here := Game.get_focus_position()
+	for level: int in [Settings.Quality.LOW, Settings.Quality.MEDIUM]:
+		Settings.set_quality(level)
+		for round_ in 4:
+			for id: StringName in [&"footstep_grass", &"run_gravel", &"civilian_shout", &"debris_fall", &"tree_break", &"glass_break", &"crow_call", &"bird_call"]:
+				for i in 3:
+					Sfx.play_3d(id, here + Vector3(i * 2.0, 0.0, round_))
+		var sounding := 0
+		var asking := 0
+		for voice: Node in Sfx.get_children():
+			if voice is AudioStreamPlayer3D:
+				sounding += int((voice as AudioStreamPlayer3D).playing)
+				asking += (voice as AudioStreamPlayer3D).area_mask
+		check(sounding > 8 and sounding <= Sfx.VOICES[level], "quality %d: %d voices" % [level, sounding])
+		check(asking == 0, "voices leave the physics alone")
+		var bus := AudioServer.get_bus_index(&"Machines")
+		check(AudioServer.is_bus_effect_enabled(bus, 0) == (level > 0), "echo of the hills from MEDIUM on")
+	Settings.set_quality(before)

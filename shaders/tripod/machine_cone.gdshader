@@ -24,5 +24,5 @@ void fragment() {
 	float reach = (1.0 - along) * (1.0 - along) / (along * 7.0 + 0.4);
 	float near = clamp(-place.z * 0.06, 0.0, 1.0);
 	float body = facing * facing * facing * (1.6 - 0.6 * facing);
-	ALBEDO = dither(shine * body * reach * near * 0.36, FRAGCOORD.xy);
+	ALBEDO = dither(shine * body * reach * near * 0.36, FRAGCOORD.xy) / EXPOSURE;
 }

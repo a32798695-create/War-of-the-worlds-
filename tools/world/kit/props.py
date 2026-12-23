@@ -1,6 +1,7 @@
 """Street furniture, farm and works clutter, masts."""
 from design_places import FINGER_SIGNS, STREET_SIGNS
 from industry import *
+from leisure import LEISURE
 
 Z_ = np.array([0, 0, 1.0])
 
@@ -36,17 +37,17 @@ def bin_wheeled(k):
 
 def gate_small(k):
     """Iron garden gate between two posts, left open."""
-    for x in (-0.55, 0.55):
+    for x in (-0.79, 0.79):
         k.box(x - 0.06, x + 0.06, -0.2, 1.15, -0.06, 0.06, "timber", skip="b")
         if k.lod == 0:
             k.box(x - 0.08, x + 0.08, 1.15, 1.2, -0.08, 0.08, "timber")
-    with k.at(-0.48, 0, 0, 1.25):
+    with k.at(-0.72, 0, 0, 1.25):
         for y in (0.12, 0.88):
-            k.box(0.01, 0.95, y, y + 0.04, -0.012, 0.012, "TRIM")
-        n = {0: 9, 1: 5}.get(k.lod, 3)
+            k.box(0.01, 1.41, y, y + 0.04, -0.012, 0.012, "TRIM")
+        n = {0: 12, 1: 6}.get(k.lod, 3)
         for i in range(n):
-            x = -0.45 + 0.9 * i / (n - 1)
-            k.box(x + 0.47, x + 0.49, 0.1, 1.0 - 0.12 * abs(x) ** 0.5, -0.01, 0.01, "TRIM", skip="b")
+            x = -0.68 + 1.36 * i / (n - 1)
+            k.box(x + 0.70, x + 0.72, 0.1, 1.0 - 0.10 * abs(x) ** 0.5, -0.01, 0.01, "TRIM", skip="b")
 
 
 def lamp_street(k):
@@ -573,6 +574,7 @@ ALL = dict(bin_wheeled=bin_wheeled, gate_small=gate_small, lamp_street=lamp_stre
            sign_bus=sign_bus, sign_board=sign_board, barrels=barrels, pallet_stack=pallet_stack, crates=crates, bollard=bollard, bench=bench, container=container, steel_coils=steel_coils, junction_box=junction_box,
            water_trough=water_trough, gate_field=gate_field, muck_heap=muck_heap, coal_heap=coal_heap, gravel_heap=gravel_heap, scrap_heap=scrap_heap, beam_stack=beam_stack, pipe_stack=pipe_stack, cable_drums=cable_drums, log_pile=log_pile,
            post_box=post_box, hay_feeder=hay_feeder, plough_tool=plough_tool, platform=platform, lychgate=lychgate, pole_wood=pole_wood, pylon=pylon)
-OPTIONS = dict(pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
+ALL.update(LEISURE)
+OPTIONS = dict(bandstand=dict(errors=(0.035, 0.12)), allotment_a=dict(errors=(0.03, 0.10)), allotment_b=dict(errors=(0.03, 0.10)), allotment_c=dict(errors=(0.03, 0.10)), pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
 ALL.update({f"sign_street_{i}": lambda k, i=i: sign_street(k, i) for i in range(len(STREET_SIGNS))})
 ALL.update({f"sign_arm_{p * 3 + l}": lambda k, p=p, l=l: sign_arm(k, p, l) for p in range(len(FINGER_SIGNS)) for l in range(3)})

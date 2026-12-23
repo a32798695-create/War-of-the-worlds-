@@ -91,16 +91,19 @@ void fragment() {
 
 	if (blend_far < 1.0) {
 		vec4 aux = texture(aux_map, mapuv + 0.5 / 2048.0);
-		// The four nearest map cells, looked up with a wobble so that no cell edge shows.
-		vec2 g = (xz + terrain_params.x) / terrain_params.w + (fine.rb - 0.5) * 1.3;
-		if (dist < detail_start) {
-			g += (texture(macro_noise, xz / 9.0).rg - 0.5) * 0.7;
-		}
+		// The four nearest map cells, looked up with a wobble so that no cell edge shows:
+		// wide and lazy, with a little fray. Much fray looks like a saw.
+		vec4 calm = textureLod(macro_noise, xz / 47.0, 3.0);
+		vec2 cell = (xz + terrain_params.x) / terrain_params.w;
+		vec2 g = cell + (calm.rb - 0.5) * 1.7 + (fine.rb - calm.rb) * 0.45;
 		vec2 b = floor(g);
 		vec2 f = g - b;
 		ivec4 cells = ivec4(textureGather(ground_ids, (b + 1.0) / 4096.0) * 255.0 + 0.5);
 		vec4 lw = vec4((1.0 - f.x) * f.y, f.x * f.y, f.x * (1.0 - f.y), (1.0 - f.x) * (1.0 - f.y));
-		float soft = dot(vec4(cells >> ivec4(4)), lw) * 0.16 - 1.6;
+		// The distance to tracks changes evenly, so the wobble can be taken back.
+		vec4 far_off = vec4(cells >> ivec4(4));
+		vec2 grow = vec2(mix(far_off.z - far_off.w, far_off.y - far_off.x, f.y), mix(far_off.x - far_off.w, far_off.y - far_off.z, f.x));
+		float soft = (dot(far_off, lw) + dot(grow, cell - g)) * 0.16 - 1.6;
 		f = f * f * (3.0 - 2.0 * f);
 		vec4 w = vec4((1.0 - f.x) * f.y, f.x * f.y, f.x * (1.0 - f.y), (1.0 - f.x) * (1.0 - f.y));
 		vec4 id = vec4(cells & ivec4(15));
@@ -122,11 +125,22 @@ void fragment() {
 			wb = is_row_crop(ia) ? 0.0 : smoothstep(0.40, 0.60, fine.a * 0.6 + slow.b * 0.4);
 		}
 		float paved = aux.a * 16.0 - 4.0;
-		// Tracks and gravel lanes are worn into the ground; grass keeps growing between the wheels.
-		float track = smoothstep(0.35, -0.25, soft + (fine.r - 0.5) * 0.9) * (1.0 - 0.75 * smoothstep(-1.15, -1.5, soft) * (0.4 + 0.6 * fine.g));
+		// Tracks and gravel lanes are worn into the ground: bare earth at the rim, stones in
+		// the middle, and grass that keeps growing between the wheels.
+		float track = smoothstep(0.30, -0.25, soft + (fine.r - 0.5) * 0.35 + (calm.g - 0.5) * 0.6);
 		if (track > 0.02) {
-			ib = fine.b > 0.42 ? 6 : 4;
+			float stone = smoothstep(-0.30, -0.95, soft + (calm.b - 0.5) * 0.9) * smoothstep(0.92, 1.0, track);
+			offset = vec2(0.0);
+			ib = 4;
 			wb = track;
+			if (stone > 0.98) {
+				ib = 6;
+				wb = 1.0 - 0.75 * smoothstep(-1.15, -1.5, soft) * (0.4 + 0.6 * fine.g);
+			} else if (stone > 0.02) {
+				ia = 4;
+				ib = 6;
+				wb = stone;
+			}
 		}
 		if (hurt.x > 0.02) {
 			// Torn earth, with stone where the bowl is steep.

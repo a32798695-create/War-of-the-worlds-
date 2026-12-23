@@ -161,6 +161,8 @@ func test_taken_twice_then_the_end() -> void:
 
 func test_empty_valley_never_speaks_of_people() -> void:
 	await start(&"storm")
+	Game.population = PopulationProvider.new()
+	session.add_child(Game.population)
 	check_eq(Game.population.get_initial_count(), 0, "nobody lives here")
 	var tale := story()
 	var event := Emergence.primary
@@ -217,7 +219,7 @@ func test_free_roam_waits_to_be_asked() -> void:
 
 func test_every_chapter_lands_in_its_place() -> void:
 	var expected: Dictionary[StringName, Array] = {
-		&"storm": [Game.Phase.STORM, &"clear"], &"lightning": [Game.Phase.STORM, &"clear"],
+		&"storm": [Game.Phase.STORM, &"warn"], &"lightning": [Game.Phase.STORM, &"warn"],
 		&"wait": [Game.Phase.WAIT, &"quiet"], &"emergence": [Game.Phase.EMERGENCE, &"run"],
 		&"invasion": [Game.Phase.INVASION, &"leave"],
 	}
@@ -260,3 +262,19 @@ func test_sites_are_usable() -> void:
 		spots.append(at)
 	check(not StorySites.supplies().is_empty(), "there are supplies somewhere")
 	check(not tale.exits.is_empty(), "there is a way out")
+
+
+## Boxes, gauges and barriers stand all over the valley, but nobody can see a box
+## three kilometres away.
+func test_small_things_end_in_the_distance() -> void:
+	await start(&"prologue")
+	var tale := story() as StoryDirector
+	var things: Array[Node] = []
+	things.append_array(tale.boxes)
+	things.append_array(tale.gauges)
+	things.append_array(tale.exits)
+	check(tale.boxes.size() > 0 and tale.gauges.size() > 0 and tale.exits.size() > 0, "all three kinds are there")
+	for thing in things:
+		for part: Node in thing.find_children("*", "GeometryInstance3D", true, false):
+			var end := (part as GeometryInstance3D).visibility_range_end
+			check(end > 0.0 and end <= (90.0 if thing is PlayerSupplyBox else 320.0), "%s ends after %.0f m" % [part.name, end])

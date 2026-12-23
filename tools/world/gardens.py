@@ -3,14 +3,41 @@ gate: the ground around a settlement is drawn as a picture of where a person fit
 connected parts are numbered, and the fence between a sealed part and the outside is cut."""
 import numpy as np
 from scipy.ndimage import label
+from scipy.spatial import cKDTree
 
 from common import log
 
 CELL = 0.25
-AGENT = 0.62
-GATE = 1.3
+AGENT = 0.78
+GATE = 1.7
 # Fence kinds that stop a person: half thickness (as SOLID_RUNS in body_layer.gd).
 SOLID = {"panel": 0.06, "wall_stone": 0.24, "wall_low": 0.14, "wall_brick": 0.15, "hedge": 0.42, "hedge_low": 0.28, "hedge_field": 0.55, "railing": 0.10, "chain": 0.06, "mesh_fence": 0.05, "wall_field": 0.28, "guardrail": 0.12}
+
+
+def single(fences, pieces, lengths):
+    """Pieces of all garden fences {kind: [(x, z, yaw, scale)]}. Neighbours who both fenced
+    the same line share one fence."""
+    rows, line = [], []
+    for i, (kind, p) in enumerate(fences):
+        for q in pieces(kind, np.asarray(p, float)):
+            rows.append((kind, *q))
+            line.append(i)
+    at = np.array([r[1:4] for r in rows])
+    half = np.array([lengths[r[0]] * r[4] / 2 for r in rows])
+    t = np.linspace(-0.9, 0.9, 7)
+    X, Z = at[:, :1] + np.cos(at[:, 2:]) * half[:, None] * t, at[:, 1:2] - np.sin(at[:, 2:]) * half[:, None] * t
+    tree = cKDTree(np.column_stack([X.ravel(), Z.ravel()]))
+    keep, out, line = np.ones(len(rows), bool), {}, np.array(line)
+    for i in range(len(rows)):
+        covered = 0
+        for near in tree.query_ball_point(np.column_stack([X[i], Z[i]]), 0.38):
+            j = np.unique(np.array(near) // len(t))
+            covered += bool(np.any(keep[j] & (line[j] < line[i]) & (np.abs(np.sin(at[j, 2] - at[i, 2])) < 0.2)))
+        keep[i] = covered < 5
+        if keep[i]:
+            out.setdefault(rows[i][0], []).append(rows[i][1:])
+    log(f"  garden fences: {len(rows)} pieces, {len(rows) - keep.sum()} laid twice")
+    return out
 
 
 def block(free, x0, z0, x, z, hw, hd, yaw):
@@ -99,17 +126,21 @@ def open_up(runs, lengths, boxes, doors, center, radius, name):
             gates.append((px, pz, yaw))
             if find(home) == find(street):
                 break
-    for kind in {k for k, _ in cut}:
+    # The opening goes through whatever stands on that line.
+    g = np.array([(x, z, yaw) for x, z, yaw in gates]).reshape(-1, 3)
+    for kind in SOLID:
         out = []
-        for i, (x, z, yaw, k) in enumerate(runs[kind]):
-            if (kind, i) not in cut:
-                out.append((x, z, yaw, k))
-                continue
-            rest = (cut[(kind, i)] - GATE) / 2
-            if rest > 0.25:
-                for side in (-1, 1):
-                    o = side * (GATE + rest) / 2
-                    out.append((x + np.cos(yaw) * o, z - np.sin(yaw) * o, yaw, rest / lengths[kind]))
+        for x, z, yaw, k in runs[kind]:
+            l = k * lengths[kind]
+            parts = [(-l / 2, l / 2)]
+            for gx, gz, gy in g[np.hypot(g[:, 0] - x, g[:, 1] - z) < l / 2 + GATE]:
+                dx, dz = gx - x, gz - z
+                u, v = dx * np.cos(yaw) - dz * np.sin(yaw), dx * np.sin(yaw) + dz * np.cos(yaw)
+                if abs(v) < 0.45 and abs(np.sin(gy - yaw)) < 0.5:
+                    parts = [q for a, b in parts for q in ((a, min(b, u - GATE / 2)), (max(a, u + GATE / 2), b)) if q[1] - q[0] > 0.2]
+            for a, b in parts:
+                o = (a + b) / 2
+                out.append((x + np.cos(yaw) * o, z - np.sin(yaw) * o, yaw, (b - a) / lengths[kind]))
         runs[kind] = out
     if sealed:
         log(f"  {name}: {sealed} doors without a way out, {len(gates)} gates cut")

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=118 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=112 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -69,20 +69,15 @@
 [ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s65"]
 [ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s66"]
 [ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s67"]
-[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_1.ogg" id="s68"]
-[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_2.ogg" id="s69"]
-[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_3.ogg" id="s70"]
-[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_4.ogg" id="s71"]
-[ext_resource type="AudioStream" path="res://audio/breakage/debris_fall_5.ogg" id="s72"]
-[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s73"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s74"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s75"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s76"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s77"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s78"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s79"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s80"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s81"]
+[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s68"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s69"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s70"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s71"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s72"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s73"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s74"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s75"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s76"]
 
 [sub_resource type="Resource" id="wind_calm"]
 script = ExtResource("entry")
@@ -414,22 +409,9 @@ pitch_jitter = 0.08
 muffled = true
 caption = "[glass breaks]"
 
-[sub_resource type="Resource" id="debris_fall"]
-script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s68"), ExtResource("s69"), ExtResource("s70"), ExtResource("s71"), ExtResource("s72")])
-volume_db = 2.0
-bus = &"Effects"
-unit_size = 20.0
-max_distance = 500.0
-distance_cutoff_hz = 4200.0
-max_voices = 5
-pitch_jitter = 0.1
-muffled = true
-caption = "[rubble falls]"
-
 [sub_resource type="Resource" id="radio_static"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s73")])
+streams = Array[AudioStream]([ExtResource("s68")])
 volume_db = -4.0
 bus = &"Effects"
 unit_size = 3.0
@@ -439,7 +421,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="radio_calm"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s74"), ExtResource("s75"), ExtResource("s76")])
+streams = Array[AudioStream]([ExtResource("s69"), ExtResource("s70"), ExtResource("s71")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -448,7 +430,7 @@ pitch_jitter = 0.03
 
 [sub_resource type="Resource" id="radio_broken"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s77"), ExtResource("s78"), ExtResource("s79")])
+streams = Array[AudioStream]([ExtResource("s72"), ExtResource("s73"), ExtResource("s74")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -457,7 +439,7 @@ pitch_jitter = 0.04
 
 [sub_resource type="Resource" id="radio_lost"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s80"), ExtResource("s81")])
+streams = Array[AudioStream]([ExtResource("s75"), ExtResource("s76")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -495,7 +477,6 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"ground_tremor": SubResource("ground_tremor"),
 &"tree_break": SubResource("tree_break"),
 &"glass_break": SubResource("glass_break"),
-&"debris_fall": SubResource("debris_fall"),
 &"radio_static": SubResource("radio_static"),
 &"radio_calm": SubResource("radio_calm"),
 &"radio_broken": SubResource("radio_broken"),

@@ -32,24 +32,33 @@ func test_no_garden_is_sealed() -> void:
 		var info := world.get_settlements()[place]
 		check(await go(info.center.x, info.center.z), "%s is there" % info.name)
 		await _settle()
-		var map := world.get_world_3d().navigation_map
-		var graph := world.get_walk_graph(place)
-		var tried := 0
 		var sealed := PackedStringArray()
-		for door in world.get_doors(place):
-			var at := Vector3(door.x, world.get_height(door.x, door.z), door.z)
-			if at.distance_to(walker.global_position) > 130.0:
-				continue
-			tried += 1
-			var goal := graph.points[0]
-			for p in graph.points:
-				if p.distance_squared_to(at) < goal.distance_squared_to(at):
-					goal = p
-			var path := NavigationServer3D.map_get_path(map, at, goal, true, 1)
-			if path.is_empty() or Vector2(path[-1].x - goal.x, path[-1].z - goal.z).length() > 2.0:
-				sealed.append("(%.0f, %.0f)" % [at.x, at.z])
+		var tried := 0
+		# On a busy computer the map may still be taking cells in: ask twice.
+		for attempt in 2:
+			sealed.clear()
+			tried = 0
+			for door in world.get_doors(place):
+				var at := Vector3(door.x, world.get_height(door.x, door.z), door.z)
+				if at.distance_to(walker.global_position) > 130.0:
+					continue
+				tried += 1
+				if not _reaches_street(at, world.get_walk_graph(place)):
+					sealed.append("(%.0f, %.0f)" % [at.x, at.z])
+			if sealed.is_empty():
+				break
+			await _settle()
 		check(tried > 15, "%s: %d doors tried" % [info.name, tried])
 		check(sealed.is_empty(), "%s: no way to the street from %d of %d doors: %s" % [info.name, sealed.size(), tried, " ".join(sealed.slice(0, 12))])
+
+
+func _reaches_street(at: Vector3, graph: WalkGraph) -> bool:
+	var goal := graph.points[0]
+	for p in graph.points:
+		if p.distance_squared_to(at) < goal.distance_squared_to(at):
+			goal = p
+	var path := NavigationServer3D.map_get_path(world.get_world_3d().navigation_map, at, goal, true, 1)
+	return not path.is_empty() and Vector2(path[-1].x - goal.x, path[-1].z - goal.z).length() < 2.0
 
 
 func test_a_trodden_fence_opens_the_way() -> void:
@@ -90,12 +99,30 @@ func _length(path: PackedVector3Array) -> float:
 	return sum
 
 
-## Navigation is not among the things the game waits for.
+## Navigation is not among the things the game waits for: first the cells must be baked,
+## then the map takes them in by a thread of its own.
 func _settle() -> void:
+	var nav := world.navigation
+	var at := walker.global_position
 	var until := Time.get_ticks_msec() + 30000
-	while world.streamer.pending() > 0 and Time.get_ticks_msec() < until:
+	var missing := true
+	while missing and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
-	await wait_physics(6)
+		missing = false
+		for dz in range(-2, 3):
+			for dx in range(-2, 3):
+				var key := int((at.z + dz * 128.0 + WorldData.HALF) / 128.0) * 64 + int((at.x + dx * 128.0 + WorldData.HALF) / 128.0)
+				if nav.wants(key) and ViewLayer.gap(at, nav.corner(key), nav.cell) < 135.0 and not nav.has_cell(key):
+					missing = true
+	var map := world.get_world_3d().navigation_map
+	var calm := Time.get_ticks_msec()
+	var last := -1
+	while Time.get_ticks_msec() < until and Time.get_ticks_msec() - calm < 700:
+		await get_tree().process_frame
+		var now := NavigationServer3D.map_get_iteration_id(map)
+		if now != last:
+			last = now
+			calm = Time.get_ticks_msec()
 
 
 func _runs_near(at: Vector3, radius: float) -> PackedFloat32Array:

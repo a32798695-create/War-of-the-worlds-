@@ -202,7 +202,8 @@ def house():
     def gable(w, d, eaves, ridge, at, mat, roof, over=0.35):
         x, y = w / 2, d / 2
         ox, oy, oz = at
-        v = [(-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0), (-x, -y, eaves), (x, -y, eaves), (x, y, eaves), (-x, y, eaves), (-x, 0, ridge), (x, 0, ridge)]
+        # The field falls away under the long barn, so all walls go well into it.
+        v = [(-x, -y, -1.8), (x, -y, -1.8), (x, y, -1.8), (-x, y, -1.8), (-x, -y, eaves), (x, -y, eaves), (x, y, eaves), (-x, y, eaves), (-x, 0, ridge), (x, 0, ridge)]
         f = [(0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 9, 5), (3, 0, 4, 8, 7)]
         parts.append(props.mesh("walls", [(a + ox, b + oy, c + oz) for a, b, c in v], f, mat, 20))
         slope = math.atan2(ridge - eaves, y)
@@ -215,7 +216,8 @@ def house():
     gable(11.5, 7.2, 5.1, 8.0, (0, 0, 0), wall, slate)
     gable(5.2, 5.0, 2.7, 4.5, (-8.0, 0.6, 0), stone, slate)
     gable(17.0, 9.0, 4.6, 8.6, (19.0, 6.0, 0), boards, slate, 0.5)
-    parts.append(props.block("plinth", (11.7, 7.4, 0.5), (0, 0, 0.2), stone, 0.02))
+    parts.append(props.block("plinth", (11.7, 7.4, 2.2), (0, 0, -0.65), stone, 0.02))
+    parts.append(props.block("footing", (17.2, 9.2, 2.3), (19.0, 6.0, -0.72), stone, 0.02))
     for x in (-4.6, 4.7):
         parts.append(props.block("stack", (0.95, 0.75, 2.6), (x, 0.1, 8.3), stone, 0.03))
         parts.append(props.block("cap", (1.15, 0.95, 0.14), (x, 0.1, 9.65), stone, 0.03))
@@ -232,8 +234,8 @@ def house():
             parts.append(props.block("sill", (1.22, 0.24, 0.09), (x, -3.70, z - 0.68), stone, 0.012))
             for dx, dz, w, h in ((-0.49, 0, 0.09, 1.34), (0.49, 0, 0.09, 1.34), (0, 0.65, 1.07, 0.09), (0, -0.62, 1.07, 0.07), (0, 0.04, 0.05, 1.26), (0, 0.04, 0.96, 0.05)):
                 parts.append(props.block("bar", (w, 0.08, h), (x + dx, -3.65, z + dz), frame, 0.006, segments=1))
-    for i in range(17):  # upright boards on the barn front
-        parts.append(props.block("batten", (0.07, 0.05, 4.5), (11.0 + i, 1.47, 2.3), boards, 0.008, segments=1))
+    for i in range(9):  # upright posts on the barn front, two pixels wide from the camera
+        parts.append(props.block("post", (0.20, 0.08, 4.1), (11.0 + 2 * i, 1.46, 2.5), boards, 0))
     parts.append(props.block("barn_door", (3.8, 0.10, 3.7), (18.5, 1.42, 1.9), boards, 0.02))
     props.finish(parts, "House", 0.25)
     props.export("house", OUT)
