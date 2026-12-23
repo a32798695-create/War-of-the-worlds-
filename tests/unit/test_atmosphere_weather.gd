@@ -121,7 +121,7 @@ func test_sky_follows_the_event() -> void:
 	event.advance(172.0)
 	await get_tree().process_frame
 	check(storm.hush > 0.9 and storm.wind < 0.3, "the held breath before the ground opens")
-	check_near(weather.power_left(), 0.0, 0.001, "the power is gone")
+	check_near(weather.get_power(), 0.0, 0.001, "the power is gone")
 	event.skip_to(EmergenceEvent.Phase.EMERGENCE)
 	event.advance(60.0)
 	await get_tree().process_frame
@@ -138,12 +138,12 @@ func test_reduced_flashes_keep_the_power_cut_calm() -> void:
 	var event := session.begin_emergence()
 	event.skip_to(EmergenceEvent.Phase.WAIT)
 	var changes := 0
-	var before := weather.power_left()
+	var before := weather.get_power()
 	for i in 120:
 		await get_tree().process_frame
-		if absf(weather.power_left() - before) > 0.05:
+		if absf(weather.get_power() - before) > 0.05:
 			changes += 1
-		before = weather.power_left()
+		before = weather.get_power()
 	Settings.set_value(&"gameplay", &"reduce_flashes", false)
 	check(changes <= 1, "lamps go out once instead of flickering (%d changes)" % changes)
 

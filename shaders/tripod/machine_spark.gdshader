@@ -29,5 +29,5 @@ void vertex() {
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	ALBEDO = shine * (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+	ALBEDO = shine * (1.0 - q.x * q.x) * (1.0 - q.y * q.y) / EXPOSURE;
 }

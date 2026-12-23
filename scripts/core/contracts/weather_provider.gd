@@ -37,6 +37,11 @@ func get_darkness() -> float:
 	return 0.0
 
 
+## Mains electricity: 1 = on, flickers while the storm grows, 0 = cut.
+func get_power() -> float:
+	return 1.0
+
+
 ## Hours, 0..24.
 func get_time_of_day() -> float:
 	return 14.0

@@ -65,7 +65,7 @@ func close() -> void:
 	_path_task = -1
 
 
-## Block until the grid is there. For tests and for continuing a saved game.
+## Block until the grid is there. Does nothing once it is.
 func finish_build() -> void:
 	if _build_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_build_task)
