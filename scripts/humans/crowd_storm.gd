@@ -44,12 +44,20 @@ func decide(i: int) -> void:
 		return
 	match storm.phase:
 		EmergenceEvent.Phase.DARK_CLOUDS:
-			_glance_up(i, 0.10 + 0.25 * storm.get_phase_progress(), far, to)
+			if mode[i] == Mode.INSIDE and rng.randf() < 0.8:
+				wake_in(i, rng.randf_range(15.0, 40.0))
+				return
+			_glance_up(i, 0.20 + 0.30 * storm.get_phase_progress(), far, to)
 		EmergenceEvent.Phase.YELLOW_CLOUDS:
-			if mode[i] != Mode.INSIDE and plan[i] != Plan.HOME and rng.randf() < 0.10:
+			# The wind rises: doors close one after the other.
+			if mode[i] == Mode.INSIDE:
+				wake_in(i, rng.randf_range(20.0, 60.0))
+			elif plan[i] == Plan.HOME and mode[i] == Mode.WALK:
+				super.decide(i)
+			elif rng.randf() < 0.08 + 0.22 * storm.get_phase_progress():
 				_hurry_home(i)
 			else:
-				_glance_up(i, 0.55, far, to)
+				_glance_up(i, 0.5, far, to)
 		EmergenceEvent.Phase.LIGHTNING:
 			_under_lightning(i, far, to)
 		EmergenceEvent.Phase.WAIT:
@@ -81,10 +89,24 @@ func _glance_up(i: int, chance: float, far: float, to: Vector3) -> void:
 
 func _hurry_home(i: int) -> void:
 	_release_spot(i)
-	if places[home[i]].doors.is_empty():
+	var here := places[home[i]]
+	if here.doors.is_empty():
 		_stroll(i, 6)
 		return
-	_go_home(i)
+	# Any door will do that is not far.
+	var door := here.door_near(where(i), 60.0)
+	if door < 0 or rng.randf() < 0.2:
+		_go_home(i)
+		return
+	plan[i] = Plan.HOME
+	goal[i] = door
+	_set_path(i, here.doors[door])
+
+
+func _hurry(i: int) -> float:
+	if plan[i] == Plan.HOME and storm != null and storm.is_running():
+		return 1.35 + 0.02 * (i % 16)
+	return super(i)
 
 
 ## A new stage has begun: those near the place notice at once, not at their next step.
@@ -148,7 +170,7 @@ func watch(i: int, to: Vector3, clip: int) -> void:
 func _in_silence(i: int, far: float, to: Vector3) -> void:
 	var curious := temper[i] == CrowdFear.Temper.CURIOUS or temper[i] == CrowdFear.Temper.LEADER or i % 3 == 0
 	if mode[i] == Mode.INSIDE:
-		if far < 450.0 and rng.randf() < 0.25 + (0.4 if curious else 0.0):
+		if far < 450.0 and rng.randf() < (0.3 if curious else 0.02):
 			_leave_house(i)
 		else:
 			wake_in(i, rng.randf_range(10.0, 40.0))

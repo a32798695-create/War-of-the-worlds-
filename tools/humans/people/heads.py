@@ -129,7 +129,7 @@ def build(source, rig, spec):
     eyes, centres = eye_pieces(source, move, points, spec.get("eyes", "brown"))
     look = Look(source, face, points, move, hair, spec, eyes, used)
     keep = face_keep(face, eyes, centres, look, kind)
-    parts = [Part(face, SKIN, HAIR, 0.55, 1.9, look.paint, (1180, 430), keep, (kind, delta))]
+    parts = [Part(face, SKIN, HAIR, 0.55, 1.9, look.paint, (1180, 640), keep, (kind, delta))]
     for eye in eyes:
         parts.append(Part(eye, PLAIN, PLAIN, 0.12, 3.0, None, (48, 16)))
     return parts, hair, dict(points=points, move=move, look=look)

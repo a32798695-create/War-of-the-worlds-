@@ -11,7 +11,7 @@ const CAST := "res://models/humans/people.res"
 @export var hair_material: ShaderMaterial
 
 var cast: CivCast
-var crowd: CrowdFear
+var crowd: CrowdLeaving
 var looks: CrowdLooks
 var drawing: CrowdRenderer
 var avatars: CrowdAvatars
@@ -33,7 +33,7 @@ var _panic_time := -1.0
 func prepare() -> void:
 	seed_number = int(Game.config.emergence_profile.random_seed) * 7919 + 17 if Game.config != null else 17
 	cast = load(CAST)
-	crowd = CrowdFear.new()
+	crowd = CrowdLeaving.new()
 	crowd.rng.seed = seed_number
 	var places: Array[CrowdPlace] = []
 	for settlement in Game.world.get_settlements():
