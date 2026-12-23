@@ -12,8 +12,9 @@ enum Tier { NEAR, MIDDLE, FAR }
 const RAY := preload("res://effects/tripod/machine_ray.tscn")
 const PLUME := preload("res://effects/tripod/machine_plume.tscn")
 
-## Physics ticks per simulation step and rendered frames per rig solve, by tier.
-const TICKS: PackedInt32Array = [1, 2, 4]
+## Physics ticks per simulation step and rendered frames per rig solve, by tier. Two
+## ticks are one picture on a phone: a step more would only be blended away.
+const TICKS: PackedInt32Array = [2, 2, 4]
 const FRAMES: PackedInt32Array = [1, 1, 3]
 
 @export var config: HarrowConfig
@@ -94,6 +95,7 @@ func show_pose(pose: HarrowPose) -> void:
 	if shown != pose:
 		shown.copy_from(pose)
 	rig.apply(shown, model.skeleton.global_position, tier != Tier.FAR)
+	model.footing.follow(shown.feet, rig.ankle_height, Game.get_focus_position().distance_to(global_position))
 
 
 ## World yaw of the bell's front.

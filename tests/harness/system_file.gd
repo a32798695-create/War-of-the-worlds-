@@ -12,3 +12,12 @@ static func text(path: String) -> String:
 	while not file.eof_reached():
 		lines.append(file.get_line())
 	return "\n".join(lines)
+
+
+## A line of /proc/self/status in megabytes: "VmRSS" is what this program holds now, "VmHWM" the most
+## it ever held.
+static func memory(what: String) -> float:
+	for line in text("/proc/self/status").split("\n"):
+		if line.begins_with(what):
+			return line.get_slice(":", 1).to_float() / 1024.0
+	return 0.0

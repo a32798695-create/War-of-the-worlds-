@@ -34,7 +34,6 @@ GARMENTS = {
     "ladies_trousers": ("outfit_toigo_female_double-breasted_suit", (0,)),
     "ladies_jacket": ("outfit_toigo_female_double-breasted_suit", (1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)),
     "ladies_shirt": ("outfit_toigo_female_double-breasted_suit", (2, 4, 5, 6)),
-    "long_skirt": ("outfit_toigo_dress_with_tiered_skirt", (0,)),
 }
 
 

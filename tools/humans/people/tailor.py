@@ -185,6 +185,31 @@ def _weights(shape, **shares):
     return out
 
 
+def long_skirt(trousers, to_y=0.36, waist=1.0, flare=0.075):
+    """Falls from the hips of the trousers it is cut after, in soft folds down over the boots."""
+    angles = np.linspace(-np.pi, np.pi, 44, endpoint=False)
+    heights = np.array([waist, 0.955, 0.905, 0.84, 0.76, 0.66, 0.55, 0.45, to_y])
+    belt = trousers.verts[np.abs(trousers.verts[:, 1] - waist) < 0.03]
+    middle = np.array([0.0, 0.0, 0.5 * (belt[:, 2].min() + belt[:, 2].max())])
+    places, last = np.zeros((len(heights), len(angles), 3)), 0.0
+    for r, y in enumerate(heights):
+        t = (waist - y) / (waist - to_y)
+        reach = around([trousers], max(y, 0.5), angles, middle)
+        for _ in range(14):
+            reach = np.maximum(reach, 0.5 * (np.roll(reach, 1) + np.roll(reach, -1)))
+        last = np.maximum(reach + 0.004 + flare * t, last)
+        far = last * (1 + t * (0.035 * np.sin(8 * angles + 0.8) + 0.02 * np.sin(5 * angles)))
+        places[r] = np.stack([np.sin(angles) * far, np.full(len(angles), y), np.cos(angles) * far + middle[2]], 1)
+    x, y = places[..., 0], places[..., 1]
+    left = np.clip(0.5 + x / 0.17, 0, 1)
+    left = left * left * (3 - 2 * left)
+    legs = 0.72 * np.clip((0.93 - y) / 0.25, 0, 1)
+    low = 0.5 * np.clip((0.55 - y) / 0.15, 0, 1)
+    weights = _weights(x.shape, pelvis=1 - legs, thigh_l=legs * (1 - low) * left, thigh_r=legs * (1 - low) * (1 - left),
+                       calf_l=legs * low * left, calf_r=legs * low * (1 - left))
+    return facing_out(grid_piece(places, weights, "long_skirt", closed=True), middle + (0, 0.7, 0))
+
+
 def scarf(over, tail=0.34, size=1.0):
     """A wrap round the neck and one end hanging over the chest."""
     front = front_of(over)

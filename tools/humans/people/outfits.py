@@ -124,8 +124,10 @@ def _quilted(w):
 def _skirt(w):
     top = w.get("blouse")
     top.picture = None
-    return [Part(top, TOP, rough=0.96, paint=cloth(top, "knit"), triangles=(700, 250)), Part(w.get("long_skirt"), LEGS, rough=0.92, density=0.7, paint=cloth(w.get("long_skirt"), "wool", 0.6), triangles=(560, 200)),
-            _shoes(w, "shoes02", 0.5)]
+    under = w.get("slacks")
+    skirt = tailor.long_skirt(under)
+    return [Part(top, TOP, rough=0.96, paint=cloth(top, "knit"), triangles=(700, 250)), Part(skirt, LEGS, rough=0.92, density=0.8, paint=cloth(skirt, "tweed"), triangles=(520, 190)),
+            Part(tailor.boots(under, 0.47), SHOES, rough=0.5, density=0.5, paint=cloth(skirt, "plain"), triangles=(120, 48)), _shoes(w, "shoes04", 0.45)]
 
 
 def _raincoat(w):

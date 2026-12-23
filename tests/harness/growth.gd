@@ -53,19 +53,11 @@ func _run() -> void:
 
 func _note(clock: float) -> void:
 	var now := {
-		"process": _resident(), "engine": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		"process": SystemFile.memory("VmRSS"), "engine": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		"video": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0,
 		"objects": Performance.get_monitor(Performance.OBJECT_COUNT), "resources": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
 		"orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
 	}
 	var at := (Game.player as Node3D).global_position
-	print("GROWTH %5.0f s  process %5.0f MB  engine %4.0f MB  video %4.0f MB  objects %6d  resources %5d  orphans %3d   at (%.0f, %.0f) %s" % [
-		clock, now.process, now.engine, now.video, now.objects, now.resources, now.orphans, at.x, at.z, Game.Phase.keys()[Game.phase]])
-
-
-## Memory of the process in megabytes, everything included.
-func _resident() -> float:
-	for line: String in SystemFile.text("/proc/self/status").split("\n"):
-		if line.begins_with("VmRSS"):
-			return line.get_slice(":", 1).to_float() / 1024.0
-	return 0.0
+	print("GROWTH %5.0f s  process %5.0f MB  engine %4.0f MB  video %4.0f MB  objects %6d  resources %5d  orphans %3d  programs %s  at (%.0f, %.0f) %s" % [
+		clock, now.process, now.engine, now.video, now.objects, now.resources, now.orphans, PhoneBudget.programs(), at.x, at.z, Game.Phase.keys()[Game.phase]])
