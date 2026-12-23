@@ -19,6 +19,10 @@ const SEAM := 1.0
 const CALM := 1.5
 const PATIENCE := 6.0
 
+## Set to false before the world is loaded, and there is no walking map: about 10 MB less in a
+## town, and no worker is busy with it.
+static var wanted := true
+
 var world: ValleyWorld
 
 var _regions: Dictionary[int, RID] = {}
@@ -45,7 +49,7 @@ func _init(p_world: ValleyWorld) -> void:
 
 
 func wants(key: int) -> bool:
-	return _settled.has(key)
+	return wanted and _settled.has(key)
 
 
 func build(key: int) -> Variant:
