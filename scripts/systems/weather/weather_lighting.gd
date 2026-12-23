@@ -22,6 +22,9 @@ const DECK_PASSES := 0.34
 ## Share of the light that is lost while the ground opens: to land and sky, and
 ## to the pale strip along the horizon. People still have to see where they run.
 const DRAINED := Vector2(0.22, 0.25)
+const DECK_GREY := Color(0.95, 0.985, 1.02)
+## A deck seen from below is darker than the light it lets through to the land.
+const DECK_SHOWS := 0.72
 const SULPHUR := Color(1.0, 0.74, 0.27)
 ## What the yellow heart does to the light everywhere, at even brightness.
 const SICKLY := Color(1.10, 1.01, 0.62)
@@ -51,6 +54,8 @@ var key_light := Color.BLACK
 ## The part of the light that comes straight from the sun or the moon.
 var beam := Color.BLACK
 var beam_direction := Vector3.UP
+## Light from above on the land, and as the clouds show it to the eye.
+var land_fill := Color.BLACK
 var ambient_high := Color.BLACK
 var ambient_low := Color.BLACK
 var air_tint := Color.WHITE
@@ -176,11 +181,10 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	var flat := Vector3(open_direction.x, 0.0, open_direction.z).normalized()
 	var low_direction := (flat + Vector3.DOWN * 0.10).normalized()
 	var shut := smoothstep(0.25, 0.85, storm.cover)
+	land_fill = ambient_high_for(sky_e, 0.0).lerp(ambient_high_for(sky_e, 1.0), shut)
 	key_direction = open_direction.slerp(low_direction, shut) if open_direction.y > -0.98 else low_direction
-	key_light = open_light.lerp(strip * 0.85 * look.tint, shut)
-	# What comes through a thick deck has lost the blue of the sky.
-	var slate := Color(0.86, 0.97, 1.10) * _luma(sky_e)
-	ambient_high = (sky_e * (1.0 / PI)).lerp(slate * (0.88 / PI), shut)
+	key_light = open_light.lerp(strip * 0.52 * look.tint, shut)
+	ambient_high = land_fill * lerpf(1.0, DECK_SHOWS, shut)
 	var bounce := (on_land * maxf(open_direction.y, 0.0) + sky_e * (1.0 / PI)) * Color(0.10, 0.11, 0.08)
 	ambient_low = bounce + strip * lerpf(0.02, 0.055, shut)
 	air_tint = Color.WHITE.lerp(Color(0.50, 0.56, 0.64), shut)
@@ -188,6 +192,12 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	sun_disc = TABLE.sample(sun_elevation, SkyTable.Column.SUN_GROUND) * SUN_POWER * 55.0 * look.sky_gain
 	high_light = _calm_red(TABLE.sample(sun_elevation, SkyTable.Column.SUN_HIGH) * SUN_POWER) * look.sky_gain * 1.4
 	high_ambient = sky_e * (0.55 / PI)
+
+
+## Light from above on land and cloud. What comes through a thick deck has lost the
+## blue of the sky and is nearly grey.
+static func ambient_high_for(sky_e: Color, shut: float) -> Color:
+	return (sky_e * (1.0 / PI)).lerp(DECK_GREY * _luma(sky_e) * (0.88 / PI), shut)
 
 
 func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float) -> void:
@@ -217,7 +227,7 @@ func _set_fill(amount: float, cast: Color, extra: Color, open: float) -> void:
 	var share := 1.0 / sqrt(amount)
 	if _luma(extra) > 0.00001:
 		share = minf(share, 0.85)
-	var fill := (ambient_high * cast * (amount - share) + extra) * open
+	var fill := (land_fill * cast * (amount - share) + extra) * open
 	share *= open
 	fill *= 1.0 / maxf(1.0 - share, 0.0001)
 	_environment.ambient_light_sky_contribution = share
