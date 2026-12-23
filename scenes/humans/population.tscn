@@ -1,12 +1,14 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/humans/population.gd" id="1_people"]
 [ext_resource type="Resource" path="res://resources/humans/crowd_tuning.tres" id="2_tuning"]
 [ext_resource type="Material" path="res://materials/humans/civ_body.tres" id="3_body"]
 [ext_resource type="Material" path="res://materials/humans/civ_hair.tres" id="4_hair"]
+[ext_resource type="Material" path="res://materials/humans/civ_head.tres" id="5_head"]
 
 [node name="Population" type="Node3D"]
 script = ExtResource("1_people")
 tuning = ExtResource("2_tuning")
 body_material = ExtResource("3_body")
+head_material = ExtResource("5_head")
 hair_material = ExtResource("4_hair")

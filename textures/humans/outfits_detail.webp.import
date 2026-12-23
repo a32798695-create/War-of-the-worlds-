@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://clgovavdggpa"
-path.s3tc="res://.godot/imported/people_albedo.webp-1f5ee785ee347fac9c366c1916ef0949.s3tc.ctexarray"
+uid="uid://bbpr6u22uwawp"
+path.s3tc="res://.godot/imported/outfits_detail.webp-6182db58140f63fe9843b14f2dc6072f.s3tc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://textures/humans/people_albedo.webp"
-dest_files=["res://.godot/imported/people_albedo.webp-1f5ee785ee347fac9c366c1916ef0949.s3tc.ctexarray"]
+source_file="res://textures/humans/outfits_detail.webp"
+dest_files=["res://.godot/imported/outfits_detail.webp-6182db58140f63fe9843b14f2dc6072f.s3tc.ctexarray"]
 
 [params]
 
@@ -26,5 +26,5 @@ compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
-slices/horizontal=4
+slices/horizontal=6
 slices/vertical=3

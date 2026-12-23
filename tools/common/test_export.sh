@@ -1,8 +1,9 @@
 #!/bin/bash
 # Export the game for this computer and play it for a moment. Catches what only
 # fails outside the editor: files that were not packed, code that needs the editor.
-#   tools/common/test_export.sh [menu|died|<chapter> ...]     default: menu died prologue invasion
+#   tools/common/test_export.sh [menu|died|leave|<chapter> ...]     default: menu died leave prologue invasion
 # "died" kills a running game and starts it again: its report has to come up first.
+# "leave" closes the game while a chapter is still loading.
 # Leaves the last picture of every run in build/linux.
 source "$(dirname "$0")/env.sh"
 out="$ROOT/build/linux"
@@ -14,16 +15,17 @@ log="$out/export.log"
 "$ROOT/tools/common/heavy.sh" "$GODOT" --headless --path "$ROOT" --export-release Linux "$game" >"$log" 2>&1
 [ -x "$game" ] || { echo "EXPORT FAIL: nothing was made"; tail -20 "$log"; exit 1; }
 echo "EXPORT made $(( $(stat -c %s "$out/HollowGround.pck") / 1048576 )) MB of game data"
-[ $# = 0 ] && set -- menu died prologue invasion
+[ $# = 0 ] && set -- menu died leave prologue invasion
 
 try() {
   part="$1"
   log="$out/$part.log"
   rm -f "$out/$part.png"
-  chapter="--chapter=$part"
-  frames="${FRAMES:-100}"
-  # The menu renders from its first frame on, a chapter first has to load.
-  [ "$part" = menu ] && chapter= && frames="${FRAMES:-25}"
+  # The game leaves by itself a few seconds after the chapter stands.
+  chapter="--chapter=$part --stay=6"
+  frames=100000
+  [ "$part" = menu ] && chapter= && frames=25
+  [ "$part" = leave ] && chapter=--chapter=prologue && frames=60
   # A data folder of its own: a test must not leave a saved game or settings behind.
   export XDG_DATA_HOME="$out/home/$part"
   rm -rf "$XDG_DATA_HOME"
@@ -33,7 +35,7 @@ try() {
       --rendering-method mobile --audio-driver Dummy --resolution 800x360 -- --quality=0 >"$log" 2>&1
   fi
   SCREEN=800x360 SNAPSHOT="$out/$part.png" "$ROOT/tools/common/heavy.sh" "$ROOT/tools/common/on_display.sh" \
-    timeout "${T:-200}" "$game" --rendering-method mobile --audio-driver Dummy --resolution 800x360 --position 0,0 \
+    timeout "${T:-300}" "$game" --rendering-method mobile --audio-driver Dummy --resolution 800x360 --position 0,0 \
     --fixed-fps 10 --quit-after "$frames" -- --touch --quality=0 $chapter >"$log" 2>&1
   code=$?
   keep_crash "$log" "$code"

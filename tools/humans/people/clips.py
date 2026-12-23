@@ -8,7 +8,7 @@ import pickle
 
 import numpy as np
 
-from . import mocap, motion
+from . import gestures, mocap, motion
 from .mocap import rotvec_to_matrix
 from .rig import Rig, pose_matrices
 from .source import BONE_INDEX as B
@@ -37,13 +37,31 @@ CYCLES = [
     ("walk_brisk", "008_09", 0.75, 1.3, None),
     ("jog", "016_35", 0.55, 0.95, None),
     ("run", "009_01", 0.5, 0.9, None),
+    ("run_b", "016_45", 0.5, 0.9, None),
+    ("run_back", "009_01", 0.5, 0.9, "glance_back"),
 ]
 # name, source, first second (None: search), seconds, blend, kind, tweak
 STANDS = [
     ("idle", "040_11", None, 6.0, 0.8, "loop", None),
     ("idle_b", "040_10", None, 6.0, 0.8, "loop", None),
+    ("look_around", "077_02", None, 8.0, 0.8, "loop", None),
+    ("arms_crossed", "041_11", None, 6.0, 0.8, "loop", "arms_crossed"),
+    ("pockets", "041_11", 3.0, 6.0, 0.8, "loop", "pockets"),
+    ("listen", "041_10", None, 6.0, 0.8, "loop", "nod"),
     ("talk", "026_07", None, 6.0, 0.8, "loop", None),
+    ("talk_b", "029_04", None, 6.0, 0.8, "loop", None),
+    ("talk_c", "032_08", None, 6.0, 0.8, "loop", None),
+    ("work", "041_10", None, 5.0, 0.8, "loop", "busy_hands"),
+    ("sit", "077_02", None, 7.0, 0.8, "loop", "sit"),
+    ("look_up", "041_11", None, 5.0, 0.8, "loop", "look_up"),
+    ("shield", "041_10", None, 5.0, 0.8, "loop", "shield"),
+    ("point", "077_02", None, 3.4, 0.4, "loop", "point"),
+    ("wave", "077_02", None, 2.8, 0.4, "loop", "wave"),
+    ("flinch", "077_02", None, 1.3, 0.3, "once", "flinch"),
+    ("cower", "041_10", None, 4.0, 0.8, "loop", "cower"),
 ]
+# Hand shapes: 0 at rest, 1 closed, 2 the index finger points, 3 flat.
+HANDS = {"point": 2, "shield": 3, "cower": 3, "run": 1, "run_b": 1, "run_back": 1, "jog": 1, "flinch": 3, "wave": 3}
 
 
 def lean(take, degrees, bones=SPINE, axis=(1, 0, 0)):
@@ -93,11 +111,13 @@ def level_gaze(take, down=4.0):
     return lean(take, np.clip(pitch + down, -30.0, 30.0), ("neck_01", "head"))
 
 
-def tweak(take, how):
+def tweak(rig, take, how):
     if how == "stoop":
         lean(take, 12.0)
         # Eyes stay on the way, not on the ground.
         lean(take, -9.0, ("neck_01", "head"))
+    elif how == "glance_back":
+        gestures.glance_back(rig, take)
     return take
 
 
@@ -105,7 +125,7 @@ def cycle(rig, retarget, name, source, shortest, longest, how):
     take = motion.face_forward(motion.Take(*retarget(*mocap.load(source))), True)
     motion.level_heads(take)
     settle_arms(take)
-    tweak(take, how)
+    tweak(rig, take, how)
     stretch = motion.true_pace(rig, take)
     a, b, cost = motion.find_cycle(rig, take, shortest, longest)
     loop, way = motion.close(take.part(a, b + 1), CYCLE_FRAMES)
@@ -120,6 +140,12 @@ def cycle(rig, retarget, name, source, shortest, longest, how):
     print("%-12s from %s: %.2f s, %.2f m, %.2f m/s, path x%.2f, closes to %.3f, slides %.0f mm/s" % (
         name, source, seconds, length, length / seconds, stretch, cost, slide(rig, clip) * 1000))
     return clip
+
+
+def backwards(clip):
+    """Stepping back from something in front: a stroll in reverse, a little shorter in time."""
+    take = motion.Take(np.roll(clip.take.turns[::-1], 1, 0).copy(), np.roll(clip.take.pelvis[::-1], 1, 0).copy(), clip.take.step)
+    return Clip("step_back", "cycle", take, clip.seconds, -clip.way)
 
 
 def plant_loop(rig, loop, length):
@@ -147,14 +173,27 @@ def stand(rig, retarget, name, source, first, seconds, blend, kind, how):
     take = motion.face_forward(take, False)
     settle_arms(take, 0.6 if name.startswith("idle") else 1.0)
     level_gaze(take)
-    tweak(take, how)
     take, _ = motion.plant(rig, take, kind == "loop", speed=0.25)
     frames = int(round(seconds * STAND_RATE))
     take = take.sampled(np.arange(frames) * seconds / frames)
     take.step = 1.0 / STAND_RATE
+    stand_tall(rig, take)
+    if how in gestures.ALL:
+        gestures.ALL[how](rig, take)
     clip = Clip(name, kind, take, seconds)
     print("%-12s from %s at %.1f s: %.1f s, slides %.0f mm/s" % (name, source, start * mocap.STEP, seconds, slide(rig, clip) * 1000))
     return clip
+
+
+def stand_tall(rig, take):
+    """The capture stands with knees a little bent once it wears our legs: lift the body until one leg is straight."""
+    joints = pose_matrices(rig, take.turns, take.pelvis)
+    ankles = np.stack([joints[:, B["foot_" + s]] for s in "lr"], 1)
+    hips = np.stack([joints[:, B["thigh_" + s]] for s in "lr"], 1)
+    longest = np.linalg.norm(rig.offsets[B["calf_l"]]) + np.linalg.norm(rig.offsets[B["foot_l"]])
+    lift = 0.994 * longest - np.linalg.norm(hips - ankles, axis=2).max(1).mean()
+    take.pelvis[:, 1] += np.clip(lift, 0.0, 0.06)
+    return motion.solve_legs(rig, take, ankles)
 
 
 def slide(rig, clip):
@@ -188,7 +227,8 @@ def build():
         along = rig.heads[B["lowerarm_" + side]] - rig.heads[B["upperarm_" + side]]
         ARMS[side] = along / np.linalg.norm(along)
     clips = [cycle(rig, retarget, *c) for c in CYCLES] + [stand(rig, retarget, *s) for s in STANDS]
+    clips.append(backwards(clips[1]))
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "wb") as handle:
-        pickle.dump([(c.name, c.kind, c.take.turns, c.take.pelvis, c.seconds, c.way, c.hands) for c in clips], handle, protocol=5)
+        pickle.dump([(c.name, c.kind, c.take.turns, c.take.pelvis, c.seconds, c.way, HANDS.get(c.name, 0)) for c in clips], handle, protocol=5)
     return clips

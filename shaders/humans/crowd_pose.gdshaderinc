@@ -104,9 +104,9 @@ int crowd_vertex(mat4 record, vec4 rates, vec4 more, vec2 point, out vec3 place,
 
 vec3 crowd_color(int person, vec4 paint) {
 	int zones = int(paint.x + 0.5);
-	vec3 one = zone_color(zones % 8, person);
+	vec3 one = zone_color(zones % 16, person);
 	if (paint.z > 0.02) {
-		one = mix(one, zone_color(zones / 8, person), paint.z);
+		one = mix(one, zone_color(zones / 16, person), paint.z);
 	}
 	return one * paint.y * (0.55 + 0.45 * paint.w);
 }
