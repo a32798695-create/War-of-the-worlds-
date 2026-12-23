@@ -132,8 +132,6 @@ func apply_levels(l: WorldLevels) -> void:
 	broadcast(&"ground_base", l.ground)
 	broadcast(&"road_end", l.road)
 	broadcast(&"wire_end", l.wire)
-	# Without multisampling cut-out edges fall back to a plain cut.
-	broadcast(&"cover_cut", 0.08 if int(Settings.gfx(&"aa")) >= 2 else 0.5)
 	_band(tree, 0.0, 0.0, l.tree_near, TREE_FADE)
 	_band(tree_mid, l.tree_near, TREE_FADE, l.tree_mid, TREE_FADE)
 	_band(impostor, l.tree_mid, TREE_FADE, l.tree_ring, RING_FADE)

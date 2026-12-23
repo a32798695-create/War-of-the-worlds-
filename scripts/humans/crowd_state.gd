@@ -53,6 +53,8 @@ var coarse_count := PackedInt32Array()
 ## Clip data of the cast: seconds per round and metres per round.
 var clip_seconds := PackedFloat32Array()
 var clip_way := PackedFloat32Array()
+## 1: a gesture that is played from its first picture, and only one time.
+var clip_once := PackedByteArray()
 ## Size of a person: how much longer their steps are than the captured ones.
 var stride := PackedFloat32Array()
 
@@ -83,6 +85,7 @@ func setup(people: int, clips: PackedVector4Array) -> void:
 	for clip in clips:
 		clip_seconds.append(clip.z)
 		clip_way.append(clip.w)
+	clip_once.resize(clips.size())
 
 
 static func cell_at(x: float, z: float) -> int:
@@ -258,6 +261,8 @@ func play(i: int, clip: int, rate: float) -> void:
 
 ## Where in a clip somebody starts, so that neighbours never move together.
 func start_phase(i: int, clip: int) -> float:
+	if clip_once[clip] == 1:
+		return 0.0
 	return fposmod(i * 0.618034 + clip * 0.37 + now * 0.013, 1.0) if clip_way[clip] <= 0.0 else fposmod(i * 0.618034, 1.0)
 
 

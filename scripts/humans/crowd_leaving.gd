@@ -1,5 +1,5 @@
 class_name CrowdLeaving
-extends CrowdFear
+extends CrowdTogether
 ## Walking out of the valley for good: along the roads to an evacuation site, in loose company, and in a wide
 ## circle round any machine that stands in the way.
 

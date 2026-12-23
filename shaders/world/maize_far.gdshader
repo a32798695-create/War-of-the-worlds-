@@ -1,7 +1,7 @@
 // Maize beyond the reach of single plants: rows that wear the picture of a row. Corners that
 // leave the field fold away.
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage_and_one;
+render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage;
 
 #include "picture.gdshaderinc"
 

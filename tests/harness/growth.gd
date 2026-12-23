@@ -65,7 +65,7 @@ func _note(clock: float) -> void:
 
 ## Memory of the process in megabytes, everything included.
 func _resident() -> float:
-	for line: String in FileAccess.get_file_as_string("/proc/self/status").split("\n"):
+	for line: String in SystemFile.text("/proc/self/status").split("\n"):
 		if line.begins_with("VmRSS"):
 			return line.get_slice(":", 1).to_float() / 1024.0
 	return 0.0

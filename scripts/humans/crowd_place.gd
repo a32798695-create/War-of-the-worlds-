@@ -39,6 +39,9 @@ static func make(settlement: SettlementInfo) -> CrowdPlace:
 	if out.graph == null:
 		out.graph = WalkGraph.new()
 	out.spots = Game.world.get_social_spots(settlement.index).duplicate()
+	for k in range(out.spots.size() - 1, -1, -1):
+		if out.spots[k].capacity > 1 and not is_off_road(out.spots[k].position):
+			out.spots.remove_at(k)
 	out._add_corners()
 	out.doors = Game.world.get_doors(settlement.index)
 	out.spot_used.resize(out.spots.size())
@@ -95,14 +98,27 @@ func _add_corners() -> void:
 		if near.is_empty():
 			continue
 		var along := graph.points[near[0]] - graph.points[p]
-		var side := Vector3(-along.z, 0.0, along.x).normalized() * (2.3 if n % 2 else -2.3)
-		var spot := SocialSpot.new()
-		spot.kind = &"corner"
-		spot.position = graph.points[p] + along * 0.3 + side
-		spot.position.y = Game.world.get_floor_height(spot.position.x, spot.position.z)
-		spot.capacity = 3 + n % 3
-		if CrowdFear.is_free(spot.position):
-			spots.append(spot)
+		var side := Vector3(-along.z, 0.0, along.x).normalized() * (1.0 if n % 2 else -1.0)
+		for out: float in [2.3, -2.3, 3.6, -3.6, 5.2, -5.2]:
+			var at := graph.points[p] + along * 0.3 + side * out
+			if CrowdFear.is_free(at) and is_off_road(at, 1.1):
+				var spot := SocialSpot.new()
+				spot.kind = &"corner"
+				spot.position = Vector3(at.x, Game.world.get_floor_height(at.x, at.z), at.z)
+				spot.capacity = 3 + n % 3
+				spots.append(spot)
+				break
+
+
+## Nobody stops for a talk where cars go.
+static func is_off_road(at: Vector3, room := 0.0) -> bool:
+	if Game.world.get_surface(at.x, at.z) == WorldProvider.Surface.ASPHALT:
+		return false
+	if room > 0.0:
+		for way: Vector2 in [Vector2(room, 0.0), Vector2(-room, 0.0), Vector2(0.0, room), Vector2(0.0, -room)]:
+			if Game.world.get_surface(at.x + way.x, at.z + way.y) == WorldProvider.Surface.ASPHALT:
+				return false
+	return true
 
 
 ## Somebody heads for a spot (+1) or gives it up (-1).

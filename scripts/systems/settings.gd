@@ -234,6 +234,8 @@ func _apply_graphics() -> void:
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	# Phones smooth edges while they draw, which costs them little.
 	viewport.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][aa]
+	# Without multisampling cut-out edges fall back to a plain cut, see coverage.gdshaderinc.
+	RenderingServer.global_shader_parameter_set(&"cover_cut", 0.08 if aa >= 2 else 0.5)
 	var shadow := int(g[&"shadows"])
 	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 2048, 4096][shadow], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality([
