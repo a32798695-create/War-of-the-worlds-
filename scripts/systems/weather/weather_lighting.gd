@@ -176,7 +176,8 @@ func _update_cloud_light(look: WeatherLook, storm: WeatherStorm, sky_e: Color, o
 	var moonlit := TABLE.sample(asin(moon_direction.y), SkyTable.Column.SUN_CLOUD) * SUN_POWER * moon_gain * Color(0.72, 0.86, 1.12)
 	var sun_side := _luma(by_sun) >= _luma(moonlit)
 	var open_direction := sun_direction if sun_side else moon_direction
-	var open_light := (by_sun if sun_side else moonlit) * look.sky_gain
+	# Clouds as bright beside the dark land as they are by day would not look like night.
+	var open_light := (by_sun if sun_side else moonlit * 0.42) * look.sky_gain
 	var strip := TABLE.sample(sun_elevation, SkyTable.Column.HORIZON_NEAR_SUN) * SUN_POWER * look.sky_gain
 	strip = (strip + moonlit * 0.02) * rim_tint * (1.0 - DRAINED.y * storm.blackness)
 	var flat := Vector3(open_direction.x, 0.0, open_direction.z).normalized()
