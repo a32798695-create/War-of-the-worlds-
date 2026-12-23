@@ -248,6 +248,25 @@ def fair_booth(k):
                 k.box(q - w, q + w, y + 0.03, y + 0.03 + w * 2.2, z - 0.36, z - 0.16, "paint_metal", skip="bk", tint=((0.9, 0.25, 0.3), (0.2, 0.5, 0.9), GOLD, (0.3, 0.7, 0.2), (1.0, 0.5, 0.8))[int(k.rng.integers(5))])
 
 
+def light_string(k):
+    """Lamps and pennants on a sagging line between two poles, 12.2 m."""
+    for x in (-6.1, 6.1) if k.lod < 2 else ():
+        k.tube([(x, -0.3, 0), (x, 4.7, 0)], [0.05, 0.035], few(k, 6, 4, 3), "timber", tint=(1.3, 1.2, 1.05))
+    n = few(k, 12, 6, 3)
+    line = lambda f: (-6.1 + 12.2 * f, 4.55 - 0.95 * 4 * f * (1 - f), 0.0)
+    pts = [line(i / n) for i in range(n + 1)]
+    k.tube(pts, 0.012, 3, "RUBBER") if k.lod < 2 else None
+    colours = (RED, CREAM, (0.10, 0.42, 0.52), (0.95, 0.62, 0.10))
+    for i in range(few(k, 12, 6, 4)):
+        a, b = line((i + 0.12) / few(k, 12, 6, 4)), line((i + 0.62) / few(k, 12, 6, 4))
+        q = [a, b, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.36, 0.05)]
+        k.face(q, "canvas", tint=tuple(np.array(colours[i % 4]) * 1.5))
+        k.face(q[::-1], "canvas", tint=tuple(np.array(colours[i % 4]) * 1.5))
+        c = line((i + 0.86) / few(k, 12, 6, 4))
+        s = 0.055 if k.lod < 2 else 0.09
+        k.box(c[0] - s, c[0] + s, c[1] - 0.05 - 2 * s, c[1] - 0.05, -s, s, "LAMP", skip="" if k.lod < 1 else "bt")
+
+
 def dodgems(k):
     """Bumper cars under a flat roof on posts."""
     X, Z = 9.0, 6.0
@@ -1051,7 +1070,7 @@ def hop_row(k):
         k.lathe(prof, n, "leaves", x, rng.uniform(-0.1, 0.1), tint=tuple(np.array([0.95, 1.9, 1.5]) * rng.uniform(0.75, 1.05)))
 
 
-ALL = {f.__name__: f for f in (big_wheel, carousel, big_top, helter_skelter, fair_booth, dodgems, windmill, sails, turbine, turbine_blades, sawmill, plank_stack, log_deck, hangar, control_tower, lost_plane, windsock, observatory,
+ALL = {f.__name__: f for f in (big_wheel, carousel, big_top, helter_skelter, fair_booth, light_string, dodgems, windmill, sails, turbine, turbine_blades, sawmill, plank_stack, log_deck, hangar, control_tower, lost_plane, windsock, observatory,
                                caravan, awning, tent, jetty, rowing_boat, sail_boat, barge, grandstand, floodlight, market_cross, village_pump, phone_box, notice_board, cafe_table, flower_tub, pumpkins, road_works, digger,
                                polytunnel, beehives, haycock, stooks, scrap_cars, scrap_crane, orchard_set, hop_row)}
 OPTIONS = {"turbine_blades": dict(ao=False), "sails": dict(floor=False)}

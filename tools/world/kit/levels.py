@@ -28,9 +28,9 @@ FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container"
 # These are many things in one.
 MORE = {"allotment_a": (1100, 160), "allotment_b": (1100, 160), "allotment_c": (1100, 160), "bandstand": (500, 240), "stall": (330, 240)}
 # Things of the country that are props, not buildings: gone beyond 100 m unless named here.
-COUNTRY_PROPS = {"awning", "tent", "jetty", "rowing_boat", "sail_boat", "village_pump", "phone_box", "notice_board", "cafe_table", "flower_tub", "pumpkins", "road_works", "beehives", "orchard_set", "hop_row", "stooks", "windsock", "floodlight"}
+COUNTRY_PROPS = {"light_string", "awning", "tent", "jetty", "rowing_boat", "sail_boat", "village_pump", "phone_box", "notice_board", "cafe_table", "flower_tub", "pumpkins", "road_works", "beehives", "orchard_set", "hop_row", "stooks", "windsock", "floodlight"}
 MORE.update({n: (260, 90) for n in COUNTRY_PROPS})
-FAR_PROPS |= {"tent", "jetty", "rowing_boat", "sail_boat", "phone_box", "pumpkins", "hop_row", "stooks", "windsock", "floodlight", "road_works"}
+FAR_PROPS |= {"light_string", "tent", "jetty", "rowing_boat", "sail_boat", "phone_box", "pumpkins", "hop_row", "stooks", "windsock", "floodlight", "road_works"}
 # These turn, see WorldRotors.
 RESIDENT = {"pylon", "pole_wood", "sails", "turbine_blades"}
 SEE_THROUGH = (CODE["WIRE"], CODE["MESH"])

@@ -20,6 +20,7 @@ var terrain: TerrainRenderer
 var ground_meshes: WorldGroundMeshes
 var spans: WorldSpans
 var lamps: WorldLamps
+var rotors: WorldRotors
 var streamer: WorldStreamer
 var structures: StructureLayer
 var bodies: BodyLayer
@@ -102,6 +103,10 @@ func _assemble() -> void:
 	lamps.name = "Lamps"
 	add_child(lamps)
 	lamps.setup(_lamp_heads())
+	rotors = WorldRotors.new()
+	rotors.name = "Rotors"
+	add_child(rotors)
+	rotors.build(self)
 	streamer = WorldStreamer.new()
 	streamer.name = "Streamer"
 	add_child(streamer)
@@ -213,6 +218,7 @@ func _process(delta: float) -> void:
 	scars.follow(eye)
 	streamer.follow(at, delta)
 	lamps.follow(at, delta)
+	rotors.follow(eye, delta)
 	impacts.follow(at, delta)
 	ground_meshes.follow(eye)
 	far_town.follow(eye)
