@@ -1,7 +1,7 @@
 // Hedges beyond the reach of leaf cards: a simple body of unit size that wears the picture of
 // its kind. INSTANCE_CUSTOM: random number, burnt, crushed, kind (field, trimmed, low).
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform;
 
 #include "picture.gdshaderinc"
 
@@ -35,7 +35,7 @@ void fragment() {
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);
 	vec4 c = textureGrad(tree_far_albedo, UV, dx, dy);
-	COVER(picture_cover(c.a, dx, dy, 0.30))
+	CUT(picture_cover(c.a, dx, dy, 0.30))
 	vec3 n = normalize(NORMAL);
 	NORMAL = normalize(n + VIEW * max(0.35 - dot(n, VIEW), 0.0));
 	ALBEDO = c.rgb * tint * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));

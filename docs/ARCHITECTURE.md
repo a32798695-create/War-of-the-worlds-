@@ -124,6 +124,7 @@ Written by atmosphere: `wind_direction` vec2, `wind_strength` 0..1.5, `wind_phas
 `terrain_heightmap`, `terrain_params`, `focus_position`, `ground_hole_a..d` vec4
 (x, z, radius, depth; discard inside when radius > 0). Anything on the ground that
 is not the event's own mesh (terrain, grass, roads, props) must respect the holes.
+Written by `Settings`: `cover_cut`, below which cut-out edges are left out.
 
 ### Sound
 `Sfx.play_3d(id, position)`, `Sfx.attach(id, node)`, `Sfx.play_ui(id)`. Sounds are
@@ -218,10 +219,13 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   looks bright because its surroundings are dark, not because its energy is 40.
 - **Edges**: 4x MSAA, no TAA. Nothing may rely on moving noise to look smooth. Thin things
   (wires, rails, bars, twigs, grass) keep at least one pixel of width and fade out with
-  distance instead; foliage hands its edges to the samples of a pixel with `COVER()` from
-  `shaders/world/coverage.gdshaderinc` and keeps its coverage in the smaller mips. Look for
+  distance instead. Foliage is cut hard with `CUT()` from `shaders/world/coverage.gdshaderinc`,
+  keeps its coverage in the smaller mips and is drawn with the solid things: before the sky,
+  near to far, so that a phone skips what is hidden. `COVER()` hands an edge to the samples of
+  a pixel, but the engine still mixes it with whatever is in the picture at that moment: a
+  leaf in front of a leaf would keep a rim of sky. It is for hair only. Look for pale rims,
   black specks and broken lines. Never `ALPHA_ANTIALIASING_EDGE`: the engine then makes a
-  program that breaks the rules of Vulkan (`test_core_shaders.gd` checks this).
+  program that breaks the rules of Vulkan (`test_core_shaders.gd` checks all this).
 - At most 8 omni and 8 spot lights and 8 decals touch one mesh. No depth prepass: overdraw
   is what kills a phone. Keep see-through layers under 3 on average, and large ones few.
 - `#if CURRENT_RENDERER == RENDERER_MOBILE` exists, but one path for everyone is better.
@@ -288,6 +292,19 @@ Worker threads may create new meshes and pictures, but must never change, show, 
 anything that is already in the scene: Godot runs their commands in the middle of drawing a
 frame as soon as a particle system comes into view. Prepare in the worker, apply in `_process()`.
 
+Four more rules about threads, each of them learned from a fault:
+- `load()` in a `Thread` of its own, never inside a `WorkerThreadPool` task: there it starts a
+  second task, and the loader never lets go of some of what that returns.
+- End a loading thread before its scene leaves the tree, and serve the renderer while you wait
+  (`ValleyWorld._end_loading()`). Files that load while the engine shuts down crash it.
+- Particle and screen shaders compile on the main thread before anything loads beside it
+  (`ShaderGate`). Only the compiler for spatial shaders has a lock. No `ParticleProcessMaterial`
+  in a scene: it brings a program of its own.
+- An `OmniLight3D` in the scene makes the renderer prepare every shadow caster for lamps with
+  shadows, and a single picture without glow makes it prepare every material twice. The number
+  of programs the driver has to build stands behind `SHOT programs` and `GROWTH`; on a phone it
+  is loading time and memory.
+
 Work that can be distance-based, time-sliced or threaded must be. Nothing may allocate per
 frame in hot loops. No single file in git over 45 MB. Store photos and albedo as WebP or JPG,
 masks and normals as PNG or WebP.
@@ -309,11 +326,14 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
 | `tools/common/playthrough.sh` | An automatic player plays the story from the first gauge to the road out with real inputs and names every place where it got stuck. |
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
+| `tools/common/growth.sh ...` | Plays with the picture on and notes the memory and the graphics programs built. Both have to level off. |
+| `tools/common/cost.sh ...` | Which part of a picture costs how much: draws the same moment again and again, each time without one part. |
+| `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |
 | `tools/common/test_export.sh [menu\|chapter ...]` | Exports the game for this computer and plays it for a moment: finds what only fails outside the editor. |
 | `tools/common/on_display.sh <cmd>` | Runs a command on a private virtual screen. The scripts above already do. |
-| `tools/common/heavy.sh <cmd>` | Queue a CPU/RAM-heavy command. **Use for Blender, baking, erosion, encoding.** The scripts above already do. |
+| `tools/common/heavy.sh <cmd>` | Queue a CPU/RAM-heavy command. **Use for Blender, baking, erosion, encoding.** The scripts above already do. Where a container has less memory than the machine shows, write its limit in MB into `/tmp/hollow_ground_locks/limit_mb`. |
 
 The engine source of this exact version, with the full class reference, is in
 `/home/user/godotengine/godot` (`doc/classes/*.xml`; read only). Check it before using an API

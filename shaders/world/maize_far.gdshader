@@ -1,7 +1,7 @@
 // Maize beyond the reach of single plants: rows that wear the picture of a row. Corners that
 // leave the field fold away.
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform;
 
 #include "picture.gdshaderinc"
 
@@ -34,7 +34,7 @@ void fragment() {
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);
 	vec4 c = textureGrad(tree_far_albedo, UV, dx, dy);
-	COVER(picture_cover(c.a, dx, dy, 0.35))
+	CUT(picture_cover(c.a, dx, dy, 0.35))
 	NORMAL = normalize(NORMAL);
 	ALBEDO = c.rgb * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));
 	BACKLIGHT = c.rgb * 0.4;

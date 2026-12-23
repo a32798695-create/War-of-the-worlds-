@@ -1,10 +1,9 @@
-// The see-through parts of fences: wire, chain link, pickets, railings. Coverage goes into the
-// samples of a pixel (alpha to coverage), so nothing depends on moving noise.
+// The see-through parts of fences: wire, chain link, pickets, railings. Blended over what stands
+// behind them; they write no depth.
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_back, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform, alpha_to_coverage;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform;
 
 #include "world_common.gdshaderinc"
-#include "coverage.gdshaderinc"
 
 varying flat int code;
 varying flat int kind;
@@ -53,7 +52,7 @@ void fragment() {
 			colour = vec3(0.045, 0.11, 0.07);
 		}
 	}
-	COVER(open)
+	ALPHA = clamp(open, 0.0, 1.0);
 	ALBEDO = colour * mix(1.0, 0.65, wetness);
 	ROUGHNESS = 0.5;
 	METALLIC = kind == 1 && code != 50 ? 0.0 : 0.5;
