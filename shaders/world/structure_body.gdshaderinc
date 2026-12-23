@@ -88,7 +88,9 @@ void fragment() {
 		ray = vec3(dot(look_dir, right), look_dir.y, max(-dot(look_dir, wn), 0.02));
 	}
 	Face f = shade_face(code, UV, v_tint, par, v_look, v_state.x, world_pos, wn, ray, dux, duy, length(VERTEX), above);
-	f.emission *= v_state.z;
+	// At night the eye opens more than threefold, and every window would be a white hole. Held at one
+	// brightness it keeps the colour of lamplight. EXPOSURE is one over the factor the engine applies.
+	f.emission *= v_state.z * min(0.62 * EXPOSURE, 1.0) * vec3(1.15, 0.92, 0.66);
 	finish_face(f, v_state.y, world_pos, wn, above);
 	NORMAL = tilt_normal(n, dpx, dpy, dux, duy, f.slope);
 	ALBEDO = f.albedo;

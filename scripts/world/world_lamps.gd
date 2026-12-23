@@ -2,9 +2,11 @@ class_name WorldLamps
 extends Node3D
 ## Real light under the street lamps closest to the focus. All other lamps only glow.
 
+const LAMPLIGHT := Color(1.0, 0.80, 0.56)
+
 @export var pool_size := 10
 @export var reach := 85.0
-@export var energy := 3.2
+@export var energy := 16.0
 ## Darkness (0..1) at which the lamps come on.
 @export var threshold := 0.35
 
@@ -26,6 +28,7 @@ func setup(lamps: PackedVector4Array) -> void:
 		light.omni_range = 17.0
 		light.omni_attenuation = 1.25
 		light.light_energy = 0.0
+		light.light_color = LAMPLIGHT
 		light.light_size = 0.12
 		light.shadow_enabled = false
 		light.visible = false
