@@ -4,9 +4,9 @@ extends Node3D
 ## shelter or to somebody who fell, gets a navigation agent and walks round houses, fences and hedges. Everybody
 ## else keeps to the network of ways, which needs no search.
 ##
-## A search looks at every polygon of the walking map, so it is made only when something stands in the straight
-## way, and at most once per picture; who has to wait for it hesitates for that moment. An agent stays with one
-## person until they are there or want something else.
+## A search looks at every polygon of the walking map round the way, so it is made only when something stands in
+## the straight way, and for one person per picture; who has to wait for it hesitates for that moment. An agent
+## stays with one person until they are there or want something else.
 
 ## What stops a person: ground and houses, things, vegetation.
 const SOLID := 1 | 2 | 64
@@ -46,7 +46,7 @@ class Guide:
 var crowd: CrowdTogether
 ## The last person asked for has something in their way, and the map knows no way round it.
 var is_blocked := false
-## Searches made so far.
+## Ways looked for so far.
 var searches := 0
 
 var _reach := 40.0
@@ -171,10 +171,10 @@ func _guide_for(i: int) -> Guide:
 
 func _find_way(guide: Guide, at: Vector3) -> bool:
 	searches += 1
-	guide.spot.global_position = at
-	guide.agent.target_position = guide.goal
-	guide.agent.get_next_path_position()
-	var way := guide.agent.get_current_navigation_path()
+	var way := _search(guide, at, Game.world.get_walk_layers(at, guide.goal))
+	if guide.agent.navigation_layers != 1 and (way.size() < 2 or _apart(way[-1], guide.goal) > BESIDE):
+		# Perhaps the way leads far round something: once more with the whole map.
+		way = _search(guide, at, 1)
 	if way.size() < 2 or _apart(way[0], at) > BESIDE:
 		# This place is not on the map, so it cannot tell.
 		return false
@@ -185,6 +185,14 @@ func _find_way(guide: Guide, at: Vector3) -> bool:
 	guide.level = way[0].y
 	guide.until = crowd.now + length / guide.speed * 1.5 + 4.0
 	return true
+
+
+func _search(guide: Guide, at: Vector3, layers: int) -> PackedVector3Array:
+	guide.spot.global_position = at
+	guide.agent.navigation_layers = layers
+	guide.agent.target_position = guide.goal
+	guide.agent.get_next_path_position()
+	return guide.agent.get_current_navigation_path()
 
 
 ## Nothing solid and no water between two places, seen from the height of a knee.
