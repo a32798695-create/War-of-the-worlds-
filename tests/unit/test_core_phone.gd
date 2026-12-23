@@ -115,3 +115,17 @@ func test_returning_to_the_game_is_no_reason() -> void:
 func test_budget_verdict() -> void:
 	check_eq(PhoneBudget.verdict(1, 400, 0.5, 400.0), "within budget", "inside")
 	check(PhoneBudget.verdict(1, 1000, 0.5, 400.0).begins_with("OVER: draws 2.0x"), "too many draws")
+
+
+func test_the_lowest_preset_saves_the_finest_level() -> void:
+	for path in PictureDiet.LARGE:
+		check(ResourceLoader.exists(path), path + " exists")
+	for kind: Array in [[2048, 1024, Image.FORMAT_BPTC_RGBA], [576, 576, Image.FORMAT_DXT1], [512, 512, Image.FORMAT_ASTC_4x4], [256, 256, Image.FORMAT_RGBA8]]:
+		var bytes := PackedByteArray()
+		bytes.resize(Image.create_empty(kind[0], kind[1], true, kind[2]).get_data_size())
+		var whole := Image.create_from_data(kind[0], kind[1], true, kind[2], bytes)
+		var small := PictureDiet.without_finest(whole)
+		check(small != null and not small.is_empty(), "%s has a smaller self" % [kind])
+		check_eq(small.get_size(), Vector2i(kind[0] / 2, kind[1] / 2), "half the size")
+		check_eq(small.get_mipmap_count(), whole.get_mipmap_count() - 1, "one level less")
+	check(PictureDiet.without_finest(Image.create_empty(512, 512, false, Image.FORMAT_RGBA8)) == null, "a picture without levels stays as it is")
