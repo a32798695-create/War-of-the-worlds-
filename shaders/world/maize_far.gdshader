@@ -37,7 +37,7 @@ void fragment() {
 	CUT(c.a)
 	NORMAL = normalize(NORMAL);
 	ALBEDO = c.rgb * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));
-	BACKLIGHT = c.rgb * 0.4;
+	BACKLIGHT = vec3(0.30);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.10;
 }

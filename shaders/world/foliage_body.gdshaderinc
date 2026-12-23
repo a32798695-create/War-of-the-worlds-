@@ -119,7 +119,7 @@ void fragment() {
 	NORMAL = normalize(n + VIEW * max(0.35 - dot(n, VIEW), 0.0));
 	float wet = clamp(wetness, 0.0, 1.0);
 	ALBEDO = l.albedo * mix(1.0, l.ao, 0.45) * mix(1.0, 0.72, wet);
-	BACKLIGHT = l.through * l.ao;
+	BACKLIGHT = vec3(l.through * l.ao * 0.55);
 	ROUGHNESS = mix(l.roughness, l.roughness * 0.55, wet);
 	SPECULAR = leaf ? 0.10 + 0.25 * wet : 0.30;
 	AO = l.ao;

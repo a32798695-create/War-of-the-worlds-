@@ -181,21 +181,25 @@ def maize_far(size=16.0, step=4.0):
 
 
 def maize_rows(size=4.0):
-    """The same patch from afar: every second row is a picture, with a lid of leaves on top."""
-    P, N, UV, UV2, T = [], [], [], [], []
+    """The same patch from afar: every second row is a picture, two cross rows close the view
+    along the rows, a lid of leaves at half their height hides the ground from above."""
+    P, N, UV, T = [], [], [], []
     u0, u1, v0, v1 = 0.002, 2 / COLS - 0.002, 14 / ROWS + 0.0005, 15 / ROWS - 0.0005
-    for z in (-1.2, 0.4, 1.99):
+    h = size / 2
+
+    def quad(points, normal, top, bottom):
         k = len(P)
-        P += [(-2, 0, z), (2, 0, z), (2, MAIZE_HIGH, z), (-2, MAIZE_HIGH, z)]
-        N += [(0, 0.8, 0.6)] * 4
-        UV += [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]
-        T += [(k, k + 2, k + 1), (k, k + 3, k + 2)]
-    k = len(P)
-    y = MAIZE_HIGH * 0.72
-    P += [(-2, y, 2), (2, y, 2), (2, y, -2), (-2, y, -2)]
-    N += [(0, 1, 0)] * 4
-    UV += [(u0, v0 + 0.62 / ROWS), (u1, v0 + 0.62 / ROWS), (u1, v0 + 0.2 / ROWS), (u0, v0 + 0.2 / ROWS)]
-    T += [(k, k + 2, k + 1), (k, k + 3, k + 2)]
+        P.extend(points)
+        N.extend([normal] * 4)
+        UV.extend([(u0, bottom), (u1, bottom), (u1, top), (u0, top)])
+        T.extend([(k, k + 2, k + 1), (k, k + 3, k + 2)])
+
+    for z in (-1.2, 0.4, 1.99):
+        quad([(-h, 0, z), (h, 0, z), (h, MAIZE_HIGH, z), (-h, MAIZE_HIGH, z)], (0, 0.8, 0.6), v0, v1)
+    for x in (-1.0, 1.0):
+        quad([(x, 0, h), (x, 0, -h), (x, MAIZE_HIGH, -h), (x, MAIZE_HIGH, h)], (0.6, 0.8, 0), v0, v1)
+    y = MAIZE_HIGH * 0.45
+    quad([(-h, y, h), (h, y, h), (h, y, -h), (-h, y, -h)], (0, 1, 0), v0 + 0.2 / ROWS, v0 + 0.62 / ROWS)
     n = len(P)
     return surface(P, T, N, UV, np.tile([100.0, 0.3], (n, 1)), np.tile([235, 128, 60, 255], (n, 1)).astype(np.uint8))
 

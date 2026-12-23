@@ -2,6 +2,7 @@
 from design_places import FINGER_SIGNS, STREET_SIGNS
 from industry import *
 from leisure import LEISURE
+from yard import YARD
 
 Z_ = np.array([0, 0, 1.0])
 
@@ -267,28 +268,6 @@ def bench(k):
             k.box(-0.85, 0.85, 0, h, 0, 0.03, "timber")
 
 
-def container(k):
-    x, z, h = 1.22, 3.03, 2.6
-    k.box(-x, x, 0.08, h, -z, z, "PAINT", skip="b")
-    if k.lod < 2:
-        # Corrugations as thin ribs, corner posts, doors at the front.
-        n = 20 if k.lod == 0 else 9
-        for i in range(n):
-            q = -z + 0.25 + (2 * z - 0.5) * i / (n - 1)
-            for s in (-1, 1):
-                k.box(min(s * x, s * (x + 0.03)), max(s * x, s * (x + 0.03)), 0.22, h - 0.16, q - 0.06, q + 0.06, "PAINT", skip="tb")
-        for sx in (-1, 1):
-            for sz in (-1, 1):
-                k.box(sx * x - 0.05, sx * x + 0.05, 0, h + 0.02, sz * z - 0.05, sz * z + 0.05, "PAINT", tint=(0.8, 0.8, 0.8))
-            for y in (0.1, h - 0.04):
-                k.box(sx * x - 0.045, sx * x + 0.045, y - 0.08, y + 0.06, -z, z, "PAINT", tint=(0.8, 0.8, 0.8))
-        if k.lod == 0:
-            for q in (-0.85, -0.35, 0.35, 0.85):
-                k.tube([(q, 0.15, -z - 0.06), (q, h - 0.1, -z - 0.06)], 0.02, 5, "galvanised")
-                k.box(q - 0.03, q + 0.16, 1.05, 1.1, -z - 0.09, -z - 0.05, "galvanised")
-            k.box(-0.01, 0.01, 0.12, h - 0.06, -z - 0.01, -z, "RUBBER")
-
-
 def steel_coils(k):
     n = {0: 22, 1: 12}.get(k.lod, 8)
     for x, y in ((-1.2, 0.62), (0.05, 0.62), (1.3, 0.62), (-0.57, 1.70)):
@@ -332,56 +311,6 @@ def gate_field(k):
             k.box(x - 0.04, x + 0.04, 0.14, 1.18, 0.015, 0.045, "timber")
         if k.lod < 2:
             k.beam((0.15, 0.18, 0.03), (w + 0.6, 1.12, 0.03), 0.07, 0.025, "timber", up=Z_)
-
-
-def heap(k, r, h, code, seed, sx=1.0, sz=1.0, lumps=(), rough=0.12):
-    """Irregular pile with an angle-of-repose profile."""
-    rng = np.random.default_rng(seed)
-    n, m = {0: (22, 6), 1: (12, 4)}.get(k.lod, (8, 3))
-    ph = rng.uniform(0, 6.28, 4)
-    def at(i, j):
-        a, f = i / n * 2 * np.pi, j / m
-        w = 1 + 0.16 * np.sin(2 * a + ph[0]) + 0.09 * np.sin(5 * a + ph[1]) * (1 - f) + 0.05 * np.sin(9 * a + ph[2])
-        rr = r * (1 - f) * w
-        y = h * (1 - (1 - f) ** 1.25) - 0.12 * (j == 0) + h * rough * np.sin(3 * a + f * 7 + ph[3]) * f * (1 - f) * 2
-        return np.array([rr * np.cos(a) * sx, y, rr * np.sin(a) * sz])
-    for j in range(m):
-        for i in range(n):
-            k.face([at(i + 1, j), at(i, j), at(i, j + 1), at(i + 1, j + 1)] if j < m - 1 else [at(i + 1, j), at(i, j), at(0, m)], code)
-    return rng
-
-
-def muck_heap(k):
-    rng = heap(k, 2.2, 1.35, "straw", 5)
-    for f in k.C:
-        f[:, :3] *= np.array([0.42, 0.34, 0.27])
-
-
-def coal_heap(k):
-    heap(k, 5.0, 3.3, "coal", 6)
-
-
-def gravel_heap(k):
-    heap(k, 5.0, 3.1, "gravel", 7)
-
-
-def scrap_heap(k):
-    rng = heap(k, 3.3, 1.7, "rust", 8, rough=0.35)
-    if k.lod < 2:
-        for i in range(46 if k.lod == 0 else 16):
-            a, d = rng.uniform(0, 6.28), rng.uniform(0, 2.7)
-            y = 1.7 * (1 - d / 3.3) * 1.05
-            with k.at(d * np.cos(a), y, d * np.sin(a), rng.uniform(0, 6.28), rng.uniform(-0.9, 0.9), rng.uniform(-0.9, 0.9)):
-                kind = rng.integers(4)
-                c = ["rust", "corrugated_rust", "PAINT", "galvanised"][rng.integers(4)]
-                if kind == 0:
-                    k.box(-0.9, 0.9, -0.05, 0.05, -0.05, 0.05, "rust")
-                elif kind == 1:
-                    k.box(-0.6, 0.6, -0.012, 0.012, -0.4, 0.4, c)
-                elif kind == 2:
-                    k.lathe([(0.26, -0.3), (0.28, 0.3), (0.0, 0.3)], 9, c)
-                else:
-                    k.tube([(-1.1, 0, 0), (0.2, 0.1, 0.1), (1.0, 0.45, 0)], 0.05, 5, "rust")
 
 
 def beam_stack(k):
@@ -571,10 +500,11 @@ def pylon(k):
 
 
 ALL = dict(bin_wheeled=bin_wheeled, gate_small=gate_small, lamp_street=lamp_street, lamp_old=lamp_old, washing_line=washing_line, bale_round=bale_round, bale_square=bale_square, litter_bin=litter_bin, gravestone=gravestone, sign_road=sign_road,
-           sign_bus=sign_bus, sign_board=sign_board, barrels=barrels, pallet_stack=pallet_stack, crates=crates, bollard=bollard, bench=bench, container=container, steel_coils=steel_coils, junction_box=junction_box,
-           water_trough=water_trough, gate_field=gate_field, muck_heap=muck_heap, coal_heap=coal_heap, gravel_heap=gravel_heap, scrap_heap=scrap_heap, beam_stack=beam_stack, pipe_stack=pipe_stack, cable_drums=cable_drums, log_pile=log_pile,
+           sign_bus=sign_bus, sign_board=sign_board, barrels=barrels, pallet_stack=pallet_stack, crates=crates, bollard=bollard, bench=bench, steel_coils=steel_coils, junction_box=junction_box,
+           water_trough=water_trough, gate_field=gate_field, beam_stack=beam_stack, pipe_stack=pipe_stack, cable_drums=cable_drums, log_pile=log_pile,
            post_box=post_box, hay_feeder=hay_feeder, plough_tool=plough_tool, platform=platform, lychgate=lychgate, pole_wood=pole_wood, pylon=pylon)
 ALL.update(LEISURE)
-OPTIONS = dict(bandstand=dict(errors=(0.035, 0.12)), allotment_a=dict(errors=(0.03, 0.10)), allotment_b=dict(errors=(0.03, 0.10)), allotment_c=dict(errors=(0.03, 0.10)), pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
+ALL.update(YARD)
+OPTIONS = dict(goal=dict(errors=(0.045, 0.14)), bandstand=dict(errors=(0.035, 0.12)), allotment_a=dict(errors=(0.03, 0.10)), allotment_b=dict(errors=(0.03, 0.10)), allotment_c=dict(errors=(0.03, 0.10)), pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), semi_flat=dict(errors=(0.04, 0.14)), semi_box=dict(errors=(0.04, 0.14)), spoil_heap=dict(errors=(0.07, 0.22)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
 ALL.update({f"sign_street_{i}": lambda k, i=i: sign_street(k, i) for i in range(len(STREET_SIGNS))})
 ALL.update({f"sign_arm_{p * 3 + l}": lambda k, p=p, l=l: sign_arm(k, p, l) for p in range(len(FINGER_SIGNS)) for l in range(3)})

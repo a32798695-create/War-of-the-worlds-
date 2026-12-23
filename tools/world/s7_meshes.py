@@ -236,6 +236,29 @@ def prepare_roads(net):
     return out
 
 
+def near_chunk(roads, boxes, x0, z0):
+    return [r for r, (lo, hi) in zip(roads, boxes) if hi[0] > x0 and lo[0] < x0 + CHUNK and hi[1] > z0 and lo[1] < z0 + CHUNK]
+
+
+def joined(net):
+    """Distance to the edge of the carriageways and of the pavements on the height grid, and the
+    kind of the nearest road. Plain distances to the roads miss the rounded corners of junctions."""
+    roads = prepare_roads(net)
+    boxes = [(r["p"].min(0) - 14, r["p"].max(0) + 14) for r in roads]
+    D, W = np.full((N, N), 50.0, np.float32), np.full((N, N), 50.0, np.float32)
+    K = np.zeros((N, N), np.uint8)
+    for cz in range(64):
+        for cx in range(64):
+            x0, z0 = -HALF + cx * CHUNK, -HALF + cz * CHUNK
+            f = chunk_fields(near_chunk(roads, boxes, x0, z0), x0, z0)
+            if f is None:
+                continue
+            q = np.s_[cz * SIDE:(cz + 1) * SIDE, cx * SIDE:(cx + 1) * SIDE]
+            D[q], W[q] = f[0][:SIDE, :SIDE], f[1][:SIDE, :SIDE]
+            K[q] = np.array([KIND[r["kind"]] for r in f[6]], np.uint8)[f[3][:SIDE, :SIDE]]
+    return D, W, K
+
+
 def main():
     net = pickle.load(open(cache_path("s3_network.pkl"), "rb"))
     P = pickle.load(open(cache_path("s5_places.pkl"), "rb"))
@@ -246,10 +269,7 @@ def main():
     for cz in range(64):
         for cx in range(64):
             x0, z0 = -HALF + cx * CHUNK, -HALF + cz * CHUNK
-            near = [r for r, (lo, hi) in zip(roads, boxes) if hi[0] > x0 and lo[0] < x0 + CHUNK and hi[1] > z0 and lo[1] < z0 + CHUNK]
-            if not near:
-                continue
-            f = chunk_fields(near, x0, z0)
+            f = chunk_fields(near_chunk(roads, boxes, x0, z0), x0, z0)
             if f is None:
                 continue
             D, W, pick, owner, U, S, meta = f
