@@ -34,6 +34,8 @@ const MAX_BEAMS := 12
 
 ## Seconds on the clock all particles are born on. Stands still while paused.
 var clock := 0.0
+## Puffs given out since the start.
+var born := 0
 ## Wind at this moment, m/s. The gale of the storm blows with 20 m/s; smoke that
 ## followed it all the way would be gone before one sees it.
 var wind: Vector3:
@@ -107,6 +109,7 @@ func puff(style: MachinePuffStyle, at: Vector3, velocity: Vector3, ground: float
 	var life := _rng.randf_range(style.life.x, style.life.y) * sqrt(scale)
 	if age >= life:
 		return
+	born += 1
 	var i := _next[0]
 	_next[0] = (i + 1) % _size[0]
 	var jitter := Vector3(_rng.randfn(0.0, 0.5), _rng.randfn(0.0, 0.35), _rng.randfn(0.0, 0.5)) * style.spread

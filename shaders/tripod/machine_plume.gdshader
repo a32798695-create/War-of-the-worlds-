@@ -17,8 +17,8 @@ uniform vec3 wind = vec3(4.0, 1.2, 0.0);
 uniform float push = 4.0;
 uniform float drag = 0.8;
 uniform vec2 half_width = vec2(3.2, 17.0);
-uniform vec3 fresh : source_color = vec3(0.42, 0.180, 0.150);
-uniform vec3 stale : source_color = vec3(0.25, 0.185, 0.175);
+uniform vec3 fresh : source_color = vec3(0.40, 0.185, 0.155);
+uniform vec3 stale : source_color = vec3(0.27, 0.215, 0.205);
 uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.05);
 uniform float opacity = 0.95;
 
@@ -65,21 +65,31 @@ void vertex() {
 void fragment() {
 	float x = UV.x * 2.0 - 1.0;
 	float t = clamp(age / life, 0.0, 1.0);
-	float along = (clock - age) * 0.085;
-	float over = x * mix(0.07, 0.26, sqrt(t));
-	vec4 broad = texture(noise_map, vec2(along, over));
-	vec4 fine = texture(noise_map, vec2(along * 2.6 + broad.r * 0.11, over * 2.6 - age * 0.011));
-	float lump = broad.r * 0.45 + fine.r * 0.40 + fine.g * 0.15;
+	float birth = clock - age;
+	float far = length(VERTEX);
+	// Broad billows, then smaller ones that boil slowly. Both are read blurred: smoke
+	// has no grit. A second look towards the sky tells which side of a billow is lit.
+	vec2 p = vec2(birth * 0.20, x * 0.34 * (0.6 + 0.4 * t) + birth * 0.017);
+	float blur = max(log2(far * 0.032), 3.0);
+	float sway = textureLod(noise_map, p * 0.5 + vec2(0.4, 0.0), 4.0).g - 0.5;
+	float big = textureLod(noise_map, p, blur).r;
+	float big_up = textureLod(noise_map, p + vec2(0.0, 0.05 * side.y), blur).r;
+	vec2 q = p * 2.7 + vec2(sway, big - 0.5) * 0.5 - vec2(0.0, age * 0.012);
+	blur = max(blur + 0.4, 2.0) - 1.0;
+	float small = textureLod(noise_map, q, blur).r;
+	float small_up = textureLod(noise_map, q + vec2(0.0, 0.07 * side.y), blur).r;
+	float lump = big * 0.62 + small * 0.38 - 0.5;
 	// The trail meanders inside its ribbon, thins out and tears with age.
-	float edge = x * 1.22 + (broad.r - 0.5) * 1.1 * smoothstep(0.0, 0.3, t);
-	float body = max(1.0 - edge * edge, 0.0) * smoothstep(1.0, 0.78, abs(x));
-	float thick = max(body * (0.25 + 1.45 * lump) - mix(0.12, 0.62, t) * (1.4 - 1.25 * lump), 0.0);
+	float edge = x * 1.1 + sway * 1.2 * smoothstep(0.0, 0.25, t);
+	float body = max(1.0 - edge * edge, 0.0) * smoothstep(1.0, 0.70, abs(x));
+	float thick = body * 1.1 - mix(0.05, 0.55, t) + lump * 2.4 * mix(0.45, 1.0, smoothstep(0.0, 0.35, t));
+	thick = max(thick, 0.0) * smoothstep(0.0, 0.3, body);
 	// Thin edges let the sky through, the heart is dense and lies in its own shade.
-	float alpha = 1.0 - exp(-2.3 * thick * mix(1.0, 0.62, t));
-	ALPHA = alpha * dense * opacity * (1.0 - t * t * t) * smoothstep(0.0, 0.02, t);
-	ALBEDO = mix(fresh, stale, smoothstep(0.06, 0.8, t)) * (0.35 + 1.15 * lump) * (1.25 - 0.55 * alpha);
-	EMISSION = ember * 0.03 * exp(-age * 1.6) * body * body / EXPOSURE;
-	vec3 round_ = side * clamp(edge + (fine.r - 0.5) * 1.3, -1.0, 1.0);
-	NORMAL = normalize(round_ + vec3(0.0, (lump - 0.5) * 1.2, sqrt(max(1.0 - edge * edge, 0.05))));
+	float alpha = 1.0 - exp(-3.0 * thick * (1.0 - 0.5 * t));
+	ALPHA = alpha * dense * opacity * (1.0 - t * t * t) * smoothstep(0.0, 0.05, t);
+	float lit = 0.60 + (big - big_up) * 3.0 + (small - small_up) * 1.35 + lump * 0.8;
+	ALBEDO = mix(fresh, stale, smoothstep(0.03, 0.6, t)) * clamp(lit, 0.15, 1.6) * (1.25 - 0.5 * alpha);
+	EMISSION = ember * 0.010 * exp(-age) * body * body / EXPOSURE;
+	NORMAL = normalize(side * clamp(edge, -1.0, 1.0) + vec3(0.0, 0.0, sqrt(max(1.0 - edge * edge, 0.05))));
 	ROUGHNESS = 1.0;
 }
