@@ -31,7 +31,7 @@ func load_all(data: WorldData) -> void:
 		var source := load(DIR + library + ".res") as WorldMeshLibrary
 		for key: Variant in source.meshes:
 			meshes[StringName(str(key))] = source.meshes[key]
-	parts = (load(DIR + "parts.res") as WorldTables).data
+	parts = (ResourceLoader.load(DIR + "parts.res", "", ResourceLoader.CACHE_MODE_IGNORE) as WorldTables).data
 	building_kinds = int(data.tables["building_kinds"])
 	for entry: Variant in data.tables["object_names"]:
 		var name := str(entry)
