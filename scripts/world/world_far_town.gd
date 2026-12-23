@@ -12,7 +12,7 @@ const WIDE := 1024.0
 ## The tiles follow the camera in steps of this length.
 const STEP := 16.0
 ## Small objects that are part of the tiles (ALSO in s12_far.py) and need no shadow of their own.
-const HAS: Array[String] = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate"]
+const HAS: Array[String] = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "container_stack", "container_pair", "semi_box", "semi_flat", "spoil_heap"]
 enum Show { NOTHING, PLAIN, FINE }
 
 class Tile:

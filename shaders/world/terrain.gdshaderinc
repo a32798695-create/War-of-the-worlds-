@@ -129,6 +129,7 @@ void fragment() {
 		float paved = aux.a * 16.0 - 4.0;
 		// Tracks and gravel lanes are worn into the ground: bare earth at the rim, stones in
 		// the middle, and grass that keeps growing between the wheels.
+		bool ground_is_stone = ia == 6;
 		float track = smoothstep(0.50, -0.45, soft + (fine.r - 0.5) * 0.35 + (calm.g - 0.5) * 0.6);
 		if (track > 0.02) {
 			float stone = smoothstep(-1.30, -1.58, soft + (calm.b - 0.5) * 0.25) * smoothstep(0.92, 1.0, track);
@@ -176,6 +177,11 @@ void fragment() {
 		float ka = max(ha - peak, 0.0);
 		float kc = max(hc - peak, 0.0);
 		kc /= ka + kc;
+		// Lorries grind the stones of a yard to dust: no brown earth there.
+		if (ground_is_stone) {
+			a.rgb = mix(a.rgb, vec3(1.16, 1.02, 0.86) * dot(a.rgb, vec3(0.42, 0.42, 0.16)), 0.72 * float(ia == 4));
+			c.rgb = mix(c.rgb, vec3(1.16, 1.02, 0.86) * dot(c.rgb, vec3(0.42, 0.42, 0.16)), 0.72 * float(ib == 4));
+		}
 		vec4 mixed = mix(a, c, kc);
 		bool lead = kc < 0.5;
 		vec4 r = lead ? ground_relief(ia, turn(uv, cs, sn), turn(dx, cs, sn), turn(dy, cs, sn)) : ground_relief(ib, uv + offset, dx, dy);
@@ -199,6 +205,14 @@ void fragment() {
 		// pale horizon like ice.
 		low *= mix(1.0, 0.68, step(0.5, grassy));
 		float near_rough = r.x;
+		// In yards and wheel ruts the last rain still stands in pools with a damp rim.
+		if (main_id == 6 || track > 0.5) {
+			float pool = low + 0.04 * track;
+			near *= 1.0 - 0.42 * smoothstep(0.62, 0.72, pool);
+			pool = smoothstep(0.728, 0.75, pool);
+			near_rough = mix(near_rough, 0.07, pool);
+			bump *= 1.0 - 0.94 * pool;
+		}
 		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden);
 		albedo = mix(near, albedo, blend_far);
 		rough = mix(near_rough, rough, blend_far);

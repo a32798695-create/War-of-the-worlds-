@@ -1,27 +1,28 @@
 """What stands about in works yards and in the quarry: freight containers, trailers, a forklift,
 heaps, blocks of stone, steel billets. Metres, front toward -Z.
 
-Code FREIGHT is painted steel in faded colours chosen by the seed, with rust. par 0: deep
-corrugation from the picture, par 1: plain sheet."""
+Code FREIGHT is painted steel in faded colours chosen by the seed, with rust. par: 1 for plain
+sheet, 0 for deep corrugation from the picture, plus 2 for every step to another colour."""
 from industry import *
 from vehicles import box_wheels
 
 DULL = (0.55, 0.55, 0.55)
 
 
-def waves(k, L, y0, y1, count, deep):
+def waves(k, L, y0, y1, count, deep, hue):
     """Corrugated sheet as real folds, on a wall frame of length L."""
     p = L / count
     for i in range(count):
         a = i * p
         prof = [(a, 0.0), (a + 0.36 * p, 0.0), (a + 0.50 * p, -deep), (a + 0.86 * p, -deep), (a + p, 0.0)]
         for (u0, w0), (u1, w1) in zip(prof, prof[1:]):
-            k.face([(u0, y0, w0), (u1, y0, w1), (u1, y1, w1), (u0, y1, w0)], "FREIGHT", par=1.0, ao=1.0 if w0 + w1 > -deep else 0.72)
+            k.face([(u0, y0, w0), (u1, y0, w1), (u1, y1, w1), (u0, y1, w0)], "FREIGHT", par=1.0 + 2 * hue, ao=1.0 if w0 + w1 > -deep else 0.72)
 
 
-def doors(k, L, y0, y1):
+def doors(k, L, y0, y1, hue=0):
     """Two leaves with four locking bars, on a wall frame."""
-    k.rect(0, L, y0, y1, -0.02, "FREIGHT", par=1.0)
+    plain = 1.0 + 2 * hue
+    k.rect(0, L, y0, y1, -0.02, "FREIGHT", par=plain)
     if k.lod > 1:
         return
     k.box(L / 2 - 0.012, L / 2 + 0.012, y0, y1, -0.02, 0.0, "RUBBER", skip="tb")
@@ -38,34 +39,59 @@ def doors(k, L, y0, y1):
         if k.lod == 0:
             x = L / 2 + s * (L / 2 - 0.10)
             for y in np.linspace(y0 + 0.25, y1 - 0.25, 4):
-                k.box(x - 0.07, x + 0.07, y - 0.03, y + 0.03, -0.02, 0.02, "FREIGHT", skip="k", par=1.0, tint=DULL)
+                k.box(x - 0.07, x + 0.07, y - 0.03, y + 0.03, -0.02, 0.02, "FREIGHT", skip="k", par=plain, tint=DULL)
 
 
-def container(k):
-    """Steel box of six metres with doors at the front; stacks on others of its kind."""
-    x, z, h = 1.22, 3.03, 2.59
+WIDE, HIGH = 2.44, 2.59
+
+
+def container(k, hue=0, sides=(-1, 1), roof=True):
+    """Steel box of six metres with doors at the front. sides: the long walls that can be seen."""
+    x, z, h = WIDE / 2, 3.03, HIGH
+    fold, plain = 2.0 * hue, 1.0 + 2 * hue
     if k.lod > 1:
-        k.box(-x, x, 0.02, h, -z, z, "FREIGHT", skip="b")
+        k.box(-x, x, 0.02, h, -z, z, "FREIGHT", skip="b" + ("" if roof else "t") + ("" if -1 in sides else "l") + ("" if 1 in sides else "r"), par=fold)
         return
     post, low, top = 0.09, 0.17, h - 0.12
-    for s in (-1, 1):
+    for s in sides:
         with k.on_wall((s * (x - 0.015), s * (z - post)), (s * (x - 0.015), -s * (z - post)), 0.0) as L:
             if k.lod == 0:
-                waves(k, L, low, top, 14, 0.036)
+                waves(k, L, low, top, 14, 0.036, hue)
             else:
-                k.rect(0, L, low, top, -0.012, "FREIGHT")
-        for q in (-1, 1):
-            k.box(min(s * x, s * (x - 0.10)), max(s * x, s * (x - 0.10)), 0.0, h, min(q * z, q * (z - 0.12)), max(q * z, q * (z - 0.12)), "FREIGHT", skip="b", par=1.0, tint=DULL)
+                k.rect(0, L, low, top, -0.012, "FREIGHT", par=fold)
         for y0, y1 in ((0.02, low), (top, h - 0.02)):
-            k.box(min(s * x, s * (x - 0.06)), max(s * x, s * (x - 0.06)), y0, y1, -z + 0.1, z - 0.1, "FREIGHT", skip="kf", par=1.0, tint=DULL)
+            k.box(min(s * x, s * (x - 0.06)), max(s * x, s * (x - 0.06)), y0, y1, -z + 0.1, z - 0.1, "FREIGHT", skip="kf" + ("l" if s > 0 else "r"), par=plain, tint=DULL)
+    for s in (-1, 1):
+        for q in (-1, 1):
+            k.box(min(s * x, s * (x - 0.10)), max(s * x, s * (x - 0.10)), 0.0, h, min(q * z, q * (z - 0.12)), max(q * z, q * (z - 0.12)), "FREIGHT", skip="b", par=plain, tint=DULL)
     with k.on_wall((x - 0.1, -z), (-x + 0.1, -z)) as L:
-        doors(k, L, low, top)
+        doors(k, L, low, top, hue)
     with k.on_wall((-x + 0.1, z), (x - 0.1, z)) as L:
-        k.rect(0, L, low, top, -0.03, "FREIGHT")
+        k.rect(0, L, low, top, -0.03, "FREIGHT", par=fold)
     for q in (-1, 1):
         for y0, y1 in ((0.02, low), (top, h - 0.02)):
-            k.box(-x + 0.1, x - 0.1, y0, y1, min(q * z, q * (z - 0.05)), max(q * z, q * (z - 0.05)), "FREIGHT", skip="lr", par=1.0, tint=DULL)
-    k.face([(-x + 0.05, h - 0.05, z - 0.04), (x - 0.05, h - 0.05, z - 0.04), (x - 0.05, h - 0.05, -z + 0.04), (-x + 0.05, h - 0.05, -z + 0.04)], "FREIGHT", turn=True)
+            k.box(-x + 0.1, x - 0.1, y0, y1, min(q * z, q * (z - 0.05)), max(q * z, q * (z - 0.05)), "FREIGHT", skip="lr" + ("f" if q < 0 else "k"), par=plain, tint=DULL)
+    if roof:
+        k.face([(-x + 0.05, h - 0.05, z - 0.04), (x - 0.05, h - 0.05, z - 0.04), (x - 0.05, h - 0.05, -z + 0.04), (-x + 0.05, h - 0.05, -z + 0.04)], "FREIGHT", turn=True, par=fold)
+
+
+def stacked(k, columns):
+    """Containers side by side; columns: the colours from the ground up."""
+    for i, hues in enumerate(columns):
+        x = (i - (len(columns) - 1) / 2) * (WIDE + 0.09)
+        for j, hue in enumerate(hues):
+            seen = [s for s in (-1, 1) if not 0 <= i + s < len(columns) or len(columns[i + s]) <= j]
+            with k.at(x, j * HIGH, (0.04, -0.05, 0.02)[(i + j) % 3], np.pi if (i * 2 + j) % 3 == 1 else 0.0):
+                # Turned round, left and right change places.
+                container(k, hue, [-s for s in seen] if (i * 2 + j) % 3 == 1 else seen, j == len(hues) - 1)
+
+
+def container_stack(k):
+    stacked(k, [(0, 3), (5, 1, 6), (2,)])
+
+
+def container_pair(k):
+    stacked(k, [(4, 0), (7, 2)])
 
 
 def chassis(k, z0, z1, axles):
@@ -176,9 +202,19 @@ def heap(k, r, h, code, seed, sx=1.0, sz=1.0, lumps=(), rough=0.12):
         rr = r * (1 - f) * w
         y = h * (1 - (1 - f) ** 1.25) - 0.12 * (j == 0) + h * rough * np.sin(3 * a + f * 7 + ph[3]) * f * (1 - f) * 2
         return np.array([rr * np.cos(a) * sx, y, rr * np.sin(a) * sz])
+    def up(i, j):
+        if j >= m:
+            return np.array([0.0, 1.0, 0.0])
+        v = np.cross(at(i, min(j + 0.4, m - 0.05)) - at(i, max(j - 0.4, 0.0)), at(i + 0.4, j) - at(i - 0.4, j))
+        return v / np.linalg.norm(v) * np.sign(v[1])
+    # Loose stuff has no edges: one smooth surface, its texture laid on from above. Triangles,
+    # because points inside a bent square lie under it and would come out black.
     for j in range(m):
         for i in range(n):
-            k.face([at(i + 1, j), at(i, j), at(i, j + 1), at(i + 1, j + 1)] if j < m - 1 else [at(i + 1, j), at(i, j), at(0, m)], code)
+            a, b, c, d = (i + 1, j), (i, j), (i, j + 1), (i + 1, j + 1)
+            for t in ((a, b, c), (a, c, d)) if j < m - 1 else ((a, b, (0, m)),):
+                p = np.array([at(*q) for q in t])
+                k.face(p, code, uv=p[:, [0, 2]] * 1.15, nrm=[up(*q) for q in t])
     return rng
 
 
@@ -241,7 +277,7 @@ def spoil_heap(k):
             f = rng.uniform(0.0, 0.55) if i % 3 else 0.0
             d = 7.4 * (1 - f) * rng.uniform(0.92, 1.12)
             y = 4.0 * (1 - (1 - f) ** 1.25)
-            with k.at(d * np.cos(a) * 1.15, y - 0.05, d * np.sin(a) * 0.92, rng.uniform(0, 6.28)):
+            with k.at(d * np.cos(a) * 1.15, y - 0.05, d * np.sin(a) * 0.92, rng.uniform(0, 6.28)), k.shadeless():
                 rock(k, rng.uniform(0.28, 0.85), rng, STONE)
 
 
@@ -262,6 +298,10 @@ def stone_blocks(k):
                 k.box(-2.6, 2.7, 0.0, 0.16, z - 0.08, z + 0.08, "timber", skip="b")
 
 
+# Rolled steel is dark: rust with the red taken out of it.
+SCALE = (0.52, 0.66, 0.80)
+
+
 def billet_stack(k):
     """Steel billets of four metres, every second layer crosswise."""
     rng = np.random.default_rng(15)
@@ -272,7 +312,7 @@ def billet_stack(k):
             q = -1.5 + 3.0 * (i + 0.5) / n
             w = 0.085 if k.lod == 0 else 1.45 / n
             off = rng.normal(0, 0.05)
-            e = dict(tint=(0.9, 0.72, 0.62) if (i + j) % 3 else (0.6, 0.6, 0.66))
+            e = dict(tint=SCALE if (i + j) % 3 else (0.40, 0.55, 0.75))
             if j % 2:
                 k.box(-2.0 + off, 2.0 + off, y, y + t, q - w, q + w, "rust", **e)
             else:
@@ -282,5 +322,55 @@ def billet_stack(k):
             k.box(x - 0.08, x + 0.08, 0, 0.12, -1.6, 1.6, "timber", skip="b")
 
 
-YARD = dict(container=container, semi_flat=semi_flat, semi_box=semi_box, forklift=forklift, skip=skip, muck_heap=muck_heap, coal_heap=coal_heap, gravel_heap=gravel_heap, scrap_heap=scrap_heap,
-            spoil_heap=spoil_heap, stone_blocks=stone_blocks, billet_stack=billet_stack)
+def beam_row(k):
+    """Four stacks of joists along z, as they lie in a stock yard."""
+    from props import beam_stack
+    for i, (y, yaw) in enumerate(((0.0, 0.01), (0.15, -0.02), (-0.2, 0.015), (0.1, 0.0))):
+        with k.at((i - 1.5) * 2.75, 0, y, yaw):
+            if k.lod < 2:
+                beam_stack(k)
+            else:
+                k.box(-1.02, 1.02, 0.1, 0.45, -3.7, 3.7, "rust", skip="b", tint=(0.58, 0.66, 0.74))
+                k.box(-0.62, 0.62, 0.45, 1.13, -3.7, 3.7, "rust", skip="b", tint=(0.58, 0.66, 0.74))
+
+
+def pipe_row(k):
+    """Three stacks of pipes along z."""
+    from props import pipe_stack
+    for i, yaw in enumerate((0.0, 0.02, -0.015)):
+        with k.at((i - 1) * 3.0, 0, (0.1, -0.15, 0.05)[i], yaw):
+            if k.lod < 2:
+                pipe_stack(k)
+            else:
+                k.face([(-1.05, 0.1, 3.0), (1.05, 0.1, 3.0), (0.3, 1.5, 3.0), (-0.3, 1.5, 3.0)], "SOOT")
+                k.face([(1.05, 0.1, -3.0), (-1.05, 0.1, -3.0), (-0.3, 1.5, -3.0), (0.3, 1.5, -3.0)], "SOOT")
+                for s in (-1, 1):
+                    q = [(s * 1.05, 0.1, -3.0), (s * 1.05, 0.1, 3.0), (s * 0.3, 1.5, 3.0), (s * 0.3, 1.5, -3.0)]
+                    k.face(q if s < 0 else q[::-1], "rust" if i != 1 else "galvanised")
+                k.face([(-0.3, 1.5, 3.0), (0.3, 1.5, 3.0), (0.3, 1.5, -3.0), (-0.3, 1.5, -3.0)], "rust" if i != 1 else "galvanised")
+
+
+def coil_row(k):
+    """Coils of sheet steel, two high, axes along z."""
+    n = {0: 20, 1: 14}.get(k.lod, 7)
+    for row in (0, 1):
+        for i in range(7 - row):
+            if row and i in (0, 5):
+                continue
+            x, y = (i - 3) * 1.28 + row * 0.64, 0.64 + row * 1.10
+            with k.at(x, y, -0.6 + 0.08 * ((i * 5 + row) % 3), 0, np.pi / 2, 0):
+                profile = [(0.26, 0.0), (0.62, 0.0), (0.62, 1.2), (0.26, 1.2), (0.26, 0.0)] if k.lod < 2 else [(0.0, 0.0), (0.62, 0.0), (0.62, 1.2), (0.0, 1.2)]
+                k.lathe(profile, n, "rust" if (i * 3 + row) % 4 == 1 else "galvanised", smooth=True)
+    if k.lod < 2:
+        for z in (-0.4, 0.4):
+            k.box(-4.5, 4.5, 0, 0.1, z - 0.08, z + 0.08, "timber", skip="b")
+
+
+def billet_row(k):
+    for i in range(3):
+        with k.at((i - 1) * 4.9, 0, (0.0, 0.2, -0.1)[i], (0.0, 0.03, -0.02)[i]):
+            billet_stack(k)
+
+
+YARD = dict(container=container, container_stack=container_stack, container_pair=container_pair, semi_flat=semi_flat, semi_box=semi_box, forklift=forklift, skip=skip, muck_heap=muck_heap, coal_heap=coal_heap,
+            gravel_heap=gravel_heap, scrap_heap=scrap_heap, spoil_heap=spoil_heap, stone_blocks=stone_blocks, billet_row=billet_row, beam_row=beam_row, pipe_row=pipe_row, coil_row=coil_row)

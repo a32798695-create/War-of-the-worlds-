@@ -24,16 +24,17 @@ GROUPS = "homes shops farm industry ruins vehicles props country runs".split()
 MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "country": 1500, "runs": 140}
 FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "country": 420, "runs": 40}
 # Props that can still be made out beyond 100 m.
-FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone",
+FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "container_stack", "container_pair", "semi_box", "semi_flat", "spoil_heap", "stone_blocks", "beam_row", "pipe_row", "coil_row", "billet_row",
+              "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone",
              "bandstand", "stall", "goal", "allotment_a", "allotment_b", "allotment_c"}
 # These are many things in one.
-MORE = {"allotment_a": (1100, 160), "allotment_b": (1100, 160), "allotment_c": (1100, 160), "bandstand": (500, 240), "stall": (330, 240)}
+MORE = {"semi_box": (260, 60), "semi_flat": (260, 60), "spoil_heap": (160, 70), "coil_row": (300, 264), "billet_row": (260, 180), "allotment_a": (1100, 160), "allotment_b": (1100, 160), "allotment_c": (1100, 160), "bandstand": (500, 240), "stall": (330, 240)}
 # Things of the country that are props, not buildings: gone beyond 100 m unless named here.
 COUNTRY_PROPS = {"light_string", "awning", "tent", "jetty", "rowing_boat", "sail_boat", "village_pump", "phone_box", "notice_board", "cafe_table", "flower_tub", "pumpkins", "road_works", "beehives", "orchard_set", "hop_row", "stooks", "windsock", "floodlight"}
 MORE.update({n: (260, 90) for n in COUNTRY_PROPS})
 FAR_PROPS |= {"light_string", "tent", "jetty", "rowing_boat", "sail_boat", "phone_box", "pumpkins", "hop_row", "stooks", "windsock", "floodlight", "road_works"}
 # These turn, see WorldRotors.
-RESIDENT = {"pylon", "pole_wood", "sails", "turbine_blades"}
+RESIDENT = {"pylon", "pole_wood", "sails", "turbine_blades", "wheel_ring", "carousel_top"}
 SEE_THROUGH = (CODE["WIRE"], CODE["MESH"])
 
 

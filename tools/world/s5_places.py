@@ -11,6 +11,7 @@ import catalogue as cat
 import design_places as dp
 import s5_country as country
 import s5_greens as greens
+import s5_yards as yards
 from common import *
 from places_lib import *
 from s4_land import (GARDEN, GREEN, MEADOW, PLOUGH, QUARRY, ROUGH, WHEAT, YARD, X, Z)
@@ -434,6 +435,7 @@ def works():
             px, pz = S.local(x, z, yaw, 0, i * 24.0)
             S.put("pipe_rack", px, pz, yaw, "works", place=K, margin=0.0, relief=6.0, road=0.3)
     stock = ["container", "pallet_stack", "steel_coils", "pipe_stack", "barrels", "scrap_heap", "crates", "container", "beam_stack", "cable_drums", "coal_heap"]
+    first = len(S.props)
     for _ in range(420):
         x, z = r.uniform(2450, 3110), r.uniform(60, 420)
         k = str(r.choice(stock))
@@ -442,6 +444,8 @@ def works():
         if S.free(x, z, yaw, size, size, road=1.0, relief=2.0):
             S.claim(x, z, yaw, size, size, PLOT)
             S.prop(k, x, z, yaw)
+    # s5_yards.py puts order into this.
+    S.strewn = (first, len(S.props))
     for x, z, yaw, k in ((2462, 262, 0.1, "truck"), (2590, 262, np.pi / 2, "truck"), (2900, 224, np.pi / 2, "truck"), (2660, 262, np.pi / 2, "van"), (2760, 290, 0, "truck"), (3000, 280, 0.4, "tractor")):
         S.prop(k, x, z, yaw)
     # Yard fence with a gate on the works road.
@@ -976,6 +980,7 @@ def paint():
     greens.mow(land, GARDEN, MEADOW)
     for x, z, yaw, hw, hd, value, over in S.stamps:
         stamp(land, x, z, yaw, hw, hd, value, over)
+    yards.paint(land)
     f = PolylineField(30.0)
     for i, d in enumerate(S.drives):
         f.add(d["p"], i, d["half"])
@@ -1030,6 +1035,7 @@ def main():
     railway()
     greens.dress(S)
     country.dress(S, spots)
+    yards.dress(S)
     S.h = level_pads()
     S.land = paint()
     save("s5_height", S.h)
@@ -1041,7 +1047,7 @@ def main():
         by.setdefault(b["place"] or "-", []).append(b["type"])
     log({k: len(v) for k, v in by.items() if len(v) > 9}, "total", len(S.buildings))
     log("props", len(S.props), "trees", len(S.trees), "fences", len(S.fences), "patches", len(S.patches), "plots", len(S.plots), "lines", len(S.lines), "drives", len(S.drives))
-    pickle.dump(dict(buildings=S.buildings, props=S.props, trees=S.trees, fences=S.fences, patches=S.patches, plots=S.plots, lines=S.lines, drives=S.drives, farms=spots, pads=S.pads, paths=S.paths),
+    pickle.dump(dict(buildings=S.buildings, props=S.props, trees=S.trees, fences=S.fences, patches=S.patches, plots=S.plots, lines=S.lines, drives=S.drives, farms=spots, pads=S.pads, paths=S.paths, tracks=S.tracks),
                 open(cache_path("s5_places.pkl"), "wb"))
 
 

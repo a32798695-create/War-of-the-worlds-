@@ -329,7 +329,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	}
 	if (code == 54) {
 		// The folds of a container are four times as wide as those of a roof.
-		layer = par > 0.5 ? S_PAINT_METAL : 10;
+		layer = (int(par + 0.5) & 1) == 1 ? S_PAINT_METAL : 10;
 		uv *= 0.27;
 		dux *= 0.27;
 		duy *= 0.27;
@@ -343,8 +343,8 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		s.roughness = mix(0.55, s.roughness, k);
 	}
 	if (code == 54) {
-		float rust = smoothstep(0.55, 0.70, mid.r * 0.50 + big.b * 0.38 + 0.20 * smoothstep(0.7, 0.0, above) + 0.10 * s.height);
-		vec3 paint = FREIGHT_TINT[(int(seed * 255.0 + 0.5) * 5 >> 2) & 7] * (0.72 + 0.55 * s.height);
+		float rust = smoothstep(0.59, 0.73, mid.r * 0.50 + big.b * 0.38 + 0.20 * smoothstep(0.7, 0.0, above) + 0.10 * s.height);
+		vec3 paint = FREIGHT_TINT[((int(seed * 255.0 + 0.5) * 5 >> 2) + (int(par + 0.5) >> 1)) & 7] * (0.72 + 0.55 * s.height);
 		s.albedo = mix(paint, vec3(0.155, 0.068, 0.032) * (0.6 + 0.8 * mid.g), rust);
 		s.roughness = mix(0.52, 0.85, rust);
 		layer = S_PAINT_METAL;
@@ -378,7 +378,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 				float runs = textureGrad(macro_noise, vec2(uv.x / 1.7 + seed * 3.0, uv.y / 26.0), vec2(dux.x / 1.7, dux.y / 26.0), vec2(duy.x / 1.7, duy.y / 26.0)).g;
 				f.albedo *= 1.0 - (layer == S_RENDER ? 0.42 : 0.34) * soaked * smoothstep(1.0 - 0.75 * soaked, 1.05, runs + 0.15);
 			}
-		} else if (wn.y > 0.5 && layer != 22) {
+		} else if (wn.y > 0.5 && layer != 22 && layer != 27 && layer != 31) {
 			float moss = smoothstep(0.52, 0.80, mid.b * 0.6 + big.g * 0.4) * (code == 33 ? 0.55 : 0.35);
 			f.albedo = mix(f.albedo, vec3(0.105, 0.115, 0.045), moss * (1.0 - 0.5 * s.height));
 		}
