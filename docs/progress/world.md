@@ -21,7 +21,7 @@ ground, observatory, windmills, orchards, hop gardens.
 | `pack.gd -- tables tables`, `-- tables trees_table` | `resources/world/*.res` |
 | `kit/build.py`, `kit/levels.py`, `s12_far.py` | buildings, vehicles, props; their coarser levels; everything for the distance |
 | `s11_map.py` | the map in the player's hand |
-| `tex/ground.py`, `tex/structure.py`, `tex/signs.py`, `veg/leaves.py`, `veg/clumps.py`, `veg/bark.py`, `veg/bake.py` | materials, lettering, plants |
+| `tex/ground.py`, `tex/structure.py`, `tex/signs.py`, `tex/noise.py`, `veg/leaves.py`, `veg/clumps.py`, `veg/bark.py`, `veg/bake.py` | materials, lettering, plants |
 
 Hand-written design data: `design.py` (water, relief), `design_roads.py`, `design_places.py`. Scratch
 output is in `tools/world/_cache/` (not in git). A change of places needs stages 5, 8, `pack.gd -- tables
@@ -37,7 +37,9 @@ tables` and 12; one that moves trees or paves ground needs 5 to 12.
 - `WorldImpacts`, `WorldScars`, `WorldDamage`, `WorldMemory`: craters, fires, felled trees, crushed cars,
   and their saved state.
 - `NavLayer`: walking map round the settlements. Neighbouring cells share the corners along their border;
-  joining them by distance, as the engine does by default, took seconds for each new cell.
+  joining them by distance, as the engine does by default, took seconds for each new cell. `NavPieces`
+  puts its triangles together to large convex pieces. `NavLayer.layers_between(from, to)` limits a search
+  to the cells near the way: 0.2 ms instead of 1.1.
 
 ## Conventions
 - Map x, z in -4096..4096. Height sample (row, col) sits at x = -4096 + 2 col, z = -4096 + 2 row.
