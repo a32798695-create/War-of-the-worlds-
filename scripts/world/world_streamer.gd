@@ -19,7 +19,10 @@ class Job:
 	var key := 0
 	var task := -1
 	var payload: Variant
+	## Out of reach by now; wanted again if the focus comes back before the work is done.
 	var cancelled := false
+	## Begun before a change of settings: a new job takes its place.
+	var outdated := false
 
 var layers: Array[WorldLayer] = []
 var focus := Vector3(INF, 0, INF)
@@ -79,6 +82,7 @@ func reload(layer: WorldLayer) -> void:
 	for job in _queue + _running + _waiting:
 		if job.layer == layer:
 			job.cancelled = true
+			job.outdated = true
 	for key: int in layer.state.keys():
 		if layer.state[key] == WorldLayer.READY or layer.state[key] == WorldLayer.WAITING:
 			layer.drop(key)
@@ -117,8 +121,28 @@ func _distance(layer: WorldLayer, key: int, at: Vector3) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
+## The focus may turn round sooner than the work is done. What was given up is wanted again, and
+## what still waits to be dropped has to go first, or it would take the new cell with it.
+func _turn_back() -> void:
+	for job in _running + _waiting:
+		if job.cancelled and not job.outdated and _distance(job.layer, job.key, focus) <= job.layer.reach + job.layer.slack:
+			job.cancelled = false
+	for i in range(_dropping.size() - 1, -1, -1):
+		var job := _dropping[i]
+		if _distance(job.layer, job.key, focus) <= job.layer.reach:
+			_dropping.remove_at(i)
+			_let_go(job)
+
+
+func _let_go(job: Job) -> void:
+	job.layer.drop(job.key)
+	if job.layer.on_change.is_valid():
+		job.layer.on_change.call(job.key, false)
+
+
 ## Compares what should be loaded with what is.
 func _survey() -> void:
+	_turn_back()
 	for layer in layers:
 		var n := layer.side()
 		var r := layer.reach
@@ -168,9 +192,10 @@ func _collect() -> void:
 			continue
 		WorkerThreadPool.wait_for_task_completion(job.task)
 		_running.remove_at(i)
+		if job.outdated:
+			continue
 		if job.cancelled:
-			if job.layer.state.get(job.key, WorldLayer.ABSENT) == WorldLayer.BUILDING:
-				job.layer.state.erase(job.key)
+			job.layer.state.erase(job.key)
 			continue
 		job.layer.state[job.key] = WorldLayer.WAITING
 		_waiting.append(job)
@@ -191,7 +216,4 @@ func _commit(until: int) -> void:
 		if job.layer.on_change.is_valid():
 			job.layer.on_change.call(job.key, true)
 	while not _dropping.is_empty() and Time.get_ticks_usec() < until:
-		var job: Job = _dropping.pop_front()
-		job.layer.drop(job.key)
-		if job.layer.on_change.is_valid():
-			job.layer.on_change.call(job.key, false)
+		_let_go(_dropping.pop_front() as Job)
