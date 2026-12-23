@@ -67,7 +67,9 @@ class Box:
 
 
 def load_all():
-    get = lambda kind, spec: pickle.load(open(models.path(kind, spec["name"]), "rb"))
+    def get(kind, spec):
+        with open(models.path(kind, spec["name"]), "rb") as handle:
+            return models.light(pickle.load(handle))
     return [get("head", s) for s in cast.HEADS], [get("body", s) for s in cast.BODIES]
 
 

@@ -11,7 +11,7 @@ are not in this repository, only what the scripts made from them.
 | Faces, necks and hands (base mesh, shape targets, skins, eyes, eyebrows, eyelashes), the cuts of the garments, shoes and hair listed below | MakeHuman, http://www.makehumancommunity.org. Released in September 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier | CC0 1.0 Universal | `models/humans/people.res`, `textures/humans/*.webp` |
 | Double-breasted suits (man, woman), tiered skirt, inverted bob | MakeHuman community asset packs suits01, dress01 and hair01, http://static.makehumancommunity.org/assets/assetpacks.html; the pieces used carry the name of Margaret Toigo | CC0 1.0 Universal | the same |
 | Bone weights of the `game_engine` rig, vertex groups of the base mesh | MPFB (MakeHuman Plugin for Blender), its data files | CC0 1.0 Universal | weights in `models/humans/people.res` |
-| Motion capture, retargeted to our own skeleton | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, read from a file with 836 of its clips on a 31-body figure | Free to use, also in products that are sold; the data itself may not be resold, not even converted | `animations/humans/people_clips.res`, the motion table in `people.res` |
+| Motion capture, retargeted to our own skeleton | CMU Graphics Lab Motion Capture Database, http://mocap.cs.cmu.edu, read from a file with 836 of its clips on a 31-body figure | Free to use, also in products that are sold; the data itself may not be resold, not even converted | `animations/humans/people.res`, the motion table in `people.res` |
 
 The acknowledgement CMU asks for, which also belongs in the game's credits screen:
 

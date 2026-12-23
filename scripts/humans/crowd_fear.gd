@@ -86,6 +86,8 @@ func decide(i: int) -> void:
 			if fear[i] > 0.45 and rng.randf() < 0.75:
 				_start_running(i, at)
 			elif fear[i] > 0.3:
+				if clip_once[clip_of(i)] == 1:
+					stay(i, yaw_of(i), clip_cower if rng.randf() < 0.4 else clip_idle[0])
 				wake_in(i, rng.randf_range(1.5, 4.0))
 			else:
 				_calm_again(i)
