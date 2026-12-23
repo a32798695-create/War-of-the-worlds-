@@ -250,7 +250,11 @@ func _stroll_on(i: int) -> void:
 		legs[i] -= 1
 		if legs[i] <= 0:
 			node[i] = -1
-			_pause(i)
+			if CrowdPlace.is_off_road(from):
+				_pause(i)
+			else:
+				# Not in the middle of the road.
+				make_plan(i)
 			return
 		var next := graph.neighbors(at)
 		if next.is_empty():
