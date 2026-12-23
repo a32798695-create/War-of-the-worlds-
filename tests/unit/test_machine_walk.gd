@@ -113,7 +113,7 @@ func test_legs_are_solid_and_a_landing_foot_throws_the_player_aside() -> void:
 	var foot_body := machine.get_node("Foot%d" % landed.leg) as AnimatableBody3D
 	check(foot_body.collision_layer == 0, "the foot is not solid while he lies beneath it")
 	player.global_position += Vector3(9.0, 0.0, 0.0)
-	simulate(machine, STEP * 1.01)
+	simulate(machine, STEP * Harrow.TICKS[Harrow.Tier.NEAR] * 1.01)
 	check(foot_body.collision_layer != 0, "but as soon as he is out")
 
 

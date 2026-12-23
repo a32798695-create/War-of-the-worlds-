@@ -35,6 +35,8 @@ var _yaw_rate := PackedFloat32Array([0.0, 0.0])
 var _pitch_rate := PackedFloat32Array([0.0, 0.0])
 var _rail := PackedFloat32Array([0.0, 0.0])
 var _phase := PackedFloat32Array([0.0, 0.0])
+## Length of each beam in the last picture.
+var _far := PackedFloat32Array([40.0, 40.0])
 var _clock := 0.0
 var _lights: Array[SpotLight3D] = []
 
@@ -115,7 +117,8 @@ func show(rig: HarrowRig, fx: MachineFx, host: Node3D, eye: Vector3, real: bool)
 		var pod := rig.bone_transform(PODS[i])
 		var aim := -pod.basis.z
 		var at := pod.origin + aim * 1.0
-		var reach := _reach(at, aim)
+		_far[i] = _reach(at, aim, _far[i])
+		var reach := _far[i]
 		spots[i] = at + aim * reach
 		var length := minf(reach * 1.06, _config.beam_length)
 		var light := _config.lamp_color
@@ -131,16 +134,14 @@ func show(rig: HarrowRig, fx: MachineFx, host: Node3D, eye: Vector3, real: bool)
 			fx.show_glow(spots[i], reach * _config.beam_spread * 1.5, light * (0.34 * bright), 0.6, 1.0)
 
 
-## Distance along a beam to the ground.
-func _reach(at: Vector3, aim: Vector3) -> float:
+## Distance along a beam to the ground. The last picture's answer is so close to it
+## that one look at the land is enough.
+func _reach(at: Vector3, aim: Vector3, last: float) -> float:
 	if aim.y > -0.04:
 		return _config.lamp_range
-	var far := 40.0
-	for k in 3:
-		var p := at + aim * far
-		var level := Game.world.get_height(p.x, p.z) if Game.world else floor_level
-		far = clampf((at.y - level) / -aim.y, 5.0, _config.lamp_range)
-	return far
+	var p := at + aim * last
+	var level := Game.world.get_height(p.x, p.z) if Game.world else floor_level
+	return clampf((at.y - level) / -aim.y, 5.0, _config.lamp_range)
 
 
 func _set_real(real: bool, host: Node3D) -> void:

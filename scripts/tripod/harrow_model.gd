@@ -22,6 +22,8 @@ var skeleton: Skeleton3D
 var material: ShaderMaterial
 ## Its shadow where the shadow maps do not reach.
 var shade: MachineShade
+## The dark below its feet.
+var footing: MachineFooting
 
 var _parts: Array[Array] = []
 var _shadows: Array[Array] = []
@@ -73,6 +75,8 @@ func setup() -> void:
 		simplest.append(_parts[p][LEVELS - 1])
 	shade = MachineShade.new()
 	shade.setup(skeleton, simplest)
+	footing = MachineFooting.new()
+	add_child(footing)
 	set_uniform_level(0)
 
 
