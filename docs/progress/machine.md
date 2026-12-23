@@ -46,7 +46,7 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
   People go through `Game.population.capture_along`, the player through `expose`. `Events.civilians_captured` is the
   population's to emit.
 - The ray is one ribbon, 2.6 times as broad as its sheath: the room is for two arcs that strike anew 22 times a second
-  (5 with `reduce_flashes`). Packets of light run along it and swell it. Eight texture reads, no more.
+  (5 with `reduce_flashes`). Packets of light run along it and swell it. Six texture reads of the eight allowed.
 
 ## Emergence
 - Pure function of `phase`, `phase_time`, `strikes_done` and `get_rise_progress()`. `MachineEmergence` leads, `MachineGround`
@@ -88,7 +88,7 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
   without them). One at 60 m and two within 250 m come to about 105 k with shadows, by the triangle counts above.
 - Script for three hunting machines per phone picture (one process, two physics ticks): about 0.8 ms, over the share of
   0.6. Rig 0.25, lamps 0.15, walk 0.13, brain 0.08, smoke and light 0.07, shared effects 0.06, the rest 0.1. What is
-  left is mostly the 78 bones; fewer pictures per solve would show as stutter at 150 m.
+  left is mostly the 78 bones; solving them for every other picture only would show as stutter at 150 m.
 
 ## Pictures
 - `tools/tripod/pose_shot.sh` is the common picture harness with helpers to stage a scene (`walk`, `ray`, `people`,
