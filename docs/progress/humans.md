@@ -13,7 +13,8 @@ instanced figures. Sources and licences: `docs/credits/humans.md`.
 | Afternoon | `crowd_daily.gd` | Strolls, errands, benches, talks in a ring with one speaker at a time, work, time indoors (55 %). |
 | Storm | `crowd_storm.gd` | Looking up, pointing, going in when the wind rises, flinching, the ring of the curious, stepping back. |
 | Fear | `crowd_fear.gd` | Seven tempers, fear per person and in the air, running along the ways away from the nearest machine, doors, cowering. |
-| Leaving | `crowd_leaving.gd` | Each settlement gives itself up some time after the first machine; its people walk to the evacuation site and round any machine in their way. |
+| Together | `crowd_together.gd` | Somebody trips, a helpful one stops and pulls them up; small groups crouch in the sheds and barns the map calls shelters. |
+| Leaving | `crowd_leaving.gd` | Each settlement gives itself up some time after the first machine; its people walk to the evacuation site and round any machine in their way, and wait there together as long as somebody looks on. |
 | Drawing | `crowd_renderer.gd`, `shaders/humans/crowd*.gdshader*` | Sorts ten times a second into near (24 m), middle (60 m) and far (210 m) figures and shadows: one draw call each. |
 | Near people | `crowd_avatars.gd`, `civ_avatar.gd`, `civ_look.gd` | A pool of skeletons with AnimationTree, blinking, glances, a look at the player, hands that open and close. |
 | Capture | `crowd_dissolve.gd` | Sixteen slots of figures that turn into motes, one light. |
@@ -37,17 +38,25 @@ repository; without them the finished files in `models/`, `textures/` and
 - The three crowd figures share one mesh per level. Where a point lies on each outfit
   and head stands in one small float picture, read with `texelFetch`.
 - Clip phases follow the metres walked, so feet do not slide (checked in a test).
+- Nobody stops for a talk on asphalt. Doors are walked through while somebody looks on;
+  farther away people simply go in.
+- Where no camera is within 330 m, people on the road decide only every 26 m, and only
+  where the road runs straight: who cuts a corner ends up in a house.
+- Who left the road because of a machine comes back to it at the nearest point ahead.
+  Going back to where they left it kept half the village from ever getting away.
 
 ## Looking at people
 
     tools/humans/look.sh [--stage] --shots=/abs/shots.json --out=/abs/dir
 
-`find` picks a scene by itself (`chat`, `walk`, `sit`, `flee`, `leave`, `busy`, ...),
-`lineup` puts chosen outfits and heads in a row. `tests/unit/test_humans_valley.gd`
+`find` picks a scene by itself (`chat`, `walk`, `sit`, `flee`, `leave`, `up`, `help`,
+`busy`, ...), `lineup` puts chosen outfits and heads in a row, `levels` draws one moment
+with each level of detail, `share` prints what the people add to the picture. `tests/unit/test_humans_valley.gd`
 prints how many people are out in the village at each stage of the story.
 
 ## Next
 
-- Stumbling and being helped up; shelters as places to hide.
-- Steering between walkers who meet head on.
-- Brows a little stronger, brown eyes less red.
+- Steering between walkers who meet head on: they pass through each other now and then.
+- Rubber boots fade into the trousers on the simpler figures (colour per point only).
+- People sit at the height of the captured bench; real benches were not compared.
+- Both hands point when somebody points.

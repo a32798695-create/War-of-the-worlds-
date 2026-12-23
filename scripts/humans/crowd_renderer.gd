@@ -55,6 +55,9 @@ func setup(cast: CivCast, sim: CrowdFear, looks: CrowdLooks, numbers: CrowdTunin
 		add_child(node)
 		if level < 3:
 			_layers.append(node)
+			if level == 2:
+				# So few triangles cut across the roundings; a little more body makes up for it.
+				material.set_shader_parameter(&"thinner", -0.010)
 		else:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 			material.set_shader_parameter(&"thinner", 0.022)
