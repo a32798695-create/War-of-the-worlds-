@@ -16,6 +16,8 @@ const SIXTH := PI / 3.0
 const FOOT_HANG := 6.0
 ## Lowest point of the bell below the yoke at rest.
 const BELL_DROP := 21.2
+## Most seconds the springs of the body may move on by at once. They burst at about three times that.
+const LONGEST := 0.14
 
 var pose := HarrowPose.new()
 var steps: Array[HarrowStep] = [HarrowStep.new(), HarrowStep.new(), HarrowStep.new()]
@@ -134,6 +136,13 @@ func _settle() -> void:
 
 
 func tick(dt: float) -> void:
+	var parts := maxi(ceili(dt / LONGEST), 1)
+	for part in parts:
+		_advance(dt / parts)
+	_write()
+
+
+func _advance(dt: float) -> void:
 	_drive(dt)
 	_schedule(dt)
 	for i in LEGS:
@@ -146,7 +155,6 @@ func tick(dt: float) -> void:
 	_carry_body(dt)
 	_swing_bell(dt)
 	_turn_ring(dt)
-	_write()
 
 
 ## Ask for one idle step that shifts the stance a little.

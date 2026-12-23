@@ -55,6 +55,25 @@ func test_ten_minutes_of_walking_keep_every_promise() -> void:
 	check(bell > 1.5, "the bell keeps %.1f m from the ground" % bell)
 
 
+## The long run (tools/common/soak.sh) plays twenty times as fast: a distant machine then moves on by
+## more than a second at once. The springs of its body burst and it was gone for good.
+func test_long_ticks_do_not_burst_the_springs() -> void:
+	var machine := director.spawn_machine(Vector3(-150.0, 0.0, 60.0)) as Harrow
+	machine.thinking = false
+	var walk := machine.walk
+	var rest := walk.height - stage.get_height(walk.body.x, walk.body.y)
+	var highest := 0.0
+	for tick in 900:
+		if tick % 25 == 0:
+			walk.desired = -walk.body.normalized().rotated(0.6) * [0.0, 8.0, 13.0][(tick / 25) % 3]
+		walk.tick(80.0 / 60.0)
+		if not (is_finite(walk.height) and walk.body.is_finite() and walk.pose.yoke.is_finite()):
+			check(false, "numbers break after %d long ticks" % tick)
+			return
+		highest = maxf(highest, absf(walk.height - stage.get_height(walk.body.x, walk.body.y) - rest))
+	check(highest < 25.0, "the body stays on its legs (%.1f m off)" % highest)
+
+
 func test_five_machines_stay_within_the_budget() -> void:
 	var list: Array[Harrow] = []
 	for i in 5:
