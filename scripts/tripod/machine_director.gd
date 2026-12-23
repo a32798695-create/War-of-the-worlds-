@@ -24,6 +24,7 @@ var _machines: Array[Node3D] = []
 var _emergences: Dictionary[int, MachineEmergence] = {}
 var _nav := MachineNav.new()
 var _focus: Node3D
+var _sun: DirectionalLight3D
 var _next_seed := 7
 var _share_due := 0.0
 
@@ -223,9 +224,20 @@ func load_state(state: Dictionary) -> void:
 		machine.brain.restore(data)
 
 
+## The sky belongs to another scene; its light is found once and asked every frame.
+func _follow_sun() -> void:
+	if not is_instance_valid(_sun) and Game.weather and Engine.get_process_frames() % 30 == 0:
+		var lights := Game.weather.find_children("*", "DirectionalLight3D", true, false)
+		_sun = lights[0] if not lights.is_empty() else null
+	if is_instance_valid(_sun):
+		var air := get_viewport().find_world_3d().environment
+		MachineShade.follow(_sun, Game.weather.get_darkness(), air.fog_density if air else 0.0)
+
+
 func _process(_delta: float) -> void:
 	var eye := Game.get_focus_position()
 	var lit := 0
+	_follow_sun()
 	for machine: Harrow in _machines:
 		var d := eye.distance_to(machine.global_position + Vector3.UP * 25.0)
 		machine.real_lamps = d < lit_distance and lit < lit_machines
@@ -233,3 +245,4 @@ func _process(_delta: float) -> void:
 			lit += 1
 		machine.tier = Harrow.Tier.NEAR if d < middle_distance else (Harrow.Tier.MIDDLE if d < far_distance else Harrow.Tier.FAR)
 		machine.model.update_lod(eye)
+		machine.model.shade.update(d)

@@ -13,8 +13,12 @@ signal stood_up(machine: Harrow, lived: bool)
 
 ## Seconds of smoke to make up for when a moment is entered directly.
 const PREWARM := 13.0
+## Dust hangs in the air longer than that.
+const HISTORY := 18.0
 const WAIT := EmergenceProfile.WAIT_SECONDS
 const FAR := 1500.0
+## Seconds the light in the crater takes to die once the machine stands free.
+const AFTERGLOW := 24.0
 
 enum Beat { TREMOR, KNOCK, FALL, BURST, SLAM, HAUL, FREE, LIFT, LAND, SLIT, LAMP }
 enum Stream { WISP, JET, COLUMN, EMBER, SPILL, VEIL, PLUME }
@@ -32,11 +36,17 @@ var pose := HarrowPose.new()
 @onready var ground := $Ground as MachineGround
 @onready var _light := $Light as OmniLight3D
 
+## Seconds since the machine has stood up.
+var _cooled := 0.0
+
 var _rng := RandomNumberGenerator.new()
 ## Beats as (seconds, kind, which), in order.
 var _plan: Array[Vector3] = []
 var _next := 0
-var _due := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+## The streams of smoke, dust and earth: the moment they have run up to, and what
+## each of them owes. Below nothing, so that they do not all begin at once.
+var _poured := 0.0
+var _owed := PackedFloat32Array([-0.6, -0.2, -0.9, -0.4, -0.7, -0.3, -0.1])
 var _seconds := -INF
 var _tone := Color(0.17, 0.12, 0.08)
 var _rumble: AudioStreamPlayer3D
@@ -105,6 +115,9 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _done:
+		_cool_down(delta)
+		return
 	match event.phase:
 		EmergenceEvent.Phase.LIGHTNING:
 			if event.strikes_done > 0:
@@ -120,8 +133,8 @@ func finish() -> void:
 	var lived := _seconds > HarrowRise.SECONDS - 1.0
 	show_moment(HarrowRise.SECONDS, 0.0)
 	_done = true
-	set_process(false)
-	_light.visible = false
+	set_process(lived)
+	_light.visible = lived
 	if _rumble:
 		_rumble.queue_free()
 		_rumble = null
@@ -149,7 +162,7 @@ func show_moment(t: float, delta: float) -> void:
 		rise.find_stands()
 	if entered:
 		from = maxf(t - PREWARM, -WAIT)
-		_due.fill(from)
+		_poured = maxf(t - HISTORY, -WAIT)
 		while _next < _plan.size() and _plan[_next].x < from:
 			_next += 1
 	_show_machine(t, delta, entered)
@@ -179,16 +192,27 @@ func _show_machine(t: float, delta: float, entered: bool) -> void:
 	machine.model.update_lod(Game.get_focus_position())
 	machine.show_pose(pose)
 	if entered and t > 45.0:
-		for k in 40:
-			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 10.0 - k * 0.25)
+		for k in 20:
+			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 5.0 - k * 0.25)
 	machine.show_effects(delta)
 
 
 func _show_light(t: float) -> void:
-	var power := MachineGround.light_below(t)
+	_light.position.y = clampf(rise.height_at(t) - 12.0, -19.0, -4.0)
+	_shine(MachineGround.light_below(t))
+
+
+## The crater goes dark only after the machine has left it.
+func _cool_down(delta: float) -> void:
+	_cooled += delta
+	var left := maxf(1.0 - _cooled / AFTERGLOW, 0.0)
+	_shine(MachineGround.light_below(HarrowRise.SECONDS + _cooled) * left * left)
+	set_process(left > 0.0)
+
+
+func _shine(power: float) -> void:
 	_light.visible = power > 0.01
 	_light.light_energy = power * 9.0
-	_light.position.y = clampf(rise.height_at(t) - 12.0, -19.0, -4.0)
 	if _light.visible:
 		# The air over the opening is full of it.
 		fx.show_glow(ground.site + Vector3.UP * 2.0, 27.0, Color(0.20, 0.36, 0.62) * (0.42 * power), 0.0)
@@ -358,24 +382,43 @@ func _shed(count: int, age: float) -> void:
 
 # --- Streams ----------------------------------------------------------------------------------
 ## Smoke, dust, sparks and falling earth that never stop for long.
+## Puffs and pieces a second at a moment of the rise, with every effect switched on.
+static func _rate(kind: Stream, t: float) -> float:
+	match kind:
+		Stream.WISP:
+			return 0.5 * smoothstep(-178.0, -150.0, t) * (1.0 - smoothstep(-9.0, -5.0, t))
+		Stream.JET:
+			return 3.0 * smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(20.0, 34.0, t))
+		Stream.COLUMN:
+			return (2.6 * smoothstep(12.0, 22.0, t) - 1.4 * smoothstep(46.0, 80.0, t)) * (1.0 - smoothstep(90.0, 114.0, t))
+		Stream.PLUME:
+			return (2.3 * smoothstep(2.0, 13.0, t) - 1.0 * smoothstep(50.0, 78.0, t)) * (1.0 - smoothstep(84.0, 108.0, t))
+		Stream.EMBER:
+			return 9.0 * smoothstep(1.0, 9.0, t) * (1.0 - smoothstep(40.0, 70.0, t))
+		Stream.SPILL:
+			return 22.0 * smoothstep(52.0, 60.0, t) * (1.0 - smoothstep(84.0, 112.0, t))
+		Stream.VEIL:
+			return 1.8 * smoothstep(50.0, 58.0, t) * (1.0 - smoothstep(88.0, 108.0, t))
+	return 0.0
+
+
+## Give out what has come due since the last picture. The rates are added up over the
+## time: to ask only the rate of the moment when the next puff is due would let a
+## stream that begins gently sleep through the whole rise.
 func _pour(t: float) -> void:
-	_stream(Stream.WISP, 0.5 * smoothstep(-178.0, -150.0, t) * (1.0 - smoothstep(-9.0, -5.0, t)) if t < 0.0 else 0.0, t)
-	_stream(Stream.JET, 3.0 * smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(20.0, 34.0, t)), t)
-	_stream(Stream.COLUMN, (2.6 * smoothstep(12.0, 22.0, t) - 1.4 * smoothstep(46.0, 80.0, t)) * (1.0 - smoothstep(90.0, 114.0, t)), t)
-	_stream(Stream.PLUME, (1.9 * smoothstep(3.0, 16.0, t) - 0.9 * smoothstep(50.0, 78.0, t)) * (1.0 - smoothstep(84.0, 108.0, t)), t)
-	_stream(Stream.EMBER, 9.0 * smoothstep(1.0, 9.0, t) * (1.0 - smoothstep(40.0, 70.0, t)), t)
-	_stream(Stream.SPILL, 22.0 * smoothstep(52.0, 60.0, t) * (1.0 - smoothstep(84.0, 112.0, t)), t)
-	_stream(Stream.VEIL, 1.8 * smoothstep(50.0, 58.0, t) * (1.0 - smoothstep(88.0, 108.0, t)), t)
-
-
-func _stream(kind: Stream, rate: float, now: float) -> void:
-	if rate <= 0.01:
-		_due[kind] = now
-		return
-	rate *= fx.share()
-	while _due[kind] < now:
-		_emit(kind, now - _due[kind], _due[kind])
-		_due[kind] += _rng.randf_range(0.5, 1.5) / rate
+	var from := maxf(_poured, t - HISTORY)
+	_poured = t
+	while from < t:
+		var step := minf(t - from, 0.25)
+		for kind: Stream in Stream.values():
+			# The pillar tells the whole town where to look: it may never get thin.
+			var share := maxf(fx.share(), 0.6) if kind == Stream.PLUME else fx.share()
+			_owed[kind] += _rate(kind, from) * share * step
+			while _owed[kind] > 0.0:
+				_owed[kind] -= _rng.randf_range(0.5, 1.5)
+				var when := from + _rng.randf() * step
+				_emit(kind, t - when, when)
+		from += step
 
 
 func _emit(kind: Stream, age: float, when: float) -> void:
@@ -387,12 +430,14 @@ func _emit(kind: Stream, age: float, when: float) -> void:
 			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8)
 		Stream.COLUMN:
 			var at := site + _around() * 12.0 * sqrt(_rng.randf()) + Vector3.DOWN * 3.0
-			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.42 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))
+			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.8 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))
 		Stream.PLUME:
 			# The pillar one sees over the roofs: few, large, slow, taller by the second.
-			var grown := smoothstep(3.0, 26.0, when)
+			# Some stay low, some shoot up, so that it stands on the ground.
+			var grown := smoothstep(1.0, 20.0, when)
+			var force := _rng.randf()
 			var at := site + _around() * 9.0 * sqrt(_rng.randf()) + Vector3.UP * 2.0
-			fx.puff(fx.pit_dust, at, _around() + Vector3.UP * lerpf(9.0, 24.0, grown) * _rng.randf_range(0.7, 1.15), site.y - 1.0, lerpf(0.8, 1.7, grown), age, 0.85, -0.5 * MachineGround.light_below(when) * _rng.randf_range(0.5, 1.0))
+			fx.puff(fx.pit_dust, at, _around() + Vector3.UP * (5.0 + (7.0 + 16.0 * grown) * force), site.y - 1.0, (0.7 + 0.5 * grown) * (0.8 + 0.5 * force), age, 1.0, -0.9 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))
 		Stream.EMBER:
 			if age < 0.5:
 				fx.spark(_spot(1.0, 22.0), Vector3(_rng.randfn(), _rng.randf_range(4.0, 12.0), _rng.randfn()), 0.05, Color(1.0, 0.42, 0.10) * _rng.randf_range(0.6, 1.6), _rng.randf_range(1.2, 3.0), 2.0, 0.8)

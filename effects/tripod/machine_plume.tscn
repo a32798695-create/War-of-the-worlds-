@@ -1,0 +1,20 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/machine_plume.gd" id="1"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_plume.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://textures/tripod/machine_noise.png" id="3"]
+
+[sub_resource type="ShaderMaterial" id="plume_material"]
+render_priority = 0
+shader = ExtResource("2")
+shader_parameter/noise_map = ExtResource("3")
+
+[sub_resource type="QuadMesh" id="ribbon"]
+subdivide_depth = 33
+
+[node name="MachinePlume" type="MeshInstance3D"]
+layers = 8
+material_override = SubResource("plume_material")
+cast_shadow = 0
+mesh = SubResource("ribbon")
+script = ExtResource("1")

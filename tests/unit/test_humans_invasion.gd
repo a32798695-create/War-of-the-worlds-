@@ -1,39 +1,6 @@
 extends HumansCase
 ## Storm, invasion, evacuation and capture on the test ground, with a machine that is only a point.
 
-class FakeMachines extends MachineProvider:
-	var machine := Node3D.new()
-
-	func _init() -> void:
-		add_child(machine)
-
-	func get_machines() -> Array[Node3D]:
-		return [machine]
-
-	func get_nearest(_position: Vector3) -> Node3D:
-		return machine
-
-
-var _real: MachineProvider
-
-
-func after_each() -> void:
-	if _real != null:
-		Game.machines.queue_free()
-		Game.machines = _real
-		_real = null
-	await super()
-
-
-func _send_machine(at: Vector3) -> FakeMachines:
-	_real = Game.machines
-	var fake := FakeMachines.new()
-	add_child(fake)
-	fake.machine.global_position = at
-	Game.machines = fake
-	return fake
-
-
 func _modes() -> Dictionary[int, int]:
 	var out: Dictionary[int, int] = {}
 	for m in people.crowd.mode:
@@ -75,7 +42,7 @@ func test_storm_changes_the_day() -> void:
 	var site := Game.world.get_sites(&"emergence")[0]
 	var event := EmergenceEvent.new(site, Game.config.emergence_profile, true)
 	Events.emergence_phase_changed.emit(event, EmergenceEvent.Phase.DARK_CLOUDS, 0)
-	event.skip_to(EmergenceEvent.Phase.YELLOW_CLOUDS, 0.2)
+	event.skip_to(EmergenceEvent.Phase.DARK_CLOUDS, 0.7)
 	await _live(20.0)
 	var looking := 0
 	for i in people.crowd.count:

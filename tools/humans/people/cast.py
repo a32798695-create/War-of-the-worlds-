@@ -32,7 +32,7 @@ HEADS = [
     dict(name="arthur", sit="m", macro=_macro(1, 74, CAUCASIAN, 0.45, 0.4), skin="old_caucasian_male", hair="hair_short01", beard=0.2, moustache=0.9,
          eyes="lightblue", brow="eyebrow009",
          details={"ears/ear-scale": 0.5, "nose/nose-scale-vert": 0.4, "chin/chin-jaw-drop": 0.2, "head/head-fat": -0.3}),
-    dict(name="helen", sit="w", macro=_macro(0, 43, CAUCASIAN, 0.5, 0.45), skin="middleage_caucasian_female", hair="hair_bob01",
+    dict(name="helen", sit="w", macro=_macro(0, 43, CAUCASIAN, 0.5, 0.45), skin="middleage_caucasian_female", hair="hair_toigo_inverted_bob",
          eyes="green", brow="eyebrow010",
          details={"cheek/cheek-bones": 0.4, "mouth/mouth-scale-horiz": 0.3, "chin/chin-height": 0.2}),
     dict(name="margaret", sit="w", macro=_macro(0, 72, CAUCASIAN, 0.6, 0.4), skin="old_caucasian_female", hair="hair_toigo_inverted_bob",
