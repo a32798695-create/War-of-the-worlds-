@@ -20,6 +20,10 @@ const CLOUD_MAP: Texture2D = preload("res://textures/sky/cloud_map.png")
 const HIGH_WIND := 1.7
 ## How long the finest cloud shapes last before new ones take their place.
 const FRAY_SECONDS := 9.0
+## Below this field of view, in degrees, the cloud pictures are seen enlarged.
+const GLASSES_FOV := 40.0
+## Side in pixels of the copy of the cloud map that tells sun from shade.
+const SHADOW_MAP := 128
 
 @export var lighting: WeatherLighting
 @export var dome: SkyDome
@@ -68,6 +72,10 @@ func _ready() -> void:
 	_cloud_image = CLOUD_MAP.get_image()
 	if _cloud_image and _cloud_image.is_compressed():
 		_cloud_image.decompress()
+	if _cloud_image:
+		# Only the drifting shadow is read from it; a small copy will do.
+		_cloud_image.clear_mipmaps()
+		_cloud_image.resize(SHADOW_MAP, SHADOW_MAP, Image.INTERPOLATE_TRILINEAR)
 	_state = start_look
 	_base.copy_from(LOOKS[_state])
 	_from.copy_from(_base)
@@ -264,6 +272,8 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	_sky.set_shader_parameter(&"eye_moved_b", eye - dome.newer.eye)
 	_sky.set_shader_parameter(&"carried_a", _carried(dome.older))
 	_sky.set_shader_parameter(&"carried_b", _carried(dome.newer))
+	var camera := get_viewport().get_camera_3d()
+	_sky.set_shader_parameter(&"rounding", 2 if camera and camera.fov < GLASSES_FOV else mini(int(Settings.gfx(&"clouds")), 2))
 	_sky.set_shader_parameter(&"fray_wind", _high_wind * (1.0 - storm.cover) * FRAY_SECONDS)
 	_sky.set_shader_parameter(&"fray_phase", fmod(_clock, FRAY_SECONDS) / FRAY_SECONDS)
 	_sky.set_shader_parameter(&"cirrus_amount", look.cirrus)
