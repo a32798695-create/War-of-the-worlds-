@@ -84,7 +84,7 @@ Leaf bark_part(float code, vec2 uv, vec4 info, float seed) {
 // the screen would need: a crown is made of leaves, not of blots.
 Leaf leaf_part(float code, vec2 uv, vec4 info, float seed, out float cover) {
 	Leaf l;
-	vec4 c = texture(foliage_albedo, uv, -0.8);
+	vec4 c = texture(foliage_albedo, uv, -0.25);
 	bool clump = code > 115.5;
 	// Deep in the crown the gaps close: there are more leaves behind, not the sky.
 	cover = c.a + (clump ? 0.30 * (1.0 - info.r) : 0.0);
