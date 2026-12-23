@@ -1,0 +1,7 @@
+[
+	{"name": "warm_up", "advance": 0.5, "cam": [-52.0, 1.7, 570.0], "look": [0, 35, 600], "fov": 66, "ground": true, "frames": 6},
+	{"name": "stands_up", "advance": 9.0, "run": "storm(0.0, 6)", "cam": [-52.0, 1.7, 570.0], "look": [0, 35, 600], "fov": 66, "ground": true, "frames": 6},
+	{"name": "icon", "advance": 2.7, "run": "portrait(0, -52.0, 570.0, 18.45)", "cam": [-52.0, 1.7, 570.0], "look": [0, 35, 600], "fov": 66, "ground": true, "frames": 6},
+	{"name": "warm_up_street", "advance": 0.5, "cam": [90.0, 1.7, 600.0], "look": [0, 35, 600], "fov": 48, "ground": true, "frames": 6},
+	{"name": "start", "advance": 6.5, "run": "portrait(0, 90.0, 600.0, 18.7)", "cam": [90.0, 1.7, 600.0], "look": [0, 35, 600], "fov": 48, "ground": true, "frames": 6}
+]
