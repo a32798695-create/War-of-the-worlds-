@@ -55,6 +55,8 @@
   versions fade by height, distance and view angle.
 - **Bolts and pools read the ground** from the world's height map
   (`terrain_heightmap`, two bytes per height), so they end where the ground is.
+- **The trace of a bolt on the eye** (`WeatherLens.add_ghost`) starts 0.6 s after the
+  strike, when the bolt is out; before that it is a dark line over the light.
 - **The power fails with the 26th strike.** `night_factor` (lamps and windows on)
   falls to 0 and stays there; before that it follows night and storm gloom.
 

@@ -102,7 +102,8 @@ func test_village_through_the_day() -> void:
 	event.skip_to(EmergenceEvent.Phase.COMPLETE, 0.0)
 	var fake := _send_machine(site.position)
 	var graph := Game.world.get_walk_graph(PLACE)
-	var way := graph.find_path(site.position, graph.points[graph.points.size() / 2])
+	# Always the same walk, down to the last houses in the south, however many points the ways have.
+	var way := graph.find_path(site.position, graph.points[graph.nearest_point(Vector3(97.0, 80.0, 925.0))])
 	var left := 0
 	for minute in 8:
 		for step in 15:
