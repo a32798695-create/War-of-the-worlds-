@@ -12,6 +12,7 @@ const OPEN_HZ := 20500.0
 var scene := AudioScene.new()
 var beds := AudioBeds.new()
 var places := AudioPlaces.new()
+var people := AudioPeople.new()
 var score := AudioScore.new()
 
 var _duck := 0.0
@@ -24,7 +25,7 @@ var _heart := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for part: Node in [beds, places, score]:
+	for part: Node in [beds, places, people, score]:
 		add_child(part)
 	Events.machine_horn.connect(func(_machine: Node3D, position: Vector3) -> void: duck(1.0 - smoothstep(300.0, 2200.0, _away(position)), 3.0))
 	Events.lightning_struck.connect(func(position: Vector3, intensity: float) -> void: duck(0.8 * intensity * (1.0 - smoothstep(200.0, 2600.0, _away(position))), 0.9))
@@ -55,6 +56,7 @@ func _process(delta: float) -> void:
 	beds.update(delta, scene, muted)
 	if not get_tree().paused:
 		places.update(delta, scene)
+		people.update(delta, scene)
 	score.update(delta, scene)
 	_mix(delta)
 	_heartbeat(delta)

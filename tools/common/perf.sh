@@ -3,7 +3,7 @@
 #   tools/common/perf.sh --chapter=invasion --seconds=30 --speed=20
 source "$(dirname "$0")/env.sh"
 log="$(mktemp)"
-"$ROOT/tools/common/heavy.sh" timeout "${T:-240}" "$GODOT" --headless --path "$ROOT" --audio-driver Dummy --fixed-fps 60 res://tests/harness/perf.tscn -- "$@" >"$log" 2>&1
+heavy_blind timeout "${T:-240}" "$GODOT" --headless --path "$ROOT" --audio-driver Dummy --fixed-fps 60 res://tests/harness/perf.tscn -- "$@" >"$log" 2>&1
 code=$?
 keep_crash "$log" "$code"
 grep '^PERF' "$log" || tail -8 "$log"

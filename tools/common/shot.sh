@@ -5,6 +5,8 @@
 # PHONE=1 uses a phone's screen shape (1600x720) with touch controls. RES=1280x720
 # sets the size, T=200 the time limit, FPS=30 the simulated rate. RENDERER is the
 # phone renderer (mobile) unless you set another one.
+# In a shot list, {"name":"rise","stand":90,"at":"event","aim":14,"advance":60,"hud":true} is what
+# the player sees 90 m away on open ground ("at":"machine" for the nearest machine).
 source "$(dirname "$0")/env.sh"
 if [ -n "$PHONE" ]; then
   RES="${RES:-1600x720}"

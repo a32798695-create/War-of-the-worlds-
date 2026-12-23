@@ -110,11 +110,11 @@ func play_3d(id: StringName, position: Vector3, volume_db := 0.0, pitch := 1.0) 
 ## Play without a position (menus, stingers).
 func play_ui(id: StringName, volume_db := 0.0) -> void:
 	var entry := _find(id)
-	if entry == null or entry.streams.is_empty():
+	if entry == null or entry.is_silent():
 		return
 	var voice := _ui[_next_ui]
 	_next_ui = (_next_ui + 1) % UI_VOICES
-	voice.stream = entry.streams.pick_random()
+	voice.stream = entry.pick()
 	voice.volume_db = entry.volume_db + volume_db
 	voice.pitch_scale = maxf(0.05, entry.pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))
 	voice.bus = entry.bus
@@ -125,7 +125,7 @@ func play_ui(id: StringName, volume_db := 0.0) -> void:
 ## and may change volume_db or pitch_scale, or free it.
 func attach(id: StringName, parent: Node3D, autoplay := true) -> AudioStreamPlayer3D:
 	var entry := _find(id)
-	if entry == null or entry.streams.is_empty():
+	if entry == null or entry.is_silent():
 		return null
 	var voice := AudioStreamPlayer3D.new()
 	_prepare(voice)
@@ -146,7 +146,7 @@ func _find(id: StringName) -> SoundEntry:
 
 func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -> AudioStreamPlayer3D:
 	var entry: SoundEntry = _entries.get(id)
-	if entry == null or entry.streams.is_empty():
+	if entry == null or entry.is_silent():
 		return null
 	var voice := _claim(id, entry, position)
 	if voice == null:
@@ -214,7 +214,7 @@ func _prepare(voice: AudioStreamPlayer3D) -> void:
 
 
 func _configure(voice: AudioStreamPlayer3D, entry: SoundEntry, volume_db: float, pitch: float) -> void:
-	voice.stream = entry.streams.pick_random()
+	voice.stream = entry.pick()
 	voice.volume_db = entry.volume_db + volume_db + randf_range(-entry.volume_jitter_db, entry.volume_jitter_db)
 	voice.max_db = 12.0
 	voice.pitch_scale = maxf(0.05, entry.pitch * pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))

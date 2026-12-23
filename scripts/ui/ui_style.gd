@@ -89,8 +89,14 @@ static func gap(height: float) -> Control:
 static func shade(width: float, strength: float, rest := 0.0) -> TextureRect:
 	var ink := color(&"ink")
 	var colors := Gradient.new()
-	colors.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
-	colors.colors = PackedColorArray([Color(ink, strength), Color(ink, strength * 0.86), Color(ink, rest)])
+	var steps := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.5, 0.06), Vector2(0.64, 0.24), Vector2(0.78, 0.64), Vector2(0.92, 0.95), Vector2(1.0, 1.0)])
+	var places := PackedFloat32Array()
+	var tints := PackedColorArray()
+	for step in steps:
+		places.append(step.x)
+		tints.append(Color(ink, lerpf(strength, rest, step.y)))
+	colors.offsets = places
+	colors.colors = tints
 	var picture := GradientTexture2D.new()
 	picture.gradient = colors
 	picture.width = 512
@@ -135,6 +141,16 @@ static func halo(label: Label, share := 0.42) -> Label:
 	label.add_theme_constant_override(&"outline_size", HALO)
 	label.add_theme_color_override(&"font_outline_color", color(&"ink", share))
 	return label
+
+
+## Shade with soft edges for words that stand straight on the world.
+static func ground(strength: float) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(color(&"ink"), 0.0)
+	box.shadow_color = color(&"ink", strength)
+	box.shadow_size = 30
+	box.set_corner_radius_all(14)
+	return box
 
 
 static func text_width(style: StringName, content: String) -> float:

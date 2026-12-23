@@ -41,8 +41,10 @@ func advance() -> void:
 		if solid != was:
 			foot.collision_layer = LAYER if solid else 0
 			_shins[i].collision_layer = foot.collision_layer
-			foot.global_transform = step.foot
 		if solid:
+			# A planted foot stays where it is, except when a saved game moves the machine.
+			if not was or foot.global_position.distance_squared_to(ankle) > 0.0001:
+				foot.global_transform = step.foot
 			var up := (_machine.rig.knee[i] - ankle).normalized()
 			var side := up.cross(Vector3.BACK if absf(up.z) < 0.7 else Vector3.RIGHT).normalized()
 			_shins[i].global_transform = Transform3D(Basis(side, up, side.cross(up)), ankle + up * (SHIN_LENGTH * 0.5 + 0.6))

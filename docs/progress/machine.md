@@ -22,10 +22,15 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - Sizes: yoke 31 m over the feet, foot circle radius 27.5, reach of a leg 21.85..63, bell tip 21.2 below the yoke, crown
   20 above it.
 
+- `MachineShade`: level 3 of all parts in one mesh, pressed onto the land along the light where the shadow maps end; one
+  draw call, a stencil keeps overlaps from darkening twice. Nothing under a storm. The light is found under `Game.weather`.
+
 ## Walk
 - A planted foot is never touched, so it cannot slide. A swing is a pure function of its progress. `clear_of_hip` keeps
   raised feet out of the zone where the leg would have to fold through itself; `_knee_ceiling` keeps knees above the yoke.
 - Three gaits come from curves over speed in `HarrowConfig` (4, 8 and 13 m/s), not from separate states.
+
+- `HarrowShins`: the legs are solid for the player within 120 m; a landing foot throws him aside.
 
 ## Hunt
 - State table at the top of `harrow_brain.gd`: AWAKEN, TRAVEL, SEARCH, INVESTIGATE, STALK, HUNT, HORN, CHARGE, FIRE, RECOVER.
@@ -42,6 +47,11 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
   shows slabs, soil, cracks and scorch, `HarrowRise` the machine. `t` = seconds of the rise, negative before it.
 - Beats in `resources/tripod/emergence_beats.tres`. Slits from 90 s, lamps at 95 and 100.5 s, horn at 120 s and only when
   the end was lived through.
+- Streams of dust, embers and soil: `rate()` per second, added up over the time in `MachineStreams.pour()`, so watching from the start
+  and skipping give the same. The pillar (`Stream.PLUME`) never gets thinner than on MEDIUM; it is lit from the pit by
+  height, see `lift` in `machine_puff.gdshader`.
+- Gale: dust follows only a fifth of the wind, and wind counts as 12 m/s at most, or the pillar is gone before one sees it.
+- After a rise that was watched the crater goes dark over 24 s (`AFTERGLOW`).
 - The world draws crater and torn earth, we draw everything that stands or lies above it. `make_emergence.py` makes the
   slabs and the crack map.
 
@@ -52,7 +62,9 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 ## Phones decide (ARCHITECTURE section 5)
 - MEDIUM, three machines: 110 k triangles, 60 draws, 55 MB, script 0.6 ms per picture here. No depth or screen reads, no
   volumetric fog; brightness ends at 2.0, glow from 0.9; only the lamps of the two nearest machines are real lights.
-- Smoke: few large sprites, limits follow `Settings.gfx(&"particles")`.
+- Smoke: few large sprites, limits follow `Settings.gfx(&"particles")`. The long red trail is one ribbon (`MachinePlume`)
+  through 18 knots, one a second; puffs at the crown only close by.
+- Exposure is applied while drawing: everything that shines by itself is divided by `EXPOSURE` in its shader.
 
 ## Agreed with the world team
 - After `world.prepare()` its reading functions are safe from one worker task. Writers are open_ground, set_crater and
@@ -61,5 +73,6 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - `apply_impact` is cheap at our rates.
 
 ## Tests
-`tools/common/test.sh machine`: emergence (5), hunt (6), ten minutes in the real valley (1), ten minutes of walking and the
-budget of five machines (2), menu display (1).
+`tools/common/test.sh machine`: emergence (6), hunt (6), ten minutes in the real valley (1), walk, budget and solid legs (3),
+far shadow (2), menu display (1), saved session (1, core). Paths are awaited after every tick, so a busy computer changes
+nothing.

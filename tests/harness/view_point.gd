@@ -1,0 +1,60 @@
+class_name ViewPoint
+extends RefCounted
+## Puts the player where he has a free view of the event or of the nearest machine. For pictures
+## and measurements.
+
+
+## Let the game run on without drawing it. The renderer gives memory back only while it draws, so
+## an empty picture is drawn once a second.
+static func play(seconds: float) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var clock := 0.0
+	var drawn := 0.0
+	while clock < seconds:
+		await tree.physics_frame
+		clock += 1.0 / Engine.physics_ticks_per_second
+		if clock - drawn >= 1.0:
+			drawn = clock
+			tree.root.disable_3d = true
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			RenderingServer.render_loop_enabled = false
+			tree.root.disable_3d = false
+
+
+static func subject(what := "event") -> Vector3:
+	if what == "machine" and not Game.machines.get_machines().is_empty():
+		return Game.machines.get_machines()[0].global_position
+	return Emergence.primary.position() if Emergence.primary else Vector3.ZERO
+
+
+## Open, dry ground this far away, best on a road, from where the subject can be seen from foot to head.
+static func stand(far: float, what := "event", aim := 14.0) -> void:
+	var goal := subject(what)
+	var best := goal + Vector3(far, 0.0, 0.0)
+	var best_score := -INF
+	for ring: float in [1.0, 0.88, 1.12, 0.76, 1.24]:
+		for k in 40:
+			var p := goal + Vector3(cos(TAU * k / 40.0), 0.0, sin(TAU * k / 40.0)) * far * ring
+			p.y = Game.world.get_height(p.x, p.z)
+			if Game.world.get_water_depth(p.x, p.z) > 0.05 or Game.world.is_sheltered(p):
+				continue
+			var score := -absf(ring - 1.0) * 6.0
+			for up: float in [3.0, 12.0, 28.0]:
+				if Game.world.has_line_of_sight(p + Vector3.UP * 1.7, Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + up, goal.z)):
+					score += 5.0
+			if Game.world.get_surface(p.x, p.z) == WorldProvider.Surface.ASPHALT:
+				score += 2.0
+			if score > best_score:
+				best_score = score
+				best = p
+	(Game.player as PlayerBody).place(best + Vector3.UP * 0.1, 0.0)
+	face(what, aim)
+
+
+static func face(what := "event", aim := 14.0) -> void:
+	var view := (Game.player as PlayerBody).view
+	var goal := subject(what)
+	var away := Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + aim, goal.z) - view.global_position
+	view.yaw = atan2(-away.x, -away.z)
+	view.pitch = asin(clampf(away.normalized().y, -1.0, 1.0))

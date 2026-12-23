@@ -31,12 +31,12 @@ void fragment() {
 	vec4 c = crack_state(v_at, glass_heat);
 	float edge = 1.0 - smoothstep(50.0, 58.0, r);
 	float burn = scorch(v_at, c);
-	ALBEDO = mix(vec3(0.016, 0.013, 0.011), vec3(0.030, 0.026, 0.022), c.w);
+	ALBEDO = mix(burnt(v_at) * (1.0 - 0.7 * c.z), vec3(0.030, 0.026, 0.022), c.w);
 	ROUGHNESS = mix(0.95, 0.16, c.w * (1.0 - c.x));
 	SPECULAR = 0.5 * c.w;
 	vec3 light = EMBER * c.y * 1.9 + mix(EMBER, vec3(0.75, 0.88, 1.0), smoothstep(0.45, 1.0, glass_heat)) * glass_heat * 2.0;
 	// Soil beside the fire catches its light.
 	light += EMBER * c.z * c.z * ember * 0.05 * (1.0 - c.x);
-	EMISSION = min(light, vec3(2.0));
+	EMISSION = min(light, vec3(2.0)) / EXPOSURE;
 	ALPHA = max(max(c.x, c.w * 0.85), burn * 0.90) * edge;
 }

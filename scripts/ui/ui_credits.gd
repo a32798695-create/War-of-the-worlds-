@@ -3,12 +3,16 @@ extends UiScreen
 ## Who and what the game is made from.
 
 const TEXT := """[b]Hollow Ground[/b]
-An original game. The valley, its people, the Harrow, every line, sound and note were made for it.
+An original game. The valley, the Harrow, the story and the music were made for it.
 
 [b]Made with[/b]
 Godot Engine 4.8, MIT licence. © 2014-present Godot Engine contributors, © 2007-2014 Juan Linietsky, Ariel Manzur.
 Jolt Physics, MIT licence. © Jorrit Rouwe.
 Blender, for modelling and baking.
+
+[b]People[/b]
+Faces, hands, hair, shoes and the cut of many garments start from MakeHuman, released by Data Collection AB, Joel Palmius and Jonas Hauquier, with suits, a skirt and a hairstyle by Margaret Toigo. All given to the public domain under CC0 1.0.
+Motion capture: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 [b]Type[/b]
 Barlow and Barlow Condensed. © 2017 The Barlow Project Authors. SIL Open Font License 1.1.

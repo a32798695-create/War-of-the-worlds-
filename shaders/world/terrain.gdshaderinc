@@ -127,9 +127,9 @@ void fragment() {
 		float paved = aux.a * 16.0 - 4.0;
 		// Tracks and gravel lanes are worn into the ground: bare earth at the rim, stones in
 		// the middle, and grass that keeps growing between the wheels.
-		float track = smoothstep(0.30, -0.25, soft + (fine.r - 0.5) * 0.35 + (calm.g - 0.5) * 0.6);
+		float track = smoothstep(0.50, -0.45, soft + (fine.r - 0.5) * 0.35 + (calm.g - 0.5) * 0.6);
 		if (track > 0.02) {
-			float stone = smoothstep(-0.30, -0.95, soft + (calm.b - 0.5) * 0.9) * smoothstep(0.92, 1.0, track);
+			float stone = smoothstep(-0.80, -1.30, soft + (calm.b - 0.5) * 0.6) * smoothstep(0.92, 1.0, track);
 			offset = vec2(0.0);
 			ib = 4;
 			wb = track;
@@ -165,9 +165,12 @@ void fragment() {
 		}
 		vec4 a = ground_colour(ia, turn(uv, cs, sn), turn(dx, cs, sn), turn(dy, cs, sn));
 		vec4 c = ground_colour(ib, uv + offset, dx, dy);
-		float ha = (1.0 - wb) * (1.35 + a.a * LAYER_RISE[ia]);
-		float hc = wb * (1.35 + c.a * LAYER_RISE[ib]);
-		float peak = max(ha, hc) - 0.22;
+		// The higher one wins where both are about equal: tufts reach over the earth, stones
+		// stick out of it.
+		float even = 4.0 * wb * (1.0 - wb);
+		float ha = 1.0 - wb + even * a.a * LAYER_RISE[ia] * 0.9;
+		float hc = wb + even * c.a * LAYER_RISE[ib] * 0.9;
+		float peak = max(ha, hc) - 0.16;
 		float ka = max(ha - peak, 0.0);
 		float kc = max(hc - peak, 0.0);
 		kc /= ka + kc;
@@ -191,10 +194,11 @@ void fragment() {
 		float low = (1.0 - mixed.a) * 0.30 + (1.0 - fine.g) * 0.42 + (1.0 - slow.a) * 0.30;
 		low *= smoothstep(0.16, 0.03, steep) * smoothstep(0.65, 0.25, aux.r * 0.8 + 0.2 * float(main_id == 2));
 		float near_rough = r.x;
-		wet_ground(near, near_rough, bump, 0.75, low + 0.32 * track + 0.10 * trodden);
+		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden);
 		albedo = mix(near, albedo, blend_far);
 		rough = mix(near_rough, rough, blend_far);
-		shade *= mix(r.w, 1.0, blend_far);
+		// The hollows between blades are dark in the colours already.
+		shade *= mix(min(0.42 + 0.70 * r.w, 1.0), 1.0, blend_far);
 		bump *= 1.0 - blend_far;
 		n = normalize(n + vec3(bump.x, 0.0, bump.y) - n * dot(vec3(bump.x, 0.0, bump.y), n));
 	}

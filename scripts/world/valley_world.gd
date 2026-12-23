@@ -20,6 +20,7 @@ var terrain: TerrainRenderer
 var ground_meshes: WorldGroundMeshes
 var spans: WorldSpans
 var lamps: WorldLamps
+var rotors: WorldRotors
 var streamer: WorldStreamer
 var structures: StructureLayer
 var bodies: BodyLayer
@@ -42,6 +43,8 @@ var eye := Vector3.ZERO
 
 var _focus: Node3D
 var _ready_to_stream := false
+## The loading that runs in a worker right now, or -1.
+var _loading := -1
 ## Until the data is there, every query gives a harmless answer.
 var _knows := false
 var _run_lengths := PackedFloat32Array()
@@ -102,6 +105,10 @@ func _assemble() -> void:
 	lamps.name = "Lamps"
 	add_child(lamps)
 	lamps.setup(_lamp_heads())
+	rotors = WorldRotors.new()
+	rotors.name = "Rotors"
+	add_child(rotors)
+	rotors.build(self)
 	streamer = WorldStreamer.new()
 	streamer.name = "Streamer"
 	add_child(streamer)
@@ -158,10 +165,23 @@ func _assemble_plants() -> void:
 
 ## Runs heavy loading beside the main loop so the loading screen keeps moving.
 func _in_worker(work: Callable) -> void:
-	var task := WorkerThreadPool.add_task(work, true, "world loading")
-	while not WorkerThreadPool.is_task_completed(task):
+	_loading = WorkerThreadPool.add_task(work, true, "world loading")
+	while not WorkerThreadPool.is_task_completed(_loading):
 		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(task)
+	_end_loading()
+
+
+## Whoever closes the game while it loads must wait for the worker: a file that is loaded after
+## the engine has emptied its loader crashes the engine at the end. The renderer is served
+## meanwhile, because the worker may be waiting for it.
+func _end_loading() -> void:
+	if _loading < 0:
+		return
+	while not WorkerThreadPool.is_task_completed(_loading):
+		RenderingServer.force_sync()
+		OS.delay_msec(1)
+	WorkerThreadPool.wait_for_task_completion(_loading)
+	_loading = -1
 
 
 func _publish_heights() -> void:
@@ -213,6 +233,7 @@ func _process(delta: float) -> void:
 	scars.follow(eye)
 	streamer.follow(at, delta)
 	lamps.follow(at, delta)
+	rotors.follow(eye, delta)
 	impacts.follow(at, delta)
 	ground_meshes.follow(eye)
 	far_town.follow(eye)
@@ -267,6 +288,7 @@ func _apply_settings() -> void:
 
 
 func _exit_tree() -> void:
+	_end_loading()
 	_ready_to_stream = false
 	viewer.stop()
 	for layer: ViewLayer in [terrain, far_trees, grass]:

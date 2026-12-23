@@ -58,7 +58,7 @@ Ground ground_layer(int id, vec2 xz, vec2 dx, vec2 dy) {
 // Darkening, puddles and shine of wet ground. `low` is 1 in hollows that fill first.
 void wet_ground(inout vec3 albedo, inout float roughness, inout vec2 slope, float porous, float low) {
 	float w = clamp(wetness, 0.0, 1.0);
-	float film = smoothstep(1.02 - 0.55 * w, 1.10 - 0.55 * w, low);
+	float film = smoothstep(1.02 - 0.55 * w, 1.10 - 0.55 * w, low) * smoothstep(0.30, 0.65, w);
 	albedo *= mix(1.0, 0.52, w * porous);
 	roughness = mix(roughness, roughness * 0.55, w);
 	albedo *= mix(1.0, 0.72, film);

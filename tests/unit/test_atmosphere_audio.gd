@@ -50,8 +50,8 @@ func test_banks_are_sound() -> void:
 		check(bank != null and not bank.entries.is_empty(), "%s has entries" % path.get_file())
 		for id: StringName in bank.entries:
 			var entry := bank.entries[id]
-			check(not entry.streams.is_empty(), "%s has files" % id)
-			for stream in entry.streams:
+			check(not entry.is_silent(), "%s has files" % id)
+			for stream: AudioStream in (entry.streams if entry.loop_file.is_empty() else [entry.pick()] as Array[AudioStream]):
 				check(stream != null and stream.get_length() > 0.015, "%s can be played" % id)
 			check(AudioServer.get_bus_index(entry.bus) >= 0, "%s has a bus (%s)" % [id, entry.bus])
 			check(entry.max_distance >= entry.unit_size, "%s carries further than its full level" % id)
@@ -60,7 +60,7 @@ func test_banks_are_sound() -> void:
 func test_beds_loop() -> void:
 	for id: StringName in [&"wind_calm", &"wind_gust", &"wind_gale", &"wind_trees", &"wind_wires", &"rain_light", &"rain_heavy", &"rain_roof",
 			&"birds_day", &"insects_night", &"river", &"stream", &"traffic", &"crowd_murmur", &"crowd_uneasy", &"crowd_panic", &"flare_loop", &"ironworks"]:
-		var stream := Sfx.get_entry(id).streams[0]
+		var stream := Sfx.get_entry(id).pick()
 		check(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop, "%s loops" % id)
 		check(stream.get_length() > 1.5, "%s is long enough not to be noticed (%.1f s)" % [id, stream.get_length()])
 
@@ -136,3 +136,64 @@ func test_voices_stay_within_the_quality() -> void:
 		var bus := AudioServer.get_bus_index(&"Machines")
 		check(AudioServer.is_bus_effect_enabled(bus, 0) == (level > 0), "echo of the hills from MEDIUM on")
 	Settings.set_quality(before)
+
+
+class Townsfolk:
+	extends PopulationProvider
+	var at := Vector3.ZERO
+	var fear := 0.0
+
+	func get_initial_count() -> int:
+		return 30
+
+	func find_nearest(position: Vector3, radius: float) -> Vector3:
+		return at if at.distance_to(position) < radius + 3.0 else Vector3.INF
+
+	func count_in_radius(position: Vector3, radius: float) -> int:
+		return 24 if at.distance_to(position) < radius else 0
+
+	func get_panic_at(_position: Vector3, _radius := 120.0) -> float:
+		return fear
+
+
+## People talk, worry, scream and answer the lightning, and their voices end with them.
+func test_people_are_heard() -> void:
+	await start(&"free_roam")
+	var folk := Townsfolk.new()
+	folk.at = player.global_position + Vector3(12, 0, 0)
+	Game.population = folk
+	var people := Sfx.director.people
+	var heard := func() -> PackedStringArray:
+		var out := PackedStringArray()
+		for group in people._groups:
+			if group.voice:
+				out.append(group.kind)
+		return out
+	await seconds(3.0)
+	check("crowd_murmur" in heard.call(), "a calm group talks (%s)" % ", ".join(heard.call()))
+	folk.fear = 0.35
+	await seconds(4.0)
+	check("crowd_uneasy" in heard.call() and not "crowd_murmur" in heard.call(), "then it worries (%s)" % ", ".join(heard.call()))
+	folk.fear = 0.9
+	await seconds(4.0)
+	check("crowd_panic" in heard.call(), "then it screams (%s)" % ", ".join(heard.call()))
+	folk.fear = 0.0
+	people._answers.clear()
+	Events.lightning_struck.emit(player.global_position + Vector3(0, 0, -120), 1.0)
+	check_eq(people._answers.size(), 3, "a near strike makes some gasp")
+	Events.lightning_struck.emit(player.global_position + Vector3(0, 0, -4000), 1.0)
+	check_eq(people._answers.size(), 3, "a far one does not")
+	folk.at = player.global_position + Vector3(900, 0, 0)
+	await seconds(4.0)
+	check((heard.call() as PackedStringArray).is_empty(), "nobody near, no voices")
+
+
+func test_long_loops_leave_the_memory() -> void:
+	var entry := Sfx.get_entry(&"siren_town")
+	check(entry.streams.is_empty() and not entry.loop_file.is_empty(), "a long loop is only named in the bank")
+	while not entry.fetch():
+		await get_tree().process_frame
+	var stream := entry.pick()
+	check(stream != null and ResourceLoader.has_cached(entry.loop_file), "it is read when it is wanted")
+	stream = null
+	check(not ResourceLoader.has_cached(entry.loop_file), "and gone with its last voice")

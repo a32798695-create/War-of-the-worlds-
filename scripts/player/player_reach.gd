@@ -56,11 +56,11 @@ func _look() -> void:
 		var thing := node as Node3D
 		if thing == null or not thing.is_inside_tree():
 			continue
-		var away := thing.global_position + Vector3.UP * 0.5 - eye
+		var point := thing.global_position + Vector3.UP * 0.5
 		var limit := float(thing.call(&"get_reach")) if thing.has_method(&"get_reach") else reach
-		if away.length() > limit:
+		if gap_to(point) > limit:
 			continue
-		var score := ahead.dot(away.normalized())
+		var score := ahead.dot((point - eye).normalized())
 		if score > best_score and not str(thing.call(&"get_prompt")).is_empty():
 			best_score = score
 			best = thing
@@ -68,6 +68,12 @@ func _look() -> void:
 		progress = 0.0
 	target = best
 	prompt = str(best.call(&"get_prompt")) if best else ""
+
+
+## Distance from the standing body, not from the eye: on a slope, what lies at the feet is at hand.
+func gap_to(point: Vector3) -> float:
+	var feet := body.global_position
+	return point.distance_to(Vector3(feet.x, clampf(point.y, feet.y, maxf(view.global_position.y, feet.y)), feet.z))
 
 
 func _clear() -> void:

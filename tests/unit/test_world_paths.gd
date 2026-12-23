@@ -27,6 +27,40 @@ func test_paths_go_round_fences() -> void:
 	check_eq(through, 0, "steps that lead through a fence")
 
 
+## A body walks along many paths of the town: whatever is solid has to be on the map.
+func test_paths_touch_nothing_solid() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var body := CapsuleShape3D.new()
+	body.radius = 0.22
+	body.height = 1.1
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.collision_mask = 1 | 2 | 64
+	for spot: Vector2 in [Vector2(-6.3, 665.6), Vector2(163.3, 585.9)]:
+		check(await go(spot.x, spot.y), "%s is there" % spot)
+		await _settle()
+		var map := world.get_world_3d().navigation_map
+		var space := world.get_world_3d().direct_space_state
+		var steps := 0
+		var touched := PackedStringArray()
+		for k in 40:
+			var there := spot + Vector2(rng.randf_range(-60, 60), rng.randf_range(-60, 60))
+			var path := _path(map, spot, there)
+			for i in path.size() - 1:
+				var n := maxi(int(path[i].distance_to(path[i + 1]) / 0.3), 1)
+				for j in n:
+					var p := path[i].lerp(path[i + 1], float(j) / n)
+					if absf(p.x - spot.x) > 80.0 or absf(p.z - spot.y) > 80.0:
+						continue
+					steps += 1
+					query.transform = Transform3D(Basis.IDENTITY, Vector3(p.x, world.get_floor_height(p.x, p.z) + 1.05, p.z))
+					if not space.intersect_shape(query, 1).is_empty():
+						touched.append("(%.0f, %.0f)" % [p.x, p.z])
+		check(steps > 1500, "steps walked from %s: %d" % [spot, steps])
+		check(touched.size() <= steps / 1000, "%d of %d steps bump into something: %s" % [touched.size(), steps, " ".join(touched.slice(0, 8))])
+
+
 func test_no_garden_is_sealed() -> void:
 	for place: int in [0, 4]:
 		var info := world.get_settlements()[place]

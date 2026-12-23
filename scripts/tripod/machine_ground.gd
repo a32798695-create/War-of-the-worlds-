@@ -67,6 +67,8 @@ func _ready() -> void:
 		mesh.visible = false
 	_near.visibility_range_end = near_distance
 	_far.visibility_range_begin = near_distance
+	_far.visibility_range_end = 1300.0
+	_marks.visibility_range_end = 450.0
 
 
 ## Stand at a site. The terrain still has to be read, see read_land().
@@ -162,10 +164,17 @@ func show_time(seconds: float, tremor: float, body_height: float) -> void:
 	ground.set_shader_parameter(&"under_depth", clampf(6.0 - body_height, 7.0, 24.0))
 
 
+## The point on the land so far from the middle of the site.
+func spot(away: Vector3) -> Vector3:
+	var at := site + away
+	at.y = site.y + land_at(at.x, at.z)
+	return at
+
+
 ## Brightness of the light that shines up the shaft, 0..1.
 static func light_below(seconds: float) -> float:
 	var flicker := 0.86 + 0.14 * sin(seconds * 5.3) * sin(seconds * 3.1 + 1.0)
-	return smoothstep(5.0, 22.0, seconds) * (1.0 - 0.45 * smoothstep(78.0, 96.0, seconds)) * (1.0 - smoothstep(107.0, 119.5, seconds)) * flicker
+	return smoothstep(5.0, 22.0, seconds) * (1.0 - 0.45 * smoothstep(78.0, 96.0, seconds)) * (1.0 - 0.4 * smoothstep(107.0, 119.5, seconds)) * flicker
 
 
 func _show(now: float, strikes: float, since: float, front: float, ember: float, tremor: float) -> void:

@@ -6,6 +6,10 @@ if [ -f /usr/share/vulkan/icd.d/lvp_icd.json ]; then
   export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}"
 fi
 export LP_NUM_THREADS="${LP_NUM_THREADS:-4}"
+# Heavy jobs queue in heavy.sh. Imports, and runs without a picture, have a lane of
+# their own each: they need not wait for somebody's long render.
+heavy_import() { HEAVY_DIR="${HEAVY_DIR:-/tmp/hollow_ground_locks/import}" HEAVY_SLOTS=1 "$ROOT/tools/common/heavy.sh" "$@"; }
+heavy_blind() { HEAVY_DIR="${HEAVY_DIR:-/tmp/hollow_ground_locks/blind}" HEAVY_SLOTS=1 "$ROOT/tools/common/heavy.sh" "$@"; }
 # Print each distinct engine error once, with a count.
 summarize_errors() {
   grep -E 'SCRIPT ERROR|SHADER ERROR|^ERROR|Parse Error|BROKEN|^FAIL|^        |^ +at: ' "$1" | sort | uniq -c | sort -rn | head -"${2:-40}"

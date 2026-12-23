@@ -233,3 +233,10 @@ func test_nothing_is_left_behind() -> void:
 	await _settle()
 	var after := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	check(after <= before, "a session leaves no orphans (%d more)" % int(after - before))
+
+
+## The motion capture database asks for these two sentences, word for word.
+func test_credits_hold_what_was_asked_for() -> void:
+	check(UiCredits.TEXT.contains("The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."), "the sentences of the motion capture database")
+	for name_: String in ["Godot Engine", "Jolt Physics", "MakeHuman", "Barlow", "B612", "Wyzowl"]:
+		check(UiCredits.TEXT.contains(name_), "%s is named" % name_)

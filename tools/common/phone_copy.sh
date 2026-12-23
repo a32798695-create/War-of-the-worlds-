@@ -16,7 +16,10 @@ sed -i 's#^textures/vram_compression/import_s3tc_bptc=true#textures/vram_compres
 grep -q '^textures/vram_compression/import_etc2_astc=true' "$src/project.godot"
 # The test report of the game names the exact version it comes from.
 sed -i "s#^\(config/version=\"[^\"]*\)\"#\1-$(git -C "$src" rev-parse --short HEAD)\"#" "$src/project.godot"
+# A phone takes a package as an update only when its number is not lower than before.
+build="$(git -C "$src" rev-list --count HEAD)"
+sed -i "s#^version/code=.*#version/code=$build#; s#^application/version=.*#application/version=\"$build\"#" "$src/export_presets.cfg"
 
 echo "== storing textures for phones"
 log="$work/import.log"
-"$ROOT/tools/common/heavy.sh" "$GODOT" --headless --path "$src" --import >"$log" 2>&1 || { tail -20 "$log"; exit 1; }
+heavy_import "$GODOT" --headless --path "$src" --import >"$log" 2>&1 || { tail -20 "$log"; exit 1; }

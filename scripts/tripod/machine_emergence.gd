@@ -15,9 +15,10 @@ signal stood_up(machine: Harrow, lived: bool)
 const PREWARM := 13.0
 const WAIT := EmergenceProfile.WAIT_SECONDS
 const FAR := 1500.0
+## Seconds the light in the crater takes to die once the machine stands free.
+const AFTERGLOW := 24.0
 
 enum Beat { TREMOR, KNOCK, FALL, BURST, SLAM, HAUL, FREE, LIFT, LAND, SLIT, LAMP }
-enum Stream { WISP, JET, COLUMN, EMBER, SPILL, VEIL, PLUME }
 
 @export var beats: MachineBeats
 
@@ -32,11 +33,14 @@ var pose := HarrowPose.new()
 @onready var ground := $Ground as MachineGround
 @onready var _light := $Light as OmniLight3D
 
+## Seconds since the machine has stood up.
+var _cooled := 0.0
+
 var _rng := RandomNumberGenerator.new()
 ## Beats as (seconds, kind, which), in order.
 var _plan: Array[Vector3] = []
 var _next := 0
-var _due := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _streams: MachineStreams
 var _seconds := -INF
 var _tone := Color(0.17, 0.12, 0.08)
 var _rumble: AudioStreamPlayer3D
@@ -105,6 +109,9 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _done:
+		_cool_down(delta)
+		return
 	match event.phase:
 		EmergenceEvent.Phase.LIGHTNING:
 			if event.strikes_done > 0:
@@ -120,8 +127,8 @@ func finish() -> void:
 	var lived := _seconds > HarrowRise.SECONDS - 1.0
 	show_moment(HarrowRise.SECONDS, 0.0)
 	_done = true
-	set_process(false)
-	_light.visible = false
+	set_process(lived)
+	_light.visible = lived
 	if _rumble:
 		_rumble.queue_free()
 		_rumble = null
@@ -138,6 +145,7 @@ func finish() -> void:
 func show_moment(t: float, delta: float) -> void:
 	var entered := _seconds == -INF
 	var from := _seconds
+	var jumped := entered or absf(t - from) > 3.0
 	_seconds = t
 	var quake := _quake(t)
 	ground.show_time(t, quake, rise.height_at(t) if rise else -30.0)
@@ -149,10 +157,11 @@ func show_moment(t: float, delta: float) -> void:
 		rise.find_stands()
 	if entered:
 		from = maxf(t - PREWARM, -WAIT)
-		_due.fill(from)
+		_streams = MachineStreams.new(self, _tone, _rng.randi())
+		_streams.begin(maxf(t - MachineStreams.HISTORY, -WAIT))
 		while _next < _plan.size() and _plan[_next].x < from:
 			_next += 1
-	_show_machine(t, delta, entered)
+	_show_machine(t, delta, jumped)
 	_show_light(t)
 	_let_rumble(t)
 	_threaten(t, delta)
@@ -160,10 +169,11 @@ func show_moment(t: float, delta: float) -> void:
 		_beat(_plan[_next].y as int as Beat, int(_plan[_next].z), t - _plan[_next].x, _plan[_next].x)
 		_next += 1
 	if global_position.distance_to(Game.get_focus_position()) < FAR:
-		_pour(t)
+		_streams.pour(t)
 
 
-func _show_machine(t: float, delta: float, entered: bool) -> void:
+## jumped: the last picture showed another time, so the smoke needs a past.
+func _show_machine(t: float, delta: float, jumped: bool) -> void:
 	machine.visible = t > 9.0
 	if not machine.visible:
 		return
@@ -178,17 +188,29 @@ func _show_machine(t: float, delta: float, entered: bool) -> void:
 	machine.global_position = ground.site
 	machine.model.update_lod(Game.get_focus_position())
 	machine.show_pose(pose)
-	if entered and t > 45.0:
-		for k in 40:
-			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 10.0 - k * 0.25)
+	if jumped and t > 45.0:
+		machine.breath.plume.restart()
+		for k in 20:
+			machine.breath.advance(0.25, machine.rig, fx, ground.site.y, machine.tier, 5.0 - k * 0.25)
 	machine.show_effects(delta)
 
 
 func _show_light(t: float) -> void:
-	var power := MachineGround.light_below(t)
+	_light.position.y = clampf(rise.height_at(t) - 12.0, -19.0, -4.0)
+	_shine(MachineGround.light_below(t))
+
+
+## The crater goes dark only after the machine has left it.
+func _cool_down(delta: float) -> void:
+	_cooled += delta
+	var left := maxf(1.0 - _cooled / AFTERGLOW, 0.0)
+	_shine(MachineGround.light_below(HarrowRise.SECONDS + _cooled) * left * left)
+	set_process(left > 0.0)
+
+
+func _shine(power: float) -> void:
 	_light.visible = power > 0.01
 	_light.light_energy = power * 9.0
-	_light.position.y = clampf(rise.height_at(t) - 12.0, -19.0, -4.0)
 	if _light.visible:
 		# The air over the opening is full of it.
 		fx.show_glow(ground.site + Vector3.UP * 2.0, 27.0, Color(0.20, 0.36, 0.62) * (0.42 * power), 0.0)
@@ -356,60 +378,6 @@ func _shed(count: int, age: float) -> void:
 		fx.chunk(at, out * _rng.randf_range(0.0, 2.0), 0.1 + 0.8 * pow(_rng.randf(), 3.0), _tone, low if out.length() * 12.0 < 20.0 else ground.site.y, 6.0, 0.2, age)
 
 
-# --- Streams ----------------------------------------------------------------------------------
-## Smoke, dust, sparks and falling earth that never stop for long.
-func _pour(t: float) -> void:
-	_stream(Stream.WISP, 0.5 * smoothstep(-178.0, -150.0, t) * (1.0 - smoothstep(-9.0, -5.0, t)) if t < 0.0 else 0.0, t)
-	_stream(Stream.JET, 3.0 * smoothstep(0.0, 4.0, t) * (1.0 - smoothstep(20.0, 34.0, t)), t)
-	_stream(Stream.COLUMN, (2.6 * smoothstep(12.0, 22.0, t) - 1.4 * smoothstep(46.0, 80.0, t)) * (1.0 - smoothstep(90.0, 114.0, t)), t)
-	_stream(Stream.PLUME, (1.9 * smoothstep(3.0, 16.0, t) - 0.9 * smoothstep(50.0, 78.0, t)) * (1.0 - smoothstep(84.0, 108.0, t)), t)
-	_stream(Stream.EMBER, 9.0 * smoothstep(1.0, 9.0, t) * (1.0 - smoothstep(40.0, 70.0, t)), t)
-	_stream(Stream.SPILL, 22.0 * smoothstep(52.0, 60.0, t) * (1.0 - smoothstep(84.0, 112.0, t)), t)
-	_stream(Stream.VEIL, 1.8 * smoothstep(50.0, 58.0, t) * (1.0 - smoothstep(88.0, 108.0, t)), t)
-
-
-func _stream(kind: Stream, rate: float, now: float) -> void:
-	if rate <= 0.01:
-		_due[kind] = now
-		return
-	rate *= fx.share()
-	while _due[kind] < now:
-		_emit(kind, now - _due[kind], _due[kind])
-		_due[kind] += _rng.randf_range(0.5, 1.5) / rate
-
-
-func _emit(kind: Stream, age: float, when: float) -> void:
-	var site := ground.site
-	match kind:
-		Stream.WISP:
-			fx.puff(fx.burnt, _spot(2.0, 24.0), Vector3.UP * 1.2, site.y - 1.0, 0.7, age, 0.45)
-		Stream.JET:
-			fx.puff(fx.pit_dust, _spot(2.0, 23.0), Vector3.UP * _rng.randf_range(3.0, 9.0), site.y - 1.0, _rng.randf_range(0.5, 0.9), age, 0.8)
-		Stream.COLUMN:
-			var at := site + _around() * 12.0 * sqrt(_rng.randf()) + Vector3.DOWN * 3.0
-			fx.puff(fx.pit_dust, at, _around() * 1.5 + Vector3.UP * _rng.randf_range(6.0, 13.0), site.y - 20.0, _rng.randf_range(1.2, 1.9), age, 0.9, -0.42 * MachineGround.light_below(when) * _rng.randf_range(0.6, 1.0))
-		Stream.PLUME:
-			# The pillar one sees over the roofs: few, large, slow, taller by the second.
-			var grown := smoothstep(3.0, 26.0, when)
-			var at := site + _around() * 9.0 * sqrt(_rng.randf()) + Vector3.UP * 2.0
-			fx.puff(fx.pit_dust, at, _around() + Vector3.UP * lerpf(9.0, 24.0, grown) * _rng.randf_range(0.7, 1.15), site.y - 1.0, lerpf(0.8, 1.7, grown), age, 0.85, -0.5 * MachineGround.light_below(when) * _rng.randf_range(0.5, 1.0))
-		Stream.EMBER:
-			if age < 0.5:
-				fx.spark(_spot(1.0, 22.0), Vector3(_rng.randfn(), _rng.randf_range(4.0, 12.0), _rng.randfn()), 0.05, Color(1.0, 0.42, 0.10) * _rng.randf_range(0.6, 1.6), _rng.randf_range(1.2, 3.0), 2.0, 0.8)
-		Stream.SPILL:
-			# From the deck, the hips and the knees, whatever is out of the ground.
-			var leg := _rng.randi() % HarrowRise.LEGS
-			var u := _rng.randf()
-			var from: Vector3 = machine.rig.hip[leg].lerp(machine.rig.knee[leg], u) if _rng.randf() < 0.6 else pose.yoke.origin + _around() * _rng.randf_range(4.0, 9.0)
-			if from.y < site.y:
-				return
-			var out := Vector2(from.x - site.x, from.z - site.z).length()
-			fx.chunk(from, Vector3(_rng.randfn(), -1.0, _rng.randfn()), 0.08 + 0.45 * pow(_rng.randf(), 3.0), _tone, site.y if out > MachineGround.RADIUS else site.y - 30.0, 5.0, 0.2, age)
-		Stream.VEIL:
-			var from := pose.yoke.origin + _around() * _rng.randf_range(3.0, 11.0)
-			fx.puff(fx.pit_dust, from, Vector3.DOWN * _rng.randf_range(3.0, 7.0), site.y - 8.0, _rng.randf_range(0.5, 0.9), age, 0.55)
-
-
 # --- Helpers ----------------------------------------------------------------------------------------
 func _around() -> Vector3:
 	var a := _rng.randf() * TAU
@@ -418,9 +386,7 @@ func _around() -> Vector3:
 
 ## A point on the ground between two distances from the centre.
 func _spot(near: float, far: float) -> Vector3:
-	var at := ground.site + _around() * lerpf(near, far, sqrt(_rng.randf()))
-	at.y = ground.site.y + ground.land_at(at.x, at.z)
-	return at
+	return ground.spot(_around() * lerpf(near, far, sqrt(_rng.randf())))
 
 
 func _sound(id: StringName, at: Vector3, volume: float, age: float, pitch := 1.0) -> void:

@@ -21,6 +21,13 @@ func check_near(actual: float, expected: float, tolerance: float, message: Strin
 	check(absf(actual - expected) <= tolerance, "%s: expected %.4f +/- %.4f, got %.4f" % [message, expected, tolerance, actual])
 
 
+## Microseconds this thread has had to itself: the clock on the wall less the time it stood waiting
+## for a processor. Other programs on the computer do not make a test fail that way.
+static func work_clock() -> int:
+	var words := FileAccess.get_file_as_string("/proc/thread-self/schedstat").split(" ")
+	return Time.get_ticks_usec() - (words[1].to_int() / 1000 if words.size() > 1 else 0)
+
+
 func wait_physics(frames: int) -> void:
 	for i in frames:
 		await get_tree().physics_frame

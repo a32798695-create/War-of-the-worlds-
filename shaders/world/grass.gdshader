@@ -3,7 +3,7 @@
 // always matches the ground below it. Solid blades, never thinner than a pixel, that shrink
 // into the ground where the ring ends: nothing is cut out and nothing flickers.
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_disabled, skip_vertex_transform;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_disabled, skip_vertex_transform;
 
 #include "world_common.gdshaderinc"
 

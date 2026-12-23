@@ -140,9 +140,9 @@ func test_storing_is_quick() -> void:
 	await wait_physics(5)
 	var best := INF
 	for i in 20:
-		var from := Time.get_ticks_usec()
+		var from := TestCase.work_clock()
 		player.save_state()
 		story().save_state()
 		Game.weather.save_state()
-		best = minf(best, Time.get_ticks_usec() - from)
+		best = minf(best, TestCase.work_clock() - from)
 	check(best < 400.0, "player, story and weather take %.0f microseconds" % best)

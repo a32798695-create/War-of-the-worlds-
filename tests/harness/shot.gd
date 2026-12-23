@@ -14,7 +14,9 @@ extends Node
 ## Shot keys: name, cam [x,y,z], look [x,y,z], fov, frames (rendered before the
 ## capture, default 10), advance (seconds simulated first without rendering),
 ## ground (true: cam/look heights are above the terrain), hud (default false),
-## run (expression evaluated first with Game, Events, Emergence, Settings, scene).
+## run (expression evaluated first with Game, Events, Emergence, Settings, scene),
+## stand (put the player this many metres from the event, with a free view of it),
+## at ("event" or "machine"), aim (metres above its foot to look at, default 14).
 
 var _options: Dictionary[String, String] = {}
 var _scene: Node
@@ -129,12 +131,13 @@ func _take(shot: Dictionary) -> void:
 		Game.machines.set_focus(_camera)
 		Game.weather.set_focus(_camera)
 	_set_hud_visible(shot.get("hud", false))
-	var until := float(shot.get("advance", 0.0))
-	var simulated := 0.0
-	while simulated < until:
-		await get_tree().physics_frame
-		simulated += get_physics_process_delta_time()
+	if shot.has("stand"):
+		ViewPoint.stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
+	await ViewPoint.play(float(shot.get("advance", 0.0)))
 	var guard := Time.get_ticks_msec() + 45000
+	if shot.has("stand"):
+		from = (Game.player as Node3D).global_position
+		ViewPoint.face(str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
 	while not Game.world.is_ready_at(from) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
