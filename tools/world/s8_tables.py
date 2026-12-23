@@ -434,7 +434,8 @@ def main():
     tiles = np.load(cache_path("s6_tiles.npz"))
     look_up = np.full(128 * 128, -1, np.int32)
     look_up[tiles["tiles"]] = np.arange(len(tiles["tiles"]))
-    A["tile_index"], A["tile_data"] = look_up, tiles["data"].reshape(-1)
+    codes = tiles["data"].reshape(-1)
+    A["tile_index"], A["tile_data"] = look_up, codes[0::2] | (codes[1::2] << 4)
     settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng)
     sites(P, h, meta)
     for i, line in enumerate(streams(water, h)):

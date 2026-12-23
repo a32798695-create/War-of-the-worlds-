@@ -129,7 +129,7 @@ void fragment() {
 		// the middle, and grass that keeps growing between the wheels.
 		float track = smoothstep(0.50, -0.45, soft + (fine.r - 0.5) * 0.35 + (calm.g - 0.5) * 0.6);
 		if (track > 0.02) {
-			float stone = smoothstep(-0.80, -1.30, soft + (calm.b - 0.5) * 0.6) * smoothstep(0.92, 1.0, track);
+			float stone = smoothstep(-1.30, -1.58, soft + (calm.b - 0.5) * 0.25) * smoothstep(0.92, 1.0, track);
 			offset = vec2(0.0);
 			ib = 4;
 			wb = track;
