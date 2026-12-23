@@ -87,7 +87,7 @@ def _wind(h, wet, cell, r0, c0, r1, c1, limit, ways):
             gx = (h[a, b + 1] - h[a, b - 1]) / (2 * cell)
             gz = (h[a + 1, b] - h[a - 1, b]) / (2 * cell)
             side = np.sqrt(gx * gx + gz * gz)
-            e = l * (1.0 + 40.0 * max(0.0, g - 0.9) ** 2 + 2.0 * side + (60.0 if wet[a, b] else 0.0)) + 7.0 * abs(t)
+            e = l * (1.0 + 40.0 * max(0.0, g - 0.9) ** 2 + 2.0 * side + wet[a, b]) + 7.0 * abs(t)
             if f + e < cost[a, b, k]:
                 cost[a, b, k] = f + e
                 came[a, b, k] = i
@@ -103,6 +103,8 @@ def wind(a, b, limit):
     cell, m = 8.0, N // 4
     h = gaussian_filter(load("s2_height").reshape(m, 4, m, 4).mean((1, 3)).astype(np.float64), 1.2)
     w = (load("s2_water") > load("s2_height")).reshape(m, 4, m, 4).mean((1, 3)) > 0.12
+    # Rivers may be crossed, but no bend comes close to one: it might lie above the road.
+    w = np.where(w, 60.0, np.where(binary_dilation(w, iterations=4), 6.0, 0.0))
     ix = lambda v: int(np.clip(round((v + HALF - 3) / cell), 2, m - 3))
     pad = int(260 / cell)
     c0, c1 = max(min(ix(a[0]), ix(b[0])) - pad, 0), min(max(ix(a[0]), ix(b[0])) + pad, m)
@@ -432,7 +434,7 @@ def causeways(roads, h, water):
         t = np.gradient(r.p[:, :2], axis=0)
         t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
         need = np.full(len(r.p), -1e5)
-        for o in np.arange(-r.half - 3, r.half + 3.1, 1.0):
+        for o in np.arange(-r.half - 13, r.half + 13.1, 1.0):
             c = np.clip(np.round((r.p[:, 0] - t[:, 1] * o + HALF) / CELL).astype(int), 0, N - 1)
             k = np.clip(np.round((r.p[:, 1] + t[:, 0] * o + HALF) / CELL).astype(int), 0, N - 1)
             need = np.maximum(need, pools[k, c] + 0.42)
