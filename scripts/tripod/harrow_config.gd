@@ -74,8 +74,8 @@ extends Resource
 @export var lamp_energy := 15.0
 
 @export_group("Crown")
-## Puffs of smoke per second at rest and when furious.
-@export var smoke_rate := Vector2(4.2, 7.5)
+## Puffs of smoke per second at rest and when furious, close to the eye.
+@export var smoke_rate := Vector2(2.4, 4.4)
 
 @export_group("Weapon")
 @export var weapon_range := 210.0

@@ -9,21 +9,23 @@ var _looks: CrowdLooks
 var _tuning: CrowdTuning
 var _shown: Dictionary[int, CivAvatar] = {}
 var _body_material: ShaderMaterial
+var _head_material: ShaderMaterial
 var _hair_material: ShaderMaterial
 var _cast: CivCast
 var _skin: Skin
 var _fine := 6
 
 
-func setup(cast: CivCast, crowd: CrowdFear, looks: CrowdLooks, tuning: CrowdTuning, body: ShaderMaterial, hair: ShaderMaterial) -> void:
+func setup(cast: CivCast, crowd: CrowdFear, looks: CrowdLooks, tuning: CrowdTuning, body: ShaderMaterial, face: ShaderMaterial, hair: ShaderMaterial) -> void:
 	_cast = cast
 	_crowd = crowd
 	_looks = looks
 	_tuning = tuning
 	_body_material = body
+	_head_material = face
 	_hair_material = hair
-	_body_material.set_shader_parameter(&"people_palette", looks.palette)
-	_hair_material.set_shader_parameter(&"people_palette", looks.palette)
+	for material: ShaderMaterial in [body, face, hair]:
+		material.set_shader_parameter(&"people_palette", looks.palette)
 	_skin = cast.make_skin()
 	apply_settings()
 
@@ -40,7 +42,7 @@ func apply_settings() -> void:
 		var avatar := CivAvatar.new()
 		avatar.name = "Person%d" % pool.size()
 		add_child(avatar)
-		avatar.setup(_cast, _skin, _body_material, _hair_material)
+		avatar.setup(_cast, _skin, _body_material, _head_material, _hair_material)
 		pool.append(avatar)
 
 

@@ -1,87 +1,70 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=112 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=95 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
-[ext_resource type="AudioStream" path="res://audio/weather/wind_calm.ogg" id="s1"]
-[ext_resource type="AudioStream" path="res://audio/weather/wind_gust.ogg" id="s2"]
-[ext_resource type="AudioStream" path="res://audio/weather/wind_gale.ogg" id="s3"]
-[ext_resource type="AudioStream" path="res://audio/weather/wind_trees.ogg" id="s4"]
-[ext_resource type="AudioStream" path="res://audio/weather/wind_wires.ogg" id="s5"]
-[ext_resource type="AudioStream" path="res://audio/weather/leaves_rustle.ogg" id="s6"]
-[ext_resource type="AudioStream" path="res://audio/weather/rain_light.ogg" id="s7"]
-[ext_resource type="AudioStream" path="res://audio/weather/rain_heavy.ogg" id="s8"]
-[ext_resource type="AudioStream" path="res://audio/weather/rain_roof.ogg" id="s9"]
-[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_1.ogg" id="s10"]
-[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_2.ogg" id="s11"]
-[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_3.ogg" id="s12"]
-[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_4.ogg" id="s13"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_1.ogg" id="s14"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_2.ogg" id="s15"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_3.ogg" id="s16"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_4.ogg" id="s17"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_1.ogg" id="s18"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_2.ogg" id="s19"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_3.ogg" id="s20"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_4.ogg" id="s21"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_1.ogg" id="s22"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_2.ogg" id="s23"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_3.ogg" id="s24"]
-[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_4.ogg" id="s25"]
-[ext_resource type="AudioStream" path="res://audio/nature/birds_day.ogg" id="s26"]
-[ext_resource type="AudioStream" path="res://audio/nature/insects_night.ogg" id="s27"]
-[ext_resource type="AudioStream" path="res://audio/nature/river.ogg" id="s28"]
-[ext_resource type="AudioStream" path="res://audio/nature/stream.ogg" id="s29"]
-[ext_resource type="AudioStream" path="res://audio/nature/lake.ogg" id="s30"]
-[ext_resource type="AudioStream" path="res://audio/nature/warbler_1.ogg" id="s31"]
-[ext_resource type="AudioStream" path="res://audio/nature/warbler_2.ogg" id="s32"]
-[ext_resource type="AudioStream" path="res://audio/nature/warbler_3.ogg" id="s33"]
-[ext_resource type="AudioStream" path="res://audio/nature/thrush_1.ogg" id="s34"]
-[ext_resource type="AudioStream" path="res://audio/nature/thrush_2.ogg" id="s35"]
-[ext_resource type="AudioStream" path="res://audio/nature/thrush_3.ogg" id="s36"]
-[ext_resource type="AudioStream" path="res://audio/nature/thrush_4.ogg" id="s37"]
-[ext_resource type="AudioStream" path="res://audio/nature/finch_1.ogg" id="s38"]
-[ext_resource type="AudioStream" path="res://audio/nature/finch_2.ogg" id="s39"]
-[ext_resource type="AudioStream" path="res://audio/nature/finch_3.ogg" id="s40"]
-[ext_resource type="AudioStream" path="res://audio/nature/dove_1.ogg" id="s41"]
-[ext_resource type="AudioStream" path="res://audio/nature/dove_2.ogg" id="s42"]
-[ext_resource type="AudioStream" path="res://audio/nature/crow_1.ogg" id="s43"]
-[ext_resource type="AudioStream" path="res://audio/nature/crow_2.ogg" id="s44"]
-[ext_resource type="AudioStream" path="res://audio/nature/crow_3.ogg" id="s45"]
-[ext_resource type="AudioStream" path="res://audio/nature/owl_1.ogg" id="s46"]
-[ext_resource type="AudioStream" path="res://audio/nature/owl_2.ogg" id="s47"]
-[ext_resource type="AudioStream" path="res://audio/nature/owl_3.ogg" id="s48"]
-[ext_resource type="AudioStream" path="res://audio/places/traffic.ogg" id="s49"]
-[ext_resource type="AudioStream" path="res://audio/places/ironworks.ogg" id="s50"]
-[ext_resource type="AudioStream" path="res://audio/places/siren.ogg" id="s51"]
-[ext_resource type="AudioStream" path="res://audio/places/bell_1.ogg" id="s52"]
-[ext_resource type="AudioStream" path="res://audio/places/bell_2.ogg" id="s53"]
-[ext_resource type="AudioStream" path="res://audio/places/bell_3.ogg" id="s54"]
-[ext_resource type="AudioStream" path="res://audio/places/tremor_1.ogg" id="s55"]
-[ext_resource type="AudioStream" path="res://audio/places/tremor_2.ogg" id="s56"]
-[ext_resource type="AudioStream" path="res://audio/places/tremor_3.ogg" id="s57"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_1.ogg" id="s58"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_2.ogg" id="s59"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_3.ogg" id="s60"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_4.ogg" id="s61"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_5.ogg" id="s62"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_1.ogg" id="s63"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_2.ogg" id="s64"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s65"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s66"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s67"]
-[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s68"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s69"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s70"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s71"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s72"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s73"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s74"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s75"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s76"]
+[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_1.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_2.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_3.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/weather/lightning_crack_4.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_1.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_2.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_3.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_close_4.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_1.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_2.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_3.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_mid_4.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_1.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_2.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_3.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/weather/thunder_far_4.ogg" id="s16"]
+[ext_resource type="AudioStream" path="res://audio/nature/warbler_1.ogg" id="s17"]
+[ext_resource type="AudioStream" path="res://audio/nature/warbler_2.ogg" id="s18"]
+[ext_resource type="AudioStream" path="res://audio/nature/warbler_3.ogg" id="s19"]
+[ext_resource type="AudioStream" path="res://audio/nature/thrush_1.ogg" id="s20"]
+[ext_resource type="AudioStream" path="res://audio/nature/thrush_2.ogg" id="s21"]
+[ext_resource type="AudioStream" path="res://audio/nature/thrush_3.ogg" id="s22"]
+[ext_resource type="AudioStream" path="res://audio/nature/thrush_4.ogg" id="s23"]
+[ext_resource type="AudioStream" path="res://audio/nature/finch_1.ogg" id="s24"]
+[ext_resource type="AudioStream" path="res://audio/nature/finch_2.ogg" id="s25"]
+[ext_resource type="AudioStream" path="res://audio/nature/finch_3.ogg" id="s26"]
+[ext_resource type="AudioStream" path="res://audio/nature/dove_1.ogg" id="s27"]
+[ext_resource type="AudioStream" path="res://audio/nature/dove_2.ogg" id="s28"]
+[ext_resource type="AudioStream" path="res://audio/nature/crow_1.ogg" id="s29"]
+[ext_resource type="AudioStream" path="res://audio/nature/crow_2.ogg" id="s30"]
+[ext_resource type="AudioStream" path="res://audio/nature/crow_3.ogg" id="s31"]
+[ext_resource type="AudioStream" path="res://audio/nature/owl_1.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://audio/nature/owl_2.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://audio/nature/owl_3.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://audio/places/bell_1.ogg" id="s35"]
+[ext_resource type="AudioStream" path="res://audio/places/bell_2.ogg" id="s36"]
+[ext_resource type="AudioStream" path="res://audio/places/bell_3.ogg" id="s37"]
+[ext_resource type="AudioStream" path="res://audio/places/tremor_1.ogg" id="s38"]
+[ext_resource type="AudioStream" path="res://audio/places/tremor_2.ogg" id="s39"]
+[ext_resource type="AudioStream" path="res://audio/places/tremor_3.ogg" id="s40"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_1.ogg" id="s41"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_2.ogg" id="s42"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_3.ogg" id="s43"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_4.ogg" id="s44"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_5.ogg" id="s45"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_1.ogg" id="s46"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_2.ogg" id="s47"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s48"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s49"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s50"]
+[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s51"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s52"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s53"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s54"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s55"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s56"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s57"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s58"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s59"]
 
 [sub_resource type="Resource" id="wind_calm"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s1")])
+loop_file = "res://audio/weather/wind_calm.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -91,7 +74,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="wind_gust"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s2")])
+loop_file = "res://audio/weather/wind_gust.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -101,7 +84,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="wind_gale"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s3")])
+loop_file = "res://audio/weather/wind_gale.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -111,7 +94,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="wind_trees"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s4")])
+loop_file = "res://audio/weather/wind_trees.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -121,7 +104,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="wind_wires"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s5")])
+loop_file = "res://audio/weather/wind_wires.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -131,7 +114,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="leaves_rustle"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s6")])
+loop_file = "res://audio/weather/leaves_rustle.ogg"
 volume_db = -3.0
 bus = &"Weather"
 unit_size = 6.0
@@ -141,7 +124,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="rain_light"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s7")])
+loop_file = "res://audio/weather/rain_light.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -151,7 +134,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="rain_heavy"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s8")])
+loop_file = "res://audio/weather/rain_heavy.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -161,7 +144,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="rain_roof"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s9")])
+loop_file = "res://audio/weather/rain_roof.ogg"
 volume_db = 0.0
 bus = &"Weather"
 unit_size = 10.0
@@ -171,7 +154,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="lightning_crack"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s10"), ExtResource("s11"), ExtResource("s12"), ExtResource("s13")])
+streams = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3"), ExtResource("s4")])
 volume_db = 5.0
 bus = &"Weather"
 unit_size = 90.0
@@ -184,7 +167,7 @@ pitch_jitter = 0.06
 
 [sub_resource type="Resource" id="thunder_close"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s14"), ExtResource("s15"), ExtResource("s16"), ExtResource("s17")])
+streams = Array[AudioStream]([ExtResource("s5"), ExtResource("s6"), ExtResource("s7"), ExtResource("s8")])
 volume_db = 7.0
 bus = &"Weather"
 unit_size = 260.0
@@ -198,7 +181,7 @@ caption = "[thunder cracks overhead]"
 
 [sub_resource type="Resource" id="thunder_mid"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s18"), ExtResource("s19"), ExtResource("s20"), ExtResource("s21")])
+streams = Array[AudioStream]([ExtResource("s9"), ExtResource("s10"), ExtResource("s11"), ExtResource("s12")])
 volume_db = 6.0
 bus = &"Weather"
 unit_size = 900.0
@@ -212,7 +195,7 @@ caption = "[thunder rolls across the valley]"
 
 [sub_resource type="Resource" id="thunder_far"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s22"), ExtResource("s23"), ExtResource("s24"), ExtResource("s25")])
+streams = Array[AudioStream]([ExtResource("s13"), ExtResource("s14"), ExtResource("s15"), ExtResource("s16")])
 volume_db = 4.0
 bus = &"Weather"
 unit_size = 2600.0
@@ -226,7 +209,7 @@ caption = "[distant thunder]"
 
 [sub_resource type="Resource" id="birds_day"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s26")])
+loop_file = "res://audio/nature/birds_day.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 10.0
@@ -236,7 +219,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="insects_night"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s27")])
+loop_file = "res://audio/nature/insects_night.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 10.0
@@ -246,7 +229,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="river"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s28")])
+loop_file = "res://audio/nature/river.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 12.0
@@ -257,7 +240,7 @@ distance_cutoff_hz = 6500.0
 
 [sub_resource type="Resource" id="stream"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s29")])
+loop_file = "res://audio/nature/stream.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 7.0
@@ -268,7 +251,7 @@ distance_cutoff_hz = 8000.0
 
 [sub_resource type="Resource" id="lake"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s30")])
+loop_file = "res://audio/nature/lake.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 9.0
@@ -279,7 +262,7 @@ distance_cutoff_hz = 6000.0
 
 [sub_resource type="Resource" id="bird_call"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s31"), ExtResource("s32"), ExtResource("s33"), ExtResource("s34"), ExtResource("s35"), ExtResource("s36"), ExtResource("s37"), ExtResource("s38"), ExtResource("s39"), ExtResource("s40")])
+streams = Array[AudioStream]([ExtResource("s17"), ExtResource("s18"), ExtResource("s19"), ExtResource("s20"), ExtResource("s21"), ExtResource("s22"), ExtResource("s23"), ExtResource("s24"), ExtResource("s25"), ExtResource("s26")])
 volume_db = -6.0
 bus = &"Ambience"
 unit_size = 12.0
@@ -291,7 +274,7 @@ muffled = true
 
 [sub_resource type="Resource" id="dove_call"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s41"), ExtResource("s42")])
+streams = Array[AudioStream]([ExtResource("s27"), ExtResource("s28")])
 volume_db = -6.0
 bus = &"Ambience"
 unit_size = 16.0
@@ -302,7 +285,7 @@ muffled = true
 
 [sub_resource type="Resource" id="crow_call"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s43"), ExtResource("s44"), ExtResource("s45")])
+streams = Array[AudioStream]([ExtResource("s29"), ExtResource("s30"), ExtResource("s31")])
 volume_db = -5.0
 bus = &"Ambience"
 unit_size = 20.0
@@ -313,7 +296,7 @@ pitch_jitter = 0.1
 
 [sub_resource type="Resource" id="owl_call"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s46"), ExtResource("s47"), ExtResource("s48")])
+streams = Array[AudioStream]([ExtResource("s32"), ExtResource("s33"), ExtResource("s34")])
 volume_db = -7.0
 bus = &"Ambience"
 unit_size = 22.0
@@ -324,7 +307,7 @@ caption = "[an owl calls]"
 
 [sub_resource type="Resource" id="traffic"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s49")])
+loop_file = "res://audio/places/traffic.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 10.0
@@ -334,7 +317,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="ironworks"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s50")])
+loop_file = "res://audio/places/ironworks.ogg"
 volume_db = 0.0
 bus = &"Ambience"
 unit_size = 70.0
@@ -345,7 +328,7 @@ distance_cutoff_hz = 2600.0
 
 [sub_resource type="Resource" id="siren_town"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s51")])
+loop_file = "res://audio/places/siren.ogg"
 volume_db = 4.0
 bus = &"Effects"
 unit_size = 130.0
@@ -359,7 +342,7 @@ caption = "[a siren winds up over the town]"
 
 [sub_resource type="Resource" id="bell_church"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s52"), ExtResource("s53"), ExtResource("s54")])
+streams = Array[AudioStream]([ExtResource("s35"), ExtResource("s36"), ExtResource("s37")])
 volume_db = 2.0
 bus = &"Ambience"
 unit_size = 70.0
@@ -373,7 +356,7 @@ caption = "[a church bell]"
 
 [sub_resource type="Resource" id="ground_tremor"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s55"), ExtResource("s56"), ExtResource("s57")])
+streams = Array[AudioStream]([ExtResource("s38"), ExtResource("s39"), ExtResource("s40")])
 volume_db = 2.0
 bus = &"Effects"
 unit_size = 60.0
@@ -384,7 +367,7 @@ caption = "[the ground shivers]"
 
 [sub_resource type="Resource" id="tree_break"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59"), ExtResource("s60"), ExtResource("s61"), ExtResource("s62")])
+streams = Array[AudioStream]([ExtResource("s41"), ExtResource("s42"), ExtResource("s43"), ExtResource("s44"), ExtResource("s45")])
 volume_db = 3.0
 bus = &"Effects"
 unit_size = 22.0
@@ -398,7 +381,7 @@ caption = "[a tree breaks]"
 
 [sub_resource type="Resource" id="glass_break"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s63"), ExtResource("s64"), ExtResource("s65"), ExtResource("s66"), ExtResource("s67")])
+streams = Array[AudioStream]([ExtResource("s46"), ExtResource("s47"), ExtResource("s48"), ExtResource("s49"), ExtResource("s50")])
 volume_db = 0.0
 bus = &"Effects"
 unit_size = 14.0
@@ -411,7 +394,7 @@ caption = "[glass breaks]"
 
 [sub_resource type="Resource" id="radio_static"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s68")])
+streams = Array[AudioStream]([ExtResource("s51")])
 volume_db = -4.0
 bus = &"Effects"
 unit_size = 3.0
@@ -421,7 +404,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="radio_calm"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s69"), ExtResource("s70"), ExtResource("s71")])
+streams = Array[AudioStream]([ExtResource("s52"), ExtResource("s53"), ExtResource("s54")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -430,7 +413,7 @@ pitch_jitter = 0.03
 
 [sub_resource type="Resource" id="radio_broken"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s72"), ExtResource("s73"), ExtResource("s74")])
+streams = Array[AudioStream]([ExtResource("s55"), ExtResource("s56"), ExtResource("s57")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -439,7 +422,7 @@ pitch_jitter = 0.04
 
 [sub_resource type="Resource" id="radio_lost"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s75"), ExtResource("s76")])
+streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0

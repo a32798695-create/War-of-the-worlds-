@@ -63,6 +63,13 @@ float scorch(vec2 at, vec4 near_crack) {
 	return smoothstep(0.0, 0.62, burn + (grain - 0.5) * 0.85) * step(0.5, strikes);
 }
 
+// Burnt turf: charcoal with brown earth and paler ash in it, never plain black.
+vec3 burnt(vec2 at) {
+	vec4 ash = texture(noise_map, at * 0.113 + 0.31);
+	vec3 tone = mix(vec3(0.026, 0.021, 0.017), vec3(0.082, 0.064, 0.047), smoothstep(0.30, 0.72, ash.r));
+	return mix(tone, vec3(0.150, 0.140, 0.128), smoothstep(0.62, 0.86, ash.g * 0.6 + ash.r * 0.45) * 0.55);
+}
+
 // Fissures and fused streaks at a point of the site: x open gap, y fire inside,
 // z charred soil beside it, w fused glass.
 vec4 crack_state(vec2 at, out float glass_heat) {

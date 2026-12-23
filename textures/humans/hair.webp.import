@@ -2,7 +2,7 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://bgcwxx5064fqg"
+uid="uid://buqfh7lea0pe4"
 path.s3tc="res://.godot/imported/hair.webp-e20e306de3b63f0bceb9e6a512b651ea.s3tc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
@@ -27,4 +27,4 @@ compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=4
-slices/vertical=3
+slices/vertical=5

@@ -22,7 +22,15 @@ a film, series or other game.
 You need Android 7 or newer and a phone with Vulkan 1.1, which means most phones since
 about 2019. 4 GB of memory or more is recommended. The game picks its picture quality
 from the phone's graphics chip at the first start and lowers the resolution by itself
-when the phone gets warm. If it still stutters, choose **Settings, Graphics, Low**.
+when the phone gets warm. If it still stutters, set **Settings, Graphics, Quality** to Low.
+
+### Tell us how it ran
+
+Nobody has measured this game on your phone model yet. After playing, open
+**Settings, Test report** and tap **Copy**: it holds the phone model, the pictures per
+second in every part of the story, the memory used and any errors, and nothing else.
+The game never sends it anywhere. If the game ever dies, the report appears by itself at the
+next start.
 
 ## Play on an iPhone or iPad
 
@@ -44,10 +52,13 @@ Capabilities*, connect the iPhone and press *Run*. An iPhone XS or newer is need
 | Thumb on the other side | Look around, anywhere on that half |
 | Buttons | Jump, crouch, use, field glasses, map, pause |
 | Field glasses | Tap to raise them, hold for a quick look, pull two fingers apart to come closer |
-| Only when useful | Lamp in the dark, flare, shout to people nearby, drink when out of breath |
+| Only when useful | Lamp in the dark, flare, shout to people in danger, drink when out of breath |
 
-Size, strength, look speed and left-handed play are under **Settings, Controls**. A
+Size, strength, look speed and left-handed play are under **Settings, Touch**. A
 gamepad or keyboard works too and hides the touch controls while you use it.
+
+The story takes about a quarter of an hour, from the first gauge to the road out of the
+valley. In **Free Roam** nothing happens until you let it begin from the pause menu.
 
 The game saves itself. When a call comes in or the phone closes the app, choose
 **Continue** in the menu and you stand where you stood, at the same second.
@@ -85,14 +96,20 @@ How the game is put together, who owns which files and what a phone can take is 
 ## Sources and licences
 
 Models, textures, sounds and music were made for this game by the scripts in `tools/`.
-The few exceptions, all under free licences, are listed in [docs/credits](docs/credits).
+Faces and garments start from free MakeHuman data, and the way people move from a free
+motion capture library. Everything that comes from elsewhere, and under which licence, is
+listed in [docs/credits](docs/credits).
 
 ## State of things
 
 - **Never tried on a real phone.** The package is built, signed and checked, and the
   pictures and measurements come from the same renderer on a computer. How fast it runs
   and how it feels on a phone is still unknown.
-- **Working:** the valley with its towns, roads, fields and forests; weather and the
-  storm with its 26 strikes; the walking machine; touch controls, menus and saving.
-- **Being built:** the rise out of the ground, the hunt and the blue beam; the people
-  of the valley.
+- **Working:** the whole story from the first gauge to the way out. The valley with its
+  villages, towns, industry, farms, roads, lakes and forests; 2400 people who go about
+  their day, take fright, hide and flee; wind, rain, fog, day and night, and the storm with
+  its 26 strikes; the machine that climbs out of the ground for two minutes, walks on
+  three legs, searches, hunts and burns; touch controls, menus, saving.
+- **Being worked on:** more faces and clothes, the look of the eruption, more variety
+  between the corners of the valley, and speed.
+- **Nobody has listened to the sounds yet.** They were made and checked by numbers.

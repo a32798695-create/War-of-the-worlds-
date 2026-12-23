@@ -5,12 +5,13 @@ zone it has and which two bones carry it comes from one picture (columns: points
 Four numbers per texel, TEXELS texels per point:
   0  place x, y, z; bone a + 32 * bone b
   1  facing x, y, z; weight of bone b
-  2  colour zone (+ 8 * second zone); light 0..1; share of the second zone; openness
+  2  colour zone (+ 16 * second zone); light 0..1; share of the second zone; openness
 """
 import numpy as np
 import bpy  # noqa: F401  (makes mathutils importable)
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from scipy.ndimage import gaussian_filter
 
 from .raster import sample, srgb_to_linear
 from .source import BONE_INDEX as B
@@ -40,8 +41,9 @@ class Cloth:
             uv.append(corner)
             zones.append(np.tile([zone, zone2, 0], (len(piece.tris), 1)))
             start += len(piece.verts)
-        self.color = srgb_to_linear(model["color"].astype(np.float32) / 255.0)
-        self.packed = model["packed"].astype(np.float32) / 255.0
+        # A point stands for a hand's breadth of cloth or skin, so it takes the middle tone there.
+        self.color = _blurred(srgb_to_linear(model["color"].astype(np.float32) / 255.0), 5 if "corner" in model else 14)
+        self.packed = _blurred(model["packed"].astype(np.float32) / 255.0, 5 if "corner" in model else 14)
         self.hair = None
         if "hair" in model:
             piece = model["hair"]["piece"]
@@ -99,6 +101,10 @@ class Cloth:
                 normal = -normal
             return place, normal / max(np.linalg.norm(normal), 1e-9), zone, zone2, light, share, open_, (self.weights[self.tris[tri]] * bary[:, None]).sum(0)
         return None
+
+
+def _blurred(image, radius):
+    return np.stack([gaussian_filter(image[..., c], radius) for c in range(image.shape[2])], -1)
 
 
 def _bary(corners, p):
@@ -254,7 +260,7 @@ def pull(rig, cloth, rays):
         wb = weights[b] / max(weights[a] + weights[b], 1e-9)
         out[i, 0] = (*place, a + 32 * b)
         out[i, 1] = (*normal, wb)
-        out[i, 2] = (zone + 8 * zone2, light, share, open_)
+        out[i, 2] = (zone + 16 * zone2, light, share, open_)
     # Points that met nothing take their colour from the nearest neighbour that did.
     for i in np.where(~found)[0]:
         near = [j for j in np.where(found)[0] if rays[j][0] == rays[i][0]]
@@ -263,6 +269,20 @@ def pull(rig, cloth, rays):
             out[i, 2] = out[j, 2]
             out[i, 0, 3], out[i, 1, 3] = out[j, 0, 3], out[j, 1, 3]
     return out, found
+
+
+def _draw_eyes(points, model, level):
+    """Two darker spots are all that is left of the eyes from far away."""
+    skin, eye = 5, 0
+    zones = points[:, 2, 0].astype(int) % 16
+    points[zones == eye, 2] = (skin + 16 * skin, 0.42, 0.0, 1.0)
+    if level > 0:
+        return
+    for _, _, piece, _ in model["pieces"][1:3]:
+        middle = piece.verts.mean(0)
+        near = np.linalg.norm(points[:, 0, :3] - middle - (0.0, 0.004, 0.0), axis=1).argmin()
+        if int(points[near, 2, 0]) % 16 == skin:
+            points[near, 2, 1] = 0.24
 
 
 def heights(model, body):
@@ -290,6 +310,8 @@ def build(rig, models, body):
             else:
                 rays, tris = layout(rig, level, 0.0, 0.0, heights(model, False), False)
             points, found = pull(rig, cloth, rays)
+            if not body:
+                _draw_eyes(points, model, level)
             parts.append(points)
             if m == 0:
                 shapes.append(tris)

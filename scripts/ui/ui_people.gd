@@ -8,6 +8,7 @@ var _detail: Label
 var _shown := 0.0
 var _last := Vector3i(-1, -1, -1)
 var _counted := 0.0
+var _ground := UiStyle.ground(0.5)
 
 
 func _init() -> void:
@@ -23,6 +24,11 @@ func _ready() -> void:
 	_detail = UiStyle.text("", &"UiSmall")
 	for label: Label in [_remaining, _detail]:
 		add_child(UiStyle.halo(label, 0.6))
+	resized.connect(queue_redraw)
+
+
+func _draw() -> void:
+	draw_style_box(_ground, Rect2(Vector2.ZERO, Vector2(minf(size.x, 420.0), size.y)))
 
 
 static func grouped(number: int) -> String:

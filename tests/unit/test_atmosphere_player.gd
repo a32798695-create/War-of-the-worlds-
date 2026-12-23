@@ -309,3 +309,10 @@ func test_swimming() -> void:
 	await seconds(3.0)
 	check(player.swimming, "swimming")
 	check(player.get_eye_position().y > Game.world.get_water_height(player.global_position.x, player.global_position.z), "the head stays above water")
+
+
+func test_what_lies_at_the_feet_is_at_hand() -> void:
+	var feet := player.global_position
+	check_near(player.reach.gap_to(feet + Vector3(2.0, 0.5, 0.0)), 2.0, 0.02, "on the flat only the way across counts")
+	check_near(player.reach.gap_to(feet + Vector3(0.0, -0.8, 1.7)), Vector2(0.8, 1.7).length(), 0.02, "a gauge down the bank")
+	check(player.reach.gap_to(feet + Vector3(0.0, 5.0, 0.0)) > 3.0, "nothing through the ceiling")

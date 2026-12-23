@@ -3,6 +3,9 @@ extends Resource
 ## How one sound id plays. Several streams are picked from at random.
 
 @export var streams: Array[AudioStream] = []
+## A long loop stays on the disk until somebody wants to hear it, and leaves the
+## memory with its last voice. `streams` is empty then.
+@export_file("*.ogg") var loop_file := ""
 @export_range(-60.0, 24.0, 0.1, "suffix:dB") var volume_db := 0.0
 @export_range(0.0, 12.0, 0.1, "suffix:dB") var volume_jitter_db := 1.0
 @export_range(0.1, 4.0, 0.01) var pitch := 1.0
@@ -24,3 +27,32 @@ extends Resource
 @export var muffled := false
 ## Closed caption shown when captions are on, e.g. "[metal groans]".
 @export var caption := ""
+
+
+func is_silent() -> bool:
+	return streams.is_empty() and loop_file.is_empty()
+
+
+## Begins to read a long loop in the background. True as soon as pick() need not
+## wait for the disk.
+func fetch() -> bool:
+	if loop_file.is_empty():
+		return true
+	match ResourceLoader.load_threaded_get_status(loop_file):
+		ResourceLoader.THREAD_LOAD_LOADED:
+			return true
+		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			# Nobody is reading it: it is here already, or somebody has to begin.
+			if ResourceLoader.has_cached(loop_file):
+				return true
+			ResourceLoader.load_threaded_request(loop_file)
+	return false
+
+
+## One of the recordings, or null.
+func pick() -> AudioStream:
+	if loop_file.is_empty():
+		return null if streams.is_empty() else streams.pick_random()
+	if ResourceLoader.load_threaded_get_status(loop_file) == ResourceLoader.THREAD_LOAD_LOADED:
+		return ResourceLoader.load_threaded_get(loop_file)
+	return load(loop_file)

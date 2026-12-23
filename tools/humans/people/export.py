@@ -19,7 +19,9 @@ from .source import BONES, PARENTS, Source
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 TURN = np.array([-1.0, 1.0, -1.0])
 FLIP = np.diag(TURN)
-COLUMNS = 4
+# Side of one layer in the game: outfits, heads (four to a layer), their detail pictures, hair. 576 texels for a
+# whole outfit are about 280 per metre; a phone shows 170 per metre of somebody three metres away.
+BODY_TILE, BODY_DETAIL, HEAD_TILE, HEAD_DETAIL, HAIR_TILE = 576, 288, 1024, 512, 320
 IMPORT = """[remap]
 
 importer="2d_array_texture"
@@ -84,11 +86,13 @@ def put_mesh(box, name, mesh):
 
 
 def picture(path, tiles, size, quality):
-    rows = -(-len(tiles) // COLUMNS)
+    # No empty layers: they would take up memory like any other.
+    columns = next(c for c in (4, 5, 6, 3, 7, len(tiles)) if len(tiles) % c == 0)
+    rows = len(tiles) // columns
     depth = tiles[0].shape[2]
-    sheet = np.zeros((rows * size, COLUMNS * size, depth), np.uint8)
+    sheet = np.zeros((rows * size, columns * size, depth), np.uint8)
     for i, tile in enumerate(tiles):
-        y, x = i // COLUMNS * size, i % COLUMNS * size
+        y, x = i // columns * size, i % columns * size
         sheet[y:y + size, x:x + size] = tile
     full = os.path.join(ROOT, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -98,18 +102,20 @@ def picture(path, tiles, size, quality):
     else:
         image.save(full, "WEBP", lossless=True, exact=True, method=3)
     with open(full + ".import", "w") as handle:
-        handle.write(IMPORT % (path, 0, COLUMNS, rows))
+        handle.write(IMPORT % (path, 0, columns, rows))
     print("%s %d layers of %d, %.1f MB" % (path, len(tiles), size, os.path.getsize(full) / 1e6))
 
 
-def half_size(image):
-    a = image.astype(np.float32)
-    return np.round((a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) * 0.25).astype(np.uint8)
+def resized(image, side):
+    """Smaller, channel by channel: the alpha here is no opacity but a map of its own."""
+    if image.shape[0] == side:
+        return image
+    return np.dstack([np.asarray(Image.fromarray(image[..., c]).resize((side, side), Image.LANCZOS)) for c in range(image.shape[2])])
 
 
-def layers(heads, bodies):
-    """Colour and detail layers: one per outfit, then four heads to a layer."""
-    color, detail = [b["color"] for b in bodies], [b["packed"] for b in bodies]
+def head_layers(heads):
+    """Colour and detail, four heads to a layer."""
+    color, detail = [], []
     size, part = models.BODY_SIZE, models.HEAD_SIZE
     for start in range(0, len(heads), models.HEADS_PER_LAYER):
         c = np.full((size, size, 3), 128, np.uint8)
@@ -119,7 +125,7 @@ def layers(heads, bodies):
             c[y:y + part, x:x + part], d[y:y + part, x:x + part] = h["color"], h["packed"]
         color.append(c)
         detail.append(d)
-    return color, [half_size(d) for d in detail]
+    return color, detail
 
 
 def put_motion(box, rig, takes):
@@ -175,7 +181,8 @@ def build():
         for i in range(len(group)):
             p = rows[i, start[1]:start[1] + tris[1].max() + 1]
             bones, share = p[:, 0, 3].astype(int), p[:, 1, 3]
-            box.put("shade_%s_%d_pos" % (kind, i), p[:, 0, :3] * TURN)
+            # A little inside what is seen, or people would throw specks of shadow on themselves.
+            box.put("shade_%s_%d_pos" % (kind, i), (p[:, 0, :3] - p[:, 1, :3] * (0.022 if kind == "body" else 0.014)) * TURN)
             box.put("shade_%s_%d_bones" % (kind, i), np.stack([bones % 32, bones // 32, bones * 0, bones * 0], 1), np.int32)
             box.put("shade_%s_%d_weights" % (kind, i), np.stack([1 - share, share, share * 0, share * 0], 1))
             box.put("shade_%s_%d_tris" % (kind, i), tris[1][:, [0, 2, 1]], np.int32)
@@ -188,11 +195,13 @@ def build():
         bodies=[_public(s) for s in cast.BODIES], heads=[_public(s) for s in cast.HEADS], hair=[int("hair" in h) for h in heads],
         eye=(0.5 * (rig.extra["l-eye"] + rig.extra["r-eye"]) * TURN).tolist())
     box.save(os.path.join(os.path.dirname(clips.CACHE), "people.bin"), info)
-    color, detail = layers(heads, bodies)
-    picture("textures/humans/people_albedo.webp", color, models.BODY_SIZE, 92)
-    picture("textures/humans/people_detail.webp", detail, models.BODY_SIZE // 2, 0)
-    blank = np.zeros((models.HAIR_SIZE, models.HAIR_SIZE, 4), np.uint8)
-    picture("textures/humans/hair.webp", [h["hair"]["picture"] if "hair" in h else blank for h in heads], models.HAIR_SIZE, 0)
+    picture("textures/humans/outfits_albedo.webp", [resized(b["color"], BODY_TILE) for b in bodies], BODY_TILE, 92)
+    picture("textures/humans/outfits_detail.webp", [resized(b["packed"], BODY_DETAIL) for b in bodies], BODY_DETAIL, 0)
+    color, detail = head_layers(heads)
+    picture("textures/humans/heads_albedo.webp", [resized(c, HEAD_TILE) for c in color], HEAD_TILE, 92)
+    picture("textures/humans/heads_detail.webp", [resized(d, HEAD_DETAIL) for d in detail], HEAD_DETAIL, 0)
+    blank = np.zeros((HAIR_TILE, HAIR_TILE, 4), np.uint8)
+    picture("textures/humans/hair.webp", [resized(h["hair"]["picture"], HAIR_TILE) if "hair" in h else blank for h in heads], HAIR_TILE, 0)
     print("%d outfits, %d heads, %d clips with %d frames, %.1f MB" % (len(bodies), len(heads), len(table), frames, box.at / 1e6))
 
 
