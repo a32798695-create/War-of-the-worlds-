@@ -50,14 +50,15 @@ def steps(x, n):
     return np.round(np.round(np.clip(x, 0, 1) * (n - 1)) * 255 / (n - 1)).astype(np.uint8)
 
 
-def spread(water, h):
-    """Let the water sheet run on over low ground until its rim is buried in the bank."""
+def spread(water, h, road):
+    """Let the water sheet run on over low ground until its rim is buried in the bank, but never
+    on to a road."""
     w = np.where(water > -1000, water, -1e5).astype(np.float32)
     for step in range(6):
         near = np.full_like(w, -1e5)
         for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
             near = np.maximum(near, np.roll(w, (dr, dc), (0, 1)))
-        low = (w < -1000) & (near > -1000) & (near - h < 2.5)
+        low = (w < -1000) & (near > -1000) & (near - h < 2.5) & ~road
         grow = low & (near > h - (0.0 if step < 5 else 9.0))
         # The last ring always goes under the ground beside it.
         grow[[0, 1, -1, -2]] = False
@@ -66,7 +67,19 @@ def spread(water, h):
     return w
 
 
-def levees(water, h):
+def at_bridges(net):
+    """The cells under bridges and beside their ends, where water and road do meet."""
+    out = np.zeros((N, N), bool)
+    for r in net["roads"]:
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(r["p"][:, :2], axis=0).T))])
+        for b in r["bridges"]:
+            for i in np.nonzero(np.abs(s - b["at"]) < b["half"] + 6)[0]:
+                c, k = int((r["p"][i, 0] + HALF) / CELL), int((r["p"][i, 1] + HALF) / CELL)
+                out[max(k - 6, 0):k + 7, max(c - 6, 0):c + 7] = True
+    return out
+
+
+def levees(water, h, road):
     """Raise low rims so no sheet of water ends in the air (the dam keeps its drop)."""
     wet = water > -1000
     inner = wet.copy()
@@ -77,7 +90,7 @@ def levees(water, h):
     crest = np.where(rim, water + 0.14, -1e5).astype(np.float32)
     out = h.copy()
     for step in range(5):
-        dry = ~inner
+        dry = ~inner & ~road
         out = np.where(dry, np.maximum(out, crest), out)
         spread_ = crest
         for a in (0, 1):
@@ -335,8 +348,9 @@ def main():
     b_dist = distance_transform_edt(~built).astype(np.float32)[::2, ::2]
     forest = forest * (b_dist > 5)
     os.makedirs(OUT, exist_ok=True)
-    water = spread(water, h)
-    h = levees(water, h)
+    road = (D < W + 0.5) & ~at_bridges(net)
+    water = spread(water, h, road)
+    h = levees(water, h, road)
     save("s6_water", water)
     save("s6_height", h)
     u16("height", (h - H_LOW) / H_RANGE * 65535)

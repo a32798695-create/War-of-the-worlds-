@@ -5,6 +5,9 @@ extends WorldLayer
 
 const NODES := 65
 const STEP := 2.0
+## The ground's shape lies turned by a quarter (see _turned) and is a millimetre wider than its
+## cell, so that no ray slips through between two of them.
+const TURNED := Basis(Vector3(0, 0, -STEP * 1.00002), Vector3.UP, Vector3(STEP * 1.00002, 0, 0))
 const LAYER_WORLD := 1 << 0
 const LAYER_PROPS := 1 << 1
 const LAYER_VEGETATION := 1 << 6
@@ -16,6 +19,8 @@ const SOLID_RUNS: Dictionary[String, Vector2] = {
 
 class Payload:
 	var heights := PackedFloat32Array()
+	## The same as data for the physics server.
+	var ground := {}
 	var ground_at := Vector3.ZERO
 	## Boxes: transform and half extents; the first `solid` of them belong to buildings.
 	var boxes: Array[Transform3D] = []
@@ -41,6 +46,7 @@ var _dirty: Dictionary[int, Rect2] = {}
 var _refresh := -1
 var _refresh_key := -1
 var _refreshed := PackedFloat32Array()
+var _refreshed_ground := {}
 var _worn: Dictionary[int, bool] = {}
 var _renewed: Payload
 
@@ -59,6 +65,7 @@ func build(key: int) -> Variant:
 	var out := Payload.new()
 	var at := corner(key)
 	out.heights = _sample(at, PackedFloat32Array(), Rect2())
+	out.ground = _turned(out.heights)
 	out.ground_at = Vector3(at.x + cell * 0.5, 0, at.y + cell * 0.5)
 	_collect_buildings(at, out)
 	_collect_loose(key, out)
@@ -142,9 +149,9 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 	cells[key] = c
 	c.heights = p.heights
 	c.ground = PhysicsServer3D.heightmap_shape_create()
-	_fill_ground(c.ground, p.heights)
+	PhysicsServer3D.shape_set_data(c.ground, p.ground)
 	var body := _body(c.bodies, LAYER_WORLD)
-	PhysicsServer3D.body_add_shape(body, c.ground, Transform3D(Basis.from_scale(Vector3(STEP, 1, STEP)), p.ground_at))
+	PhysicsServer3D.body_add_shape(body, c.ground, Transform3D(TURNED, p.ground_at))
 	for i in p.solid:
 		PhysicsServer3D.body_add_shape(body, _box(c.shapes, p.halves[i]), p.boxes[i])
 	PhysicsServer3D.body_set_space(body, _space)
@@ -189,13 +196,21 @@ func _box(list: Array[RID], half: Vector3) -> RID:
 	return shape
 
 
-func _fill_ground(shape: RID, heights: PackedFloat32Array) -> void:
+## The physics engine folds every square of a height map along the other diagonal than the ground
+## one sees and the crowd walks on: up to 0.4 m apart where the land is rough. Turned by a quarter
+## the shape lies exactly on it.
+static func _turned(heights: PackedFloat32Array) -> Dictionary:
+	var out := PackedFloat32Array()
+	out.resize(NODES * NODES)
 	var low := heights[0]
 	var high := heights[0]
-	for h in heights:
-		low = minf(low, h)
-		high = maxf(high, h)
-	PhysicsServer3D.shape_set_data(shape, {"width": NODES, "depth": NODES, "heights": heights, "min_height": low, "max_height": high})
+	for r in NODES:
+		for c in NODES:
+			var h := heights[(NODES - 1 - c) * NODES + r]
+			out[r * NODES + c] = h
+			low = minf(low, h)
+			high = maxf(high, h)
+	return {"width": NODES, "depth": NODES, "heights": out, "min_height": low, "max_height": high}
 
 
 func drop(key: int) -> void:
@@ -235,7 +250,7 @@ func update(_focus: Vector3, _delta: float) -> void:
 				_swap_loose(cells[_refresh_key], _renewed)
 			else:
 				cells[_refresh_key].heights = _refreshed
-				_fill_ground(cells[_refresh_key].ground, _refreshed)
+				PhysicsServer3D.shape_set_data(cells[_refresh_key].ground, _refreshed_ground)
 		_renewed = null
 	if _dirty.is_empty():
 		if not _worn.is_empty():
@@ -254,7 +269,9 @@ func update(_focus: Vector3, _delta: float) -> void:
 		return
 	var old := cells[_refresh_key].heights
 	var at := corner(_refresh_key)
-	_refresh = WorkerThreadPool.add_task(func() -> void: _refreshed = _sample(at, old, area), false, "ground collision")
+	_refresh = WorkerThreadPool.add_task(func() -> void:
+		_refreshed = _sample(at, old, area)
+		_refreshed_ground = _turned(_refreshed), false, "ground collision")
 
 
 func _swap_loose(c: Cell, p: Payload) -> void:

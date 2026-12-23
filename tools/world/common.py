@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import time
 
 import numpy as np
@@ -21,6 +22,11 @@ OUT = os.path.join(ROOT, "resources", "world")
 os.makedirs(CACHE, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 
+# Stages 3 and 4 run twice. The run called "plan" draws the roads as they were first designed, and
+# stage 5 chooses all places on that land. The second run corrects roads, pools and banks; in this
+# way a better bend in the mountains does not move houses at the other end of the valley.
+PLAN = "plan" in sys.argv[1:]
+
 _t0 = time.time()
 
 
@@ -28,7 +34,9 @@ def log(*args):
     print(f"[{time.time() - _t0:7.1f}s]", *args, flush=True)
 
 
-def cache_path(name: str) -> str:
+def cache_path(name: str, plan: bool | None = None) -> str:
+    if (PLAN if plan is None else plan) and name[:3] in ("s3_", "s4_"):
+        name = "plan_" + name
     return os.path.join(CACHE, name)
 
 
@@ -36,8 +44,8 @@ def save(name: str, array: np.ndarray):
     np.save(cache_path(name + ".npy"), array)
 
 
-def load(name: str) -> np.ndarray:
-    return np.load(cache_path(name + ".npy"))
+def load(name: str, plan: bool | None = None) -> np.ndarray:
+    return np.load(cache_path(name + ".npy", plan))
 
 
 # --- Noise ------------------------------------------------------------------

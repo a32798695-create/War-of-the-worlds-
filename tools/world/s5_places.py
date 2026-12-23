@@ -12,6 +12,7 @@ import design_places as dp
 import s5_country as country
 import s5_greens as greens
 import s5_yards as yards
+from approaches import raise_approaches
 from common import *
 from places_lib import *
 from s4_land import (GARDEN, GREEN, MEADOW, PLOUGH, QUARRY, ROUGH, WHEAT, YARD, X, Z)
@@ -911,7 +912,10 @@ def railway():
 def level_pads():
     """Flatten the ground under buildings and yards; roads and water stay put."""
     h = S.h.copy()
-    lock = smoothstep(0.2, 2.6, np.minimum(S.paved, S.soft)) * smoothstep(2.0, 5.0, S.rail) * smoothstep(0.5, 3.0, S.wet)
+    shore = smoothstep(2.0, 5.0, S.rail) * smoothstep(0.5, 3.0, S.wet)
+    lock = smoothstep(0.2, 2.6, np.minimum(S.paved, S.soft)) * shore
+    # Up to the pavement for houses whose street has risen to a bridge.
+    close = smoothstep(0.0, 0.35, S.paved) * shore
     todo = [(x, z, yaw, hw, hd, None, blend) for x, z, yaw, hw, hd, _, blend in S.pads]
     for rec in S.buildings:
         b = cat.B[rec["type"]]
@@ -929,6 +933,7 @@ def level_pads():
         u, v = px * c - pz * s, px * s + pz * c
         win = h[r0:r1, c0:c1]
         inside = (np.abs(u) <= hw) & (np.abs(v) <= hd)
+        fixed = lock
         if rec is None:
             # Yards keep a gentle fall.
             A = np.column_stack([u[inside], v[inside], np.ones(inside.sum())])
@@ -939,10 +944,16 @@ def level_pads():
         else:
             front = sample(S.h, *[np.array([q]) for q in S.local(x, z, yaw, 0, -hd)])[0]
             level = 0.55 * float(np.mean(win[inside])) + 0.45 * front if inside.any() else front
+            # Beside a bridge a house stands on the embankment, level with its street.
+            line = S.local(x, z, yaw, np.linspace(-hw, hw, 7), np.full(7, -hd))
+            up = sample(S.raised, *line) > 0.4
+            if up.any():
+                level = max(front, float(sample(S.h, *line)[up].max()))
+                fixed = close
             rec["level"] = level if rec["level"] is None else rec["level"]
             target = np.full(win.shape, rec["level"])
         d = np.hypot(np.maximum(np.abs(u) - hw, 0), np.maximum(np.abs(v) - hd, 0))
-        w = smoothstep(blend, 0.0, d) * lock[r0:r1, c0:c1]
+        w = smoothstep(blend, 0.0, d) * fixed[r0:r1, c0:c1]
         win += (target - win) * w
     # Floors sit a step above the finished ground.
     for rec in S.buildings:
@@ -960,7 +971,84 @@ def level_pads():
             rec["y"] = float(np.percentile(q, 80)) + 0.02
         else:
             rec["y"] = max(float(np.percentile(q, 55)), front) + 0.14
+    bank_up(h, close)
     return h
+
+
+def settle():
+    """From the land of the first plan to the finished one: signposts go with their junctions,
+    drives begin at the road again."""
+    old = {r["name"]: r for r in S.net["roads"]}
+    S.look_at(plan=False)
+    moved = []
+    for name, r in S.roads.items():
+        for end in (0, -1):
+            a, b = old[name]["p"][end], r["p"][end]
+            if np.hypot(*(b - a)) > 5.0:
+                moved.append((a, b - a))
+    for i, q in enumerate(S.props):
+        for a, d in moved:
+            if q[0].startswith("sign_") and np.hypot(q[1] - a[0], q[2] - a[1]) < 14:
+                S.props[i] = (q[0], q[1] + float(d[0]), q[2] + float(d[1]), *q[3:])
+                break
+    line = np.vstack([r["p"][:, :2] for r in S.net["roads"] if r["kind"] not in ("rail", "siding", "path")])
+    was = np.vstack([r["p"][:, :2] for r in old.values() if r["kind"] not in ("rail", "siding", "path")])
+    for q in S.drives:
+        for end in (0, -1):
+            p = q["p"][end]
+            d = np.hypot(*(line - p).T)
+            if np.hypot(*(was - p).T).min() < 2.0 and d.min() > 2.0:
+                log("  %s joined to the road again over %.1f m" % (q["name"], d.min()))
+                q["p"] = resample(np.vstack([line[d.argmin()], q["p"]] if end == 0 else [q["p"], line[d.argmin()]]), 2.0)
+    # Poles that would stand on a new road stand beside it.
+    ways = [r for r in S.net["roads"] if r["kind"] not in ("rail", "siding", "highway")]
+    at, half = np.vstack([r["p"][:, :2] for r in ways]), np.concatenate([np.full(len(r["p"]), r["half"]) for r in ways])
+    turn = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    rings = np.vstack([[(0.0, 0.0)]] + [np.column_stack([np.cos(turn), np.sin(turn)]) * r for r in np.arange(0.5, 12.0, 0.5)])
+
+    def beside(q):
+        """The nearest place that is not on a road."""
+        near = np.hypot(*(at - q).T) < 24.0
+        if not near.any():
+            return q
+        room = (np.hypot(*(at[near][None] - (q + rings)[:, None]).transpose(2, 0, 1)) - half[near][None]).min(1)
+        return q + rings[np.argmax(room > 0.9)] if room[0] < 0.9 else q
+    aside = 0
+    for _, run in S.lines:
+        for q in run:
+            to = beside(q.copy())
+            aside += bool((to != q).any())
+            q[:] = to
+    for i, q in enumerate(S.props):
+        if q[0].startswith("sign_"):
+            to = beside(np.array([q[1], q[2]], float))
+            S.props[i] = (q[0], float(to[0]), float(to[1]), *q[3:])
+    log("finished land: %d road ends moved, %d poles set aside" % (len(moved), aside))
+
+
+def bank_up(h, free):
+    """Walls begin half a metre under the floor; earth is banked up where the ground is lower,
+    but not against the doors of a neighbour further down."""
+    before = h.copy()
+    todo = []
+    for rec in S.buildings:
+        if "afloat" in rec:
+            continue
+        for cx, cz, hw, hd, _ in cat.B[rec["type"]]["boxes"]:
+            x, z = S.local(rec["x"], rec["z"], rec["yaw"], cx, cz)
+            R = np.hypot(hw, hd) + 7
+            r0, r1 = max(int((z - R + HALF) / CELL), 0), min(int((z + R + HALF) / CELL) + 2, N)
+            c0, c1 = max(int((x - R + HALF) / CELL), 0), min(int((x + R + HALF) / CELL) + 2, N)
+            px = -HALF + np.arange(c0, c1) * CELL - x
+            pz = (-HALF + np.arange(r0, r1) * CELL - z)[:, None]
+            c, s = np.cos(rec["yaw"]), np.sin(rec["yaw"])
+            d = np.hypot(np.maximum(np.abs(px * c - pz * s) - hw, 0), np.maximum(np.abs(px * s + pz * c) - hd, 0))
+            todo.append(((slice(r0, r1), slice(c0, c1)), d, rec["y"]))
+    for q, d, y in todo:
+        h[q] += np.maximum(y - 0.42 - 0.7 * np.maximum(d - 1.6, 0) - h[q], 0) * free[q]
+    for q, d, y in todo:
+        h[q] = np.minimum(h[q], np.maximum(before[q], y - 0.12 + 0.7 * np.maximum(d - 2.0, 0)))
+    log("earth banked up against walls:", int((h - before > 0.02).sum()), "cells, at most %.2f m" % float((h - before).max()))
 
 
 def paint():
@@ -1036,6 +1124,10 @@ def main():
     greens.dress(S)
     country.dress(S, spots)
     yards.dress(S)
+    settle()
+    before = S.h
+    S.h = raise_approaches(S.h, S.water, S.net)
+    S.raised = S.h - before
     S.h = level_pads()
     S.land = paint()
     save("s5_height", S.h)

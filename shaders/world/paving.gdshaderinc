@@ -32,14 +32,15 @@ void vertex() {
 			ivec2 i = ivec2((w.xz + terrain_params.x) / terrain_params.w + 0.5);
 			n = normalize(vec3(height_texel(i - ivec2(1, 0)) - height_texel(i + ivec2(1, 0)), 4.0 * terrain_params.w * 0.5, height_texel(i - ivec2(0, 1)) - height_texel(i + ivec2(0, 1))));
 		}
-		// Without a kerb the edge sinks into the verge, here more and there less.
+		// Without a kerb the edge sinks a little into the verge. No more than that: the triangles
+		// are as large as those of the ground, and the edge would turn into a row of teeth.
 		float rim = 1.0;
 		if (kind == 2 || kind == 5) {
 			rim = COLOR.g;
 		} else if (kind == 22 || kind >= 25) {
 			rim = extra.x;
 		}
-		w.y -= smoothstep(0.30, 0.0, rim) * (0.02 + 0.10 * textureLod(macro_noise, w.xz / 5.3, 0.0).r);
+		w.y -= smoothstep(0.30, 0.0, rim) * 0.012;
 		// The painted roads of the far map take over.
 		w.y -= smoothstep(road_end - 12.0, road_end, d) * 0.35;
 		if (scar_count > 0) {
@@ -85,7 +86,8 @@ void fragment() {
 	int k = kind;
 	float u = uv.x;
 	float s = uv.y;
-	float fade = extra.y;
+	float worn = extra.y;
+	float fade = min(worn * 8.0, 1.0);
 	vec3 paint = vec3(0.60, 0.60, 0.57);
 	float painted = 0.0;
 	float low = 0.0;
@@ -125,14 +127,21 @@ void fragment() {
 
 	if (road && k != 6) {
 		float half_width = extra.x;
-		float rim = half_width - abs(u);
-		// Old repairs: whole rectangles relaid in a different mix.
-		vec2 bed = floor(vec2(u / max(half_width, 1.0), s / 7.3));
-		q.albedo *= mix(1.0, 0.72, step(0.80, hash12(bed + floor(xz.yx / 90.0)))) * (0.86 + 0.34 * big.r);
+		// The real edge of the tarmac on the ground; in a junction no road ends at its own.
+		float rim = follow > 0.5 ? COLOR.g : half_width - abs(u);
+		q.albedo *= 0.86 + 0.34 * big.r;
+		// Old repairs: rectangles cut out of one lane and relaid in a darker mix, their joints
+		// sealed with bitumen. Where roads meet every pattern along the road fades out, or the
+		// line where one gives way to the other would show.
+		vec2 bed = vec2(u / max(half_width, 1.0), s / 7.3);
+		vec2 inner = min(fract(bed), 1.0 - fract(bed)) * vec2(half_width, 7.3) - vec2(0.32, 0.45);
+		float seam = min(inner.x, inner.y);
+		float relaid = step(0.80, hash12(floor(bed) + vec2(half_width * 13.0, float(k) * 7.0))) * smoothstep(0.1, 0.9, worn);
+		q.albedo *= 1.0 - relaid * (0.24 * smoothstep(-aa, aa, seam) + 0.30 * smoothstep(0.035 + aa, 0.012, abs(seam)) * smoothstep(0.10, 0.03, aa));
 		float across = k == 0 ? abs(mod(u + 5.05, 3.65) - 1.825) : abs(abs(u) - half_width * 0.5);
 		// Polished wheel lines and a darker strip between them.
-		float wheel = exp(-pow((across - 0.78) / 0.30, 2.0));
-		q.albedo *= 1.0 + 0.16 * wheel - 0.20 * exp(-pow(across / 0.34, 2.0)) * mid.r;
+		float wheel = exp(-pow((across - 0.78) / 0.30, 2.0)) * worn;
+		q.albedo *= 1.0 + 0.16 * wheel - 0.20 * exp(-pow(across / 0.34, 2.0)) * mid.r * worn;
 		q.roughness -= 0.10 * wheel;
 		float wear = smoothstep(0.24, 0.62, small.g * 0.55 + mid.a * 0.35 + 0.18);
 		if (k == 0) {
@@ -152,7 +161,7 @@ void fragment() {
 		}
 		painted *= wear * smoothstep(0.35, 0.05, aa);
 		// Leaves and grit gather at the edges, grass in the middle of a lane.
-		float gutter = smoothstep(0.85, 0.05, rim + (small.b - 0.5) * 0.5) * fade;
+		float gutter = smoothstep(0.85, 0.05, rim + (small.b - 0.5) * 0.5);
 		float strip = k == 5 ? smoothstep(0.42, 0.10, abs(u)) * smoothstep(0.30, 0.62, mid.r) * fade : 0.0;
 		q.albedo *= 1.0 - 0.25 * gutter;
 		if (strip > 0.05) {
@@ -164,6 +173,12 @@ void fragment() {
 			q.albedo = mix(q.albedo, l.rgb, litter);
 			q.height = mix(q.height, 1.0, litter);
 			painted *= 1.0 - litter;
+		}
+		if ((k == 2 || k == 5) && follow > 0.5) {
+			// Earth of the verge lies over the broken edge, here more and there less.
+			float soil = smoothstep(0.0, 0.10, 0.42 * mid.g + 0.30 * small.b - 0.20 - rim);
+			q.albedo = mix(q.albedo, vec3(0.088, 0.066, 0.040) * (0.65 + 0.7 * small.r), soil);
+			painted *= 1.0 - soil;
 		}
 		low = 0.36 + 0.30 * wheel + 0.38 * smoothstep(1.0, 0.1, rim) + 0.35 * (big.a - 0.5);
 	} else if (layer == S_CONCRETE) {
