@@ -43,8 +43,8 @@ var eye := Vector3.ZERO
 
 var _focus: Node3D
 var _ready_to_stream := false
-## The loading that runs in a worker right now, or -1.
-var _loading := -1
+## The loading that runs beside the main loop right now, if any.
+var _loading: Thread
 ## Until the data is there, every query gives a harmless answer.
 var _knows := false
 var _run_lengths := PackedFloat32Array()
@@ -163,10 +163,13 @@ func _assemble_plants() -> void:
 		crops.load_all())
 
 
-## Runs heavy loading beside the main loop so the loading screen keeps moving.
+## Runs heavy loading beside the main loop so the loading screen keeps moving. In a thread of
+## its own, not in the pool: there every load() starts a second task, and the loader never lets
+## go of some of what those return (40 MB of pictures and tables).
 func _in_worker(work: Callable) -> void:
-	_loading = WorkerThreadPool.add_task(work, true, "world loading")
-	while not WorkerThreadPool.is_task_completed(_loading):
+	_loading = Thread.new()
+	_loading.start(work)
+	while _loading.is_alive():
 		await get_tree().process_frame
 	_end_loading()
 
@@ -175,13 +178,13 @@ func _in_worker(work: Callable) -> void:
 ## the engine has emptied its loader crashes the engine at the end. The renderer is served
 ## meanwhile, because the worker may be waiting for it.
 func _end_loading() -> void:
-	if _loading < 0:
+	if _loading == null:
 		return
-	while not WorkerThreadPool.is_task_completed(_loading):
+	while _loading.is_alive():
 		RenderingServer.force_sync()
 		OS.delay_msec(1)
-	WorkerThreadPool.wait_for_task_completion(_loading)
-	_loading = -1
+	_loading.wait_to_finish()
+	_loading = null
 
 
 func _publish_heights() -> void:

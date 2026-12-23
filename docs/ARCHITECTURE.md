@@ -218,8 +218,10 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   looks bright because its surroundings are dark, not because its energy is 40.
 - **Edges**: 4x MSAA, no TAA. Nothing may rely on moving noise to look smooth. Thin things
   (wires, rails, bars, twigs, grass) keep at least one pixel of width and fade out with
-  distance instead; foliage uses `ALPHA_ANTIALIASING_EDGE` or alpha to coverage and keeps
-  its coverage in the smaller mips. Look for black specks and broken lines.
+  distance instead; foliage hands its edges to the samples of a pixel with `COVER()` from
+  `shaders/world/coverage.gdshaderinc` and keeps its coverage in the smaller mips. Look for
+  black specks and broken lines. Never `ALPHA_ANTIALIASING_EDGE`: the engine then makes a
+  program that breaks the rules of Vulkan (`test_core_shaders.gd` checks this).
 - At most 8 omni and 8 spot lights and 8 decals touch one mesh. No depth prepass: overdraw
   is what kills a phone. Keep see-through layers under 3 on average, and large ones few.
 - `#if CURRENT_RENDERER == RENDERER_MOBILE` exists, but one path for everyone is better.

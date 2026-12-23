@@ -28,11 +28,22 @@ my_turn() {
   return 0
 }
 
+# Megabytes that are still free here. A container can have less than the machine shows:
+# write its limit into /tmp/hollow_ground_locks/limit_mb.
+free_mb() {
+  local total available limit
+  total=$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
+  available=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
+  limit="$(cat /tmp/hollow_ground_locks/limit_mb 2>/dev/null)"
+  [ -n "$limit" ] && [ "$limit" -lt "$total" ] && available=$((available - total + limit))
+  echo "$available"
+}
+
 # Two pictures at once can need 4 GB each. With little memory left, the next waits
 # for one that is running; if none is, waiting would not help.
 enough_memory() {
   local i
-  [ "$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)" -gt "${HEAVY_FREE_MB:-4500}" ] && return 0
+  [ "$(free_mb)" -gt "${HEAVY_FREE_MB:-5000}" ] && return 0
   for i in $(seq 1 "$slots"); do
     flock -n "$dir/slot.$i" true || return 1
   done

@@ -23,7 +23,7 @@ const HAIRS := ["#2a1d15", "#3d2a1c", "#1a1512", "#5a3f26", "#6e5030", "#7d3f22"
 const GREY := "#8f8b86"
 ## Skin tones per group of heads, light to dark.
 const SKINS := {
-	"caucasian": ["#d9a88a", "#cf9b7c", "#e0b298", "#c28d6c"],
+	"caucasian": ["#d09b7b", "#c58d6c", "#d7a486", "#b87f5e"],
 	"asian": ["#cfa07a", "#c39270", "#d8ae88"],
 	"african": ["#5c3a28", "#6e4731", "#4a2e20", "#7d543a"],
 	"mixed": ["#9a6a4a", "#8a5a3e", "#a87a58", "#b58562"],

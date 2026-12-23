@@ -50,6 +50,9 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - Streams of dust, embers and soil: `rate()` per second, added up over the time in `MachineStreams.pour()`, so watching from the start
   and skipping give the same. The pillar (`Stream.PLUME`) never gets thinner than on MEDIUM; it is lit from the pit by
   height, see `lift` in `machine_puff.gdshader`.
+- Sudden things (strikes, blows, falling slabs, bursting feet, shed earth) are in `MachineBursts`; the order of the
+  beats is `_make_plan()`. The rise opens with five blows from below (`MachineGround.BLOWS`): the lid jumps, light flares in
+  the cracks, everybody around feels it. Each haul of the body is carried through the ground too.
 - Gale: dust follows only a fifth of the wind, and wind counts as 12 m/s at most, or the pillar is gone before one sees it.
 - After a rise that was watched the crater goes dark over 24 s (`AFTERGLOW`).
 - The world draws crater and torn earth, we draw everything that stands or lies above it. `make_emergence.py` makes the

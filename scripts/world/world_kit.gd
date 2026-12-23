@@ -17,12 +17,18 @@ var variants: Array[PackedStringArray] = []
 var resident: Array[bool] = []
 ## Per object kind: radius of the circle around it.
 var radius := PackedFloat32Array()
-## Model -> level ("mid", "far", "mid_lace", "far_lace") -> arrays.
-var parts: Dictionary = {}
+## Loose arrays kept open for the next cells; the others wait packed, a fifth of the size.
+const OPEN := 48
 var run_names: Array[String] = []
 ## True for hedges, which wear the foliage material and are not merged.
 var run_leafy: Array[bool] = []
 var run_height := PackedFloat32Array()
+
+## Model -> packed arrays, and their size unpacked. The last one used is the last in _open.
+var _packed: Dictionary = {}
+var _sizes: Dictionary = {}
+var _open: Dictionary[String, Dictionary] = {}
+var _lock := Mutex.new()
 
 
 ## Worker thread.
@@ -31,7 +37,9 @@ func load_all(data: WorldData) -> void:
 		var source := load(DIR + library + ".res") as WorldMeshLibrary
 		for key: Variant in source.meshes:
 			meshes[StringName(str(key))] = source.meshes[key]
-	parts = (load(DIR + "parts.res") as WorldTables).data
+	var store := (ResourceLoader.load(DIR + "parts.res", "", ResourceLoader.CACHE_MODE_IGNORE) as WorldTables).data
+	_packed = store["packed"]
+	_sizes = store["sizes"]
 	building_kinds = int(data.tables["building_kinds"])
 	for entry: Variant in data.tables["object_names"]:
 		var name := str(entry)
@@ -52,7 +60,7 @@ func load_all(data: WorldData) -> void:
 		run_names.append(str(entry))
 		run_leafy.append(str(entry).begins_with("hedge"))
 		var top := 0.0
-		for level: Dictionary in (parts.get(str(entry), {}) as Dictionary).values():
+		for level: Dictionary in part(str(entry)).values():
 			for p: Vector3 in level["pos"]:
 				top = maxf(top, p.y)
 		run_height.append(top)
@@ -65,3 +73,23 @@ func model_name(kind: int, seed_: int) -> String:
 
 func mesh_for(kind: int, seed_: int) -> ArrayMesh:
 	return meshes.get(StringName(model_name(kind, seed_))) as ArrayMesh
+
+
+## Level ("mid", "far", "mid_lace", "far_lace") -> arrays of a model, for merging. Any thread;
+## the arrays are shared, so they are only for reading.
+func part(model: String) -> Dictionary:
+	_lock.lock()
+	var levels: Dictionary = _open.get(model, {})
+	if not levels.is_empty():
+		_open.erase(model)
+		_open[model] = levels
+	_lock.unlock()
+	if not levels.is_empty() or not _packed.has(model):
+		return levels
+	levels = bytes_to_var((_packed[model] as PackedByteArray).decompress(_sizes[model], FileAccess.COMPRESSION_ZSTD))
+	_lock.lock()
+	_open[model] = levels
+	if _open.size() > OPEN:
+		_open.erase(_open.keys()[0])
+	_lock.unlock()
+	return levels

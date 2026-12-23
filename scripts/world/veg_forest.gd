@@ -45,7 +45,7 @@ var _data: WorldData
 ## Worker thread.
 func load_all(data: WorldData) -> void:
 	_data = data
-	var table: Dictionary = (load(TABLE) as WorldTables).data
+	var table: Dictionary = (ResourceLoader.load(TABLE, "", ResourceLoader.CACHE_MODE_IGNORE) as WorldTables).data
 	place = table["place"]
 	look = table["look"]
 	start = table["start"]

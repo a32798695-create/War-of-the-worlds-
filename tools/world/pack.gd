@@ -74,9 +74,17 @@ func _parts() -> void:
 				raw = (raw as PackedByteArray).to_int32_array()
 		var model: Dictionary = out.data.get_or_add(path[0], {})
 		(model.get_or_add(path[1], {}) as Dictionary)[path[2]] = raw
+	# Each model apart, so the game only opens those it is building with.
+	var packed := {}
+	var sizes := {}
+	for name: String in out.data:
+		var bytes := var_to_bytes(out.data[name])
+		packed[name] = bytes.compress(FileAccess.COMPRESSION_ZSTD)
+		sizes[name] = bytes.size()
+	out.data = {"packed": packed, "sizes": sizes}
 	var target := str(_header["meta"]["target"])
 	var error := ResourceSaver.save(out, target, ResourceSaver.FLAG_COMPRESS)
-	print("PACK %s %s %d models %.2f MB" % [target, error_string(error), out.data.size(), FileAccess.get_file_as_bytes(target).size() / 1e6])
+	print("PACK %s %s %d models %.2f MB" % [target, error_string(error), packed.size(), FileAccess.get_file_as_bytes(target).size() / 1e6])
 
 
 func _meshes() -> void:

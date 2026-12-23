@@ -32,6 +32,31 @@ func _scene(title: String) -> Dictionary:
 	return out
 
 
+## Where people gather: not on the road.
+func test_talks_keep_off_the_road() -> void:
+	await _start(false)
+	var on_road := {}
+	var spots := {}
+	for here in people.crowd.places:
+		for spot in here.spots:
+			if spot.capacity > 1:
+				spots[spot.kind] = int(spots.get(spot.kind, 0)) + 1
+				if not CrowdPlace.is_off_road(spot.position):
+					on_road[spot.kind] = int(on_road.get(spot.kind, 0)) + 1
+	print("places to talk: ", spots, ", on asphalt: ", on_road)
+	check(int(on_road.get(&"corner", 0)) == 0, "corners on the road")
+	check(int(spots.get(&"corner", 0)) > 40, "enough corners left: %d" % int(spots.get(&"corner", 0)))
+	await _live(60.0)
+	var talking := 0
+	var in_the_way := 0
+	for i in people.crowd.count:
+		if people.crowd.mode[i] == CrowdState.Mode.CHAT:
+			talking += 1
+			in_the_way += 0 if CrowdPlace.is_off_road(people.crowd.where(i)) else 1
+	print("%d talk, %d of them on asphalt" % [talking, in_the_way])
+	check(in_the_way < maxi(talking * 0.04, 1), "talks on the road: %d of %d" % [in_the_way, talking])
+
+
 func test_village_through_the_day() -> void:
 	await _start(false)
 	await _live(90.0)

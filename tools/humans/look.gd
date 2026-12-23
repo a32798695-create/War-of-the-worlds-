@@ -1,7 +1,8 @@
 extends "res://tests/harness/shot.gd"
 ## Pictures of people: finds a group, a walker or a line-up by itself and puts the camera there. Start it with
 ## tools/humans/look.sh. Further shot keys:
-##   live     seconds the crowd lives before the picture, without rendering
+##   play     seconds the whole game runs before anybody is looked for
+##   live     seconds only the crowd lives on, much quicker
 ##   find     "chat", "walk", "stand", "sit", "work", "flee", "busy" or "lineup"
 ##   away     metres between camera and people, up: camera height, side: extra turn of the camera in degrees
 ##   people   numbers of the outfits and heads for "lineup": [[outfit, head], ...] (default: one of each)
@@ -17,6 +18,7 @@ func _run() -> void:
 
 func _take(shot: Dictionary) -> void:
 	var people := Game.population as CrowdPopulation
+	await ViewPoint.play(float(shot.get("play", 0.0)))
 	for step in int(float(shot.get("live", 0.0)) * 30.0):
 		people._process(1.0 / 30.0)
 	if shot.get("find", "") == "lineup":
