@@ -46,7 +46,7 @@ func load_all() -> void:
 	_aux = small.get_data()
 	land = _image("land", Image.FORMAT_L8).get_data()
 	biome = _image("biome", Image.FORMAT_L8).get_data()
-	var table := load(DIR + "valley_tables.res") as WorldTables
+	var table := ResourceLoader.load(DIR + "valley_tables.res", "", ResourceLoader.CACHE_MODE_IGNORE) as WorldTables
 	if table != null:
 		tables = table.data
 
@@ -58,8 +58,10 @@ func release_images() -> void:
 	aux_image = null
 
 
+## Not through the cache: what a worker thread loads that way is kept alive by the loader
+## itself, 32 MB of pictures in the case of these.
 func _image(file: String, format := Image.FORMAT_MAX) -> Image:
-	var image := load(DIR + file + ".webp") as Image
+	var image := ResourceLoader.load(DIR + file + ".webp", "", ResourceLoader.CACHE_MODE_IGNORE) as Image
 	if format != Image.FORMAT_MAX and image.get_format() != format:
 		image.convert(format)
 	return image
