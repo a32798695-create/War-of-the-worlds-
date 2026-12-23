@@ -10,22 +10,28 @@ Low Tarrow, the Kessler Works, Ganton Quarry, Isley Dam and its lake, a railway 
 character of their own: autumn fair, two wind farms, airfield, lake camp, sawmill, scrapyard, football
 ground, observatory, windmills, orchards, hop gardens.
 
+All 88 km of road, 52 km of footpath and 23 bridges can be walked (`tests/unit/test_world_roads.gd`).
+
 ## Pipeline (`tools/world`, in this order, with `/opt/art/bin/python`)
+`tools/world/rebuild.sh roads|places|maps|paving|models` runs all stages from the one a change begins at.
+
 | Stage | Makes |
 |---|---|
 | `s1_terrain.py`, `s2_water.py` | land forms, erosion; rivers, streams, ponds, Lake Isley |
-| `s3_roads.py`, `s4_land.py` | roads, railway, bridges, cuttings; woods, fields, moor, hedges, walls |
-| `s5_places.py` (with `s5_greens.py`, `s5_country.py`) | plots, buildings, yards, props, doors, walk graphs, sites |
+| `s3_roads.py`, `s4_land.py`, each first with `plan` | roads, railway, bridges, cuttings; woods, fields, moor, hedges, walls |
+| `s5_places.py` (with `s5_greens.py`, `s5_country.py`, `s5_yards.py`, `approaches.py`) | plots, buildings, yards, props, doors, walk graphs, sites; the raised ends of the bridges |
 | `s6_maps.py`, `s7_meshes.py`, `s7_water.py` | rasters; carriageways, pavements, kerbs, water sheets |
 | `s8_tables.py`, `s9_ground_meshes.py`, `s10_trees.py` | tables by 128 m cell; mesh tiles; every tree, colours for the distance |
+| `kit/build.py bridges`, `kit/bridges.py` | bridge models on the finished ground, their decks and walls to stand on |
 | `pack.gd -- tables tables`, `-- tables trees_table` | `resources/world/*.res` |
 | `kit/build.py`, `kit/levels.py`, `s12_far.py` | buildings, vehicles, props; their coarser levels; everything for the distance |
-| `s11_map.py` | the map in the player's hand |
+| `s11_map.py <folder with the fonts>` | the map in the player's hand |
 | `tex/ground.py`, `tex/structure.py`, `tex/signs.py`, `tex/noise.py`, `veg/leaves.py`, `veg/clumps.py`, `veg/bark.py`, `veg/bake.py` | materials, lettering, plants |
 
 Hand-written design data: `design.py` (water, relief), `design_roads.py`, `design_places.py`. Scratch
-output is in `tools/world/_cache/` (not in git). A change of places needs stages 5, 8, `pack.gd -- tables
-tables` and 12; one that moves trees or paves ground needs 5 to 12.
+output is in `tools/world/_cache/` (not in git). Stages 3 and 4 run twice: the `plan` lays the roads as
+first drawn, and stage 5 places everything along them; the second run leads them round cliffs and lakes.
+So a new bend does not reshuffle the valley.
 
 ## At run time
 - `ValleyWorld` owns the data (`WorldData`) and answers every query of `WorldProvider`; heights, water,
@@ -43,23 +49,32 @@ tables` and 12; one that moves trees or paves ground needs 5 to 12.
 
 ## Conventions
 - Map x, z in -4096..4096. Height sample (row, col) sits at x = -4096 + 2 col, z = -4096 + 2 row.
-- Both the GPU and the CPU split every 2 m cell along the (x, z) to (x+1, z+1) diagonal, like Jolt.
+- Both the GPU and the CPU split every 2 m cell along the (x, z) to (x+1, z+1) diagonal. Jolt splits a
+  height map along the other one, so `BodyLayer` hands it the ground turned by 90 degrees.
+- `get_floor_height` knows one height for each point: the deck, where there is one. Whoever walks below a
+  bridge (Works Link, South Road, Corrow Trunk Road) must ask `get_height`.
 - A model's front faces -Z. Yaw turns about +Y.
 
 ## Measured on 23 December, MEDIUM, on a busy desktop processor with software graphics
 | What | Number | Budget |
 |---|---|---|
-| Six places, whole game: draws, triangles | 86 to 207, 0.12 to 0.31 M | 500, 0.55 M |
-| Video memory, ordinary memory, whole game | 387 to 394 MB, 288 to 299 MB | 450 MB, 480 MB |
-| Ordinary memory of the valley alone | 128 MB (207 MB with engine and autoloads) | 250 MB |
-| Ride at 20 m/s, 30 s, whole game: 95 of 100 phone frames | under 3.7 ms | 4.0 ms |
-| The same ride: worst process time in a frame, worst phone frame | 9.1 ms, 19.9 ms | |
+| Ten places at MEDIUM, whole game: draws, triangles | 114 to 215, 0.14 to 0.39 M | 500, 0.55 M |
+| The same: video memory | 406 to 439 MB | 450 MB |
+| The same places at LOW: draws, triangles, video memory | 92 to 194, 0.10 to 0.25 M, 317 to 340 MB | 350 MB |
+| Bridges, tracks, highway at MEDIUM: draws, triangles, video memory | 123 to 246, 0.18 to 0.31 M, 404 MB | |
+| Ordinary memory of the valley alone (earlier that day) | 128 MB (207 MB with engine and autoloads) | 250 MB |
+| Ride at 20 m/s, 30 s, whole game (earlier that day): 95 of 100 phone frames | under 3.7 ms | 4.0 ms |
 
 Not measured: a real phone, and LOW, HIGH and ULTRA beyond a first look.
 
 ## Known weaknesses
-- Woods reach the triangle share of the valley (0.31 M). Trees 30 to 100 m away are made of few, large clumps
-  that can look like huge leaves against the sky, the willow most of all.
-- Up close: blurred bark and hedge leaves, large orchard leaves, mown grass like specks.
-- The yard of the works is empty, containers are plain boxes, bridge abutments show wedges.
-- Fair rides stand still. Buildings burn but are not crushed. Night, rain and burning streets were looked at little.
+- The village green with all its people is the dearest view: 0.39 M triangles, 431 MB of video memory.
+- Up close: blurred bark, large orchard leaves, mown grass like specks.
+- Buildings burn but are not crushed.
+- At LOW walls and trunks that the sun only grazes show a fine pattern of dots: they shade themselves in the
+  small shadow map. `shadow_normal_bias` 4 instead of 1.5 on the sun clears the walls and nearly the trunks (tried
+  in pictures; `atmosphere.tscn` belongs to another team).
+- HIGH, ULTRA, night, rain and burning streets were looked at little; airfield, scrapyard, football ground,
+  sawmill, barges and observatory hardly at all.
+- Nothing stands beyond the edge of the valley. Side walls lose their creeper and patches beyond the range of
+  the cells. Optional pieces of walls throw no shadow.

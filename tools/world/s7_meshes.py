@@ -207,6 +207,24 @@ def weld(rows, decimals=3):
     return u.astype(np.float32), inv.reshape(-1).astype(np.int32)
 
 
+def gives_way(r, k, others, v):
+    """Does a road end here at others that pass, instead of going on as one of them?"""
+    last = len(r["p"]) - 1
+    if 2 < k < last - 2:
+        return False
+
+    def leaves(q, i):
+        j = i + 6 if i < len(q["p"]) / 2 else i - 6
+        d = q["p"][int(np.clip(j, 0, len(q["p"]) - 1)), :2] - q["p"][int(np.clip(i, 0, len(q["p"]) - 1)), :2]
+        return d / max(np.hypot(*d), 1e-6)
+    away = leaves(r, k)
+    for q in others:
+        i = next(i for i, w in q["nodes"].items() if w == v)
+        if not 2 < i < len(q["p"]) - 3 and float(leaves(q, i) @ away) < -0.8:
+            return False
+    return True
+
+
 def prepare_roads(net):
     out = []
     node_kind = {}
@@ -234,7 +252,7 @@ def prepare_roads(net):
                 if others and r["kind"] != "highway":
                     big = max(q["half"] for q in others)
                     # Through traffic keeps its centre line where only lesser roads join.
-                    if RANK[r["kind"]] >= min(RANK[q["kind"]] for q in others) or r["kind"] in ("street", "high_street"):
+                    if RANK[r["kind"]] >= min(RANK[q["kind"]] for q in others) or r["kind"] in ("street", "high_street") or gives_way(r, k, others, v):
                         nodes.append((float(np.interp(k * 2.0, base, s)), big + 2.2))
             out.append(dict(name=r["name"] + tag, kind=r["kind"], half=r["half"], p=p, _s=s, _t=t, _gaps=gaps, _nodes=nodes, side=tag))
     return out

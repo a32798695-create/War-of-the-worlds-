@@ -152,14 +152,17 @@ void fragment() {
 			wb = hurt.x;
 			offset = vec2(0.0);
 		}
-		// Steep rock is seen from the side. One projection, chosen by the slope.
+		// Steep ground is seen from the side. One projection, chosen by the slope. Where a bank
+		// breaks off within one cell the triangle knows better than the smooth normal how it lies.
+		vec3 facet = abs(cross(dpx, dpy));
+		float fall = length(facet.xz) / max(facet.y, 1e-12);
 		vec2 uv = xz;
 		vec2 dx = dpx.xz;
 		vec2 dy = dpy.xz;
 		float cs = 1.0;
 		float sn = 0.0;
-		if (steep > 0.80 + 0.35 * (fine.g - 0.5)) {
-			bool side = abs(n.x) > abs(n.z);
+		if (clamp(steep, fall * 0.6, fall * 1.7) > 0.80 + 0.35 * (fine.g - 0.5)) {
+			bool side = facet.x > facet.z * 1.8 || (facet.z <= facet.x * 1.8 && abs(n.x) > abs(n.z));
 			uv = side ? vec2(world_pos.z, -world_pos.y) : vec2(world_pos.x, -world_pos.y);
 			dx = side ? vec2(dpx.z, -dpx.y) : vec2(dpx.x, -dpx.y);
 			dy = side ? vec2(dpy.z, -dpy.y) : vec2(dpy.x, -dpy.y);

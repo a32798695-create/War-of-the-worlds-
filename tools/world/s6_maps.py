@@ -12,7 +12,7 @@ import pickle
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, maximum_filter
 
 import design_places as dp
 from common import *
@@ -113,6 +113,31 @@ def margins(land, field):
     m = e & np.isin(land, (STUBBLE, PLOUGH, WHEAT, MAIZE, HAY, MEADOW))
     land[m] = ROUGH
     return land
+
+
+def banks(land, h, water, slope):
+    """Beach sand lies only as high as the water throws it. Above that, and everywhere on the
+    raised ends of the bridges, grows what grows beside it. Steep earth is held by stones, down
+    into the water."""
+    sand = land == SAND
+    wet = water > h + 0.03
+    away, (r, c) = distance_transform_edt(~wet, return_indices=True)
+    over = h - water[r, c]
+    raised = load("s5_raised")
+    limit = 0.70 + 0.3 * grid_noise(1 / 6, 2, seed=711)
+    limit[raised > 0.1] = 0.25
+    high = sand & ~wet & (over > limit)
+    over[wet] = 0
+    stones = sand & ((high & (slope > 0.62)) | (maximum_filter(over, 3) > 1.7))
+    # The raised ends of bridges are faced with stones all round where they fall to the river.
+    stones |= (raised > 0.3) & (slope > 0.75) & (away * CELL < 14) & ~np.isin(land, (ROCK, YARD, QUARRY))
+    r, c = distance_transform_edt(sand, return_distances=False, return_indices=True)
+    beside = land[r, c]
+    beside[np.isin(beside, (STUBBLE, PLOUGH, WHEAT, MAIZE, HAY, MARSH, YARD))] = ROUGH
+    land[high] = beside[high]
+    land[stones] = SCREE
+    log("sand high above the water:", int(high.sum()), "cells are green now,", int(stones.sum()), "are stones")
+    return land, stones
 
 
 def control(land, h, slope, forest, soft, paved, fields, field):
@@ -356,8 +381,11 @@ def main():
     u16("height", (h - H_LOW) / H_RANGE * 65535)
     u16("far_height", (far_ground(h, water) - H_LOW) / H_RANGE * 65535)
     write_water(water, h)
-    land = margins(land, field)
+    land, stones = banks(margins(land, field), h, water, slope)
     a, b, w, grass, dry = control(land, h, slope, forest, soft, paved, F, field)
+    # Grass takes hold between the stones of a bank, not the heather of the mountains.
+    b[stones] = LAYER["meadow"]
+    w[stones] *= 0.6
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0
     grass[water > h] *= 0.0
     # 1.2 m marks standing maize for the plant layers.

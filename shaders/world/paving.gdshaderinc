@@ -144,18 +144,20 @@ void fragment() {
 		q.albedo *= 1.0 + 0.16 * wheel - 0.20 * exp(-pow(across / 0.34, 2.0)) * mid.r * worn;
 		q.roughness -= 0.10 * wheel;
 		float wear = smoothstep(0.24, 0.62, small.g * 0.55 + mid.a * 0.35 + 0.18);
+		// Lines along the edge break off where another road opens.
+		float beside = fade * (follow > 0.5 ? smoothstep(0.85, 0.55, rim) : 1.0);
 		if (k == 0) {
 			painted = max(line(u, -5.05, 0.10, aa), line(u, 2.25, 0.10, aa));
 			painted = max(painted, line(u, -1.40, 0.075, aa) * dash(s, 9.0, 2.0, aa));
 		} else if (k == 1) {
 			painted = line(u, 0.0, 0.055, aa) * dash(s, 6.0, 4.0, aa) * fade;
-			painted = max(painted, line(abs(u), half_width - 0.22, 0.05, aa) * fade * 0.9);
+			painted = max(painted, line(abs(u), half_width - 0.22, 0.05, aa) * beside * 0.9);
 		} else if (k == 2) {
 			painted = line(u, 0.0, 0.05, aa) * dash(s, 9.0, 2.0, aa) * fade * 0.8;
 			wear *= 0.85;
 		} else if (k == 3) {
 			painted = line(u, 0.0, 0.05, aa) * dash(s, 6.0, 2.0, aa) * fade;
-			float kerbside = max(line(abs(u), half_width - 0.20, 0.04, aa), line(abs(u), half_width - 0.36, 0.04, aa)) * fade;
+			float kerbside = max(line(abs(u), half_width - 0.20, 0.04, aa), line(abs(u), half_width - 0.36, 0.04, aa)) * beside;
 			paint = mix(vec3(0.62), vec3(0.62, 0.42, 0.06), step(painted, kerbside));
 			painted = max(painted, kerbside);
 		}

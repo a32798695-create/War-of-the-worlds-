@@ -157,6 +157,36 @@ func test_every_bridge_can_be_crossed() -> void:
 		check(worst["blocked"] == 0.0, "%s: something stands in the middle of the road at %s" % [name, where.get("blocked")])
 
 
+## Lamps, bins, boxes and cars of a street stand on it, not on the river bed below its bridge.
+func test_nothing_of_a_street_stands_below_its_bridge() -> void:
+	var points: PackedFloat32Array = world.data.tables["deck_points"]
+	var rows: PackedFloat32Array = world.data.tables["object_xform"]
+	var kinds: PackedInt32Array = world.data.tables["object_kind"]
+	var stands := PackedVector3Array()
+	for row in kinds.size():
+		stands.append(WorldImpacts.transform_at(rows, row * 12).origin)
+	for deck: Dictionary in world.data.tables["decks"]:
+		if PASSED_BELOW.has(str(deck["road"])):
+			continue
+		var start := int(deck["start"])
+		var middle := Curve3D.new()
+		for k in range(start, start + int(deck["count"])):
+			middle.add_point(Vector3(points[k * 3], points[k * 3 + 1], points[k * 3 + 2]))
+		var ends := middle.get_baked_length()
+		var centre := middle.sample_baked(ends * 0.5)
+		var wide := float(deck["half"]) + float(deck["foot"]) + 1.0
+		var low := PackedStringArray()
+		for row in stands.size():
+			var at := stands[row]
+			if Vector2(at.x - centre.x, at.z - centre.z).length() > ends * 0.5 + wide:
+				continue
+			var along := middle.get_closest_offset(Vector3(at.x, centre.y, at.z))
+			var top := middle.sample_baked(along)
+			if along > 0.5 and along < ends - 0.5 and Vector2(at.x - top.x, at.z - top.z).length() < wide and at.y < top.y - 0.6:
+				low.append("%s at %s" % [world.kit.names[kinds[row]], at.round()])
+		check(low.is_empty(), "%s over %s: %s" % [deck["road"], deck["over"], ", ".join(low)])
+
+
 ## Walks along `way`, `off` metres to its right, and notes the worst of everything.
 func _cross(way: PackedVector2Array, off: float, level: float, worst: Dictionary, where: Dictionary[String, Vector2]) -> void:
 	var told := PackedFloat32Array()
