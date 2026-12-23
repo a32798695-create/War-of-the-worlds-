@@ -79,7 +79,7 @@ def main():
     chunks = pickle.load(open(cache_path("s7_meshes.pkl"), "rb"))
     tiles = {t: s for k, e in chunks.items() for t, s in quarters(int(k), paving(e))}
     print(len(tiles), "road tiles, fullest", max(s[0]["idx"].size // 3 for s in tiles.values()), "triangles")
-    meshpack.write("roads", tiles, "res://models/world/ground/roads.res")
+    meshpack.write("roads", tiles, "res://models/world/ground/roads.res", store=True)
     water = pickle.load(open(cache_path("s7_water.pkl"), "rb"))
     out = {}
     for k, (v, i) in water.items():
@@ -87,7 +87,7 @@ def main():
         # Colour: rapids, square root of the depth in 8 m, skyline north and east. UV2: south, west.
         c = np.column_stack([v[:, 5], np.sqrt(np.clip(v[:, 6] / 8.0, 0, 1)), v[:, 7], v[:, 8]])
         out[int(k)] = [meshpack.surface(v[:, :3], i, np.tile([0.0, 1.0, 0.0], (n, 1)), v[:, 3:5], v[:, 9:11], (np.clip(c, 0, 1) * 255 + 0.5).astype(np.uint8))]
-    meshpack.write("water", out, "res://models/world/ground/water.res")
+    meshpack.write("water", out, "res://models/world/ground/water.res", store=True)
     print(meshpack.run_pack("tables", "tables"))
 
 

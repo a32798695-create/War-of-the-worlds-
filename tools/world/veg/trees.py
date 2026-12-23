@@ -222,10 +222,18 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         s = size * growth[lod] * jitter[k]
         if lod == 0 or clump is None:
             plant.cards(lod, base[k], axis[k], ref[k], s, s * aspect, cells[:count], light(base[k] + axis[k] * s[:, None] * 0.6), sk.sway[order[k]], sk.phase[order[k]], np.random.default_rng(7), fold=fold, crown=crown, folded=lod < 1)
+        elif lod < 3:
+            # Single twigs that stick out of the crown all around: they make the outline leafy.
+            reach = np.abs(sk.pos[ends] - plant.center).max(0)
+            rim = np.argsort(-np.linalg.norm((sk.pos[order] - plant.center) / reach, axis=1), kind="stable")
+            rim = rim[:max(int(count * (1.0, 0.8)[lod - 1]), 6)]
+            s = size * (1.15, 1.55)[lod - 1] * jitter[rim]
+            up = unit(axis[rim] * 0.6 + out[rim] * 0.9 + np.array([0, 0.25, 0]))
+            plant.cards(lod, sk.pos[order[rim]] - up * s[:, None] * 0.15, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * aspect, cells[rim], np.clip(light(sk.pos[order[rim]]) * 1.08, 0, 1), sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown, folded=False)
         if clump is None:
             continue
         # Clumps: a few fill the crown up close, further away they are all of it.
-        share, grow = ((0.17, 0.92), (0.40, 0.92), (0.24, 1.18), (0.115, 1.62))[lod]
+        share, grow = ((0.17, 0.92), (0.36, 0.92), (0.20, 1.22), (0.115, 1.62))[lod]
         m = min(max(int(counts[0] * share * clump[1]), 5), len(even))
         q = slice(0, m)
         s = size * clump[0] * grow * jitter[q]
@@ -236,7 +244,7 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         face = unit(np.where(flat, out_c[q] * 0.9 + np.array([0, 0.35, 0]) + rng_c.normal(0, 0.42, (m, 3)), rng_c.normal(0, 1, (m, 3)) * np.array([1.0, 0.65, 1.0])))
         across = unit(across - face * (across * face).sum(1, keepdims=True))
         at = sk.pos[even[q]] - (out_c[q] * s[:, None] * 0.10 if lod else out_c[q] * 0.35)
-        plant.cards(lod, at - across * s[:, None] * 0.5, across, face, s, s, cells[q] + CLUMP, light(at) * (0.80 if lod == 0 else 1.0), sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=max(crown, 0.88) if lod else crown, folded=lod < 1)
+        plant.cards(lod, at - across * s[:, None] * 0.5, across, face, s, s, cells[q] + CLUMP, light(at) * (0.80 if lod == 0 else 1.0), sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=max(crown, 0.88) if lod else crown, folded=lod < 1, under=0.0 if lod == 0 else 0.32)
 
 
 def broadleaf(seed, height, base, radius, shape, trunk_r, cell, bark, counts, size, points=950, step=0.36, influence=3.2, kill=0.75, leader=0.45, power=1.75, tip=0.007, wobble=0.10, lift=0.03, jitter=0.12, lobes=0.28, droop=0.15, spread=0.6, low=0.38, lean=0.03, extra=None, max_load=3, aspect=1.0, fold=0.35, thresholds=None, stems=1, hollow=0.45, clump=(2.0, 1.0)):

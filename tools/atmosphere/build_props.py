@@ -157,7 +157,10 @@ def finish(objects, name, unwrap=1.0):
 def export(name, folder=OUT):
     path = os.path.join(folder, name + ".glb")
     # Modelled with Z up and the business end towards +Y, which glTF turns into -Z.
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True, export_image_format="AUTO", export_tangents=False)
+    # The mesh's own colours and nothing else: otherwise a white set comes first, and
+    # the engine reads only the first.
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_apply=True, export_yup=True, export_image_format="AUTO", export_tangents=False,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False)
     tris = sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)
     print(f"{name}: {tris} triangles, {os.path.getsize(path) // 1024} KB")
 

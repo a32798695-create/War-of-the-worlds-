@@ -3,13 +3,18 @@ extends Node3D
 ## The valley behind the main menu: one place above Fennick, shown under the sky
 ## of whichever chapter the player is looking at. The camera breathes and leans a
 ## little towards the pointer.
+##
+## Everything here together, with its shadows but without the machine, stays below
+## 0.4 million triangles on a phone.
 
 ## Lightning struck; power 0..1 for the pen line under the title.
 signal thundered(power: float)
 
+## The machine team's own display piece is used as soon as it exists.
 const DISPLAY := "res://scenes/tripod/harrow_display.tscn"
-const TUFTS := 9000
-const TUFT_REACH := 62.0
+const MACHINE := "res://scenes/ui/menu_machine.tscn"
+## Clumps of grass by model: how many, and from where to where they stand (metres).
+const TUFTS: Array[Array] = [[1500, 1.5, 17.0], [1500, 1.5, 17.0], [4800, 14.0, 62.0]]
 ## Where the storm turns, far enough ahead to stand inside the picture.
 const STORM := Vector3(860.0, 0.0, -2050.0)
 ## The sky for each page. phase and progress of an emergence, hour, everyday
@@ -31,6 +36,9 @@ const MOMENTS: Dictionary[StringName, Dictionary] = {
 @export var machine_spot: Marker3D
 ## Everything that has to be set down on the field.
 @export var grounded: Array[Node3D] = []
+## Weathered wood and stone. Rough as they are, the engine would still mirror the
+## bright horizon along their edges.
+@export var dull: Array[Node3D] = []
 @export var tuft_model: PackedScene
 ## Height and growth of the field, baked together with the model.
 @export var field_map: Image
@@ -52,7 +60,14 @@ func _ready() -> void:
 	atmosphere.clock_scale = 0.0
 	for node: Node3D in grounded:
 		node.position.y += height_at(node.position.x, node.position.z)
-	place_machine(DISPLAY)
+	for node: Node3D in dull:
+		for part: Node in node.find_children("*", "MeshInstance3D", true, false):
+			var mesh := (part as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var material := mesh.surface_get_material(i) as StandardMaterial3D
+				if material:
+					material.metallic_specular = 0.1
+	place_machine(DISPLAY if ResourceLoader.exists(DISPLAY) else MACHINE)
 	_plant()
 	_begin(MOMENTS[&""], 0.0)
 	Events.lightning_struck.connect(func(_position: Vector3, intensity: float) -> void: thundered.emit(intensity))
@@ -73,12 +88,14 @@ func show_chapter(id: StringName) -> void:
 
 ## Stand a machine in the field.
 func place_machine(path: String) -> void:
-	if not ResourceLoader.exists(path):
-		return
 	if _machine:
 		_machine.queue_free()
 	_machine = (load(path) as PackedScene).instantiate() as Node3D
 	machine_spot.position.y = height_at(machine_spot.position.x, machine_spot.position.z)
+	var standing := _machine as UiMenuMachine
+	if standing:
+		standing.ground = height_at
+		standing.viewer = _rest.origin
 	machine_spot.add_child(_machine)
 
 
@@ -115,7 +132,7 @@ func _process(delta: float) -> void:
 func _move_camera(delta: float) -> void:
 	var view := get_viewport().get_visible_rect().size
 	var pointer := Vector2.ZERO
-	if not UiDevice.is_pad():
+	if not UiDevice.is_pad() and not UiDevice.is_touch():
 		pointer = ((get_viewport().get_mouse_position() / view) * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
 	_lean = _lean.lerp(pointer, 1.0 - exp(-delta * 2.0))
 	var drift := Vector3(sin(_clock * 0.071) * 0.55, sin(_clock * 0.113) * 0.07, cos(_clock * 0.053) * 0.5)
@@ -137,7 +154,8 @@ func _map_at(x: float, z: float) -> Color:
 	return field_map.get_pixel(clampi(int((x + 64.0) / 128.0 * n), 0, n - 1), clampi(int(-z / 128.0 * n), 0, n - 1))
 
 
-## Scatter the long grass, dense in front of the camera and thinner behind.
+## Scatter the long grass, dense in front of the camera and thinner behind. The
+## last model is the simple one for the distance.
 func _plant() -> void:
 	var source := tuft_model.instantiate()
 	var meshes: Array[Mesh] = []
@@ -156,16 +174,16 @@ func _plant() -> void:
 		crowd.transform_format = MultiMesh.TRANSFORM_3D
 		crowd.use_custom_data = true
 		crowd.mesh = meshes[k]
-		crowd.instance_count = roundi(TUFTS * clampf(float(Settings.gfx(&"vegetation")), 0.2, 1.3) / meshes.size())
+		crowd.instance_count = roundi(TUFTS[k][0] * clampf(float(Settings.gfx(&"vegetation")), 0.2, 1.3))
 		for i in crowd.instance_count:
-			crowd.set_instance_transform(i, _spot(dice))
+			crowd.set_instance_transform(i, _spot(dice, TUFTS[k][1], TUFTS[k][2]))
 			crowd.set_instance_custom_data(i, Color(dice.randf(), 0, 0))
 		holders[k].multimesh = crowd
 
 
-func _spot(dice: RandomNumberGenerator) -> Transform3D:
+func _spot(dice: RandomNumberGenerator, from: float, to: float) -> Transform3D:
 	for attempt in 12:
-		var away := 1.5 + (TUFT_REACH - 1.5) * pow(dice.randf(), 1.55)
+		var away := from + (to - from) * pow(dice.randf(), 1.3)
 		var bearing := dice.randf_range(-0.86, 0.86)
 		var at := Vector3(sin(bearing) * away, 0.0, -cos(bearing) * away)
 		var grows := _map_at(at.x, at.z).b

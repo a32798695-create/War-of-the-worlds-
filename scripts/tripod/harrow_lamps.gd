@@ -12,6 +12,7 @@ const PODS: Array[StringName] = [&"lamp_a_pod", &"lamp_b_pod"]
 ## Home side of each cart on the rail, relative to the front of the yoke.
 const SIDE: PackedFloat32Array = [-PI * 0.5, PI * 0.5]
 const CART_LIMIT := 1.35
+const REST_PITCH := -0.45
 
 ## Points to look at, or INF to sweep.
 var targets: Array[Vector3] = [Vector3.INF, Vector3.INF]
@@ -22,6 +23,8 @@ var sweep_range := 75.0
 ## 0 dark .. 1 lit. Follows `lit` like a filament.
 var power := PackedFloat32Array([0.0, 0.0])
 var lit := false
+## Height of the ground where there is no world to ask, as in the menu.
+var floor_level := 0.0
 ## Where each beam meets the ground.
 var spots: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
@@ -49,7 +52,7 @@ func reset(yaw: float) -> void:
 	ahead = yaw
 	for i in LAMPS:
 		_yaw[i] = yaw + SIDE[i] * 0.4
-		_pitch[i] = -0.45
+		_pitch[i] = REST_PITCH
 		_yaw_rate[i] = 0.0
 		_pitch_rate[i] = 0.0
 		_rail[i] = 0.0
@@ -135,7 +138,8 @@ func _reach(at: Vector3, aim: Vector3) -> float:
 	var far := 40.0
 	for k in 3:
 		var p := at + aim * far
-		far = clampf((at.y - Game.world.get_height(p.x, p.z)) / -aim.y, 5.0, _config.lamp_range)
+		var level := Game.world.get_height(p.x, p.z) if Game.world else floor_level
+		far = clampf((at.y - level) / -aim.y, 5.0, _config.lamp_range)
 	return far
 
 

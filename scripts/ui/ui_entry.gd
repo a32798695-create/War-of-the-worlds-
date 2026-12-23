@@ -8,7 +8,7 @@ extends Button
 		caption = value
 		accessibility_name = value
 		_measure()
-## Smaller text at the right edge, e.g. a time of day.
+## Smaller text at the right edge, e.g. a time of day. In a frame it stands below.
 @export var note := "":
 	set(value):
 		note = value
@@ -23,6 +23,8 @@ extends Button
 @export var is_pick := false
 ## A frame around it and the words in the middle: the one thing to do on a page.
 @export var framed := false
+## The frame of an answer that is not the recommended one.
+@export var quiet := false
 ## Dark letters, for the page that stands on white light.
 @export var on_light := false
 
@@ -80,14 +82,17 @@ func _draw() -> void:
 		var box := Rect2(Vector2(2, 12), size - Vector2(4, 24))
 		draw_rect(box, Color(UiStyle.color(&"ink"), 0.55))
 		draw_rect(box, Color(accent, 0.22 * ease_ + 0.3 * _press))
-		draw_rect(box, accent, false, 3.0)
-		UiStyle.draw_text(self, style, Vector2(0, size.y * 0.5), caption, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		draw_rect(box, UiStyle.color(&"dim").lerp(accent, ease_) if quiet else accent, false, 3.0)
+		var line := size.y * 0.5 - (0.0 if note.is_empty() else 21.0)
+		UiStyle.draw_text(self, style, Vector2(0, line), caption, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		UiStyle.draw_text(self, &"label", Vector2(0, line + 48.0), note, UiStyle.color(&"paper", 0.8), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		return
 	if ease_ > 0.0:
 		UiStyle.draw_wash(self, Rect2(0, 0, size.x * 0.85, size.y), Color(accent, (0.34 if on_light else 0.17) * ease_ + 0.3 * _press))
 		var tall := size.y * ease_
 		draw_rect(Rect2(0, (size.y - tall) * 0.5, 6, tall), accent)
-	var rest := UiStyle.color(&"paper", 0.92) if UiDevice.is_touch() and not is_pick else UiStyle.color(&"dim")
+	# Nothing leads the eye to a line by hovering over it on a phone, so all can be read.
+	var rest := UiStyle.color(&"paper", 0.84 if is_pick else 0.92) if UiDevice.is_touch() else UiStyle.color(&"dim")
 	var tint := rest.lerp(UiStyle.color(&"paper"), ease_)
 	if on_light:
 		tint = UiStyle.color(&"ink", 0.55 + 0.45 * ease_)

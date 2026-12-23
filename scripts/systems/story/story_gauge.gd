@@ -27,6 +27,11 @@ func is_done() -> bool:
 	return _done
 
 
+## Read before the day was interrupted.
+func stand_read() -> void:
+	_done = true
+
+
 func get_prompt() -> String:
 	return "" if _done else "Read the gauge"
 

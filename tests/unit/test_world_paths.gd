@@ -1,0 +1,137 @@
+extends WorldCase
+## People close to the player find their way: round fences, out of every garden.
+
+
+func test_paths_go_round_fences() -> void:
+	check(await go(-190.0, 440.0), "Chapel Rise is there")
+	await _settle()
+	var map := world.get_world_3d().navigation_map
+	var runs := _runs_near(walker.global_position, 60.0)
+	check(runs.size() / 8 > 20, "there are fences to try: %d" % (runs.size() / 8))
+	var tried := 0
+	var through := 0
+	for o in range(0, runs.size(), 8 * 3):
+		var a := Vector2(runs[o], runs[o + 2])
+		var b := Vector2(runs[o + 3], runs[o + 5])
+		var across := (b - a).normalized().orthogonal() * 2.2
+		var mid := (a + b) * 0.5
+		var path := _path(map, mid - across, mid + across)
+		if path.size() < 2 or path[-1].distance_to(Vector3(mid.x + across.x, path[-1].y, mid.y + across.y)) > 1.2:
+			continue
+		tried += 1
+		for i in path.size() - 1:
+			for q in range(0, runs.size(), 8):
+				if Geometry2D.segment_intersects_segment(Vector2(path[i].x, path[i].z), Vector2(path[i + 1].x, path[i + 1].z), Vector2(runs[q], runs[q + 2]), Vector2(runs[q + 3], runs[q + 5])) != null:
+					through += 1
+	check(tried > 8, "ways from one side to the other: %d" % tried)
+	check_eq(through, 0, "steps that lead through a fence")
+
+
+func test_no_garden_is_sealed() -> void:
+	for place: int in [0, 4]:
+		var info := world.get_settlements()[place]
+		check(await go(info.center.x, info.center.z), "%s is there" % info.name)
+		await _settle()
+		var sealed := PackedStringArray()
+		var tried := 0
+		# On a busy computer the map may still be taking cells in: ask twice.
+		for attempt in 2:
+			sealed.clear()
+			tried = 0
+			for door in world.get_doors(place):
+				var at := Vector3(door.x, world.get_height(door.x, door.z), door.z)
+				if at.distance_to(walker.global_position) > 130.0:
+					continue
+				tried += 1
+				if not _reaches_street(at, world.get_walk_graph(place)):
+					sealed.append("(%.0f, %.0f)" % [at.x, at.z])
+			if sealed.is_empty():
+				break
+			await _settle()
+		check(tried > 15, "%s: %d doors tried" % [info.name, tried])
+		check(sealed.is_empty(), "%s: no way to the street from %d of %d doors: %s" % [info.name, sealed.size(), tried, " ".join(sealed.slice(0, 12))])
+
+
+func _reaches_street(at: Vector3, graph: WalkGraph) -> bool:
+	var goal := graph.points[0]
+	for p in graph.points:
+		if p.distance_squared_to(at) < goal.distance_squared_to(at):
+			goal = p
+	var path := NavigationServer3D.map_get_path(world.get_world_3d().navigation_map, at, goal, true, 1)
+	return not path.is_empty() and Vector2(path[-1].x - goal.x, path[-1].z - goal.z).length() < 2.0
+
+
+func test_a_trodden_fence_opens_the_way() -> void:
+	check(await go(-190.0, 440.0), "Chapel Rise is there")
+	await _settle()
+	var map := world.get_world_3d().navigation_map
+	var runs := _runs_near(walker.global_position, 60.0)
+	var best := PackedVector2Array()
+	var gain := 0.0
+	for o in range(0, runs.size(), 8):
+		var a := Vector2(runs[o], runs[o + 2])
+		var b := Vector2(runs[o + 3], runs[o + 5])
+		var across := (b - a).normalized().orthogonal() * 2.2
+		var mid := (a + b) * 0.5
+		var long := _length(_path(map, mid - across, mid + across))
+		if long > gain and long < 200.0:
+			gain = long
+			best = PackedVector2Array([mid - across, mid + across])
+	check(gain > 12.0, "a fence that forces a detour: %.0f m" % gain)
+	var spot := (best[0] + best[1]) * 0.5
+	world.apply_impact(Vector3(spot.x, world.get_height(spot.x, spot.y), spot.y), 5.0, 1.0, &"foot")
+	var until := Time.get_ticks_msec() + 20000
+	var now := gain
+	while Time.get_ticks_msec() < until and now > gain * 0.7:
+		await wait_physics(10)
+		now = _length(_path(map, best[0], best[1]))
+	check(now < gain * 0.7, "the way got shorter: %.0f m instead of %.0f m" % [now, gain])
+
+
+func _path(map: RID, from: Vector2, to: Vector2) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(map, Vector3(from.x, world.get_height(from.x, from.y), from.y), Vector3(to.x, world.get_height(to.x, to.y), to.y), true, 1)
+
+
+func _length(path: PackedVector3Array) -> float:
+	var sum := 0.0
+	for i in path.size() - 1:
+		sum += path[i].distance_to(path[i + 1])
+	return sum
+
+
+## Navigation is not among the things the game waits for: first the cells must be baked,
+## then the map takes them in by a thread of its own.
+func _settle() -> void:
+	var nav := world.navigation
+	var at := walker.global_position
+	var until := Time.get_ticks_msec() + 30000
+	var missing := true
+	while missing and Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		missing = false
+		for dz in range(-2, 3):
+			for dx in range(-2, 3):
+				var key := int((at.z + dz * 128.0 + WorldData.HALF) / 128.0) * 64 + int((at.x + dx * 128.0 + WorldData.HALF) / 128.0)
+				if nav.wants(key) and ViewLayer.gap(at, nav.corner(key), nav.cell) < 135.0 and not nav.has_cell(key):
+					missing = true
+	var map := world.get_world_3d().navigation_map
+	var calm := Time.get_ticks_msec()
+	var last := -1
+	while Time.get_ticks_msec() < until and Time.get_ticks_msec() - calm < 700:
+		await get_tree().process_frame
+		var now := NavigationServer3D.map_get_iteration_id(map)
+		if now != last:
+			last = now
+			calm = Time.get_ticks_msec()
+
+
+func _runs_near(at: Vector3, radius: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for dz: float in [-1.0, 0.0, 1.0]:
+		for dx: float in [-1.0, 0.0, 1.0]:
+			var key := int((at.z + dz * 128.0 + WorldData.HALF) / 128.0) * 64 + int((at.x + dx * 128.0 + WorldData.HALF) / 128.0)
+			var runs := world.bodies.solid_runs(key)
+			for o in range(0, runs.size(), 8):
+				if Vector2(runs[o] - at.x, runs[o + 2] - at.z).length() < radius:
+					out.append_array(runs.slice(o, o + 8))
+	return out

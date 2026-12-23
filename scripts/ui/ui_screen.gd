@@ -45,6 +45,11 @@ func cancel() -> void:
 		close_requested.emit()
 
 
+## Open another page on top of this one.
+func open_above(page: UiScreen) -> void:
+	(get_parent() as UiStack).push(page)
+
+
 func open() -> void:
 	is_open = true
 	is_covered = false

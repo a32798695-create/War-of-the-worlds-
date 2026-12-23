@@ -4,7 +4,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_front, shadows_disabled,
 // of it. The mesh is a unit cone along -Z; the instance scales it to length and
 // spread. Colour is light; custom x is the haze that makes a beam visible at all.
 
-global uniform float rain_amount;
+#include "machine_common.gdshaderinc"
 
 varying vec3 shine;
 varying float along;
@@ -20,8 +20,9 @@ void vertex() {
 
 void fragment() {
 	float facing = abs(dot(normalize(around), normalize(place)));
-	// Bright near the glass, thinning as the light spreads.
-	float reach = (1.0 - along) * (1.0 - along) / (along * 5.0 + 0.35);
+	// Bright near the glass, thinning as the light spreads, nothing at the rim.
+	float reach = (1.0 - along) * (1.0 - along) / (along * 7.0 + 0.4);
 	float near = clamp(-place.z * 0.06, 0.0, 1.0);
-	ALBEDO = shine * facing * facing * reach * near;
+	float body = facing * facing * facing * (1.6 - 0.6 * facing);
+	ALBEDO = dither(shine * body * reach * near * 0.36, FRAGCOORD.xy) / EXPOSURE;
 }

@@ -84,13 +84,13 @@ static func gap(height: float) -> Control:
 	return empty
 
 
-## Dark ground behind a page of text: dense at the left, gone at `width` of the
-## screen, so the scene behind stays in view.
-static func shade(width: float, strength: float) -> TextureRect:
+## Dark ground behind a page of text: dense at the left, down to `rest` at `width`
+## of the screen, so the scene behind stays in view.
+static func shade(width: float, strength: float, rest := 0.0) -> TextureRect:
 	var ink := color(&"ink")
 	var colors := Gradient.new()
 	colors.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
-	colors.colors = PackedColorArray([Color(ink, strength), Color(ink, strength * 0.86), Color(ink, 0.0)])
+	colors.colors = PackedColorArray([Color(ink, strength), Color(ink, strength * 0.86), Color(ink, rest)])
 	var picture := GradientTexture2D.new()
 	picture.gradient = colors
 	picture.width = 512

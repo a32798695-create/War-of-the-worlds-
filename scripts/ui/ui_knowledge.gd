@@ -24,8 +24,29 @@ var _wait := 0.0
 
 
 func _init() -> void:
-	Events.machine_horn.connect(func(machine: Node3D, position: Vector3) -> void: _hear(machine, position, 3600.0))
-	Events.machine_footfall.connect(func(machine: Node3D, position: Vector3, _strength: float) -> void: _hear(machine, position, EARSHOT))
+	# Methods, not lambdas: a lambda would keep this object alive after its session.
+	Events.machine_horn.connect(_on_horn)
+	Events.machine_footfall.connect(_on_footfall)
+
+
+## Known machines by their number, as the machine team counts and stores them.
+func save_state() -> Array:
+	var state := []
+	var all := Game.machines.get_machines()
+	for machine: Node3D in machines:
+		var number := all.find(machine)
+		if number >= 0:
+			var known := machines[machine]
+			state.append([number, known.position, known.age, known.seen])
+	return state
+
+
+func load_state(state: Array) -> void:
+	var all := Game.machines.get_machines()
+	for entry: Array in state:
+		if entry[0] < all.size():
+			_note(all[entry[0]], entry[1], entry[3])
+			machines[all[entry[0]]].age = entry[2]
 
 
 ## 1 fresh .. 0 forgotten.
@@ -61,6 +82,14 @@ func _look(machine: Node3D) -> void:
 		if Game.world.has_line_of_sight(eye, at + Vector3.UP * height):
 			_note(machine, at, true)
 			return
+
+
+func _on_horn(machine: Node3D, position: Vector3) -> void:
+	_hear(machine, position, 3600.0)
+
+
+func _on_footfall(machine: Node3D, position: Vector3, _strength: float) -> void:
+	_hear(machine, position, EARSHOT)
 
 
 func _hear(machine: Node3D, position: Vector3, reach: float) -> void:

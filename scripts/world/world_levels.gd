@@ -10,13 +10,15 @@ const VIEW: Array[float] = [0.5, 0.75, 1.0, 1.4]
 ## Objects drawn on their own at full detail.
 var object_near := 30.0
 ## Merged cells: the finer level ends, and all of them end.
-var cell_mid := 95.0
-var cell_reach := 200.0
+var cell_mid := 64.0
+var cell_reach := 150.0
 var fence_shadow := 72.0
-## Horizon tiles of 256 m end; then 1024 m tiles.
+## Horizon tiles of 256 m lose their small parts, and end; then 1024 m tiles, the same.
+var tile_fine := 300.0
 var tile_split := 640.0
+var wide_fine := 700.0
 ## The finest ground (2 m) ends here, each further level at twice the distance.
-var ground := 64.0
+var ground := 56.0
 var road := 92.0
 var tree_near := 25.0
 var tree_mid := 64.0
@@ -48,11 +50,13 @@ static func current() -> WorldLevels:
 	var l := WorldLevels.new()
 	var v := float(Settings.gfx(&"view_distance"))
 	l.object_near = _at(v, 18.0, 30.0, 42.0, 60.0)
-	l.cell_mid = _at(v, 60.0, 95.0, 135.0, 220.0)
-	l.cell_reach = _at(v, 140.0, 200.0, 280.0, 400.0)
+	l.cell_mid = _at(v, 44.0, 64.0, 100.0, 190.0)
+	l.cell_reach = _at(v, 110.0, 150.0, 230.0, 380.0)
 	l.fence_shadow = _at(v, 0.0, 72.0, 110.0, 160.0)
+	l.tile_fine = _at(v, 180.0, 300.0, 460.0, 900.0)
 	l.tile_split = _at(v, 420.0, 640.0, 900.0, 1400.0)
-	l.ground = _at(v, 46.0, 64.0, 96.0, 160.0)
+	l.wide_fine = _at(v, 480.0, 700.0, 1300.0, 4000.0)
+	l.ground = _at(v, 42.0, 56.0, 84.0, 144.0)
 	l.road = _at(v, 70.0, 92.0, 130.0, 200.0)
 	l.tree_near = _at(v, 13.0, 25.0, 38.0, 60.0)
 	l.tree_mid = _at(v, 40.0, 64.0, 96.0, 150.0)

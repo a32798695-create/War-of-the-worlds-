@@ -38,6 +38,11 @@ func refresh(center: Vector3) -> void:
 		_blockers = Game.world.get_blockers(center, 105.0)
 
 
+## Buildings within about 100 m of the machine, as get_blockers() of the world.
+func get_blockers() -> PackedFloat32Array:
+	return _blockers
+
+
 ## Distance from a point to a building outline, negative inside.
 static func distance_to_box(x: float, z: float, b: PackedFloat32Array, i: int) -> float:
 	var dx := x - b[i]
@@ -66,6 +71,12 @@ func choose(wanted: Vector3, center: Vector3, other_a: Vector3, other_b: Vector3
 			return
 
 
+## Nearest free and solid ground to a point, without a machine around it.
+func clear_spot(wanted: Vector3) -> Vector3:
+	choose(wanted, Vector3.INF, Vector3.INF, Vector3.INF)
+	return spot if cost < INF else Vector3(wanted.x, Game.world.get_height(wanted.x, wanted.z), wanted.z)
+
+
 func _collect(at: Vector3, radius: float) -> void:
 	_near.clear()
 	for i in range(0, _blockers.size(), 6):
@@ -85,7 +96,8 @@ func _try(at: Vector3, wanted: Vector3, center: Vector3, other_a: Vector3, other
 			return
 		if d < _config.wall_margin:
 			score += pow((_config.wall_margin - d) / 1.7, 2.0)
-	var radius := sqrt(_flat_squared(at, center))
+	var with_machine := center != Vector3.INF
+	var radius := sqrt(_flat_squared(at, center)) if with_machine else 30.0
 	if radius < 15.0 or radius > 44.0:
 		score += 6.0
 	score += _crowding(at, other_a) + _crowding(at, other_b)
@@ -106,7 +118,7 @@ func _try(at: Vector3, wanted: Vector3, center: Vector3, other_a: Vector3, other
 	# The yoke should reach its height over this foot with the knee still high
 	# (feet far downhill) and the leg not folded up (feet uphill).
 	var ankle := y + _rig.ankle_height
-	var off := maxf(center.y - ankle - _rig.highest_yoke(radius, _config.lowest_femur), ankle + _rig.lowest_yoke(radius) + 2.0 - center.y)
+	var off := 0.0 if not with_machine else maxf(center.y - ankle - _rig.highest_yoke(radius, _config.lowest_femur), ankle + _rig.lowest_yoke(radius) + 2.0 - center.y)
 	if off > 0.0:
 		score += off * off * 0.12
 	if score < cost:
@@ -121,26 +133,31 @@ static func _flat_squared(a: Vector3, b: Vector3) -> float:
 
 ## Penalty for landing on top of another foot.
 static func _crowding(at: Vector3, other: Vector3) -> float:
+	if other == Vector3.INF:
+		return 0.0
 	var gap := 12.0 - sqrt(_flat_squared(at, other))
 	return gap * gap / 9.0 if gap > 0.0 else 0.0
 
 
 ## Height over the straight line between two ankles needed to clear ground and
 ## roofs. ankle is its height over the sole, hang how far a folded foot reaches
-## below it.
-func measure_climb(a: Vector3, b: Vector3, ankle: float, hang: float) -> float:
+## below it, high the squareness of the swing (HarrowStep.square).
+func measure_climb(a: Vector3, b: Vector3, ankle: float, hang: float, high := 0.0) -> float:
 	climb = 0.0
 	var world := Game.world
 	_collect((a + b) * 0.5, sqrt(_flat_squared(a, b)) * 0.5 + 4.0)
 	for k in range(2, 10):
 		var t := k / 11.0
-		var p := a.lerp(b, HarrowStep.travel(t))
+		var share := HarrowStep.travel(t, high)
+		var p := a.lerp(b, share)
 		var folded := 1.0 - HarrowStep.blade_spread(t)
 		var least := world.get_height(p.x, p.z) + lerpf(ankle, hang, folded * 0.8) + 0.3
-		for i: int in _near:
-			if distance_to_box(p.x, p.z, _blockers, i) < 2.6:
-				least = maxf(least, _blockers[i + 5] + hang + 0.8)
-		climb = maxf(climb, (least - p.y) / HarrowStep.arc(t))
+		# Going straight up or down beside a wall needs no height.
+		if share > 0.012 and share < 0.988:
+			for i: int in _near:
+				if distance_to_box(p.x, p.z, _blockers, i) < 2.3:
+					least = maxf(least, _blockers[i + 5] + hang + 0.8)
+		climb = maxf(climb, (least - p.y) / HarrowStep.arc(t, high))
 	return climb
 
 

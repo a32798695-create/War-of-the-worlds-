@@ -97,8 +97,8 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 		if (k < 1.0) {
 			// Flat layers: the pattern changes six times faster upwards than
 			// sideways, or every gap would hang down like a curtain.
-			float n = textureLod(shape_noise, at / vec3(7800.0, 1250.0, 7800.0), level(foot, 24.0)).g;
-			float torn = textureLod(shape_noise, at.zyx / vec3(2100.0, 620.0, 2100.0), level(foot, 14.0)).r;
+			float n = textureLod(shape_noise, at / vec3(7800.0, 1250.0, 7800.0), level(foot, 32.0)).g;
+			float torn = textureLod(shape_noise, at.zyx / vec3(2100.0, 620.0, 2100.0), level(foot, 18.7)).r;
 			n = n * 0.68 + torn * 0.32;
 			float profile = smoothstep(0.0, 0.22, k) * (1.0 - smoothstep(0.6, 1.0, k));
 			sheet = saturate_((n - 1.0 + amount * profile) / 0.62);
@@ -111,10 +111,10 @@ float fair_cloud(vec3 p, float altitude, float foot, bool fine) {
 	if (cloud_type > 0.0) {
 		// Heaps: each column of rising air has a level base and a domed top that
 		// billows of three sizes push outwards. Nothing floats free.
-		float smooth_level = 2.6 + level(foot, 160.0);
+		float smooth_level = 2.2 + level(foot, 160.0);
 		float near_mass = (textureLod(shape_noise, vec3(q.x, 700.0, q.y) / 5200.0, smooth_level).r - 1.06 + amount) / 0.55;
 		if (near_mass > -0.55) {
-			vec4 shape = textureLod(shape_noise, at / vec3(2300.0, 2100.0, 2300.0), level(foot, 17.0));
+			vec4 shape = textureLod(shape_noise, at / vec3(2300.0, 2100.0, 2300.0), level(foot, 22.7));
 			float lump = shape.r * 0.55 + shape.b * 0.45 - 0.52;
 			vec4 billows = vec4(0.60, 0.70, 0.5, 0.52);
 			float small = 0.55;
@@ -185,9 +185,9 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 	float angle = atan(turned.y, turned.x);
 	float ring = log2(r / 700.0 + 0.35);
 	vec3 polar = vec3(angle / (2.0 * SKY_PI) * 2.0 + ring * 0.42, ring * 0.62, altitude / 3300.0 + evolution / 9000.0);
-	vec4 arms = textureLod(shape_noise, polar, level(foot, 16.0));
+	vec4 arms = textureLod(shape_noise, polar, level(foot, 21.3));
 	vec3 rolling = vec3(turned.x, altitude * 1.5 + evolution, turned.y) / 5600.0;
-	vec4 bulk = textureLod(shape_noise, rolling, level(foot, 40.0));
+	vec4 bulk = textureLod(shape_noise, rolling, level(foot, 53.3));
 
 	// Stepped plates lower towards the centre, like an upturned stair.
 	float plates = 460.0 - 170.0 * smoothstep(2900.0, 3400.0, r + (arms.g - 0.5) * 900.0)
@@ -256,9 +256,9 @@ Storm storm_cloud(vec3 p, float altitude, float presence, float foot, bool fine)
 }
 
 // Extinction at a point: x everyday cloud, y storm cloud, z sulphur cloud.
-vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm, out float crest) {
+vec3 cloud_at(vec3 p, float altitude, float foot, bool any_storm, out float crest, out float presence) {
 	crest = 0.6;
-	float presence = any_storm ? storm_presence(p.xz - storm_center.xz, altitude - storm_center.y) : 0.0;
+	presence = any_storm ? storm_presence(p.xz - storm_center.xz, altitude - storm_center.y) : 0.0;
 	vec3 found = vec3(0.0);
 	if (presence < 1.0) {
 		found.x = fair_cloud(p, altitude, foot, true) * (1.0 - presence);
@@ -280,8 +280,9 @@ float depth_along(vec3 p, float altitude, vec3 dir, float first, int count, floa
 		vec3 q = p + dir * (t + step_length * 0.6);
 		float a = altitude + dir.y * (t + step_length * 0.6);
 		float width = max(foot, step_length * 0.35);
-		float d = fair_cloud(q, a, width, i == 0) * (1.0 - presence);
-		if (presence > 0.0) {
+		// Where one of the two is all but alone, it alone throws the shadow.
+		float d = presence < 0.7 ? fair_cloud(q, a, width, i == 0) * (1.0 - presence) : 0.0;
+		if (presence > 0.05) {
 			d += storm_cloud(q, a, presence, width, false).black;
 		}
 		depth += d * step_length;
@@ -327,6 +328,14 @@ void blit() {
 	bool inside = false;
 	int clear_run = 0;
 	float dt = max(44.0, t * step_growth * 1.5);
+	// The light at a place costs far more than the cloud there. It is worked out
+	// anew at the first steps behind a surface and less and less often further in,
+	// where little of it still reaches the eye.
+	int lit = 0;
+	int next_light = 0;
+	float key_depth = 0.0;
+	float up_depth = 0.0;
+	float shade = 0.0;
 
 	for (int i = 0; i < march_steps; i++) {
 		if (t > t_end || through < 0.012) {
@@ -336,7 +345,8 @@ void blit() {
 		float altitude = altitude_at(mu, eye_altitude, t);
 		float foot = t * 2.4 / dome_size;
 		float crest = 0.6;
-		vec3 found = cloud_at(p, altitude, foot, any_storm, crest);
+		float presence = 0.0;
+		vec3 found = cloud_at(p, altitude, foot, any_storm, crest, presence);
 		float extinct = found.x + found.y + found.z;
 		if (extinct < 0.00004) {
 			clear_run++;
@@ -350,11 +360,12 @@ void blit() {
 		clear_run = 0;
 		if (!inside) {
 			inside = true;
+			lit = 0;
+			next_light = 0;
 			float clear_side = max(t - dt, 0.0);
 			for (int k = 0; k < 5; k++) {
 				float middle = (clear_side + t) * 0.5;
-				float unused;
-				vec3 there = cloud_at(eye + dir * middle, altitude_at(mu, eye_altitude, middle), foot, any_storm, unused);
+				vec3 there = cloud_at(eye + dir * middle, altitude_at(mu, eye_altitude, middle), foot, any_storm, crest, presence);
 				if (there.x + there.y + there.z < 0.00004) {
 					clear_side = middle;
 				} else {
@@ -369,13 +380,25 @@ void blit() {
 		float fair = found.x;
 		Storm s = Storm(found.y, found.z, crest);
 		vec2 rel = p.xz - storm_center.xz;
-		float presence = any_storm ? storm_presence(rel, altitude - storm_center.y) : 0.0;
-
-		float key_depth = depth_along(p, altitude, key_direction, 55.0, light_steps, presence, foot);
-		// Two fixed heights would show as contour lines on a cloud seen from below,
-		// so the heights follow the billows.
-		float uneven = textureLod(detail_noise, vec3(p.x - drift.x, altitude, p.z - drift.y) / 760.0, level(foot, 16.0)).r;
-		float up_depth = depth_along(p, altitude, vec3(0.0, 1.0, 0.0), 60.0 + 170.0 * uneven, 3, presence, foot);
+		vec3 heart = vec3(-rel.x, heart_altitude - altitude, -rel.y);
+		float d = length(heart);
+		bool from_heart = any_storm && (storm_yellow > 0.0 || storm_ember > 0.0 || storm_core > 0.0);
+		if (lit >= next_light) {
+			next_light = lit + 1 + (lit + 1) / 2;
+			key_depth = depth_along(p, altitude, key_direction, 55.0, light_steps, presence, foot);
+			// Two fixed heights would show as contour lines on a cloud seen from below,
+			// so the heights follow the billows.
+			float uneven = textureLod(detail_noise, vec3(p.x - drift.x, altitude, p.z - drift.y) / 760.0, level(foot, 16.0)).r;
+			up_depth = depth_along(p, altitude, vec3(0.0, 1.0, 0.0), 60.0 + 170.0 * uneven, 3, presence, foot);
+			shade = 0.0;
+			if (from_heart && d < 5200.0) {
+				vec3 to_heart = heart / max(d, 1.0);
+				float reach = min(d * 0.8, 420.0);
+				shade = storm_cloud(p + to_heart * reach * 0.35, altitude + to_heart.y * reach * 0.35, presence, 60.0, false).black * reach * 0.6
+						+ storm_cloud(p + to_heart * reach, altitude + to_heart.y * reach, presence, 90.0, false).black * reach * 0.6;
+			}
+		}
+		lit++;
 		// Beer's law in three widening orders stands in for multiple scattering.
 		float beam = exp(-key_depth) * phase_sharp + 0.46 * exp(-key_depth * 0.33) * phase_wide + 0.17 * exp(-key_depth * 0.09);
 		float powder = 1.0 - 0.55 * exp(-key_depth * 2.2 - extinct * 90.0);
@@ -384,16 +407,7 @@ void blit() {
 		vec3 below = ambient_low * exp(-max(altitude - low, 0.0) / 900.0);
 		vec3 source = (white + sky_light + below) * (fair + s.black * black_albedo + s.yellow * 0.9);
 
-		if (any_storm && (storm_yellow > 0.0 || storm_ember > 0.0 || storm_core > 0.0)) {
-			vec3 heart = vec3(-rel.x, heart_altitude - altitude, -rel.y);
-			float d = length(heart);
-			vec3 to_heart = heart / max(d, 1.0);
-			float shade = 0.0;
-			if (d < 5200.0) {
-				float reach = min(d * 0.8, 420.0);
-				shade = storm_cloud(p + to_heart * reach * 0.35, altitude + to_heart.y * reach * 0.35, presence, 60.0, false).black * reach * 0.6
-						+ storm_cloud(p + to_heart * reach, altitude + to_heart.y * reach, presence, 90.0, false).black * reach * 0.6;
-			}
+		if (from_heart) {
 			float seen = exp(-shade * 0.7) + 0.16 * exp(-shade * 0.12);
 			float glow = seen / (1.0 + pow(d / 820.0, 2.2));
 			source += yellow_light * storm_yellow * (glow * s.black * 0.50 + s.yellow * (0.10 + 1.25 * glow * exp(-up_depth * 0.10)) * mix(0.22, 1.25, s.crest));
@@ -445,5 +459,6 @@ void blit() {
 	}
 
 	COLOR0 = vec4(max(light, vec3(0.0)), through);
-	COLOR1 = vec4(flash_core, flash_any, clamp(mean / 40000.0, 0.0, 1.0), 1.0 - through);
+	// Eight bits each: the root spends them on the dark end. The sky squares them.
+	COLOR1 = vec4(sqrt(clamp(vec3(flash_core, flash_any, mean / 40000.0), 0.0, 1.0)), 1.0 - through);
 }

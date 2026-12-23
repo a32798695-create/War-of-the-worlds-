@@ -7,7 +7,9 @@ const MESHES := "res://models/world/veg/grass.res"
 const NAMES: Array[String] = ["near", "middle", "far"]
 const SIZES: Array[float] = [2.0, 4.0, 8.0]
 ## Ends of the rings as shares of the whole reach, and how much they overlap.
-const ENDS: Array[float] = [0.25, 0.60, 1.0]
+const ENDS: Array[float] = [0.18, 0.52, 1.0]
+## Share of the baked blades that each ring needs at full density.
+const DENSITY: Array[float] = [0.72, 1.0, 0.8]
 const OVERLAP := 0.10
 const SLACK := 2.5
 
@@ -46,7 +48,7 @@ func _plant() -> void:
 		var arrays := library.mesh(StringName(NAMES[i])).surface_get_arrays(0)
 		var corners := 5 if i == 0 else 3
 		var sides := 9 if i == 0 else 3
-		var blades := int((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / corners * _share)
+		var blades := int((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / corners * _share * DENSITY[i])
 		var out := []
 		out.resize(Mesh.ARRAY_MAX)
 		out[Mesh.ARRAY_VERTEX] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).slice(0, blades * corners)

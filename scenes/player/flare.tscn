@@ -95,6 +95,10 @@ shape = SubResource("shape")
 
 [node name="Model" parent="." instance=ExtResource("2")]
 
+[node name="Flare" parent="Model" index="0"]
+visibility_range_end = 60.0
+visibility_range_end_margin = 5.0
+
 [node name="Tip" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.09)
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_body.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player/player_view.gd" id="2"]
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/player/models/lamp.glb" id="8"]
 [ext_resource type="PackedScene" path="res://scenes/player/models/glasses.glb" id="9"]
 [ext_resource type="Texture2D" path="res://textures/effects/lamp_beam.png" id="10"]
+[ext_resource type="Script" path="res://scripts/player/player_buzz.gd" id="11"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.32
@@ -39,6 +40,10 @@ body = NodePath("..")
 
 [node name="Exposure" type="Node" parent="." node_paths=PackedStringArray("body")]
 script = ExtResource("4")
+body = NodePath("..")
+
+[node name="Buzz" type="Node" parent="." node_paths=PackedStringArray("body")]
+script = ExtResource("11")
 body = NodePath("..")
 
 [node name="View" type="Node3D" parent="." node_paths=PackedStringArray("body", "camera")]

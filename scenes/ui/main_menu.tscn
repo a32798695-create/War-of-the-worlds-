@@ -46,13 +46,14 @@ script = ExtResource("1")
 backdrop = NodePath("Backdrop")
 layer = NodePath("Layer")
 
-[node name="Backdrop" type="Node3D" parent="." node_paths=PackedStringArray("atmosphere", "camera", "tufts", "machine_spot", "grounded")]
+[node name="Backdrop" type="Node3D" parent="." node_paths=PackedStringArray("atmosphere", "camera", "tufts", "machine_spot", "grounded", "dull")]
 script = ExtResource("2")
 atmosphere = NodePath("Atmosphere")
 camera = NodePath("Camera")
 tufts = NodePath("Tufts")
 machine_spot = NodePath("MachineSpot")
 grounded = [NodePath("House"), NodePath("TreeNear"), NodePath("TreeHouse"), NodePath("TreeBarn"), NodePath("TreeLeft"), NodePath("TreeFar"), NodePath("Gauge")]
+dull = [NodePath("House"), NodePath("Roadside"), NodePath("TreeNear"), NodePath("TreeHouse"), NodePath("TreeBarn"), NodePath("TreeLeft"), NodePath("TreeFar")]
 tuft_model = ExtResource("9")
 field_map = ExtResource("16")
 
@@ -62,6 +63,7 @@ field_map = ExtResource("16")
 
 [node name="Field" parent="Backdrop/FieldModel" index="0"]
 material_override = SubResource("field")
+cast_shadow = 0
 
 [node name="Roadside" parent="Backdrop" instance=ExtResource("5")]
 
@@ -106,7 +108,7 @@ material_override = SubResource("tuft")
 cast_shadow = 0
 
 [node name="MachineSpot" type="Marker3D" parent="Backdrop"]
-transform = Transform3D(0.9, 0, 0.43, 0, 1, 0, -0.43, 0, 0.9, 44, 0, -122)
+transform = Transform3D(-0.857, 0, 0.515, 0, 1, 0, -0.515, 0, -0.857, 44, 0, -122)
 
 [node name="Camera" type="Camera3D" parent="Backdrop"]
 transform = Transform3D(0.99255, -0.0128, -0.1212, 0, 0.99448, -0.1049, 0.1219, 0.1041, 0.98707, 0, 1.75, 0)

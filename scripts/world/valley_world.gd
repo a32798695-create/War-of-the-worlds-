@@ -247,7 +247,8 @@ func _on_settings_changed(section: StringName) -> void:
 func _apply_settings() -> void:
 	levels = WorldLevels.current()
 	materials.apply_levels(levels)
-	far_town.wide_from = levels.tile_split
+	far_town.renew()
+	spans.apply_settings()
 	ground_meshes.reset()
 	if not is_equal_approx(undergrowth.amount, levels.plant_share):
 		undergrowth.amount = levels.plant_share
@@ -374,6 +375,11 @@ func close_ground(id: int) -> void:
 func apply_impact(position_: Vector3, radius: float, strength: float, kind: StringName) -> void:
 	if _ready_to_stream:
 		impacts.apply(position_, radius, strength, kind)
+
+
+## Drawn by tools/world/s11_map.py; in memory only once somebody has looked at it.
+func get_map_texture() -> Texture2D:
+	return load("res://textures/world/valley_map.webp")
 
 
 ## Everything that was knocked over, crushed or burnt, the marks on the ground and the fires

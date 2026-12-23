@@ -123,6 +123,17 @@ func set_time_of_day(value: float) -> void:
 	hours = fposmod(value, 24.0)
 
 
+func save_state() -> Dictionary:
+	return {"hour": hours, "weather": _state, "wetness": wetness, "since_rise": storm.invasion_time}
+
+
+func load_state(state: Dictionary) -> void:
+	set_time_of_day(state.get("hour", hours))
+	set_weather(state.get("weather", _state), 0.0)
+	wetness = state.get("wetness", 0.0)
+	storm.invasion_time = state.get("since_rise", 0.0)
+
+
 func strike_lightning(position: Vector3, intensity := 1.0) -> void:
 	lightning.strike(position, intensity)
 
@@ -268,6 +279,7 @@ func _update_sky(eye: Vector3, delta: float) -> void:
 	_sky.set_shader_parameter(&"flash", lightning.flash)
 	_sky.set_shader_parameter(&"flash_in_core", _flash_in_core())
 	_sky.set_shader_parameter(&"ground_color", _v(l.ambient_low) * 0.6)
+	_sky.set_shader_parameter(&"exposure", l.exposure)
 
 
 ## Ambient light and reflections normally follow the sky over several frames.
@@ -305,12 +317,12 @@ func _update_globals() -> void:
 	RenderingServer.global_shader_parameter_set(&"rain_amount", look.rain)
 	RenderingServer.global_shader_parameter_set(&"storm_darkness", storm.gloom)
 	RenderingServer.global_shader_parameter_set(&"storm_yellow", clampf(storm.yellow, 0.0, 1.0))
-	RenderingServer.global_shader_parameter_set(&"night_factor", maxf(lighting.night, storm.gloom * 0.8) * power_left())
+	RenderingServer.global_shader_parameter_set(&"night_factor", maxf(lighting.night, storm.gloom * 0.8) * get_power())
 
 
 ## Electricity in the valley, 1 on .. 0 off. The strikes make it dip more and
 ## more, and the last one takes it for good.
-func power_left() -> float:
+func get_power() -> float:
 	var event := Emergence.primary
 	if event == null or event.phase < EmergenceEvent.Phase.LIGHTNING or event.phase == EmergenceEvent.Phase.CANCELLED:
 		return 1.0
@@ -327,6 +339,7 @@ func _apply_quality() -> void:
 	_shown = null
 	lighting.apply_settings()
 	air.apply_settings()
+	mist.apply_settings()
 
 
 func _on_settings_changed(section: StringName) -> void:
