@@ -732,6 +732,9 @@ look_right={
 common/max_physics_steps_per_frame=6
 3d/physics_engine="Jolt Physics"
 common/physics_interpolation=true
+jolt_physics_3d/limits/temporary_memory_buffer_size=8
+jolt_physics_3d/limits/max_body_pairs=16384
+jolt_physics_3d/limits/max_contact_constraints=8192
 
 [rendering]
 

@@ -24,7 +24,7 @@ func check_near(actual: float, expected: float, tolerance: float, message: Strin
 ## Microseconds this thread has had to itself: the clock on the wall less the time it stood waiting
 ## for a processor. Other programs on the computer do not make a test fail that way.
 static func work_clock() -> int:
-	var words := FileAccess.get_file_as_string("/proc/thread-self/schedstat").split(" ")
+	var words := SystemFile.text("/proc/thread-self/schedstat").split(" ")
 	return Time.get_ticks_usec() - (words[1].to_int() / 1000 if words.size() > 1 else 0)
 
 

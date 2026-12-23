@@ -114,7 +114,7 @@ func _cost() -> float:
 
 ## Seconds of processor time this process has used, over all its threads.
 func _used() -> float:
-	var words := FileAccess.get_file_as_string("/proc/self/stat").get_slice(") ", 1).split(" ")
+	var words := SystemFile.text("/proc/self/stat").get_slice(") ", 1).split(" ")
 	return (words[11].to_float() + words[12].to_float()) / _ticks_per_second
 
 
