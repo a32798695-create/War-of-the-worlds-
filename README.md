@@ -89,6 +89,10 @@ update that is signed with the same key as the first install, so keep one key.
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s |
 | `tools/common/perf.sh` | Time and memory per picture, against what a phone can take |
 | `PHONE=1 tools/common/shot.sh ...` | Pictures in a phone's screen shape, with their cost |
+| `tools/common/listen.sh --chapter=storm --phase=3 --out=/file.wav` | Records what the player hears and prints how loud it is, also on a phone's speaker |
+| `tools/common/storyboard.sh /folder` | A picture every few seconds of a story that plays itself |
+| `tools/common/memory.sh` | What fills the graphics memory, largest first |
+| `tools/common/test_export.sh` | Plays the exported game, the way a phone gets it |
 
 How the game is put together, who owns which files and what a phone can take is in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -111,7 +115,7 @@ listed in [docs/credits](docs/credits).
   its 26 strikes; the machine that climbs out of the ground for two minutes, walks on
   three legs, searches, hunts and burns; touch controls, menus, saving.
 - **Nobody has listened to the sounds yet.** They were made and checked by numbers.
-- **Known weaknesses:** people who run away can pass through each other, and only those close by have
-  real faces. Trees between 30 and 100 m away are made of few, large clumps. Bark and hedge
-  leaves are blurred up close, the yard of the works is empty and the fair rides stand still.
-  Buildings burn but do not fall. The qualities Low, High and Ultra were only looked at briefly.
+- **Known weaknesses:** only people close by step aside for each other and have real faces.
+  Bark and hedge leaves are blurred up close. Buildings burn but do not fall.
+  Nobody has played it through by hand on a touch screen: the story is walked by a computer
+  player after every change.

@@ -261,7 +261,7 @@ max_distance = 15.0
 [sub_resource type="Resource" id="flare_ignite"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s22")])
-volume_db = 0.0
+volume_db = -5.0
 bus = &"Effects"
 unit_size = 14.0
 max_distance = 260.0
@@ -270,7 +270,7 @@ caption = "[a flare catches]"
 [sub_resource type="Resource" id="flare_loop"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s23")])
-volume_db = -3.0
+volume_db = -6.0
 bus = &"Effects"
 unit_size = 9.0
 max_distance = 160.0
@@ -288,7 +288,7 @@ max_distance = 15.0
 [sub_resource type="Resource" id="player_shout"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s25"), ExtResource("s26"), ExtResource("s27"), ExtResource("s28")])
-volume_db = 0.0
+volume_db = -4.0
 bus = &"Effects"
 unit_size = 14.0
 max_distance = 300.0

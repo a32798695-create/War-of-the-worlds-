@@ -11,9 +11,9 @@ resonance = 0.4
 
 [sub_resource type="AudioEffectCompressor" id="glue"]
 resource_name = "Glue"
-threshold = -14.0
-ratio = 2.2
-attack_us = 9000.0
+threshold = -12.0
+ratio = 1.22
+attack_us = 18000.0
 release_ms = 260.0
 
 [sub_resource type="AudioEffectLowPassFilter" id="indoors"]
@@ -50,6 +50,11 @@ room_size = 0.5
 damping = 0.62
 hipass = 0.2
 wet = 0.07
+
+[sub_resource type="AudioEffectLowPassFilter" id="roof"]
+resource_name = "Indoors"
+cutoff_hz = 20500.0
+resonance = 0.4
 
 [resource]
 bus/0/effect/0/effect = SubResource("limiter")
@@ -120,3 +125,11 @@ bus/8/mute = false
 bus/8/bypass_fx = false
 bus/8/volume_db = 0.0
 bus/8/send = &"Master"
+bus/9/name = &"Thunder"
+bus/9/solo = false
+bus/9/mute = false
+bus/9/bypass_fx = false
+bus/9/volume_db = 0.0
+bus/9/send = &"World"
+bus/9/effect/0/effect = SubResource("roof")
+bus/9/effect/0/enabled = true

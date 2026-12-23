@@ -252,9 +252,10 @@ def _lowest(x, w):
 
 def save(path, x, quality=0.45):
     """Write an OGG below audio/. quality 0..1."""
+    from small_speaker import carry
     full = os.path.join(AUDIO, path)
     os.makedirs(os.path.dirname(full), exist_ok=True)
-    data = np.asarray(x, dtype=np.float32)
+    data = np.asarray(carry(path[:-4], x), dtype=np.float32)
     assert np.isfinite(data).all(), path
     assert np.max(np.abs(data)) <= 1.0, (path, np.max(np.abs(data)))
     # The encoder can overshoot sharp attacks, so check what it really made.

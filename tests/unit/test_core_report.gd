@@ -88,3 +88,23 @@ func test_the_page_shows_it_and_lets_go() -> void:
 	(buttons[1] as Button).pressed.emit()
 	check(left[0], "goes on")
 	page.free()
+
+
+## An unknown phone that gives up must not give up at every start.
+func test_a_phone_that_gave_up_gets_an_easier_picture() -> void:
+	var before := Settings.path
+	var graphics := (Settings.get(&"_values")[&"graphics"] as Dictionary).duplicate(true)
+	Settings.path = "user://test_settings.cfg"
+	Settings.set_quality(Settings.Quality.MEDIUM)
+	_report().keep(false)
+	var second := _report()
+	check(second.ended_badly, "noticed")
+	second.ease_off()
+	check(second.eased and Settings.level() == Settings.Quality.LOW, "one step lower")
+	check(FileAccess.get_file_as_string(Settings.path).contains("quality=0"), "and kept")
+	second.ease_off()
+	check(not second.eased and Settings.level() == Settings.Quality.LOW, "not below the lowest")
+	DirAccess.remove_absolute(Settings.path)
+	Settings.path = before
+	(Settings.get(&"_values")[&"graphics"] as Dictionary).assign(graphics)
+	Settings.apply(&"graphics")

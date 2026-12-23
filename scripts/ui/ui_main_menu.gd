@@ -25,6 +25,23 @@ func _ready() -> void:
 	backdrop.thundered.connect(home.trace_jolt)
 	stack.keep([chapters, settings, credits, question])
 	stack.push(home)
+	if OS.has_feature("mobile"):
+		tell_about_last_run()
+
+
+## Once after a run that stopped by itself.
+func tell_about_last_run() -> void:
+	var report := Game.report
+	if not report.ended_badly or report.told:
+		return
+	report.told = true
+	var words := "The test report tells what happened."
+	if report.eased:
+		words = "Graphics are one step lower now, so that this phone has it easier. You can change them under Settings. " + words
+	question.ask("The last game stopped by itself", words, "Go on", "Show the report", func() -> void:
+		settings.start_page = &"report"
+		stack.push(settings))
+	stack.push(question)
 
 
 func _notification(what: int) -> void:

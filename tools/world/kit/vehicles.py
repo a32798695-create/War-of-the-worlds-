@@ -69,7 +69,7 @@ def wheel(k, x, z, r=0.31, w=0.20, rim="CHROME", side=1, tyre=0.62, hub=True):
             if k.lod == 0 and hub:
                 for i in range(5):
                     a = i / 5 * 2 * np.pi
-                    k.lathe([(0.018, o * 0.68), (0.018, o * 0.9), (0.0, o * 0.92)], 5, "RUBBER", ri * 0.3 * np.sin(a), ri * 0.3 * np.cos(a))
+                    k.lathe([(0.020, o * 0.80), (0.0, o * 0.92)], 5, "RUBBER", ri * 0.3 * np.sin(a), ri * 0.3 * np.cos(a))
         else:
             k.lathe([(ri, o), (0.0, o * 0.6)], n, rim)
 
@@ -84,7 +84,7 @@ def liner(k, x, z, r, yc, depth=0.36):
             q = [(s * x, y0, z0), (s * (x - depth), y0, z0), (s * (x - depth), y1, z1), (s * x, y1, z1)]
             k.face(q if s > 0 else q[::-1], "RUBBER", ao=0.4)
         pts = [(s * (x - depth), y, zz) for zz, y in ring] + [(s * (x - depth), 0.12, z - r), (s * (x - depth), 0.12, z + r)]
-        k.face(pts if s > 0 else pts[::-1], "RUBBER", ao=0.4)
+        k.face(pts[::-1] if s > 0 else pts, "RUBBER", ao=0.4)
 
 
 def stations(k, keys, axles, R):
@@ -111,6 +111,132 @@ def interp(z, table):
     return np.interp(z, t[:, 0], t[:, 1])
 
 
+def ribbon(k, path, normals, w, code, lift=0.004, **kw):
+    """Flat strip along a path on the body: seams, seals, mouldings."""
+    p = np.asarray(path, float)
+    if len(p) < 2:
+        return
+    n = np.array(np.broadcast_to(np.asarray(normals, float), p.shape))
+    t = np.gradient(p, axis=0)
+    rows = []
+    for q, m, d in zip(p, n, t):
+        m = unit(m)
+        side = unit(np.cross(d - m * (d @ m), m)) * w / 2
+        rows.append((q + m * lift - side, q + m * lift + side, m))
+    for a, b in zip(rows[:-1], rows[1:]):
+        q, m = [a[0], a[1], b[1], b[0]], [a[2], a[2], b[2], b[2]]
+        turned = np.cross(q[1] - q[0], q[2] - q[0]) @ (a[2] + b[2]) < 0
+        k.face(q[::-1] if turned else q, code, nrm=m[::-1] if turned else m, **kw)
+
+
+def both(k, path, normals, w, code, **kw):
+    """The same strip on the right and on the left side."""
+    p, n = np.asarray(path, float), np.asarray(normals, float)
+    for s in (1, -1):
+        f = np.array([s, 1.0, 1.0])
+        ribbon(k, p * f, n * f, w, code, **kw)
+
+
+def seams(k, spec, P, Z, wr):
+    """What makes a shell of sheet metal a car: seals round the windows, gaps round doors, bonnet and
+    boot, mouldings, a gutter along the roof, lips round the wheel arches, seats behind the glass."""
+    at = lambda z: int(np.argmin(np.abs(Z - z)))
+    bright = "RUBBER" if spec.get("plain") else "CHROME"
+    R = wr + 0.065
+    cross = lambda i, j=6: np.concatenate([P[i, j:], P[i, j:-1][::-1] * np.array([-1.0, 1, 1])])
+    # Screens: a black seal, and a bright insert on the better cars.
+    for a, b in (spec["front"], spec["rear"]):
+        if b > Z[-1] + 0.01:
+            continue
+        i0, i1 = at(a), at(b)
+        d = P[i1, 8] - P[i0, 8]
+        n = unit(np.array([0.0, d[2], -d[1]]))
+        n = n if n[1] > 0 else -n
+        tilt = unit(n + np.array([0.25, 0, 0]))
+        for w, code, lift in ((0.034, "RUBBER", 0.003),) + (() if bright == "RUBBER" else ((0.011, "CHROME", 0.006),)):
+            for i in (i0, i1):
+                ribbon(k, cross(i), n, w, code, lift)
+            both(k, P[i0:i1 + 1, 6], tilt, w, code, lift=lift)
+    # Side windows.
+    for a, b in spec["glass"]:
+        i0, i1 = at(a), at(b)
+        q = P[i0:i1 + 1]
+        n = np.cross(P[i1, 4] - P[i0, 4], P[(i0 + i1) // 2, 5] - P[(i0 + i1) // 2, 4])
+        n = unit(n if n[0] > 0 else -n)
+        for path in (q[:, 4] + [0, 0.012, 0], q[:, 5] - [0, 0.012, 0], np.array([P[i0, 4], P[i0, 5]]), np.array([P[i1, 4], P[i1, 5]])):
+            both(k, path, n, 0.024, "RUBBER", lift=0.003)
+            if bright != "RUBBER":
+                both(k, path, n, 0.009, "CHROME", lift=0.006)
+        # Seats: a back and a head rest, a little lighter than the dark behind the glass.
+        z = b - 0.22
+        yb, yt = float(interp(z, spec["belt"])) + 0.03, float(interp(z, spec["top"])) - 0.09
+        if b - a > 0.45 and yt - yb > 0.25:
+            xb, xt = float(interp(z, spec["width"])) * 0.95, float(interp(z, spec["roof"]))
+            on = lambda zz, y: np.array([xb + (xt - xb) * (y - yb) / (yt + 0.035 - yb), y, zz]) + n * 0.0025
+            for shape in ([(0.17, 0.0), (0.16, 0.62), (0.10, 0.72), (-0.02, 0.72), (-0.10, 0.62), (-0.16, 0.0)], [(0.11, 0.78), (0.10, 1.0), (0.0, 1.0), (-0.02, 0.78)]):
+                q = [on(z + u, yb + v * (yt - yb)) for u, v in shape]
+                turned = np.cross(q[1] - q[0], q[2] - q[0]) @ n < 0
+                k.face(q[::-1] if turned else q, "DARKGLASS", tint=(1.7, 1.6, 1.5), nrm=[n] * len(q))
+                q = [p * np.array([-1.0, 1, 1]) for p in q]
+                k.face(q if turned else q[::-1], "DARKGLASS", tint=(1.7, 1.6, 1.5), nrm=[n * np.array([-1.0, 1, 1])] * len(q))
+    # Doors: gaps from the window down, and one along the sill.
+    out = np.array([1.0, 0.06, 0.0])
+    doors = [spec["axles"][0] + R + 0.11] + list(spec.get("doors", ()))
+    low = lambda z: max([0.0] + [wr + np.sqrt(max(R * R - (z - c) ** 2, 0.0)) + 0.03 for c in spec["axles"] if abs(z - c) < R])
+
+    def flank(z, y):
+        """Point on the side of the body at a height."""
+        i = at(z)
+        w, yb = float(interp(z, spec["width"])), float(interp(z, spec["belt"]))
+        mid = P[i, 2, 1]
+        return np.array([np.interp(y, [P[i, 0, 1], P[i, 1, 1], mid, yb - 0.05, yb], [w * 0.93, w * 0.985, w, w * 0.985, w * 0.95]), y, z])
+    for z in doors:
+        yb = float(interp(z, spec["belt"]))
+        y0 = max(P[at(z), 0, 1] + 0.09, low(z))
+        if y0 < yb - 0.2:
+            both(k, [flank(z, y) for y in (y0, 0.5 * (y0 + yb), yb - 0.05, yb - 0.004)], out, 0.011, "RUBBER", lift=0.002)
+    if len(doors) > 1:
+        y = float(P[at(0.0), 0, 1]) + 0.09
+        both(k, [flank(z, y) for z in np.linspace(doors[0], doors[-1], 4) if low(z) < y], [1.0, -0.1, 0], 0.011, "RUBBER", lift=0.002)
+    # Moulding along the flank, broken at the wheels.
+    run = []
+    for i in list(range(len(Z))) + [None]:
+        y = spec.get("moulding", 0.56)
+        if i is not None and low(Z[i]) < y - 0.045 and Z[0] + 0.02 < Z[i] < Z[-1] - 0.02:
+            run.append(flank(Z[i], y))
+        else:
+            if len(run) > 1:
+                both(k, run, [1.0, 0.0, 0.0], 0.030 if spec.get("plain") else 0.018, bright, lift=0.007)
+            run = []
+    # Bonnet and boot lid.
+    f, r = spec["front"][0], spec["rear"][1]
+    up = np.array([0.12, 1.0, 0.0])
+    if f - Z[0] > 0.4:
+        i0, i1 = at(Z[0] + 0.09), at(f - 0.07)
+        both(k, P[i0:i1 + 1, 5] * [0.97, 1, 1] + [0, 0.002, 0], up, 0.011, "RUBBER", lift=0.004)
+        for i, w in ((i0, 0.011), (i1, 0.045)):
+            ribbon(k, cross(i, 5) * [0.97, 1, 1] + [0, 0.002, 0], [0, 1.0, 0], w, "RUBBER", 0.004)
+    if Z[-1] - r > 0.35:
+        i0, i1 = at(r + 0.09), at(Z[-1] - 0.04)
+        both(k, P[i0:i1 + 1, 5] * [0.97, 1, 1] + [0, 0.002, 0], up, 0.011, "RUBBER", lift=0.004)
+        ribbon(k, cross(i0, 5) * [0.97, 1, 1] + [0, 0.002, 0], [0, 1.0, 0], 0.011, "RUBBER", 0.004)
+    # Gutter where roof and side meet.
+    i0, i1 = at(spec["front"][1]), at(min(spec["rear"][0], Z[-1]))
+    both(k, P[i0:i1 + 1, 5] + [0.004, 0.006, 0], [0.75, 0.65, 0], 0.016, bright, lift=0.006)
+    # Lips round the wheel arches.
+    for c in spec["axles"]:
+        a = np.linspace(-0.12, np.pi + 0.12, 9)
+        w = float(interp(c, spec["width"]))
+        x = w * 0.985 + 0.007
+        ring = [(R - 0.003, w * 0.93 - 0.03), (R - 0.003, x), (R + 0.022, x), (R + 0.040, w * 0.945)]
+        for s in (1, -1):
+            for q0, q1 in zip(a[:-1], a[1:]):
+                for (r0, x0), (r1, x1) in zip(ring[:-1], ring[1:]):
+                    q = [np.array([s * x0, wr + r0 * np.sin(q0), c + r0 * np.cos(q0)]), np.array([s * x1, wr + r1 * np.sin(q0), c + r1 * np.cos(q0)]),
+                         np.array([s * x1, wr + r1 * np.sin(q1), c + r1 * np.cos(q1)]), np.array([s * x0, wr + r0 * np.sin(q1), c + r0 * np.cos(q1)])]
+                    k.face(q if s < 0 else q[::-1], "PAINT")
+
+
 def body(k, L, W, spec, paint="PAINT", glass_="DARKGLASS", wheels=True, wr=0.31, trim="RUBBER", details=True):
     """Car-like body. spec keys: top, belt, width, roof (half width at the roof) as
     (z, value) tables; axles; sill; glass: list of (z0, z1) side windows; front, rear:
@@ -127,7 +253,9 @@ def body(k, L, W, spec, paint="PAINT", glass_="DARKGLASS", wheels=True, wr=0.31,
     P = []
     for z in Z:
         w, yb, yt, wt = (float(interp(z, spec[t])) for t in ("width", "belt", "top", "roof"))
-        lo = sill
+        # The ends rise from the ground, so that the car clears a kerb.
+        end = min(z - Z[0], 9.0 if spec.get("bed") else Z[-1] - z)
+        lo = sill + 0.075 * max(1.0 - end / 0.42, 0.0) ** 1.5 if k.lod < 2 else sill
         for c in spec["axles"]:
             if abs(z - c) < R - 1e-4 and k.lod < 2:
                 lo = max(lo, wr + np.sqrt(R * R - (z - c) ** 2))
@@ -170,6 +298,8 @@ def body(k, L, W, spec, paint="PAINT", glass_="DARKGLASS", wheels=True, wr=0.31,
                 wheel(k, s * x, c, wr, 0.19, side=s)
     if details and k.lod < 2:
         fittings(k, spec, P, Z, L, W, sill)
+    if details and k.lod == 0:
+        seams(k, spec, P, Z, wr)
     return P, Z
 
 
@@ -218,16 +348,23 @@ def fittings(k, spec, P, Z, L, W, sill):
     for s in (-1, 1):
         x = float(interp(za, spec["width"])) * 0.97
         yb = float(interp(za, spec["belt"]))
-        k.box(min(s * x, s * (x + 0.17)), max(s * x, s * (x + 0.17)), yb + 0.02, yb + 0.14, za - 0.28, za - 0.20, "RUBBER")
+        if k.lod:
+            k.box(min(s * x, s * (x + 0.17)), max(s * x, s * (x + 0.17)), yb + 0.02, yb + 0.14, za - 0.28, za - 0.20, "RUBBER")
+        else:
+            k.beam((s * (x - 0.03), yb + 0.05, za - 0.21), (s * (x + 0.06), yb + 0.07, za - 0.22), 0.05, 0.03, "RUBBER", caps=False)
+            back = [(s * (x + a), yb + 0.08 + b, za - 0.185) for a, b in ((0.02, -0.055), (0.17, -0.055), (0.185, -0.03), (0.185, 0.035), (0.165, 0.06), (0.02, 0.06))]
+            front = [(s * (x + 0.10) + (p[0] - s * (x + 0.10)) * 0.7, yb + 0.08 + (p[1] - yb - 0.08) * 0.7, za - 0.275) for p in back]
+            for a in range(6):
+                b = (a + 1) % 6
+                q = [back[a], front[a], front[b], back[b]]
+                k.face(q if s > 0 else q[::-1], "PAINT")
+            k.face(front[::-1] if s > 0 else front, "PAINT")
+            k.face(back if s > 0 else back[::-1], "RUBBER")
+            glass = [(s * (x + 0.10) + (p[0] - s * (x + 0.10)) * 0.86, yb + 0.08 + (p[1] - yb - 0.08) * 0.86, za - 0.183) for p in back]
+            k.face(glass if s > 0 else glass[::-1], "CHROME")
         if k.lod == 0:
             for zd in spec.get("doors", ()):
-                for ys in (0.30,):
-                    xx = float(interp(zd, spec["width"]))
-                    ybb = float(interp(zd, spec["belt"]))
-                    e = 0.004
-                    q = [(s * (xx * 0.99 + e), ys, zd - 0.005), (s * (xx + e), 0.52, zd - 0.005), (s * (xx * 0.985 + e), ybb - 0.05, zd - 0.005), (s * (xx * 0.985 + e), ybb - 0.05, zd + 0.005), (s * (xx + e), 0.52, zd + 0.005), (s * (xx * 0.99 + e), ys, zd + 0.005)]
-                    k.face([q[0], q[1], q[4], q[5]] if s < 0 else [q[5], q[4], q[1], q[0]], "RUBBER")
-                    k.face([q[1], q[2], q[3], q[4]] if s < 0 else [q[4], q[3], q[2], q[1]], "RUBBER")
+                ybb = float(interp(zd, spec["belt"]))
                 hx = float(interp(zd - 0.16, spec["width"])) * 0.99
                 k.box(min(s * hx, s * (hx + 0.028)), max(s * hx, s * (hx + 0.028)), ybb - 0.13, ybb - 0.10, zd - 0.20, zd - 0.06, "CHROME", skip="")
     if k.lod == 0:
@@ -271,7 +408,7 @@ def car_c(k, wheels=True):
 
 def pickup(k, wheels=True):
     spec = dict(top=[(-2.42, 0.86), (-2.30, 0.95), (-1.20, 1.08), (-1.04, 1.10), (-0.52, 1.66), (-0.20, 1.70), (0.30, 1.69), (0.42, 1.10), (0.45, 1.08)], belt=[(-2.42, 0.84), (-1.04, 1.05), (0.45, 1.07)],
-                width=[(-2.42, 0.72), (-2.32, 0.82), (-2.0, 0.88), (-0.6, 0.91), (0.45, 0.91)], roof=[(-1.04, 0.80), (-0.52, 0.68), (0.30, 0.68), (0.42, 0.80)], axles=(-1.55,), front=(-1.04, -0.52), rear=(0.30, 0.42), glass=[(-0.72, 0.18)], sill=0.34, doors=(0.24,), bumper=0.55)
+                width=[(-2.42, 0.72), (-2.32, 0.82), (-2.0, 0.88), (-0.6, 0.91), (0.45, 0.91)], roof=[(-1.04, 0.80), (-0.52, 0.68), (0.30, 0.68), (0.42, 0.80)], axles=(-1.55,), front=(-1.04, -0.52), rear=(0.30, 0.42), glass=[(-0.72, 0.18)], sill=0.34, doors=(0.24,), bumper=0.55, moulding=0.74, bed=True)
     wr = 0.37
     P, Z = body(k, 4.9, 1.84, spec, wheels=False, wr=wr, details=False)
     # Load bed.
@@ -299,6 +436,8 @@ def pickup(k, wheels=True):
         liner(k, 0.88, c, R, wr)
         full = dict(spec, width=spec["width"] + [(2.42, 0.91)], top=spec["top"] + [(2.42, 1.06)], belt=spec["belt"] + [(2.42, 1.06)])
         fittings(k, full, P, np.array([Z[0], z1]), 4.9, 1.84, 0.34)
+    if k.lod == 0:
+        seams(k, spec, P, Z, wr)
     if wheels:
         for zc in (-1.55, c):
             for s in (-1, 1):

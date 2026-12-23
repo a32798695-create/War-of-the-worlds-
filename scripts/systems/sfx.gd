@@ -216,7 +216,7 @@ func _prepare(voice: AudioStreamPlayer3D) -> void:
 func _configure(voice: AudioStreamPlayer3D, entry: SoundEntry, volume_db: float, pitch: float) -> void:
 	voice.stream = entry.pick()
 	voice.volume_db = entry.volume_db + volume_db + randf_range(-entry.volume_jitter_db, entry.volume_jitter_db)
-	voice.max_db = 12.0
+	voice.max_db = entry.volume_db + maxf(volume_db, 0.0) + entry.near_db
 	voice.pitch_scale = maxf(0.05, entry.pitch * pitch * randf_range(1.0 - entry.pitch_jitter, 1.0 + entry.pitch_jitter))
 	voice.unit_size = entry.unit_size
 	voice.max_distance = entry.max_distance
@@ -228,8 +228,8 @@ func _claim(id: StringName, entry: SoundEntry, position: Vector3) -> AudioStream
 	var listener := Game.get_focus_position()
 	var same := 0
 	var free: AudioStreamPlayer3D = null
-	var furthest_same: AudioStreamPlayer3D = null
-	var furthest_same_d := -1.0
+	var spent_same: AudioStreamPlayer3D = null
+	var spent_same_d := -1.0
 	var weakest: AudioStreamPlayer3D = null
 	var weakest_score := INF
 	for voice: AudioStreamPlayer3D in _pool:
@@ -239,18 +239,21 @@ func _claim(id: StringName, entry: SoundEntry, position: Vector3) -> AudioStream
 		var d := voice.global_position.distance_to(listener)
 		if _playing[voice] == id:
 			same += 1
-			if d > furthest_same_d:
-				furthest_same_d = d
-				furthest_same = voice
+			# Far away counts, and so does having sounded for a while: of 26 strikes on one spot the
+			# newest must be heard, not the tail of an old one.
+			var spent := d + 30.0 * voice.get_playback_position()
+			if spent > spent_same_d:
+				spent_same_d = spent
+				spent_same = voice
 		var score := float(_entries[_playing[voice]].priority) - d * 0.002
 		if score < weakest_score:
 			weakest_score = score
 			weakest = voice
 	if same >= entry.max_voices:
-		if position.distance_to(listener) >= furthest_same_d:
+		if position.distance_to(listener) >= spent_same_d:
 			return null
-		furthest_same.stop()
-		return furthest_same
+		spent_same.stop()
+		return spent_same
 	if free and _playing.size() < _limit:
 		return free
 	if float(entry.priority) - position.distance_to(listener) * 0.002 <= weakest_score:

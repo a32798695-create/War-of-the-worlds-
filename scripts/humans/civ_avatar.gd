@@ -27,6 +27,8 @@ var _glance := Vector2.ZERO
 var _glance_left := 0.0
 var _hands := HANDS[0]
 var _yaw := 0.0
+## Metres beside the way, to let somebody pass.
+var _aside := Vector2.ZERO
 var _shape := CollisionShape3D.new()
 
 
@@ -86,8 +88,9 @@ func _make_tree() -> void:
 	_tree.active = true
 
 
-func show_person(i: int, looks: CrowdLooks, crowd: CrowdFear) -> void:
+func show_person(i: int, looks: CrowdLooks, crowd: CrowdFear, aside: Vector2) -> void:
 	person = i
+	_aside = aside
 	_clips = Vector2i(-1, -1)
 	_yaw = crowd.yaw_of(i)
 	var size := Vector3(looks.width[i], looks.height[i], 0.5 * (looks.width[i] + looks.height[i]))
@@ -123,11 +126,20 @@ func leave() -> void:
 	_shape.disabled = true
 
 
-func update(delta: float, crowd: CrowdFear, eye: Vector3) -> void:
+## beside: where the person is to be beside the way, metres.
+func update(delta: float, crowd: CrowdFear, eye: Vector3, beside: Vector2) -> void:
 	var k := person * CrowdState.REC
 	var record := crowd.record
-	_yaw = lerp_angle(_yaw, crowd.yaw_of(person), 1.0 - exp(-9.0 * delta))
-	var at := crowd.where(person)
+	var before := _aside
+	_aside = _aside.move_toward(beside, CrowdAside.PACE * delta)
+	var yaw := crowd.yaw_of(person)
+	if _aside != before:
+		# Nobody walks sideways: they turn a little where they go.
+		var way := Vector2(-sin(yaw), -cos(yaw)) * maxf(crowd.speed_of(person), 1.0)
+		var turned := way + (_aside - before) / maxf(delta, 0.001)
+		yaw -= way.angle_to(turned) * 0.8
+	_yaw = lerp_angle(_yaw, yaw, 1.0 - exp(-9.0 * delta))
+	var at := crowd.where(person) + Vector3(_aside.x, 0.0, _aside.y)
 	global_transform = Transform3D(Basis(Vector3.UP, _yaw), at)
 	var pair := int(record[k + CrowdState.CLIPS])
 	@warning_ignore("integer_division")

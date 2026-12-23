@@ -113,7 +113,10 @@ func _sound(group: Group, delta: float) -> void:
 			group.voice.global_position = group.place
 	if group.voice:
 		group.voice.global_position = group.voice.global_position.lerp(group.place, 1.0 - exp(-delta * 1.2))
-		group.voice.volume_db = Sfx.get_entry(group.kind).volume_db + linear_to_db(maxf(group.level, 0.001))
+		var entry := Sfx.get_entry(group.kind)
+		group.voice.volume_db = entry.volume_db + linear_to_db(maxf(group.level, 0.001))
+		# A few people do not talk louder because one of them stands beside us.
+		group.voice.max_db = group.voice.volume_db + entry.near_db
 
 
 ## A few of those near the player cry out, one after the other.

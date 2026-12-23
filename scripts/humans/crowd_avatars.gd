@@ -3,6 +3,7 @@ extends Node3D
 ## The pool of real characters. The nearest people of the crowd borrow one and give it back when they are far.
 
 var pool: Array[CivAvatar] = []
+var aside: CrowdAside
 
 var _crowd: CrowdFear
 var _looks: CrowdLooks
@@ -50,6 +51,10 @@ func shows(i: int) -> bool:
 	return _shown.has(i)
 
 
+func find(i: int) -> CivAvatar:
+	return _shown.get(i)
+
+
 ## keys: people by distance, millimetres * 4096 + number. The nearest within `reach` get an avatar; one who
 ## has it keeps it a little longer, so that two people at the same distance do not take turns.
 func choose(keys: PackedInt64Array, reach: float) -> void:
@@ -78,7 +83,7 @@ func choose(keys: PackedInt64Array, reach: float) -> void:
 			if avatar == null:
 				break
 			avatar.level = 0 if rank < _fine else 1
-			avatar.show_person(i, _looks, _crowd)
+			avatar.show_person(i, _looks, _crowd, aside.of(i))
 			_shown[i] = avatar
 		else:
 			avatar.set_level(0 if rank < _fine else 1, _looks)
@@ -88,7 +93,7 @@ func choose(keys: PackedInt64Array, reach: float) -> void:
 func update(delta: float, eye: Vector3) -> void:
 	for avatar in pool:
 		if avatar.person >= 0:
-			avatar.update(delta, _crowd, eye)
+			avatar.update(delta, _crowd, eye, aside.wish_of(avatar.person))
 
 
 ## Somebody is no longer in the crowd.

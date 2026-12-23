@@ -258,13 +258,14 @@ func _apply_resolution() -> void:
 
 func _apply_audio() -> void:
 	var a: Dictionary = _values[&"audio"]
+	# Thunder has a bus of its own, so that wind and rain can make room for it.
 	var buses: Dictionary[StringName, StringName] = {
-		&"master": &"Master", &"music": &"Music", &"ambience": &"Ambience", &"machines": &"Machines",
-		&"crowd": &"Crowd", &"effects": &"Effects", &"interface": &"Interface",
+		&"Master": &"master", &"Music": &"music", &"Ambience": &"ambience", &"Thunder": &"ambience", &"Machines": &"machines",
+		&"Crowd": &"crowd", &"Effects": &"effects", &"Interface": &"interface",
 	}
-	for key: StringName in buses:
-		var bus := AudioServer.get_bus_index(buses[key])
+	for bus_name: StringName in buses:
+		var bus := AudioServer.get_bus_index(bus_name)
 		if bus >= 0:
-			var level := clampf(float(a[key]), 0.0, 1.0)
+			var level := clampf(float(a[buses[bus_name]]), 0.0, 1.0)
 			AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(level * level, 0.00001)))
 			AudioServer.set_bus_mute(bus, level <= 0.001)
