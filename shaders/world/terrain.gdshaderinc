@@ -230,7 +230,7 @@ void fragment() {
 		vec4 chips = texture(macro_noise, beds.yx / 9.0);
 		// The map is painted from above and would smear down a wall, so walls have their own
 		// colour, dark in the joints between the beds.
-		albedo = mix(albedo, mix(vec3(0.140, 0.132, 0.120), vec3(0.262, 0.236, 0.198), chips.r * 0.6 + grain.r * 0.4), smoothstep(0.75, 1.15, steep) * blend_far);
+		albedo = mix(albedo, mix(vec3(0.140, 0.132, 0.120), vec3(0.262, 0.236, 0.198), chips.r * 0.6 + grain.r * 0.4), smoothstep(0.62, 1.0, steep) * blend_far);
 		albedo *= mix(1.0, (0.60 + 0.95 * grain.g * (0.5 + grain.b)) * (0.80 + 0.40 * chips.g), crag);
 		n = normalize(n + vec3(grain.r - 0.5, 0.0, grain.a - 0.5) * 0.8 * crag);
 	}
