@@ -95,7 +95,7 @@ func refresh() -> void:
 ## Call once per frame. `parameters` are shader values for a picture started now;
 ## `signature` holds the few numbers whose sudden change forces a full redraw.
 func advance(parameters: Dictionary[StringName, Variant], signature: PackedFloat32Array, eye: Vector3, drift: Vector2, spin: float, delta: float) -> void:
-	if not RenderingServer.render_loop_enabled or _size == 0:
+	if not RenderingServer.render_loop_enabled or get_viewport().disable_3d or _size == 0:
 		_skipped += delta
 		return
 	if _skipped > 1.0 or _jumped(signature) or eye.distance_squared_to(newer.eye) > 90000.0:
