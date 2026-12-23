@@ -28,6 +28,12 @@ const vec3 PAINT_TINT[12] = { vec3(0.27, 0.28, 0.30), vec3(0.035, 0.038, 0.042),
 	vec3(0.09, 0.17, 0.24), vec3(0.45, 0.36, 0.20), vec3(0.20, 0.10, 0.06), vec3(0.30, 0.33, 0.30) };
 const vec3 ACCENT_TINT[8] = { vec3(0.030, 0.085, 0.052), vec3(0.17, 0.026, 0.024), vec3(0.028, 0.055, 0.12), vec3(0.035), vec3(0.36, 0.28, 0.15), vec3(0.055, 0.105, 0.12), vec3(0.24, 0.225, 0.20), vec3(0.085, 0.030, 0.055) };
 
+// Which of the four dresses a side wall without openings wears (tools/world/kit/sidewalls.py).
+// WorldKit.dress_of() is the same.
+int dress_of(int wall, float seed) {
+	return ((int(seed * 255.0 + 0.5) * 37 + wall * 59 + 11) >> 3) & 3;
+}
+
 float bar(float x, float at, float half_width, float aa) {
 	return 1.0 - smoothstep(half_width - aa * 0.5, half_width + aa * 0.5 + 1e-4, abs(x - at));
 }
@@ -74,6 +80,40 @@ vec3 room_behind(vec2 p, vec2 size, vec3 ray, float seed, int kind, float lit) {
 	return c * mix(vec3(falloff * 0.55), lamp * glow * 2.2, lit);
 }
 
+// Creeper that climbs from the foot of a side wall, or render that has come off the bricks.
+// Returns the layer that is seen; `rim` is the shade along the edge between the two.
+int side_wall(int layer, inout vec3 colour, vec2 uv, float par, float seed, float above, vec4 mid, out float rim) {
+	rim = 0.0;
+	int wall = int(par) - 1;
+	float len = fract(par) * 100.0;
+	float u = seed * 7.31 + float(wall) * 0.47;
+	// Smooth shapes; the fine noise only roughens their edges.
+	vec4 soft = textureLod(macro_noise, vec2(uv.x / 6.0, uv.y / 9.0) + vec2(u, u * 1.7), 3.0);
+	if (dress_of(wall, seed) == 3) {
+		float reach = 3.4 + 5.6 * fract(u * 3.7);
+		float wide = 1.4 + 0.42 * len * fract(u * 5.9);
+		float from = len * fract(u * 2.3);
+		float k = 1.6 * (1.0 - above / reach) - 1.3 * abs(uv.x - from) / wide + (soft.g - 0.5) * 0.9 + (mid.g - 0.5) * 0.42;
+		if (k > 0.0) {
+			// Some of it turns red in autumn, from the top.
+			float red = step(0.45, fract(u * 9.1)) * smoothstep(0.05, 0.75, above / reach + (soft.b - 0.5) * 0.9);
+			colour = mix(vec3(1.05, 1.15, 0.9), vec3(4.2, 0.80, 0.55), red);
+			rim = 0.45 * smoothstep(0.16, 0.0, k);
+			return S_IVY;
+		}
+		rim = 0.55 * smoothstep(-0.07, 0.0, k);
+	}
+	if (layer == S_RENDER) {
+		float k = (soft.r - 0.5) * 1.2 + (mid.r - 0.5) * 0.14 + 0.16 * smoothstep(1.7, 0.2, above) - mix(0.72, 0.30, fract(u * 17.7));
+		if (k > 0.0) {
+			colour = vec3(0.80, 0.74, 0.72);
+			rim = 0.55 * smoothstep(0.035, 0.0, k);
+			return S_BRICK_RED;
+		}
+	}
+	return layer;
+}
+
 struct Face {
 	vec3 albedo;
 	vec3 emission;
@@ -99,6 +139,18 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	f.duy = duy;
 	float aa = max(length(dux), length(duy));
 	int trim = look.z & 7;
+	// A painted advertisement is wall with a picture on it: `par` metres wide, 4:3.
+	bool mural = code == 52;
+	vec2 picture = uv;
+	vec4 picture_step = vec4(dux, duy) * vec4(0.25, 3.0 / 32.0, 0.25, 3.0 / 32.0);
+	if (mural) {
+		vec2 size = vec2(par, par * 0.75);
+		code = 32;
+		par = 0.0;
+		uv *= size;
+		dux *= size;
+		duy *= size;
+	}
 	if (code == 40) {
 		vec2 size = max(tint.rg * 6.0, vec2(0.05));
 		int pattern = int(tint.b * 255.0 + 0.5);
@@ -179,18 +231,25 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		f.roughness = 0.35;
 		return f;
 	}
-	if (code == 42) {
+	if (code == 42 || code == 53) {
 		int slot = int(par + 0.5);
 		// 128 strips, four columns. 100 and up: one of the shop names by seed; 128 and up:
 		// the second half of the sheet, street names and finger posts.
-		if (slot >= 128) {
+		if (code == 53) {
+			// Twelve number plates, four to a strip. The paint is n % 12, the model n % 3.
+			int n = int(seed * 251.0) / 12 % 12;
+			slot = n < 4 ? 60 : 113 + n / 4;
+			uv = (clamp(uv, 0.01, 0.99) + vec2(float(n & 1), float((n >> 1) & 1))) * 0.5;
+			dux *= 0.5;
+			duy *= 0.5;
+		} else if (slot >= 128) {
 			slot -= 64;
 		} else if (slot >= 100) {
 			slot = int(fract(seed * 3.71 + float(slot - 100) * 0.381) * 31.99);
 		}
 		vec2 q = (vec2(float(slot & 3), float(slot >> 2)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 32.0);
 		f.albedo = textureGrad(sign_map, q, dux / vec2(4.0, 32.0), duy / vec2(4.0, 32.0)).rgb;
-		f.emission = f.albedo * night_factor * mains * 0.35;
+		f.emission = code == 53 ? vec3(0.0) : f.albedo * night_factor * mains * 0.35;
 		f.roughness = 0.55;
 		return f;
 	}
@@ -225,17 +284,28 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		}
 		return f;
 	}
+	vec4 big = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y * 1.3 + wpos.x * 0.2) / 13.0);
+	vec4 mid = texture(macro_noise, vec2(wpos.x - wpos.z, wpos.y * 1.1) / 3.7);
 	int layer = code;
 	vec3 colour = tint.rgb * 2.0;
 	float gloss = 0.0;
-	if (code == 32) {
+	float rim = 0.0;
+	// Below sills and under the edge of the roof walls hold less red than green: water runs there.
+	float soaked = 0.0;
+	if (code == 32 || code == 36) {
 		int w = look.x & 15;
-		layer = WALL_LAYER[w];
-		colour *= WALL_TINT[w];
-	} else if (code == 36) {
-		int w = look.x & 15;
-		layer = WALL2_LAYER[w];
-		colour *= WALL2_TINT[w];
+		soaked = clamp((tint.g - tint.r) * 4.0, 0.0, 1.0);
+		colour.r = colour.g;
+		if (code == 32) {
+			layer = WALL_LAYER[w];
+			colour *= WALL_TINT[w];
+			if (par >= 1.0) {
+				layer = side_wall(layer, colour, uv, par, seed, above, mid, rim);
+			}
+		} else {
+			layer = WALL2_LAYER[w];
+			colour *= WALL2_TINT[w];
+		}
 	} else if (code == 33) {
 		int r = min(look.y, 4);
 		layer = r == 4 && seed > 0.55 ? 11 : ROOF_LAYER[r];
@@ -263,9 +333,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		s.albedo = mix(vec3(0.30, 0.30, 0.295) * (0.75 + 0.5 * s.height), s.albedo, k);
 		s.roughness = mix(0.55, s.roughness, k);
 	}
-	vec4 big = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y * 1.3 + wpos.x * 0.2) / 13.0);
-	vec4 mid = texture(macro_noise, vec2(wpos.x - wpos.z, wpos.y * 1.1) / 3.7);
-	f.albedo = s.albedo * colour * (0.84 + 0.32 * big.r);
+	f.albedo = s.albedo * colour * (0.84 + 0.32 * big.r) * (1.0 - rim);
 	f.roughness = mix(s.roughness, 0.24, gloss);
 	f.specular = mix(0.4, 0.6, gloss);
 	f.slope = s.slope * smoothstep(0.03, 0.008, aa) * mix(1.0, 0.25, gloss);
@@ -276,12 +344,25 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	// Weather: grime and moss near the ground, streaks from above, lichen on roofs.
 	bool wall = abs(wn.y) < 0.5;
 	if (code < 34 || code == 36) {
-		if (wall) {
-			float foot = smoothstep(0.9, 0.0, above + (mid.g - 0.5) * 0.7);
-			f.albedo *= mix(vec3(1.0), vec3(0.56, 0.58, 0.50), foot * 0.75);
+		if (wall && layer != S_IVY) {
+			if (mural) {
+				// Sun and rain have thinned the paint, joints and bare spots show through.
+				int ad = (int(seed * 255.0 + 0.5) / 7) & 3;
+				vec2 at = vec2((float(ad) + clamp(picture.x, 0.004, 0.996)) * 0.25, (29.0 + 3.0 * clamp(picture.y, 0.003, 0.997)) / 32.0);
+				vec3 paint = textureGrad(sign_map, at, picture_step.xy, picture_step.zw).rgb;
+				float worn = smoothstep(0.42, 0.85, mid.g * 0.55 + big.b * 0.45) * 0.75 + 0.12;
+				f.albedo = mix(f.albedo, paint * (0.50 + 0.5 * s.height + 0.2 * big.r), 1.0 - worn);
+			}
+			// Splashes and moss at the foot.
+			float foot = smoothstep(1.15, 0.0, above + (mid.g - 0.5) * 0.9);
+			f.albedo *= mix(vec3(1.0), vec3(0.46, 0.49, 0.38), foot * 0.85) * (1.0 - 0.30 * smoothstep(0.30, 0.0, above));
 			float streak = smoothstep(0.55, 0.85, big.b * 0.55 + mid.a * 0.45);
 			f.albedo *= 1.0 - (layer == S_RENDER ? 0.10 : 0.18) * streak;
-		} else if (wn.y > 0.0 && layer != 22) {
+			if (soaked > 0.01) {
+				float runs = textureGrad(macro_noise, vec2(uv.x / 1.7 + seed * 3.0, uv.y / 26.0), vec2(dux.x / 1.7, dux.y / 26.0), vec2(duy.x / 1.7, duy.y / 26.0)).g;
+				f.albedo *= 1.0 - (layer == S_RENDER ? 0.42 : 0.34) * soaked * smoothstep(1.0 - 0.75 * soaked, 1.05, runs + 0.15);
+			}
+		} else if (wn.y > 0.5 && layer != 22) {
 			float moss = smoothstep(0.52, 0.80, mid.b * 0.6 + big.g * 0.4) * (code == 33 ? 0.55 : 0.35);
 			f.albedo = mix(f.albedo, vec3(0.105, 0.115, 0.045), moss * (1.0 - 0.5 * s.height));
 		}

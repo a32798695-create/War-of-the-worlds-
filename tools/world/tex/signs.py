@@ -1,6 +1,8 @@
 """Lettering for shops, streets and works: 128 strips of 4:1 on one 2048 x 4096 px sheet.
-0-31 shops, 32-63 houses and works, from 64 street names and finger posts (design_places).
-Our own invented names, set in OFL typefaces (see docs/credits/world.md).
+0-31 shops, 32-63 houses and works, from 64 street names and finger posts (design_places);
+60, 114 and 115 hold four number plates each, 116-127 four painted wall advertisements, one
+per column and three strips high. Our own invented names, set in OFL typefaces (see
+docs/credits/world.md).
 
   python -I signs.py <font folder> <output.webp>"""
 import glob
@@ -40,7 +42,7 @@ REST = [("The Drowned Bell", "INN", "black", GOLD, SCRIPT), ("The Weaver's Rest"
         ("Fennick   1", "", "#1d4a34", PALE, SANS), ("Pell Crossing   2", "", "#1d4a34", PALE, SANS), ("Orin's Mill   2", "", "white", INK, SANS), ("Dunmoor   3", "", "white", INK, SANS),
         ("Low Tarrow   2", "", "white", INK, SANS), ("Isley Dam   3", "", "white", INK, SANS), ("Kessler Works   2", "", "white", INK, SANS), ("Corrow Halt", "", "white", INK, SANS),
         ("MARKET RING", "", "white", INK, SANS), ("HIGH STREET", "", "white", INK, SANS), ("CHAPEL RISE", "", "white", INK, SANS), ("MILL ROAD", "", "white", INK, SANS),
-        ("CV 417 K", "", "white", INK, SANS), ("stripes", "", "ochre", INK, None), ("VALLEY HERALD", "STORM WARNING", "white", INK, SLAB), ("", "", "cream", INK, None)]
+        ("", "", "white", INK, SANS), ("stripes", "", "ochre", INK, None), ("VALLEY HERALD", "STORM WARNING", "white", INK, SLAB), ("", "", "cream", INK, None)]
 
 
 def fit(draw, text, fam, box_w, size, style="normal"):
@@ -54,6 +56,67 @@ def fit(draw, text, fam, box_w, size, style="normal"):
 
 
 PLATES = [(n.upper(), "", "white", INK, SANS) for n in STREET_SIGNS] + [(f[0], "", "white", INK, SANS) for f in FINGER_SIGNS]
+NUMBERS = ["CV 417 K", "HL 082 B", "FN 236 T", "OM 905 C", "KW 351 D", "LT 648 A", "PC 129 M", "DM 770 R", "BR 514 E", "TG 063 H", "WX 892 S", "GQ 346 P"]
+NUMBER_STRIPS = (60, 114, 115)
+# Name of the firm, goods, a line below, ground, letters, second colour, picture.
+ADVERTS = [("HARGREAVE'S", "LAMP OIL", "burns clean till morning", "#1d3a2b", "#efe4c4", "#d9a441", "lamp"), ("BRIDLE'S", "BREAD", "fresh from the oven at five", "#d8b36a", "#6e1d14", "#3c2411", "sheaf"),
+           ("WEXLEY'S", "COUGH DROPS", "three a day, all winter", "#7a1c18", "#f0e6cf", "#e3b45c", "oval"), ("KESSLER", "PUMPS & CHAINS", "made in the valley", "#1c3350", "#ece5d2", "#c2502e", "gear")]
+
+
+def advert(name, goods, line, back, ink, second, picture):
+    """A wall advertisement of 4:3 as sign painters did them."""
+    w, h = W * 2, H * 6
+    im = Image.new("RGB", (w, h), back)
+    d = ImageDraw.Draw(im)
+    d.rectangle((26, 26, w - 27, h - 27), outline=ink, width=10)
+    d.rectangle((48, 48, w - 49, h - 49), outline=second, width=4)
+    cx, cy = w // 2, 392
+    if picture == "lamp":
+        for x in (150, w - 150):
+            d.polygon([(x - 46, cy + 86), (x + 46, cy + 86), (x + 30, cy + 40), (x - 30, cy + 40)], fill=second)
+            d.ellipse((x - 40, cy - 60, x + 40, cy + 50), fill=ink)
+            d.ellipse((x - 14, cy - 34, x + 14, cy + 30), fill=second)
+            d.rectangle((x - 18, cy - 104, x + 18, cy - 54), fill=ink)
+    elif picture == "sheaf":
+        for x in (156, w - 156):
+            for i in range(-5, 6):
+                a = i * 0.13
+                tx, ty = x + np.sin(a) * 130, cy + 60 - np.cos(a) * 140
+                d.line((x, cy + 96, tx, ty), fill=second, width=5)
+                d.ellipse((tx - 11, ty - 34, tx + 11, ty + 22), fill=ink)
+            d.rectangle((x - 34, cy + 26, x + 34, cy + 40), fill=second)
+    elif picture == "oval":
+        d.ellipse((96, 262, w - 96, 530), fill=second)
+        d.ellipse((112, 276, w - 112, 516), fill=back)
+    else:
+        for x in (140, w - 140):
+            for i in range(12):
+                a = i * np.pi / 6
+                d.line((x, cy, x + np.cos(a) * 70, cy + np.sin(a) * 70), fill=second, width=20)
+            d.ellipse((x - 54, cy - 54, x + 54, cy + 54), fill=second)
+            d.ellipse((x - 22, cy - 22, x + 22, cy + 22), fill=back)
+    f, l, t, a, b = fit(d, name, SLAB, w - 170, 190)
+    d.text((cx - a / 2 - l + 7, 96 - t + 8), name, font=f, fill="#120d09")
+    d.text((cx - a / 2 - l, 96 - t), name, font=f, fill=ink)
+    f, l, t, a, b = fit(d, goods, SANS, w - (240 if picture == "oval" else 470), 176)
+    d.text((cx - a / 2 - l, cy - b / 2 - t), goods, font=f, fill=second if picture != "sheaf" else ink)
+    f, l, t, a, b = fit(d, line, SCRIPT, w - 200, 104)
+    d.text((cx - a / 2 - l, 622 - b / 2 - t), line, font=f, fill=ink)
+    return im.resize((W, H * 3), Image.LANCZOS)
+
+
+def number_plate(text, old):
+    im = Image.new("RGB", (W, H), "#141516" if old else "#e9e6da")
+    d = ImageDraw.Draw(im)
+    ink = "#c9ccca" if old else "#17181a"
+    d.rounded_rectangle((6, 6, W - 7, H - 7), 16, outline=ink, width=5)
+    f, l, t, a, b = fit(d, text, SANS, W - 60, 104)
+    # Centred by the digits: a Q reaches below the line.
+    t, b = d.textbbox((0, 0), "0", font=f)[1::2]
+    d.text((W / 2 - a / 2 - l, H / 2 - (t + b) / 2), text, font=f, fill=ink)
+    return im.resize((W // 2, H // 2), Image.LANCZOS)
+
+
 sheet = Image.new("RGB", (W * 4, H * 32))
 rng = np.random.default_rng(3)
 for i, (title, sub, back, ink, fam) in enumerate(SHOPS + REST + PLATES):
@@ -87,5 +150,10 @@ for i, (title, sub, back, ink, fam) in enumerate(SHOPS + REST + PLATES):
     chip = np.asarray(Image.fromarray((rng.random((24, 96)) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32) / 255
     a = np.where((chip > 0.965)[..., None], np.array([0.50, 0.46, 0.40]), a)
     sheet.paste(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)), (i % 4 * W, i // 4 * H))
+for i, text in enumerate(NUMBERS):
+    strip, q = NUMBER_STRIPS[i // 4], i % 4
+    sheet.paste(number_plate(text, i % 5 == 4), (strip % 4 * W + q % 2 * (W // 2), strip // 4 * H + q // 2 * (H // 2)))
+for i, ad in enumerate(ADVERTS):
+    sheet.paste(advert(*ad), (i * W, 29 * H))
 sheet.save(sys.argv[2], quality=88, method=5)
 print("signs", len(SHOPS + REST + PLATES), os.path.getsize(sys.argv[2]) // 1024, "KB")

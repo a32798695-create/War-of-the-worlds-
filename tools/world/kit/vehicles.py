@@ -212,7 +212,7 @@ def fittings(k, spec, P, Z, L, W, sill):
         w, h = 0.26, 0.065
         y = by
         q = [(w, y - h, z), (-w, y - h, z), (-w, y + h, z), (w, y + h, z)] if s < 0 else [(-w, y - h, z), (w, y - h, z), (w, y + h, z), (-w, y + h, z)]
-        k.face(q, "SIGN", uv=[(0, 1), (1, 1), (1, 0), (0, 0)], par=60)
+        k.face(q, "PLATE", uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
     # Mirrors, handles, gaps between doors.
     za = spec["front"][1]
     for s in (-1, 1):

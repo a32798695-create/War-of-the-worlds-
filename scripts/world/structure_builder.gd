@@ -156,6 +156,12 @@ func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, sol
 			continue
 		var mid: Dictionary = levels["mid"]
 		var base := solid.add(mid, place, turn, who, solid.near)
+		for wall in 2 if levels.has("mid_00") else 0:
+			var worn := "_%d%d" % [wall, WorldKit.dress_of(wall, look[row * 5 + 4])]
+			if levels.has("mid" + worn):
+				solid.add(levels["mid" + worn], place, turn, who, solid.near)
+			if levels.has("far" + worn):
+				solid.add(levels["far" + worn], place, turn, who, solid.far)
 		if not levels.has("far"):
 			continue
 		var far: Dictionary = levels["far"]

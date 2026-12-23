@@ -71,12 +71,17 @@ func model_name(kind: int, seed_: int) -> String:
 	return "" if list.is_empty() else list[seed_ % list.size()]
 
 
+## Which of its four dresses a side wall without openings wears; the shader has the same.
+static func dress_of(wall: int, seed_: int) -> int:
+	return ((seed_ * 37 + wall * 59 + 11) >> 3) & 3
+
+
 func mesh_for(kind: int, seed_: int) -> ArrayMesh:
 	return meshes.get(StringName(model_name(kind, seed_))) as ArrayMesh
 
 
-## Level ("mid", "far", "mid_lace", "far_lace") -> arrays of a model, for merging. Any thread;
-## the arrays are shared, so they are only for reading.
+## Level ("mid", "far", "mid_lace", "far_lace") -> arrays of a model, for merging; "mid_12" is
+## what its side wall 1 wears in dress 2. Any thread; the arrays are shared, only for reading.
 func part(model: String) -> Dictionary:
 	_lock.lock()
 	var levels: Dictionary = _open.get(model, {})
