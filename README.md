@@ -111,7 +111,7 @@ listed in [docs/credits](docs/credits).
   its 26 strikes; the machine that climbs out of the ground for two minutes, walks on
   three legs, searches, hunts and burns; touch controls, menus, saving.
 - **Nobody has listened to the sounds yet.** They were made and checked by numbers.
-- **Known weaknesses:** people can walk through each other, and only those close by have
+- **Known weaknesses:** people who run away can pass through each other, and only those close by have
   real faces. Trees between 30 and 100 m away are made of few, large clumps. Bark and hedge
   leaves are blurred up close, the yard of the works is empty and the fair rides stand still.
   Buildings burn but do not fall. The qualities Low, High and Ultra were only looked at briefly.
