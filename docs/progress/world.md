@@ -61,6 +61,5 @@ Not measured: a real phone, and LOW, HIGH and ULTRA beyond a first look.
 - Woods reach the triangle share of the valley (0.31 M). Trees 30 to 100 m away are made of few, large clumps
   that can look like huge leaves against the sky, the willow most of all.
 - Up close: blurred bark and hedge leaves, large orchard leaves, mown grass like specks.
-- The yard of the works is empty, containers are plain boxes, the wide path of the fair has a grey streak in
-  its middle, bridge abutments show wedges.
+- The yard of the works is empty, containers are plain boxes, bridge abutments show wedges.
 - Fair rides stand still. Buildings burn but are not crushed. Night, rain and burning streets were looked at little.

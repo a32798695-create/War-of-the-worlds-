@@ -103,7 +103,9 @@ void fragment() {
 		// The distance to tracks changes evenly, so the wobble can be taken back.
 		vec4 far_off = vec4(cells >> ivec4(4));
 		vec2 grow = vec2(mix(far_off.z - far_off.w, far_off.y - far_off.x, f.y), mix(far_off.x - far_off.w, far_off.y - far_off.z, f.x));
-		float soft = (dot(far_off, lw) + dot(grow, cell - g)) * 0.16 - 1.6;
+		// A footpath is a single cell wide: beyond its middle there is nothing deeper.
+		float least = min(min(far_off.x, far_off.y), min(far_off.z, far_off.w));
+		float soft = max(dot(far_off, lw) + dot(grow, cell - g), least) * 0.16 - 1.6;
 		f = f * f * (3.0 - 2.0 * f);
 		vec4 w = vec4((1.0 - f.x) * f.y, f.x * f.y, f.x * (1.0 - f.y), (1.0 - f.x) * (1.0 - f.y));
 		vec4 id = vec4(cells & ivec4(15));
