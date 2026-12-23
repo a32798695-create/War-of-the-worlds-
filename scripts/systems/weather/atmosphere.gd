@@ -365,7 +365,7 @@ func _on_emergence_started(event: EmergenceEvent) -> void:
 func _on_struck(bolt: WeatherBolt, position: Vector3, power: float, distance: float) -> void:
 	thunder.roll(position, power, distance)
 	if not Settings.get_value(&"gameplay", &"reduce_flashes"):
-		lens.add_ghost(bolt.channel, power, distance)
+		lens.add_ghost(bolt.channel, distance)
 
 
 static func _v(c: Color) -> Vector3:
