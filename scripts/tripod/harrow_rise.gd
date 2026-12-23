@@ -78,6 +78,12 @@ func find_stands() -> void:
 	_slopes = _monotone(_TIMES, _heights)
 
 
+## The ground has given way by so much under the first hold or the last stand of a leg.
+func sink(leg: int, at_stand: bool, depth: float) -> void:
+	var holds := stands if at_stand else bites
+	holds[leg].origin.y -= depth
+
+
 func _direction(leg: int) -> Vector3:
 	var a := _rig.leg_yaw[leg] + _yaw
 	return Vector3(cos(a), 0.0, -sin(a))
