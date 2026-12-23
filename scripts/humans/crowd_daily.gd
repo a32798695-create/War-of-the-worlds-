@@ -276,7 +276,7 @@ func _stroll_on(i: int) -> void:
 
 
 ## Walk straight towards a point, on this person's side of the way, at most STEP metres.
-func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip := -1) -> void:
+func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip := -1, step := STEP) -> void:
 	var dx := to.x - from.x
 	var dz := to.z - from.z
 	var way := sqrt(dx * dx + dz * dz)
@@ -285,8 +285,8 @@ func walk_to(i: int, from: Vector3, to: Vector3, aside: bool, speed := 0.0, clip
 		if aside:
 			target.x -= dz / way * lane[i]
 			target.z += dx / way * lane[i]
-		if way > STEP + 3.0:
-			var f := STEP / way
+		if way > step + 3.0:
+			var f := step / way
 			target = Vector3(from.x + (target.x - from.x) * f, target.y, from.z + (target.z - from.z) * f)
 	target.y = Game.world.get_floor_height(target.x, target.z)
 	var span := go(i, target, pace[i] if speed <= 0.0 else speed, gait[i] if clip < 0 else clip)

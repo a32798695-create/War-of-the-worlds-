@@ -17,6 +17,8 @@ const SHELTER_ROOM := 9
 var clip_stumble := -1
 var clip_help := -1
 var shelters: Array[SiteInfo] = []
+## Shelters in reach of a coarse cell, by index.
+var _shelters_near: Dictionary[int, PackedInt32Array] = {}
 
 
 func setup_fear(cast: CivCast) -> void:
@@ -24,6 +26,14 @@ func setup_fear(cast: CivCast) -> void:
 	clip_stumble = cast.clip(&"stumble")
 	clip_help = cast.clip(&"help_up")
 	shelters = Game.world.get_sites(&"shelter")
+	for s in shelters.size():
+		var at := shelters[s].position
+		for way: Vector2 in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
+			var cell := coarse_at(at.x + way.x * SHELTER_REACH, at.z + way.y * SHELTER_REACH)
+			var there: PackedInt32Array = _shelters_near.get(cell, PackedInt32Array())
+			if not there.has(s):
+				there.append(s)
+				_shelters_near[cell] = there
 
 
 func decide(i: int) -> void:
@@ -41,7 +51,7 @@ func decide(i: int) -> void:
 func _run_on(i: int, at: Vector3) -> void:
 	if fear[i] > 0.5 and clip_run.has(clip_of(i)) and rng.randf() < TRIPS and clip_stumble >= 0:
 		_trip(i, at)
-	elif shelters.is_empty() or rng.randf() > 0.3 or not _find_shelter(i, at):
+	elif not _shelters_near.has(coarse_at(at.x, at.z)) or rng.randf() > 0.3 or not _find_shelter(i, at):
 		super._run_on(i, at)
 
 
@@ -97,7 +107,7 @@ func _pull_up(i: int) -> bool:
 # -- shelters -------------------------------------------------------------------------------
 
 func _find_shelter(i: int, at: Vector3) -> bool:
-	for s in shelters.size():
+	for s in _shelters_near.get(coarse_at(at.x, at.z), PackedInt32Array()):
 		var middle := shelters[s].position
 		var way := Vector2(middle.x - at.x, middle.z - at.z).length()
 		if way > SHELTER_REACH or _is_towards(at, middle, scare[i]) and at.distance_squared_to(scare[i]) < 60.0 * 60.0:
