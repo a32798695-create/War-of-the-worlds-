@@ -1,6 +1,7 @@
-// Tongues of fire and sparks: upright cards, eaten away by rising noise.
+// Tongues of fire and sparks: upright cards, eaten away by rising noise. They cover a little of
+// what is behind them, or a fire before a bright sky would be white.
 shader_type spatial;
-render_mode blend_add, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode blend_premul_alpha, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform sampler2D macro_noise : filter_linear_mipmap, repeat_enable;
 
@@ -21,10 +22,14 @@ void fragment() {
 	float up = 1.0 - UV.y;
 	float n = texture(macro_noise, vec2(UV.x * 0.55 + pick, UV.y * 0.5 + TIME * 0.62 + pick * 3.0)).b;
 	float n2 = texture(macro_noise, vec2(UV.x * 1.3 - pick, UV.y * 1.1 + TIME * 1.15)).g;
-	float body = 1.0 - length(vec2(q.x * (1.6 + 2.4 * up), q.y * 1.15 + 0.06)) * 2.0;
-	float k = smoothstep(0.0, 0.45, body + (n * 0.7 + n2 * 0.5 - 0.62) * (0.6 + 0.9 * up));
+	float body = 1.0 - length(vec2(q.x * (1.25 + 2.5 * up), q.y * 1.15 + 0.06)) * 2.0;
+	float k = smoothstep(0.0, 0.55, body + (n * 0.7 + n2 * 0.5 - 0.62) * (0.6 + 0.9 * up));
 	k *= smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.55, 1.0, age));
-	vec3 hot = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.18), smoothstep(0.25, 0.95, k));
-	ALBEDO = hot * k * 2.6 / EXPOSURE;
-	ALPHA = k;
+	// Red tips, an orange body, yellow only at the heart. The exposure does not touch unshaded
+	// colours, so a fire keeps its colour however far the eye has opened.
+	float heat = k * (1.0 - 0.45 * up) * (1.0 - 0.4 * age);
+	vec3 hot = mix(vec3(0.62, 0.070, 0.008), vec3(1.15, 0.33, 0.035), smoothstep(0.05, 0.45, heat));
+	ALBEDO = mix(hot, vec3(1.70, 0.92, 0.26), smoothstep(0.42, 0.90, heat));
+	ALPHA = k * 0.6;
+	PREMUL_ALPHA_FACTOR = k;
 }

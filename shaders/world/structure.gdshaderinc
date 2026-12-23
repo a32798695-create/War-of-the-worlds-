@@ -1,6 +1,6 @@
 // Finishes of everything built: walls, windows with rooms behind them, signs, lamps,
 // weathering. Material codes match tools/world/kit/kernel.py. No more than seven texture
-// reads on any path.
+// reads on any path, eight where it has burnt.
 #ifndef STRUCTURE_BODY
 #define STRUCTURE_BODY
 
@@ -388,18 +388,37 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	return f;
 }
 
-// Soot, embers and rain, the same for every structure.
-void finish_face(inout Face f, float burnt, vec3 wpos, vec3 wn, float above) {
+// Soot, embers and rain, the same for every structure. steady holds a light at one brightness
+// however far the eye has opened.
+void finish_face(inout Face f, int code, float burnt, vec2 uv, vec2 dux, vec2 duy, float seed, float steady, vec3 wpos, vec3 wn, float above) {
 	vec2 hit = impact_at(wpos.xz);
 	float char_ = clamp(max(burnt, hit.r * smoothstep(9.0, 1.0, above)), 0.0, 1.0);
 	if (char_ > 0.01) {
-		vec4 n = texture(macro_noise, vec2(wpos.x + wpos.z, wpos.y) / 5.3);
+		vec4 n = textureGrad(macro_noise, uv / 5.3 + seed * 7.0, dux / 5.3, duy / 5.3);
 		float k = smoothstep(0.0, 0.7, char_ * 1.5 - n.r * 0.5);
-		f.albedo = mix(f.albedo, vec3(0.014, 0.012, 0.011), k * 0.94);
+		// Black with a little ash; bare sheet metal comes out of a fire brown.
+		vec3 soot = mix(vec3(0.013, 0.012, 0.011), code == 37 ? vec3(0.070, 0.034, 0.020) : vec3(0.027, 0.025, 0.023), smoothstep(0.35, 0.80, n.a));
+		f.albedo = mix(f.albedo, soot, k * 0.94);
 		f.emission *= 1.0 - k;
 		f.roughness = mix(f.roughness, 0.95, k);
-		float ember = smoothstep(0.72, 0.9, n.b) * smoothstep(0.55, 1.0, burnt) * (0.6 + 0.4 * sin(TIME * 2.3 + n.g * 30.0));
-		f.emission += vec3(1.6, 0.32, 0.05) * ember;
+		f.metallic *= 1.0 - k;
+		if (burnt > 0.55) {
+			float hot = smoothstep(0.55, 1.0, burnt) * steady;
+			if (code == 40) {
+				// Behind some panes it still burns.
+				float ws = fract(sin(dot(floor(wpos * 0.9 + wn * 0.7), vec3(12.99, 78.23, 37.72))) * 4375.85);
+				float flicker = 0.72 + 0.28 * sin(TIME * (3.1 + 3.0 * ws) + ws * 40.0) * sin(TIME * 5.3 + ws * 17.0);
+				float lick = textureGrad(macro_noise, vec2(uv.x / 3.1 + ws, uv.y / 5.7 + TIME * 0.13), dux / 3.1, duy / 5.7).r;
+				f.emission += vec3(0.85, 0.17, 0.02) * (hot * step(0.42, ws) * flicker * (0.22 + 1.2 * smoothstep(0.38, 0.72, lick)));
+			} else {
+				// Hair cracks in the char still glow, here and there, breathing slowly. Stone and
+				// sheet metal hardly do.
+				float fine = textureGrad(macro_noise, uv / 1.7 + n.rg * 0.12, dux / 1.7, duy / 1.7).g;
+				float crack = 1.0 - smoothstep(0.0, 0.035 + 0.05 * n.b, abs(fine - 0.5));
+				float place = smoothstep(0.52, 0.74, n.b) * (code == 32 || code == 33 || code == 37 ? 0.22 : 1.0);
+				f.emission += vec3(1.3, 0.24, 0.03) * (crack * place * hot * (0.62 + 0.38 * sin(TIME * 1.9 + uv.x * 2.3 + uv.y * 3.1)));
+			}
+		}
 	}
 	float w = clamp(wetness, 0.0, 1.0);
 	float open = clamp(0.35 + wn.y * 0.65 + 0.15, 0.0, 1.0) * f.ao;

@@ -163,6 +163,16 @@ func show_glow(at: Vector3, radius: float, light: Color, lift := 0.3, flat := 0.
 	_glow_count += 1
 
 
+## The glass of a searchlight for this frame only. facing is 1 when it looks straight at the eye:
+## a small hot core then, and a wide faint halo around it. One big bright glow is a white disc.
+func show_lamp(at: Vector3, facing: float, light: Color) -> void:
+	var near := pow(facing, 10.0)
+	show_glow(at, 1.6 + 1.5 * near, light * (0.45 + 2.6 * near), 0.4)
+	var straight := pow(facing, 24.0)
+	if straight > 0.02:
+		show_glow(at, 3.0 + 5.0 * straight, light * (0.42 * straight), 0.4)
+
+
 ## A lamp beam for this frame only: from `at` along the -Z axis of `aim`.
 func show_beam(at: Vector3, aim: Basis, length: float, radius: float, light: Color, haze: float) -> void:
 	if _beam_count >= MAX_BEAMS:

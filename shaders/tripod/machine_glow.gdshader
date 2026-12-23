@@ -17,7 +17,8 @@ void vertex() {
 	vec3 away = normalize(CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz);
 	float squash = mix(1.0, abs(away.y) * 0.94 + 0.06, INSTANCE_CUSTOM.y);
 	VERTEX = eye + vec3(VERTEX.x, VERTEX.y * squash, 0.0) * size;
-	shine = COLOR.rgb * COLOR.a * smoothstep(0.3, 3.0, distance_to_eye);
+	// Somebody who stands inside a glow would see nothing but a white veil.
+	shine = COLOR.rgb * COLOR.a * smoothstep(0.3, 3.0, distance_to_eye) * mix(0.12, 1.0, smoothstep(0.2, 1.5, distance_to_eye / size));
 }
 
 void fragment() {

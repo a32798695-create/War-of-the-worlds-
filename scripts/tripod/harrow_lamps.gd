@@ -125,7 +125,7 @@ func show(rig: HarrowRig, fx: MachineFx, host: Node3D, eye: Vector3, real: bool)
 		fx.show_beam(at, pod.basis, length, length * _config.beam_spread, light * (bright * 1.5), haze)
 		# The glass flares when it looks at you.
 		var facing := maxf(aim.dot((eye - at).normalized()), 0.0)
-		fx.show_glow(at, 1.6 + 5.0 * pow(facing, 24.0), light * (bright * (0.45 + 2.2 * pow(facing, 10.0))), 0.4)
+		fx.show_lamp(at, facing, light * bright)
 		if real:
 			_lights[i].visible = true
 			_lights[i].global_transform = pod

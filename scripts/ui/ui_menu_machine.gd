@@ -120,7 +120,7 @@ func _shine() -> void:
 		var length := minf(reach * 1.06, config.beam_length)
 		fx.show_beam(at, pod.basis, length, length * config.beam_spread, config.lamp_color * 1.5, haze)
 		var facing := maxf(aim.dot((viewer - at).normalized()), 0.0)
-		fx.show_glow(at, 1.6 + 5.0 * pow(facing, 24.0), config.lamp_color * (0.45 + 2.2 * pow(facing, 10.0)), 0.4)
+		fx.show_lamp(at, facing, config.lamp_color)
 		if reach < config.beam_length:
 			fx.show_glow(at + aim * reach, reach * config.beam_spread * 1.5, config.lamp_color * 0.34, 0.6, 1.0)
 
