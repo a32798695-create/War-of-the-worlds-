@@ -13,6 +13,8 @@ const ELBOW_ROOM: Array[float] = [0.0, 2.2, 1.45, 1.05, 0.95, 0.85]
 
 var tuning: CrowdTuning
 var places: Array[CrowdPlace] = []
+## Leads people round houses and fences where the player can see it.
+var guides: CrowdGuides
 var rng := RandomNumberGenerator.new()
 ## Clip numbers by use.
 var clip_idle := PackedInt32Array()
@@ -231,7 +233,11 @@ func _walk_on(i: int) -> void:
 		_arrive(i)
 		return
 	var hurry := _hurry(i)
-	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * hurry, clip_brisk if hurry > 1.3 else -1)
+	var clip := clip_brisk if hurry > 1.3 else gait[i]
+	# Between the door and the pavement there may be a hedge, and the gate is somewhere else.
+	if guides != null and (at == 0 or at == way.size() - 1) and guides.lead(i, from, way[at], pace[i] * hurry, clip):
+		return
+	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * hurry, clip)
 
 
 ## How much faster than usual somebody walks towards a goal.
@@ -403,6 +409,7 @@ func _go_inside(i: int, door: int) -> void:
 	var here := places[home[i]]
 	mode[i] = Mode.INSIDE
 	goal[i] = door
+	legs[i] = 0
 	plan[i] = Plan.HOME
 	inside_count += 1
 	var at := here.doors[door] if door < here.doors.size() else here.info.center
