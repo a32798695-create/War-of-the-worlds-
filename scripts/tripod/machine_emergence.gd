@@ -301,7 +301,8 @@ func _beat(kind: Beat, which: int, age: float, when: float) -> void:
 			_bursts.burst(which, age)
 		Beat.SLAM, Beat.LAND:
 			if age < 0.5:
-				machine.land(rise.bites[which] if kind == Beat.SLAM else rise.stands[which], 1.3 if kind == Beat.SLAM else 0.95)
+				var last := kind != Beat.SLAM
+				rise.sink(which, last, machine.land(rise.stands[which] if last else rise.bites[which], 0.95 if last else 1.3))
 		Beat.HAUL:
 			_bursts.shed(18, age)
 			_bursts.strain(0.20, age)

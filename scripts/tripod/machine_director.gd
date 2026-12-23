@@ -8,7 +8,7 @@ const HARROW := preload("res://scenes/tripod/harrow.tscn")
 const EMERGENCE := preload("res://scenes/tripod/emergence.tscn")
 
 ## Distances from the viewer where machines drop to the cheaper tiers.
-@export var middle_distance := 260.0
+@export var middle_distance := 150.0
 @export var far_distance := 800.0
 ## Lamps of this many machines are true light sources: a phone lights one mesh
 ## with eight spot lights at most.

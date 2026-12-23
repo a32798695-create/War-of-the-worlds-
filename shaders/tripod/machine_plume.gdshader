@@ -5,6 +5,7 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled, shado
 // crown; where the wind has carried it since is worked out here. The pattern is tied
 // to the moment of birth, so it travels with the smoke and never slides over it.
 
+global uniform float night_factor;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 /// Birthplace and birth of each knot, youngest first, and the smoke it carries.
 uniform vec4 knots[18];
@@ -99,7 +100,8 @@ void fragment() {
 	ALPHA = alpha * dense * opacity * (1.0 - t * t * t) * smoothstep(0.0, 0.05, t);
 	float lit = 0.60 + (big - big_up) * 3.0 + (small - small_up) * 1.35 + lump * 0.8;
 	ALBEDO = mix(fresh, stale, smoothstep(0.03, 0.6, t)) * clamp(lit, 0.15, 1.6) * (1.25 - 0.5 * alpha);
-	EMISSION = ember * 0.010 * exp(-age) * body * body / EXPOSURE;
+	// In the dark the eye opens, and a glowing trail would read as flames.
+	EMISSION = ember * 0.010 * exp(-age) * body * body * (1.0 - 0.6 * night_factor) / EXPOSURE;
 	NORMAL = normalize(side * clamp(edge, -1.0, 1.0) + vec3(0.0, 0.0, sqrt(max(1.0 - edge * edge, 0.05))));
 	ROUGHNESS = 1.0;
 }
