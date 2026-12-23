@@ -34,8 +34,8 @@ void fragment() {
 	}
 	vec2 dx = dFdx(UV);
 	vec2 dy = dFdy(UV);
-	vec4 c = picture_at(UV, dx, dy);
-	CUT(c.a)
+	vec4 c = textureGrad(tree_far_albedo, UV, dx, dy);
+	CUT(picture_cover(c.a, dx, dy, 0.30))
 	vec3 n = normalize(NORMAL);
 	NORMAL = normalize(n + VIEW * max(0.35 - dot(n, VIEW), 0.0));
 	ALBEDO = c.rgb * tint * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));

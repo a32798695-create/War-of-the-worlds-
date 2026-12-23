@@ -19,10 +19,9 @@ vec3 picture_tint(float seed, bool evergreen) {
 	return mix(vec3(1.0), hue, evergreen ? 0.25 : 1.0) * (evergreen ? 0.86 : 0.80) * (1.0 + (evergreen ? 0.33 : 0.45) * fract(seed * 91.3));
 }
 
-// Reads the atlas a little sharper than the screen would need: the edge of a crown is made of
-// leaves. The small mips keep the covered share of the picture (import setting), so CUT(c.a) is
-// right at every distance.
-vec4 picture_at(vec2 uv, vec2 dx, vec2 dy) {
-	return textureGrad(tree_far_albedo, uv, dx * 0.7, dy * 0.7);
+// What CUT() compares with one half. The small mips keep the covered share of the picture (import
+// setting preserve_alpha_test_coverage), so no gain is needed at any distance.
+float picture_cover(float a, vec2 _dx, vec2 _dy, float _gain) {
+	return a;
 }
 #endif
