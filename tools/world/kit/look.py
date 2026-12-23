@@ -46,7 +46,7 @@ def shot(build, name, lod, turn=0.65):
     k = Kit(lod, __import__("zlib").crc32(name.encode()))
     build(k)
     P, N, UV, U2, C, I = k.arrays()
-    code = np.round(U2[I[:, 0], 0]).astype(int)
+    code = np.round(U2[I[:, 0], 0]).astype(int) % 64
     tint = C[I][:, :, :3].mean(1)
     base = colours(code, tint, LOOK, layer_means())
     base[code == CODE["LAMP"]] = (0.9, 0.8, 0.5)

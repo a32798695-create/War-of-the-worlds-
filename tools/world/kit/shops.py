@@ -1,5 +1,6 @@
 """Shops, inns, church and public buildings. Footprints and doors follow catalogue.py."""
 from homes import *
+from sidewalls import pane
 
 
 def rowwin(n, x0, x1, y, w, h, style="sash", **kw):
@@ -44,7 +45,8 @@ def back_annexe(k, x0, x1, z0, z1, h=2.9, door_x=None):
 def shop_a(k):
     x0, x1, z0, z1 = size("shop_a")
     zb, e = z1 - 2.8, 6.55
-    top = shell(k, x0, x1, z0, zb, e, 2.75, (), rowwin(2, x0, x1, 3.95, 1.0, 1.35), over=0.2, verge=0.0, skip="F", pipes=((1, 1),))
+    top = shell(k, x0, x1, z0, zb, e, 2.75, (), rowwin(2, x0, x1, 3.95, 1.0, 1.35), over=0.2, verge=0.0, skip="F", pipes=((1, 1),),
+                wear=dict(L=dict(wall=0, floors=(3.95,), attic=7.0), R=dict(wall=1, floors=(3.95,), attic=7.0, stacks=[((zb - z0) / 2, 7.7, 1.55)])))
     shop_wall(k, x0, x1, z0, e, [(x0, x1, -1.9, 100, False)], rowwin(2, x0 + 0.3, x1 - 0.3, 4.15, 1.1, 1.65, head="arch"), detail=lambda L: dentils(k, L, e - 0.24))
     back_annexe(k, x0, x1 - 1.6, zb, z1)
     chimney(k, x1 - 0.42, (z0 + zb) / 2, top - 0.9, top + 0.9, 0.75, 1.3, 1)
@@ -55,8 +57,9 @@ def shop_b(k):
     x0, x1, z0, z1 = size("shop_b")
     zb, e = z1 - 2.6, 9.95
     up = rowwin(3, x0 + 0.2, x1 - 0.2, 4.1, 1.05, 1.75, surround="ashlar") + rowwin(3, x0 + 0.2, x1 - 0.2, 7.05, 1.05, 1.45, surround="ashlar")
-    side(k, "L", x0, x1, z0, zb, e)
-    side(k, "R", x0, x1, z0, zb, e)
+    blind = dict(floors=(4.1, 7.0), parapet=True, pane_size=(0.85, 1.3))
+    side(k, "L", x0, x1, z0, zb, e, wear=dict(wall=0, stacks=[(2.2, 8.9, 1.5), (zb - 1.0 - z0, 8.9, 1.5)], **blind))
+    side(k, "R", x0, x1, z0, zb, e, wear=dict(wall=1, **blind))
     side(k, "B", x0, x1, z0, zb, e, rowwin(2, x0, x1, 4.0, 1.0, 1.4) + rowwin(2, x0, x1, 6.9, 1.0, 1.3))
 
     def cornice(L):
@@ -81,8 +84,9 @@ def shop_c(k):
     x0, x1, z0, z1 = size("shop_c")
     zb, e, j = z1 - 2.6, 6.1, 0.42
     zf = z0 + j
-    side(k, "L", x0, x1, zf, zb, 3.45)
-    side(k, "R", x0, x1, zf, zb, 3.45)
+    low = dict(floors=(1.15,), pane_size=(0.8, 1.0), style="casement")
+    side(k, "L", x0, x1, zf, zb, 3.45, wear=dict(wall=0, **low))
+    side(k, "R", x0, x1, zf, zb, 3.45, wear=dict(wall=1, **low))
     side(k, "B", x0, x1, zf, zb, 3.45, [win(x, 1.0, 1.1, 1.2, "casement") for x in (3.6,)])
     shop_wall(k, x0, x1, zf, 3.45, [(x0, 0.4, -2.8, 100, False), (0.4, x1, 3.6, 102, True)], ())
     w = (x1 - x0) / 2
@@ -105,6 +109,14 @@ def shop_c(k):
                         k.box(x - t, x + t, e, hi if abs(g) > 0.3 else 6.5, -0.02, 0.045, "timber", skip="kbt")
         if k.lod < 2:
             k.face([(a, 3.45, z0), (b, 3.45, z0), (b, 3.45, zf), (a, 3.45, zf)], "timber", ao=0.5)
+            # The frame goes round the corner: posts, a rail and a window in the side.
+            with k.on_wall(*(((b, zb), (b, z0)) if s else ((a, z0), (a, zb))), 0.0) as L:
+                for y in (3.52, 4.75, e - 0.02):
+                    k.box(0, L, y - 0.08, y + 0.08, 0, 0.045, "timber", skip="k" if k.lod == 0 else "klrtb", turn=True)
+                for i in range(6):
+                    x = 0.09 + i * (L - 0.18) / 5
+                    k.box(x - t, x + t, 3.6, e - 0.1, 0, 0.05, "timber", skip="kbt")
+                pane(k, L * (0.3 if s == 0 else 0.7), 4.9, 0.8, 0.95, "cottage", rim="timber")
     if k.lod == 0:
         for i in range(17):
             x = x0 + 0.2 + i * (x1 - x0 - 0.4) / 16
@@ -120,7 +132,8 @@ def shop_d(k):
     steps = [(0.0, e + 0.3), (0.95, e + 0.3), (0.95, e + 1.05), (1.9, e + 1.05), (1.9, e + 1.85), (2.95, e + 1.85), (2.95, e + 2.6)]
     L = x1 - x0
     line = steps + [(L - x, y) for x, y in steps[::-1]]
-    shell(k, x0, x1, z0 + 0.12, z1, e, r, (), [dor(-1.6, 0.9, 2.05, "plank"), win(1.2, 1.1, 1.2, 1.2, "casement"), win(0, 3.9, 1.1, 1.3)], axis="z", over=0.2, verge=0.0, skip="F")
+    shell(k, x0, x1, z0 + 0.12, z1, e, r, (), [dor(-1.6, 0.9, 2.05, "plank"), win(1.2, 1.1, 1.2, 1.2, "casement"), win(0, 3.9, 1.1, 1.3)], axis="z", over=0.2, verge=0.0, skip="F",
+          wear=dict(L=dict(wall=0, floors=(3.6,)), R=dict(wall=1, floors=(3.6,))))
 
     def trim(L):
         if k.lod < 2:
@@ -208,7 +221,9 @@ def shop_g(k):
             back = a == (x0, z1)
             if back:
                 holes += [hole(1.2, 0.0, 0.95, 2.05), hole(4.0, 1.1, 1.3, 1.2)]
-            panel(k, L, G0, e, holes, "WALL")
+            panel(k, L, G0, e, holes, "WALL", par=0.0 if n else blank(0, L))
+            if not n:
+                dress(k, L, [(0, e), (L, e)], 0, False, stacks=[(1.0 - z0, 5.5, 1.6)], floors=(3.8,))
             for w in up(n, L, 4.1, 1.55) if n else []:
                 window(k, *w, "sash", head="arch")
             if shopw:

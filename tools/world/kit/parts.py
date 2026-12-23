@@ -16,14 +16,19 @@ def bars(cols, rows, kind=0):
 
 def panel(k, L, y0, top, holes, code, grid=2.6, bands=(), **kw):
     """Wall in a wall frame (0..L wide) from y0 up to `top`, a height or a polyline of
-    (x, y). holes: (x0, x1, y0, y1). All cells share corners, so nothing can crack."""
+    (x, y). holes: (x0, x1, y0, y1). All cells share corners, so nothing can crack.
+    Where water runs, under the top edge and under sills, red falls below green in the tint:
+    the shader draws streaks there."""
     line = [(0.0, top), (L, top)] if np.isscalar(top) else list(top)
     tx, ty = np.array([p[0] for p in line]), np.array([p[1] for p in line])
     hi = lambda x: np.interp(x, tx, ty)
     if k.lod >= 2:
         holes = []
+    streaks = k.lod < 2 and code in ("WALL", "WALL2") and "tint" not in kw
     xs = {0.0, L, *tx.tolist()}
     ys = {y0, float(ty.min()), *bands} if k.lod < 2 else {y0, float(ty.min())}
+    if streaks and ty.min() - y0 > 4.0:
+        ys.add(float(ty.min()) - 1.5)
     for h in holes:
         xs |= {h[0], h[1]}
         ys |= {h[2], h[3]}
@@ -51,7 +56,15 @@ def panel(k, L, y0, top, holes, code, grid=2.6, bands=(), **kw):
             pts = [(xa, min(ya, ta), 0), (xb, min(ya, tb), 0), (xb, y2b, 0), (xa, y2a, 0)]
             clean = [p for i, p in enumerate(pts) if np.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-5]
             if len(clean) > 2:
+                if streaks:
+                    sills = [h[2] for h in holes if h[0] - 1e-6 < xm < h[1] + 1e-6 and h[2] > c and h[2] > y0 + 1.0]
+                    kw["tint"] = [(1.0 - 0.5 * soaked(y, ta if x == xa else tb, sills), 1.0, 1.0) for x, y, _ in clean]
                 k.face(clean, code, **kw)
+
+
+def soaked(y, top, sills):
+    """How wet a place of the wall gets: 1 right below a sill, less under the top edge."""
+    return max([0.0, 0.6 * (1.0 - (top - y) / 1.7)] + [1.0 - (s - y) / 1.4 for s in sills if y < s + 1e-6])
 
 
 def reveal(k, x0, x1, y0, y1, depth, code, sill=True):

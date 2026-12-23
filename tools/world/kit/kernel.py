@@ -12,7 +12,10 @@ LAYERS = ["brick_red", "brick_buff", "brick_dark", "rubble", "ashlar", "render",
           "rust", "galvanised", "timber", "plaster", "floor", "ballast", "canvas", "ivy", "straw", "coal", "felt", "slabs", "leaves", "gravel"]
 CODE = {n: i for i, n in enumerate(LAYERS)}
 # Slots filled in per building, and special surfaces.
-CODE.update(WALL=32, ROOF=33, TRIM=34, DOOR=35, WALL2=36, PAINT=37, ACCENT=38, GLASS=40, LAMP=41, SIGN=42, DARKGLASS=43, CHROME=44, RUBBER=45, REDLAMP=46, SOOT=47, WATER=48, FALL=49, WIRE=50, MESH=51)
+CODE.update(WALL=32, ROOF=33, TRIM=34, DOOR=35, WALL2=36, PAINT=37, ACCENT=38, GLASS=40, LAMP=41, SIGN=42, DARKGLASS=43, CHROME=44, RUBBER=45, REDLAMP=46, SOOT=47, WATER=48, FALL=49, WIRE=50, MESH=51, MURAL=52, PLATE=53)
+# Pieces that only some buildings of a model show: code + 64 * (1 + 4 * wall + dress), see
+# sidewalls.py and dress_of() in structure_body.gdshaderinc.
+CHOICE = 64
 UP = np.array([0.0, 1.0, 0.0])
 
 
@@ -29,6 +32,7 @@ class Kit:
         self.count = 0
         self.M = [np.eye(4)]
         self.shade = 1.0          # multiplies occlusion of whatever is added
+        self.choice = 0           # which buildings show it, 0: all
 
     # --- Placement -------------------------------------------------------------------------
 
@@ -59,6 +63,13 @@ class Kit:
         self.M.pop()
 
     @contextmanager
+    def worn_by(self, wall, dress):
+        """What is added now is seen on that wall of the buildings which wear that dress."""
+        self.choice = 1 + 4 * wall + dress
+        yield
+        self.choice = 0
+
+    @contextmanager
     def dim(self, value):
         old, self.shade = self.shade, self.shade * value
         yield
@@ -67,7 +78,8 @@ class Kit:
     # --- Faces --------------------------------------------------------------------------------
 
     def face(self, pts, code, tint=(1, 1, 1), uv=None, turn=False, ao=1.0, par=0.0, nrm=None, shift=(0.0, 0.0)):
-        """Convex polygon, counter-clockwise from the front. uv in metres unless given."""
+        """Convex polygon, counter-clockwise from the front. uv in metres unless given; tint
+        for the whole face or for every corner."""
         p = np.asarray(pts, float)
         n = np.cross(p[1] - p[0], p[2] - p[0])
         if np.linalg.norm(n) < 1e-12 and len(p) > 3:
@@ -92,9 +104,9 @@ class Kit:
         nn = np.tile(n, (k, 1)) if nrm is None else np.asarray(nrm, float)
         self.N.append(nn @ r.T / scale)
         self.UV.append(np.asarray(uv, float))
-        self.U2.append(np.tile([CODE[code] if isinstance(code, str) else code, par], (k, 1)))
+        self.U2.append(np.tile([(CODE[code] if isinstance(code, str) else code) + CHOICE * self.choice, par], (k, 1)))
         a = np.broadcast_to(np.asarray(ao, float) * self.shade, (k,))
-        self.C.append(np.column_stack([np.tile(np.asarray(tint, float), (k, 1)), a]))
+        self.C.append(np.column_stack([np.broadcast_to(np.asarray(tint, float), (k, 3)), a]))
         self.I.append(np.array([(0, i, i + 1) for i in range(1, k - 1)]) + self.count)
         self.count += k
 
@@ -207,6 +219,11 @@ class Kit:
         return sum(len(i) for i in self.I)
 
 
+def codes(u2):
+    """Material codes of vertices, without the choice."""
+    return np.round(u2[:, 0]).astype(int) % CHOICE
+
+
 def planar(p, n):
     """Metre UVs: u along the level direction (to the viewer's right), v down the surface."""
     if abs(n[1]) > 0.97:
@@ -269,7 +286,8 @@ def bake(build, name, lod_error=(0.045, 0.14, 0.42), lods=3, ao=True, rays=28, r
         P, N, UV, U2, C, I = k.arrays()
         if ao and len(P):
             C = C.copy()
-            C[:, 3] *= np.clip(occlude(P, N, I, rays if lod == 0 else 16, reach, floor, at=np.vstack(k.Q)), 0.03, 1)
+            # Pieces that are not always there throw no shade.
+            C[:, 3] *= np.clip(occlude(P, N, I[U2[I[:, 0], 0] < CHOICE], rays if lod == 0 else 16, reach, floor, at=np.vstack(k.Q)), 0.03, 1)
         P, N, UV, U2, C, I = weld(P, N, UV, U2, C, I)
         parts.append((P, N, UV, U2, C))
         # Godot's front faces are clockwise.
@@ -292,6 +310,6 @@ def to_surface(m, material=0):
             last = len(l)
     # Tints may be brighter than white; the shader doubles them.
     c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
-    glassy = m["U2"][:, 0] == CODE["GLASS"]
+    glassy = codes(m["U2"]) == CODE["GLASS"]
     c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
     return meshpack.surface(m["P"], m["lists"][0], m["N"], m["UV"], m["U2"], c.astype(np.uint8), coarser, material)

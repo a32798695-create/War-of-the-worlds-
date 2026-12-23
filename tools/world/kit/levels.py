@@ -4,7 +4,8 @@ mesh per map cell (StructureBuilder)   -> res://models/world/kit/parts.res
   python tools/world/kit/levels.py
 
 "mid" serves from about 35 to 100 m, "far" from there to where the ready-made town tiles
-take over (s12_far.py). Small things have no far level at all."""
+take over (s12_far.py). Small things have no far level at all. "mid_12" is what wall 1 wears
+in dress 2 (sidewalls.py)."""
 import os
 import pickle
 import sys
@@ -16,7 +17,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 
 import meshpack
 from common import cache_path, log, write_pack
-from kernel import CODE
+from kernel import CHOICE, CODE, codes
 
 GROUPS = "homes shops farm industry ruins vehicles props country runs".split()
 # Triangles allowed at each level; the finest level that fits is taken.
@@ -37,16 +38,17 @@ SEE_THROUGH = (CODE["WIRE"], CODE["MESH"])
 
 
 def pick(m, limit):
-    """Index list of the finest level within the limit."""
+    """Index list of the finest level within the limit, not counting what only some show."""
+    always = m["U2"][:, 0] < CHOICE
     for l in m["lists"]:
-        if 0 < len(l) <= limit:
+        if 0 < np.count_nonzero(always[l[:, 0]]) <= limit:
             return l
     return min((l for l in m["lists"] if len(l)), key=len)
 
 
 def tints(m):
     c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
-    glassy = m["U2"][:, 0] == CODE["GLASS"]
+    glassy = codes(m["U2"]) == CODE["GLASS"]
     c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
     return c.astype(np.uint8)
 
@@ -54,7 +56,8 @@ def tints(m):
 def part(m, tris, col):
     use, inv = np.unique(tris, return_inverse=True)
     f = np.float32
-    return dict(pos=m["P"][use].astype(f), nrm=m["N"][use].astype(f), uv=m["UV"][use].astype(f), uv2=m["U2"][use].astype(f), tint=col[use], idx=inv.reshape(-1).astype(np.int32))
+    uv2 = np.column_stack([codes(m["U2"][use]), m["U2"][use, 1]])
+    return dict(pos=m["P"][use].astype(f), nrm=m["N"][use].astype(f), uv=m["UV"][use].astype(f), uv2=uv2.astype(f), tint=col[use], idx=inv.reshape(-1).astype(np.int32))
 
 
 def main():
@@ -65,17 +68,19 @@ def main():
             if name in RESIDENT:
                 continue
             col = tints(m)
-            code = np.round(m["U2"][:, 0]).astype(int)
+            code, choice = codes(m["U2"]), np.round(m["U2"][:, 0]).astype(int) // CHOICE
             for level, limit in zip(("mid", "far"), MORE.get(name, (MID[g], FAR[g]))):
                 if level == "far" and (g == "props" or name in COUNTRY_PROPS) and name not in FAR_PROPS:
                     continue
                 tris = np.asarray(pick(m, limit)).reshape(-1, 3)
-                lace = np.isin(code[tris[:, 0]], SEE_THROUGH)
-                for tag, t in ((level, tris[~lace]), (level + "_lace", tris[lace])):
+                lace, only = np.isin(code[tris[:, 0]], SEE_THROUGH), choice[tris[:, 0]]
+                # Dresses of side walls by wall and dress; StructureBuilder takes the one that is worn.
+                worn = [(f"{level}_{(c - 1) // 4}{(c - 1) % 4}", tris[only == c]) for c in np.unique(only) if c]
+                for tag, t in [(level, tris[~lace & (only == 0)]), (level + "_lace", tris[lace & (only == 0)])] + worn:
                     if len(t):
                         for k, v in part(m, t, col).items():
                             arrays[f"{name}/{tag}/{k}"] = v
-                        a = total.setdefault((g, tag), [0, 0, 0])
+                        a = total.setdefault((g, tag.split("_")[0] + ("_lace" if tag.endswith("lace") else " dress" if "_" in tag else "")), [0, 0, 0])
                         a[0] += 1; a[1] += len(t); a[2] += len(np.unique(t))
     for k, v in total.items():
         log("levels", *k, "models", v[0], "triangles", v[1], "mean", v[1] // v[0], "vertices", v[2])

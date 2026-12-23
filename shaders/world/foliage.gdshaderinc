@@ -79,18 +79,15 @@ Leaf bark_part(float code, vec2 uv, vec4 info, float seed) {
 	return l;
 }
 
-// A leaf card. `cover` is the part of the pixel that leaves fill: a sharp edge close by, the
-// plain mean of the picture where leaves are smaller than a pixel, a little raised because
-// cards overlap. That keeps crowns full at any distance without a flicker.
+// A leaf card. `cover` crosses one half at the edge of a leaf. The small mips keep the share of
+// the picture that is covered (import setting), and the picture is read a little sharper than
+// the screen would need: a crown is made of leaves, not of blots.
 Leaf leaf_part(float code, vec2 uv, vec4 info, float seed, out float cover) {
 	Leaf l;
-	vec4 c = texture(foliage_albedo, uv);
-	vec2 size = vec2(textureSize(foliage_albedo, 0));
-	float level = 0.5 * log2(max(max(dot(dFdx(uv) * size, dFdx(uv) * size), dot(dFdy(uv) * size, dFdy(uv) * size)), 1e-6));
+	vec4 c = texture(foliage_albedo, uv, -0.25);
 	bool clump = code > 115.5;
-	float a = c.a * (1.0 + max(level, 0.0) * (clump ? 0.16 : 0.30));
-	float sharp = clamp((a - 0.42) / max(fwidth(a), 0.02) + 0.5, 0.0, 1.0);
-	cover = mix(sharp, clamp(a * 1.15, 0.0, 1.0), clamp(level - 1.5, 0.0, 1.0));
+	// Deep in the crown the gaps close: there are more leaves behind, not the sky.
+	cover = c.a + (clump ? 0.30 * (1.0 - info.r) : 0.0);
 	vec4 n = texture(foliage_normal, uv);
 	float cell = mod(code - 100.0, 16.0);
 	l.albedo = c.rgb * plant_tint(seed, cell) * mix(1.0, 0.72 + 0.56 * fract(info.g * 7.3), clump ? 0.35 : 0.65);

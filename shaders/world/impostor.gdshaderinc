@@ -103,7 +103,7 @@ void fragment() {
 	vec2 uv = at + clamp(place, vec2(0.004), vec2(0.996)) * span;
 	vec2 dx = dFdx(place) * span;
 	vec2 dy = dFdy(place) * span;
-	vec4 c = textureGrad(tree_far_albedo, uv, dx, dy);
+	vec4 c = picture_at(uv, dx, dy);
 #ifdef SHADOW
 	if (c.a < 0.45) {
 		discard;
@@ -118,7 +118,7 @@ void fragment() {
 			discard;
 		}
 	}
-	CUT(picture_cover(c.a, dx, dy, 0.30))
+	CUT(c.a)
 	vec4 n = textureGrad(tree_far_normal, uv, dx, dy);
 	vec3 nv = normalize((VIEW_MATRIX * vec4(frame * normalize(n.rgb * 2.0 - 1.0), 0.0)).xyz);
 	NORMAL = normalize(nv + VIEW * max(0.35 - dot(nv, VIEW), 0.0));

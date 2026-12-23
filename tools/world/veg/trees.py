@@ -196,15 +196,42 @@ def spread_out(points, count):
     return np.array(pick)
 
 
-def gathered(at, others, reach, center):
-    """Tufts far away from all others look like balloons on sticks: they move inward until some are near."""
-    at = at.copy()
-    for _ in range(9):
-        gap = np.linalg.norm(at[:, None] - np.concatenate([at, others])[None], axis=2) / reach[:, None]
-        # Several on the same twig are one tuft.
-        near = ((gap < 1.0) & (gap > 0.35)).sum(1)
-        at += np.where(near < 3, 0.06, 0.0)[:, None] * (center - at)
-    return at
+class Lobes:
+    """A crown is a heap of leafy masses, one on every limb. Each has a light and a dark side of
+    its own, and shade gathers where two of them meet."""
+
+    def __init__(self, tips, center, light, size=3.4):
+        count = int(np.clip(np.prod(np.ptp(tips, axis=0)) / size ** 3 * 0.75, 5, 18))
+        seeds = tips[spread_out(tips, count)]
+        for _ in range(3):
+            near = np.linalg.norm(tips[:, None] - seeds[None], axis=2).argmin(1)
+            seeds = np.array([tips[near == k].mean(0) if (near == k).any() else seeds[k] for k in range(count)])
+        self.seeds, self.radius = seeds, max(np.linalg.norm(tips - seeds[near], axis=1).mean() * 1.5, 0.3)
+        self.center, self._light = center, light
+
+    def _near(self, p):
+        return np.sort(np.linalg.norm(p[:, None] - self.seeds[None], axis=2), axis=1)[:, :2], np.linalg.norm(p[:, None] - self.seeds[None], axis=2).argmin(1)
+
+    def middle(self, p):
+        """The point from which the leaves at p seem to bulge."""
+        return self.seeds[self._near(p)[1]] * 0.55 + self.center * 0.45
+
+    def light(self, p):
+        d, _ = self._near(p)
+        # 0 where two lobes touch, 1 well inside one of them.
+        own = np.clip((d[:, 1] - d[:, 0]) / self.radius, 0, 1)
+        return self._light(p) * (0.66 + 0.34 * own ** 0.7)
+
+
+def rooted(sk, nodes, reach):
+    """For every node the place on its own branch that lies `reach` further in."""
+    out = np.empty((len(nodes), 3))
+    for k, (n, r) in enumerate(zip(nodes, np.broadcast_to(reach, (len(nodes),)))):
+        i = n
+        while sk.par[i] >= 0 and np.linalg.norm(sk.pos[i] - sk.pos[n]) < r:
+            i = sk.par[i]
+        out[k] = sk.pos[i]
+    return out
 
 
 def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, spread=0.6, aspect=1.0, crown=0.62, growth=(1.0, 1.42, 2.0, 2.7), extra=None, fold=0.35, outward=0.25, clump=(2.0, 1.0)):
@@ -216,6 +243,8 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
     weight = np.where(sk.tips[ends], 2.0, 1.0)
     order = ends[rng.choice(len(ends), max(counts), replace=max(counts) > len(ends), p=weight / weight.sum())]
     n = len(order)
+    lobes = Lobes(sk.pos[ends], plant.center, light)
+    light = lobes.light
     out = unit(sk.pos[order] - plant.center)
     axis = unit(heads[order] * 0.9 + rng.normal(0, spread, (n, 3)) + out * outward + np.array([0, -droop, 0]))
     ref = unit(np.array([0, 1.0, 0]) * 0.9 + out * 0.5 + rng.normal(0, 0.45, (n, 3)))
@@ -232,19 +261,24 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         k = slice(0, count)
         s = size * growth[lod] * jitter[k]
         if lod == 0 or clump is None:
-            plant.cards(lod, base[k], axis[k], ref[k], s, s * aspect, cells[:count], light(base[k] + axis[k] * s[:, None] * 0.6), sk.sway[order[k]], sk.phase[order[k]], np.random.default_rng(7), fold=fold, crown=crown, folded=lod < 1)
+            plant.cards(lod, base[k], axis[k], ref[k], s, s * aspect, cells[:count], light(base[k] + axis[k] * s[:, None] * 0.6), sk.sway[order[k]], sk.phase[order[k]], np.random.default_rng(7), fold=fold, crown=crown, folded=lod < 1, center=lobes.middle(base[k]))
         elif lod < 3:
             # What sticks out of the crown all around makes the outline leafy: single twigs up
             # close, clumps where a twig would look like one giant leaf.
             reach = np.abs(sk.pos[ends] - plant.center).max(0)
             rim = np.argsort(-np.linalg.norm((sk.pos[order] - plant.center) / reach, axis=1), kind="stable")
             rim = rim[:max(int(count * (1.0, 0.8)[lod - 1]), 6)]
-            s = size * (0.95, 0.78 * (clump or (2.0,))[0])[lod - 1] * jitter[rim]
-            up = unit(axis[rim] * 0.6 + out[rim] * 0.9 + np.array([0, 0.25, 0]))
+            s = size * (0.95, 0.80 * (clump or (2.0,))[0])[lod - 1] * jitter[rim]
             at = sk.pos[order[rim]]
+            up = unit(axis[rim] * 0.6 + out[rim] * 0.9 + np.array([0, 0.25, 0]))
+            foot, lit = at - up * s[:, None] * 0.15, np.clip(light(at) * 1.08, 0, 1)
             if lod == 2:
-                at = gathered(at, sk.pos[even[:int(counts[0] * 0.20 * clump[1])]], s * 1.15, plant.center)
-            plant.cards(lod, at - up * s[:, None] * 0.15, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * (aspect if lod == 1 else 1.0), cells[rim] + (0 if lod == 1 else CLUMP), np.clip(light(sk.pos[order[rim]]) * 1.08, 0, 1), sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown, folded=False)
+                # A clump is the end of a branch: its foot lies further in on the same branch, so
+                # that nothing hangs in the air.
+                foot = rooted(sk, order[rim], s * 0.60)
+                up = unit(at + out[rim] * 0.30 * s[:, None] - foot + rng_c.normal(0, 0.12, (len(rim), 3)) * s[:, None])
+                lit = np.stack([light(foot), np.clip(light(at) * 1.10, 0, 1)], 1)
+            plant.cards(lod, foot, up, rng_c.normal(0, 1, (len(rim), 3)), s, s * (aspect if lod == 1 else 1.0), cells[rim] + (0 if lod == 1 else CLUMP), lit, sk.sway[order[rim]], sk.phase[order[rim]], np.random.default_rng(7), fold=fold, crown=crown if lod == 1 else max(crown, 0.88), folded=False, center=lobes.middle(at))
         if clump is None:
             continue
         # Clumps: a few fill the crown up close, further away they are all of it.
@@ -255,11 +289,15 @@ def leafage(plant, sk, rng, cell, counts, size, light, max_load=3, droop=0.15, s
         # Some face outward, the others stand on edge so that the outline is leafy as well.
         flat = (np.arange(m) % 5 < 2)[:, None]
         loose = rng_c.normal(0, 1, (m, 3))
-        across = unit(np.where(flat, loose + out_c[q] * 0.2, out_c[q] + loose * 0.30))
+        at = sk.pos[even[q]]
+        across = unit(np.where(flat, loose * 0.8 + np.array([0, 0.5, 0]) + out_c[q] * 0.2, out_c[q] + loose * 0.30))
         face = unit(np.where(flat, out_c[q] * 0.9 + np.array([0, 0.35, 0]) + rng_c.normal(0, 0.42, (m, 3)), rng_c.normal(0, 1, (m, 3)) * np.array([1.0, 0.65, 1.0])))
         across = unit(across - face * (across * face).sum(1, keepdims=True))
-        at = sk.pos[even[q]] - (out_c[q] * s[:, None] * 0.10 if lod else out_c[q] * 0.35)
-        plant.cards(lod, at - across * s[:, None] * 0.5, across, face, s, s, cells[q] + CLUMP, light(at) * (0.80 if lod == 0 else 1.0), sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=max(crown, 0.88) if lod else crown, folded=lod < 1, under=0.0 if lod == 0 else 0.32)
+        at = at - (out_c[q] * s[:, None] * 0.10 if lod else out_c[q] * 0.35)
+        foot = at - across * s[:, None] * 0.5
+        # Deep in the crown there is less light than at its rim.
+        lit = np.stack([light(foot), light(foot + across * s[:, None])], 1) if lod else light(at) * 0.80
+        plant.cards(lod, foot, across, face, s, s, cells[q] + CLUMP, lit, sk.sway[even[q]], sk.phase[even[q]], np.random.default_rng(8), fold=0.45, crown=max(crown, 0.88) if lod else crown, folded=lod < 1, under=0.0 if lod == 0 else 0.20, center=lobes.middle(at))
 
 
 def broadleaf(seed, height, base, radius, shape, trunk_r, cell, bark, counts, size, points=950, step=0.36, influence=3.2, kill=0.75, leader=0.45, power=1.75, tip=0.007, wobble=0.10, lift=0.03, jitter=0.12, lobes=0.28, droop=0.15, spread=0.6, low=0.38, lean=0.03, extra=None, max_load=3, aspect=1.0, fold=0.35, thresholds=None, stems=1, hollow=0.45, clump=(2.0, 1.0)):

@@ -22,7 +22,9 @@ varying vec4 v_tint;
 varying float above;
 
 void vertex() {
-	code = int(UV2.x + 0.5);
+	// Codes from 64 on belong to one dress of one side wall.
+	code = int(UV2.x + 0.5) & 63;
+	int choice = int(UV2.x + 0.5) >> 6;
 	par = UV2.y;
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	bool gone = false;
@@ -53,6 +55,9 @@ void vertex() {
 		v_state.x = CUSTOM0.a;
 	}
 #endif
+	if (choice > 0 && dress_of((choice - 1) >> 2, v_state.x) != ((choice - 1) & 3)) {
+		gone = true;
+	}
 	above = 0.0;
 	if ((flags & 1) != 0) {
 		// Fences are bent over the ground.

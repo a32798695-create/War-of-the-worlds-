@@ -232,6 +232,16 @@ def fair_booth(k):
     k.box(-x, x, 0, 2.75, z - 0.08, z, "paint_metal", skip="b", tint=TEAL)
     for s in (-1, 1):
         k.box(s * x - 0.05, s * x + 0.05, 0, 2.75, -z, z, "paint_metal", skip="b", tint=CREAM)
+        # Painted boards outside: a skirt, a gilt line, bright stripes above.
+        if k.lod < 3:
+            with k.on_wall((s * (x + 0.055), s * z), (s * (x + 0.055), -s * z), 0.0) as L:
+                striped(k, [(0, 0.95, 0), (L, 0.95, 0), (L, 2.75, 0), (0, 2.75, 0)], few(k, 9, 9, 5), "paint_metal", (TEAL, CREAM))
+                k.rect(0, L, 0.0, 0.95, 0, "paint_metal", tint=RED)
+                if k.lod < 2:
+                    k.box(0, L, 0.92, 1.0, 0, 0.03, "paint_metal", skip="klr", tint=GOLD)
+                    for i in range(2):
+                        c = L * (0.25 + 0.5 * i)
+                        k.face([(c, 0.12, 0.008), (c + 0.30, 0.46, 0.008), (c, 0.80, 0.008), (c - 0.30, 0.46, 0.008)], "paint_metal", tint=GOLD)
     n = few(k, 8, 6, 4, 2)
     striped(k, [(x + 0.15, 2.55, -z - 0.95), (-x - 0.15, 2.55, -z - 0.95), (-x - 0.15, 3.25, 0.1), (x + 0.15, 3.25, 0.1)], n, "canvas", (RED, CREAM))
     striped(k, [(-x - 0.15, 2.85, z + 0.1), (x + 0.15, 2.85, z + 0.1), (x + 0.15, 3.25, 0.1), (-x - 0.15, 3.25, 0.1)], n, "canvas", (RED, CREAM))

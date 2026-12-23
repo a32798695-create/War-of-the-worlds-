@@ -1,6 +1,7 @@
 """Houses. Footprints, heights and doors follow catalogue.py."""
 import catalogue as cat
 from parts import *
+from sidewalls import blank, dress
 
 G0 = -0.55      # walls start below ground so slopes never show a gap
 
@@ -18,8 +19,9 @@ FRAMES = {
     "L": (lambda x0, x1, z0, z1: ((x0, z0), (x0, z1)), lambda c, x0, x1, z0, z1: c - z0), "R": (lambda x0, x1, z0, z1: ((x1, z1), (x1, z0)), lambda c, x0, x1, z0, z1: z1 - c)}
 
 
-def side(k, which, x0, x1, z0, z1, top, items=(), code="WALL", y0=G0, plinth=0.32, plinth_code="WALL2", detail=None, room=0, bands=()):
-    """One outer wall with its openings. `top`: height, or (eaves, ridge) for a gable."""
+def side(k, which, x0, x1, z0, z1, top, items=(), code="WALL", y0=G0, plinth=0.32, plinth_code="WALL2", detail=None, room=0, bands=(), wear=None):
+    """One outer wall with its openings. `top`: height, or (eaves, ridge) for a gable. wear:
+    what dress() needs for a side wall without openings, `wall` is its number."""
     ends, along = FRAMES[which]
     a, b = ends(x0, x1, z0, z1)
     with k.on_wall(a, b, 0.0) as L:
@@ -30,7 +32,9 @@ def side(k, which, x0, x1, z0, z1, top, items=(), code="WALL", y0=G0, plinth=0.3
             fan = kw.get("fan", 0.0) if kind == "door" else 0.0
             holes.append(hole(x, y, w, h, fan))
             todo.append((kind, x, y, w, h, style, kw))
-        panel(k, L, y0, line, holes, code, bands=bands)
+        panel(k, L, y0, line, holes, code, bands=bands, par=blank(wear["wall"], L) if wear else 0.0)
+        if wear:
+            dress(k, L, line if not np.isscalar(line) else [(0, line), (L, line)], street_left=which != "R", **wear)
         for kind, x, y, w, h, style, kw in todo:
             if kind == "win":
                 window(k, x, y, w, h, style, **{"wall": code, "room": room, **kw})
@@ -47,8 +51,9 @@ def side(k, which, x0, x1, z0, z1, top, items=(), code="WALL", y0=G0, plinth=0.3
             detail(L)
 
 
-def shell(k, x0, x1, z0, z1, eaves, rise, F=(), B=(), L=(), R=(), code="WALL", upper=None, split=2.75, axis="x", hip=0.0, over=0.28, verge=0.16, roof="ROOF", pipes=((1, -1), (-1, 1)), plinth=0.32, plinth_code="WALL2", detail=None, gutters=True, skip="", board="TRIM", room=0, y0=G0):
-    """Four walls and a pitched roof. axis: direction of the ridge. Returns ridge height."""
+def shell(k, x0, x1, z0, z1, eaves, rise, F=(), B=(), L=(), R=(), code="WALL", upper=None, split=2.75, axis="x", hip=0.0, over=0.28, verge=0.16, roof="ROOF", pipes=((1, -1), (-1, 1)), plinth=0.32, plinth_code="WALL2", detail=None, gutters=True, skip="", board="TRIM", room=0, y0=G0, wear={}):
+    """Four walls and a pitched roof. axis: direction of the ridge. wear: dresses of its blank
+    walls by letter. Returns ridge height."""
     gable = lambda w: eaves if hip >= 1 else ((eaves, eaves + rise) if hip == 0 else [(0, eaves), (w / 2 * (1 - hip), eaves + rise * (1 - hip)), (w / 2 * (1 + hip), eaves + rise * (1 - hip)), (w, eaves)])
     w, d = x1 - x0, z1 - z0
     for which, items in (("F", F), ("B", B), ("L", L), ("R", R)):
@@ -58,7 +63,7 @@ def shell(k, x0, x1, z0, z1, eaves, rise, F=(), B=(), L=(), R=(), code="WALL", u
         is_gable = (axis == "z") == along_x
         top = gable(w if along_x else d) if is_gable else eaves
         if upper is None or k.lod >= 3:
-            side(k, which, x0, x1, z0, z1, top, items, code, y0=y0, plinth=plinth, plinth_code=plinth_code, detail=detail if not is_gable else None, room=room)
+            side(k, which, x0, x1, z0, z1, top, items, code, y0=y0, plinth=plinth, plinth_code=plinth_code, detail=detail if not is_gable else None, room=room, wear=wear.get(which))
         else:
             low = [i for i in items if i[2] < split - 0.2]
             high = [i for i in items if i[2] >= split - 0.2]
@@ -124,7 +129,9 @@ def terrace(k, name, door_x, win_x, up, bayed):
         F.append(win(win_x, 0.78, 1.25, 1.55, "sash", head="arch"))
     F += [win(x, 3.35, 1.0, 1.45, "sash", head="arch") for x in up]
     B = [win(-0.9, 3.45, 1.0, 1.3, "sash"), win(1.35, 3.45, 0.8, 1.1, "sash")]
-    top = shell(k, x0, x1, z0, zb, e, r, F, B, plinth=0.36, over=0.20, verge=0.0, detail=lambda L: dentils(k, L, e - 0.24), pipes=((1, -1), (1, 1)))
+    stack = [((zb - z0) / 2, 6.6, 1.45)]
+    wear = dict(L=dict(wall=0, floors=(3.45,), attic=6.0, stacks=stack if door_x > 0 else ()), R=dict(wall=1, floors=(3.45,), attic=6.0, stacks=stack if door_x < 0 else ()))
+    top = shell(k, x0, x1, z0, zb, e, r, F, B, plinth=0.36, over=0.20, verge=0.0, detail=lambda L: dentils(k, L, e - 0.24), pipes=((1, -1), (1, 1)), wear=wear)
     # Kitchen wing at the back, half the plot wide.
     xs = (x0, 0.55) if name == "terrace_b" else (-0.55, x1)
     dx = -1.5 if name == "terrace_b" else 1.3
@@ -266,7 +273,7 @@ def estate_a(k):
     x0, x1, z0, z1 = size("estate_a")
     F = [dor(-2.6, 0.98, 2.05, "glazed", depth=0.08), win(-0.6, 0.55, 1.9, 1.75, "modern"), win(-2.4, 3.35, 1.4, 1.2, "modern"), win(0.2, 3.35, 1.4, 1.2, "modern"), win(2.8, 3.35, 1.7, 1.2, "modern"), ("door", 2.95, 0.0, 2.5, 2.12, "garage", dict(depth=0.08, step=False, head=None, code="TRIM"))]
     B = [dor(2.4, 0.9, 2.05, "glazed"), win(-2.2, 0.4, 2.3, 1.9, "modern"), win(0.5, 1.05, 1.1, 1.1, "modern"), win(-2.4, 3.4, 1.7, 1.15, "modern"), win(0.4, 3.5, 0.7, 0.95, "single"), win(2.6, 3.4, 1.5, 1.15, "modern")]
-    top = shell(k, x0, x1, z0, z1, 5.0, 2.2, F, B, [win(0.2, 3.6, 0.6, 0.9, "single")], (), over=0.3, verge=0.22, plinth=0.18)
+    top = shell(k, x0, x1, z0, z1, 5.0, 2.2, F, B, [win(0.2, 3.6, 0.6, 0.9, "single")], (), over=0.3, verge=0.22, plinth=0.18, wear=dict(R=dict(wall=0, floors=(3.45,), advert=False, style="single", pane_size=(0.7, 0.95), stacks=[(0.8 - z0, 5.6, 1.2)])))
     lean_to(k, x0 + 0.5, x1 - 0.1, z0, z0 - 0.75, 2.72, 2.38, 0.1, 0.08)
     if k.lod < 2:
         k.box(x0 + 1.05, x0 + 3.6, 2.55, 3.25, z0 - 0.02, z0, "clapboard", skip="f")
@@ -370,7 +377,8 @@ def flats_a(k):
             F.append(win(x, y, 1.7 if abs(x) != 4.6 else 1.1, 1.35, "triple" if abs(x) != 4.6 else "single"))
         for x in (-8, -5, -2, 2, 5, 8):
             B.append(win(x, y, 1.4, 1.25, "casement"))
-    shell(k, x0, x1, z0, z1, 8.75, 2.5, F, B, hip=1.0, over=0.45)
+    S = dict(floors=(3.7, 6.45), pane_size=(0.8, 1.05), style="casement")
+    shell(k, x0, x1, z0, z1, 8.75, 2.5, F, B, hip=1.0, over=0.45, wear=dict(L=dict(wall=0, **S), R=dict(wall=1, **S)))
 
 
 ALL = dict(cottage_a=cottage_a, cottage_b=cottage_b, cottage_c=cottage_c, terrace_a=terrace_a, terrace_b=terrace_b, semi_a=semi_a, semi_b=semi_b, villa_a=villa_a, villa_b=villa_b, bungalow_a=bungalow_a, bungalow_b=bungalow_b,

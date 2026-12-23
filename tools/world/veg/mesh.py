@@ -73,9 +73,11 @@ class Plant:
             m = len(q)
             self.add(lod, np.vstack([q, q.mean(0)]), np.tile(d[-1], (m + 1, 1)), np.zeros((m + 1, 2)) + 0.3, PLAIN["wood"], phase, rep(ao)[-1], 0.5, rep(sway)[-1], 0, np.stack([np.arange(m), np.full(m, m), (np.arange(m) + 1) % m], 1)[:, [0, 2, 1]])
 
-    def cards(self, lod, base, axis, normal, length, width, cell, ao, sway, phase, rng, fold=0.35, crown=0.62, bend=0.0, folded=True, upright=False, under=0.0):
-        """Leaf cards. The twig of the atlas cell runs from base along axis. under: how much
-        darker a card is at its lower edge than at its upper one."""
+    def cards(self, lod, base, axis, normal, length, width, cell, ao, sway, phase, rng, fold=0.35, crown=0.62, bend=0.0, folded=True, upright=False, under=0.0, center=None):
+        """Leaf cards. The twig of the atlas cell runs from base along axis. ao: one value a card,
+        or two for its foot and its tip. under: how much darker a card is at its lower edge than
+        at its upper one. center: from where the leaves of a card seem to bulge (the crown's
+        middle, or one point a card)."""
         n = len(base)
         axis, normal = unit(axis), unit(normal)
         side = unit(np.cross(axis, normal))
@@ -98,7 +100,7 @@ class Plant:
             out = unit((P - self.center) * np.array([1.0, 0, 1.0])) * 0.8 + np.array([0, 0.75, 0])
             flip = np.where(normal[:, 1] < 0, -1.0, 1.0)[:, None, None]
         else:
-            out = unit(P - self.center + np.array([0, 0.2, 0]))
+            out = unit(P - (self.center if center is None else center[:, None]) + np.array([0, 0.2, 0]))
             flip = np.where((normal * out.mean(1)).sum(1) < 0, -1.0, 1.0)[:, None, None]
         N = unit(normal[:, None] * flip * (1 - crown) + out * crown)
         c = len(cols)
@@ -108,7 +110,8 @@ class Plant:
         high = P[..., 1] - P[..., 1].mean(1, keepdims=True)
         shade = np.clip(1 + under * high / np.maximum(L * 0.5, 1e-6), 0.2, 1.3).ravel()
         tip = np.tile(np.repeat([0.0, 0.10], c), n)
-        self.add(lod, P.reshape(-1, 3), N.reshape(-1, 3), UV.reshape(-1, 2), 100 + r(cell), r(phase), np.clip(r(ao) * shade, 0, 1), r(rng.random(n)), np.clip(r(sway) + tip, 0, 1), 1, T)
+        ao = np.repeat(ao, c, axis=1).ravel() if np.ndim(ao) == 2 else r(ao)
+        self.add(lod, P.reshape(-1, 3), N.reshape(-1, 3), UV.reshape(-1, 2), 100 + r(cell), r(phase), np.clip(ao * shade, 0, 1), r(rng.random(n)), np.clip(r(sway) + tip, 0, 1), 1, T)
 
     def copy_level(self, src, dst):
         self.parts[dst] += self.parts[src]
