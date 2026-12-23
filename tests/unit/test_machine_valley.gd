@@ -26,6 +26,7 @@ func test_ten_minutes_between_the_settlements() -> void:
 	var resting := 0.0
 	var longest_rest := 0.0
 	var deepest := 0.0
+	var hovering := 0.0
 	var seen: Dictionary[int, bool] = {}
 	var last := machine.walk.body
 	var anchor := machine.walk.body
@@ -53,6 +54,8 @@ func test_ten_minutes_between_the_settlements() -> void:
 		for step in machine.walk.steps:
 			if step.state == HarrowStep.State.PLANTED:
 				deepest = maxf(deepest, world.get_water_depth(step.foot.origin.x, step.foot.origin.z))
+				var sole := step.foot.origin - step.foot.basis.y * machine.rig.ankle_height
+				hovering = maxf(hovering, absf(sole.y - world.get_height(sole.x, sole.z)))
 		for info in world.get_settlements():
 			if Vector2(info.center.x, info.center.z).distance_to(now) < info.radius * 0.7:
 				seen[info.index] = true
@@ -61,4 +64,6 @@ func test_ten_minutes_between_the_settlements() -> void:
 	check(seen.size() >= 2, "it has been in %d settlements" % seen.size())
 	check(longest_rest <= 20.0, "it never stands around for long (%.0f s)" % longest_rest)
 	check(deepest < 4.0, "it keeps out of deep water (%.1f m)" % deepest)
+	# The ground gives way under every step, and the foot goes down with it.
+	check(hovering < 0.05, "its soles rest in their prints (%.2f m off)" % hovering)
 	Game.clear_services()
