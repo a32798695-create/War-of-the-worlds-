@@ -92,6 +92,8 @@ func _line_up(people: CrowdPopulation, shot: Dictionary) -> void:
 		var row := n / columns
 		var at := center + Vector3((n % columns - (columns - 1) * 0.5) * gap, 0.0, -row * gap * 1.6)
 		at.y = Game.world.get_floor_height(at.x, at.z)
+		# Someone who is on show already must change clothes there too.
+		people.avatars.drop(i)
 		people.looks.dress(cast, i, int(wanted[n][0]), int(wanted[n][1]), people.crowd.rng)
 		people.crowd.place(i, at, PI + deg_to_rad(float(shot.get("turn", 0.0))))
 		var clip := cast.clip(StringName(shot.get("clip", "idle")))

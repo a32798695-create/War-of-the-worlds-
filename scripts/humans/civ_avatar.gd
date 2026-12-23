@@ -4,6 +4,8 @@ extends AnimatableBody3D
 ## Which person it is and what that person does comes from the crowd; an avatar only shows it better.
 
 const BLEND := 0.35
+## How far the fingers and the index finger close: at rest, closed, pointing, flat.
+const HANDS: Array[Vector2] = [Vector2(0.45, 0.3), Vector2(0.95, 0.9), Vector2(1.0, 0.0), Vector2(0.08, 0.0)]
 
 var person := -1
 var level := 1
@@ -23,11 +25,12 @@ var _clips := Vector2i(-1, -1)
 var _blink := 1.0
 var _glance := Vector2.ZERO
 var _glance_left := 0.0
+var _hands := HANDS[0]
 var _yaw := 0.0
 var _shape := CollisionShape3D.new()
 
 
-func setup(cast: CivCast, skin: Skin, body_material: Material, hair_material: Material) -> void:
+func setup(cast: CivCast, skin: Skin, body_material: Material, head_material: Material, hair_material: Material) -> void:
 	_cast = cast
 	collision_layer = 8
 	collision_mask = 0
@@ -50,6 +53,7 @@ func setup(cast: CivCast, skin: Skin, body_material: Material, hair_material: Ma
 		part.layers = 2
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.material_override = body_material
+	_head.material_override = head_material
 	_hair.material_override = hair_material
 	for part: MeshInstance3D in [_shade_body, _shade_head]:
 		part.material_override = null
@@ -91,7 +95,7 @@ func show_person(i: int, looks: CrowdLooks, crowd: CrowdFear) -> void:
 	_set_meshes(looks)
 	for part: MeshInstance3D in [_body, _head, _hair]:
 		part.set_instance_shader_parameter(&"civ_person", float(i))
-	_body.set_instance_shader_parameter(&"civ_face", Vector4(0.0, 0.0, 0.0, 0.45))
+	_hold(HANDS[0])
 	visible = true
 	_shape.disabled = false
 
@@ -138,7 +142,16 @@ func update(delta: float, crowd: CrowdFear, eye: Vector3) -> void:
 	_tree.set(&"parameters/seek_a/seek_request", fposmod(record[k + CrowdState.OFF_A] + now * record[k + CrowdState.RATE_A], 1.0) * _length(clips.x))
 	_tree.set(&"parameters/mix/blend_amount", mix)
 	_tree.advance(0.0)
+	var hands := HANDS[_cast.clip_hands[clips.y]]
+	if not _hands.is_equal_approx(hands):
+		_hold(_hands.move_toward(hands, delta * 3.0))
 	_live(delta, at, eye, crowd)
+
+
+func _hold(hands: Vector2) -> void:
+	_hands = hands
+	_body.set_instance_shader_parameter(&"civ_face", Vector4(0.0, 0.0, 0.0, hands.x))
+	_body.set_instance_shader_parameter(&"civ_gaze", Vector4(0.0, 0.0, hands.y, 0.0))
 
 
 func _length(clip: int) -> float:
