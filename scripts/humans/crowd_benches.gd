@@ -52,12 +52,13 @@ func _find_bench(i: int) -> bool:
 ## Arrived in front of the bench: to the free seat, round, and down.
 func _sit_down(i: int) -> void:
 	var bench := places[home[i]].spots[goal[i]]
+	var side := _side_of(i, bench)
 	if legs[i] == TURNING:
 		legs[i] = 0
 		mode[i] = Mode.SIT
 		stay(i, bench.yaw, clip_sit if clip_sit >= 0 else clip_idle[0], rng.randf_range(0.9, 1.1))
 		# Back onto the seat while the knees bend.
-		var seat := _beside(bench, SEAT, _side_of(i, bench))
+		var seat := _beside(bench, SEAT, side)
 		var k := i * REC
 		record[k + X1] = seat.x
 		record[k + X1 + 1] = seat.y
@@ -70,7 +71,7 @@ func _sit_down(i: int) -> void:
 		wake_in(i, 0.6)
 	else:
 		legs[i] = TO_SEAT
-		wake_in(i, go(i, _beside(bench, BEFORE, _side_of(i, bench)), 0.9, gait[i]))
+		wake_in(i, go(i, _beside(bench, BEFORE, side), 0.9, gait[i]))
 
 
 static func _beside(bench: SocialSpot, place: Vector3, side: float) -> Vector3:
@@ -79,13 +80,10 @@ static func _beside(bench: SocialSpot, place: Vector3, side: float) -> Vector3:
 	return at
 
 
-## 1 or -1: which half of the bench is free.
+## 1 or -1: the half of the bench that is free, or the nearer one.
 func _side_of(i: int, bench: SocialSpot) -> float:
 	var along := Vector3.RIGHT.rotated(Vector3.UP, bench.yaw)
 	for other in people_in(bench.position, 1.6):
 		if other != i and home[other] == home[i] and goal[other] == goal[i] and (mode[other] == Mode.SIT or legs[other] <= TO_SEAT):
 			return -1.0 if (target_of(other) - bench.position).dot(along) > 0.0 else 1.0
-	# Whoever is about to sit down stays on the side they chose.
-	if legs[i] <= TO_SEAT:
-		return 1.0 if (where(i) - bench.position).dot(along) > 0.0 else -1.0
-	return 1.0 if i % 2 else -1.0
+	return 1.0 if (where(i) - bench.position).dot(along) > 0.0 else -1.0

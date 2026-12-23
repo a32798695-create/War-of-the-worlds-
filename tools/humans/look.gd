@@ -122,11 +122,32 @@ func _let_trip(people: CrowdPopulation) -> void:
 						return
 
 
+## Two people come to the first bench of a place and sit down.
+func _let_sit(people: CrowdPopulation, place: int) -> void:
+	var crowd := people.crowd
+	var here := crowd.places[place]
+	if here.benches.is_empty():
+		return
+	var bench := here.spots[here.benches[0]]
+	var number := 0
+	for i in crowd.count:
+		if crowd.home[i] == place and crowd.mode[i] > CrowdState.Mode.INSIDE and crowd.mode[i] != CrowdState.Mode.SIT:
+			crowd.put_down(i, bench.position + Vector3(0.7 * number, 0.0, -1.6).rotated(Vector3.UP, bench.yaw), bench.yaw + PI)
+			crowd._find_bench(i)
+			number += 1
+			if number == 2:
+				break
+	for step in 150:
+		people._process(1.0 / 30.0)
+
+
 func _find(people: CrowdPopulation, shot: Dictionary) -> void:
 	var crowd := people.crowd
 	var kind: String = shot["find"]
 	if kind == "help":
 		_let_trip(people)
+	elif kind == "sit":
+		_let_sit(people, int(shot.get("place", 0)))
 	var gestures: Array[int] = []
 	for clip_name: StringName in ([&"look_up", &"point", &"shield"] if kind == "up" else [&"help_up"]):
 		gestures.append(people.cast.clip(clip_name))
