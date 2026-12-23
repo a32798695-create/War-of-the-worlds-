@@ -32,7 +32,7 @@ HEDGES = {"hedge_field": (3.0, 0.62, 2.12), "hedge": (3.0, 0.44, 1.86), "hedge_l
 
 
 def bake_trees():
-    """Levels 1 and 2. The finest one only serves for the pictures of the far trees."""
+    """Levels 1 and 2. The first one also serves for the pictures of the far trees."""
     out, sizes = {}, {}
     for name, make in trees.TREES.items():
         for v, p in enumerate(make()):
@@ -303,7 +303,8 @@ def bake_impostors():
         nrm[at] = np.dstack([nn * 0.5 + 0.5, np.clip(col[..., 6], 0, 1)])
     for k, name in enumerate(FAR_KINDS):
         p = trees.TREES[name]()[0]
-        level = p.level(0)
+        # The same model that stands there up close, so that nothing changes on the way.
+        level = p.level(1)
         w, h = p.spread() * 2.0 * 1.04, p.height() * 1.02
         sizes.append([float(w), float(h)])
         for v in range(VIEWS):

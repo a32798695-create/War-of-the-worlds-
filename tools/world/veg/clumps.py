@@ -1,10 +1,12 @@
-"""Second half of the leaf atlas: for every spray a clump of about two dozen of them, seen
-from outside the crown. Coarser trees use clumps, so their leaves keep the right size.
+"""Second half of the leaf atlas: for every spray a clump of many of them, seen from outside
+the crown. Coarser trees use clumps, so their leaves keep about the right size. Those of the
+trees are modelled leaf by leaf (masses.py), the others are heaps of two dozen sprays.
 
 Reads the sprays from _cache/foliage_base.npz (leaves.py) and writes the final atlas:
 2048 x 4096, cells 0-15 sprays, 16-31 clumps in the same order."""
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image
@@ -12,6 +14,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+import masses  # noqa: E402
 from common import ROOT, cache_path, log  # noqa: E402
 
 PX = 512
@@ -99,23 +102,26 @@ def dilate(col, alpha, rounds=9):
     return out / np.maximum(ow, 1e-6)[..., None]
 
 
+def cell(job):
+    """Colour and cover, normal and the rest of one clump."""
+    k, name, alb, nrm = job
+    col, nn, rest, a = masses.paint(name, 70 + k) if name in masses.KINDS else clump(name, alb, nrm, 40 + k)
+    m = dilate(np.dstack([col, nn, rest]), a)
+    edge = np.ones((PX, PX), np.float32)
+    edge[:3] = edge[-3:] = edge[:, :3] = edge[:, -3:] = 0
+    log("clump", name, "cover %.2f" % a.mean())
+    return np.dstack([srgb(np.clip(m[..., :3], 0, 1)), a * edge]), np.dstack([np.clip(m[..., 3:5], -0.95, 0.95) * 0.5 + 0.5, np.clip(m[..., 5:7], 0, 1)])
+
+
 def main():
     f = np.load(cache_path("foliage_base.npz"))
     base_a, base_n = f["albedo"].astype(np.float32) / 255, f["normal"].astype(np.float32) / 255
     albedo, normal = np.zeros((PX * 8, PX * 4, 4), np.float32), np.zeros((PX * 8, PX * 4, 4), np.float32)
     albedo[: PX * 4], normal[: PX * 4] = base_a, base_n
-    for k, name in enumerate(CELLS):
-        r, q = divmod(k, 4)
-        w = (slice(r * PX, r * PX + PX), slice(q * PX, q * PX + PX))
-        col, nn, rest, a = clump(name, base_a[w], base_n[w], 40 + k)
-        m = dilate(np.dstack([col, nn, rest]), a)
-        n = np.clip(m[..., 3:5], -0.95, 0.95)
-        edge = np.ones((PX, PX), np.float32)
-        edge[:3] = edge[-3:] = edge[:, :3] = edge[:, -3:] = 0
-        w = (slice((r + 4) * PX, (r + 4) * PX + PX), w[1])
-        albedo[w] = np.dstack([srgb(np.clip(m[..., :3], 0, 1)), a * edge])
-        normal[w] = np.dstack([n * 0.5 + 0.5, np.clip(m[..., 5:7], 0, 1)])
-        log("clump", name, "cover %.2f" % a.mean())
+    at = [(slice(k // 4 * PX, k // 4 * PX + PX), slice(k % 4 * PX, k % 4 * PX + PX)) for k in range(32)]
+    with ProcessPoolExecutor(3) as pool:
+        for k, (a, n) in enumerate(pool.map(cell, [(k, name, base_a[at[k]], base_n[at[k]]) for k, name in enumerate(CELLS)])):
+            albedo[at[k + 16]], normal[at[k + 16]] = a, n
     for name, a in (("foliage_albedo", albedo), ("foliage_normal", normal)):
         img = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA")
         img.save(os.path.join(ROOT, "textures/world", name + ".webp"), quality=86, method=5, exact=True, alpha_quality=88)

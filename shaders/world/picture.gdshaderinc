@@ -19,12 +19,10 @@ vec3 picture_tint(float seed, bool evergreen) {
 	return mix(vec3(1.0), hue, evergreen ? 0.25 : 1.0) * (evergreen ? 0.86 : 0.80) * (1.0 + (evergreen ? 0.33 : 0.45) * fract(seed * 91.3));
 }
 
-// Share of the pixel that is covered: sharp close by, the plain mean when a leaf is much
-// smaller than a pixel. `gain` makes up for gaps that the small mips lose.
-float picture_cover(float a, vec2 dx, vec2 dy, float gain) {
-	vec2 size = vec2(textureSize(tree_far_albedo, 0));
-	float level = 0.5 * log2(max(max(dot(dx * size, dx * size), dot(dy * size, dy * size)), 1e-6));
-	float full = a * (1.0 + max(level, 0.0) * gain);
-	return mix(clamp((full - 0.40) / max(fwidth(a), 0.04) + 0.5, 0.0, 1.0), clamp(full * 1.1, 0.0, 1.0), clamp(level - 0.5, 0.0, 1.0));
+// Reads the atlas a little sharper than the screen would need: the edge of a crown is made of
+// leaves. The small mips keep the covered share of the picture (import setting), so CUT(c.a) is
+// right at every distance.
+vec4 picture_at(vec2 uv, vec2 dx, vec2 dy) {
+	return textureGrad(tree_far_albedo, uv, dx * 0.7, dy * 0.7);
 }
 #endif
