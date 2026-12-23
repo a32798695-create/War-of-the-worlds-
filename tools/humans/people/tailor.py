@@ -7,7 +7,8 @@ from .figure import Piece
 from .source import BONE_INDEX as B
 from .source import vertex_normals
 
-ACCENT = 7
+# Zone of what is special about an outfit: scarf, vest, apron, tie. Zone 7 is the hat, which belongs to the head.
+ACCENT = 8
 TRUNK = [B[n] for n in ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "clavicle_l", "clavicle_r")]
 
 
