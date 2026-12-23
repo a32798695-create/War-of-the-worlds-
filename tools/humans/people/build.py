@@ -88,6 +88,13 @@ def _hair_picture(picture):
     return np.dstack([small, alpha])
 
 
+def light(built):
+    """Without the source pictures: they are baked into `color` and `packed`, and are 50 MB each."""
+    for _, _, piece, _ in built["pieces"]:
+        piece.picture = piece.normal = None
+    return built
+
+
 def path(kind, name):
     return os.path.join(CACHE, "%s_%s.pickle" % (kind, name))
 
@@ -104,6 +111,6 @@ def run(jobs):
         spec = (cast.HEADS if kind == "head" else cast.BODIES)[number]
         result = (head if kind == "head" else body)(source, rig, number)
         with open(path(kind, spec["name"]), "wb") as handle:
-            pickle.dump(result, handle, protocol=5)
+            pickle.dump(light(result), handle, protocol=5)
         print("%s %-14s %s triangles, %.0f texels per metre, %.1f s" % (
             kind, spec["name"], " / ".join(str(len(m["tris"])) for m in result["meshes"]), result["density"], time.time() - start), flush=True)

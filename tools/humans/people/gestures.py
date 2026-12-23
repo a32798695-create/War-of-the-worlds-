@@ -181,6 +181,30 @@ def cower(rig, take):
     return take
 
 
+def stumble(rig, take):
+    """Tripped: down on both hands, a moment for breath, and up again."""
+    w = bump(take, 0.0, 0.30, 1.0, 0.85)
+    sink(rig, take, 0.43 * w, 0.24 * w)
+    bend(take, 66.0 * w, SPINE)
+    bend(take, -34.0 * w, ("neck_01", "head"))
+    for side, sign in SIGN.items():
+        lead_arm(rig, take, side, (0.23 * sign, 0.075, 0.47), (0.9 * sign, 0.35, -0.3), w, ((0.12 * sign, -0.12, 1.0), (-1.0 * sign, 0.0, 0.1)))
+    return take
+
+
+def help_up(rig, take):
+    """Bent down to somebody, one hand under their arm, the other one ready."""
+    w = bump(take, 0.0, 0.35, 0.9, 0.6)
+    sink(rig, take, 0.10 * w, 0.05 * w)
+    bend(take, 34.0 * w, SPINE)
+    bend(take, 8.0 * w, ("neck_01", "head"))
+    lift = 0.16 * bump(take, 0.7, 0.8, 0.3, 0.4)
+    for side, sign in SIGN.items():
+        place = np.stack([np.full(len(take), 0.13 * sign), (0.62 if side == "r" else 0.74) + lift, np.full(len(take), 0.52 if side == "r" else 0.42)], 1)
+        lead_arm(rig, take, side, place, (sign, -0.5, -0.4), w, ((0.0, -0.35, 1.0), (-0.4 * sign, 1.0, 0.2)))
+    return take
+
+
 def arms_crossed(rig, take):
     joints = pose_matrices(rig, take.turns, take.pelvis)
     chest = joints[:, B["spine_03"]]
@@ -261,4 +285,4 @@ def glance_back(rig, take):
 
 
 ALL = dict(look_up=look_up, point=point, shield=shield, wave=wave, flinch=flinch, cower=cower, arms_crossed=arms_crossed, pockets=pockets,
-           busy_hands=busy_hands, sit=sit, nod=nod, glance_back=glance_back)
+           busy_hands=busy_hands, sit=sit, nod=nod, glance_back=glance_back, stumble=stumble, help_up=help_up)
