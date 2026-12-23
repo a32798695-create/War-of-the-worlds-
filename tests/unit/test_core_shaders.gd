@@ -12,8 +12,12 @@ const COPIES: Array[String] = ["hint_screen_texture", "hint_depth_texture", "hin
 const BANNED: Dictionary[String, String] = {
 	"diffuse_burley": "is drawn without sunlight until its own program is compiled, use diffuse_lambert",
 	"ALPHA_ANTIALIASING_EDGE": "makes the engine break the rules of Vulkan, use COVER() of coverage.gdshaderinc",
-	"alpha_to_coverage_and_one": "needs something many phones lack, use alpha_to_coverage",
+	"alpha_to_coverage_and_one": "needs something many phones lack, use CUT() or COVER()",
 }
+## The only shaders that may hand their edges to the samples of a pixel. Whatever stands behind
+## these is solid and already drawn; between leaves the same thing leaves a rim of sky.
+const SOFT: Array[String] = ["civ_hair.gdshader", "spray.gdshader"]
+
 var _include := RegEx.create_from_string("#include\\s+\"([^\"]+)\"")
 var _comment := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
 var _varying := RegEx.create_from_string("varying\\s+(?:(?:flat|smooth|lowp|mediump|highp)\\s+)*(\\w+)\\s+\\w+\\s*(?:\\[(\\d+)\\])?\\s*;")
@@ -71,3 +75,9 @@ func test_no_shader_uses_what_phones_may_get_wrong() -> void:
 		var code := _text(path)
 		for word in BANNED:
 			check(not code.contains(word), "%s: %s %s" % [path, word, BANNED[word]])
+
+
+func test_only_hair_has_soft_edges() -> void:
+	for path in _game_shaders():
+		var soft := _text(path).contains("alpha_to_coverage;") or _text(path).contains("alpha_to_coverage,")
+		check(not soft or path.get_file() in SOFT, "%s mixes its edges with what is behind them, use CUT()" % path)

@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_flare.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/player/models/flare.glb" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="Shader" path="res://shaders/weather/spark.gdshader" id="4"]
 [ext_resource type="Shader" path="res://shaders/weather/dust_puff.gdshader" id="5"]
 [ext_resource type="Texture2D" path="res://textures/effects/dust.png" id="6"]
+[ext_resource type="Shader" path="res://shaders/weather/thrown.gdshader" id="7"]
 
 [sub_resource type="PhysicsMaterial" id="grit"]
 friction = 0.9
@@ -30,16 +31,16 @@ colors = PackedColorArray(1, 0.9, 0.7, 1, 1, 0.42, 0.14, 1, 0.8, 0.1, 0.03, 0)
 [sub_resource type="GradientTexture1D" id="flame_colors"]
 gradient = SubResource("flame_ramp")
 
-[sub_resource type="ParticleProcessMaterial" id="flame_process"]
-particle_flag_align_y = true
-direction = Vector3(0, 0, -1)
-spread = 34.0
-initial_velocity_min = 1.2
-initial_velocity_max = 4.6
-gravity = Vector3(0, -4, 0)
-scale_min = 0.05
-scale_max = 0.16
-color_ramp = SubResource("flame_colors")
+[sub_resource type="ShaderMaterial" id="flame_process"]
+shader = ExtResource("7")
+shader_parameter/direction = Vector3(0, 0, -1)
+shader_parameter/spread = 34.0
+shader_parameter/speed = Vector2(1.2, 4.6)
+shader_parameter/gravity = Vector3(0, -4, 0)
+shader_parameter/size = Vector2(0.05, 0.16)
+shader_parameter/fades = false
+shader_parameter/along = true
+shader_parameter/ramp = SubResource("flame_colors")
 
 [sub_resource type="ShaderMaterial" id="flame_material"]
 shader = ExtResource("4")
@@ -47,24 +48,17 @@ shader = ExtResource("4")
 [sub_resource type="QuadMesh" id="flame_mesh"]
 size = Vector2(0.09, 1)
 
-[sub_resource type="Curve" id="thin"]
-_data = [Vector2(0, 0), 0.0, 4.0, 0, 0, Vector2(0.2, 0.7), 0.0, 0.0, 0, 0, Vector2(1, 0), -0.7, 0.0, 0, 0]
-point_count = 3
-
-[sub_resource type="CurveTexture" id="thin_texture"]
-curve = SubResource("thin")
-
-[sub_resource type="ParticleProcessMaterial" id="smoke_process"]
-direction = Vector3(0.3, 1, 0.1)
-spread = 16.0
-initial_velocity_min = 0.7
-initial_velocity_max = 1.5
-gravity = Vector3(0.5, 0.35, 0.2)
-damping_min = 0.1
-damping_max = 0.3
-scale_min = 0.5
-scale_max = 1.5
-alpha_curve = SubResource("thin_texture")
+[sub_resource type="ShaderMaterial" id="smoke_process"]
+shader = ExtResource("7")
+shader_parameter/direction = Vector3(0.3, 1, 0.1)
+shader_parameter/spread = 16.0
+shader_parameter/speed = Vector2(0.7, 1.5)
+shader_parameter/drag = 0.2
+shader_parameter/gravity = Vector3(0.5, 0.35, 0.2)
+shader_parameter/size = Vector2(0.5, 1.5)
+shader_parameter/growth = Vector2(0.7, 1.8)
+shader_parameter/appear = 0.2
+shader_parameter/strength = 0.9
 
 [sub_resource type="ShaderMaterial" id="smoke_material"]
 shader = ExtResource("5")
@@ -124,7 +118,6 @@ layers = 16
 amount = 42
 lifetime = 0.34
 visibility_aabb = AABB(-3, -3, -3, 6, 6, 6)
-transform_align = 2
 process_material = SubResource("flame_process")
 draw_pass_1 = SubResource("flame_mesh")
 

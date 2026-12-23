@@ -103,7 +103,7 @@ void fragment() {
 	} else {
 		l = plain_part(code, COLOR, seed.x);
 	}
-	COVER(cover)
+	CUT(cover)
 	l.albedo = mix(l.albedo, vec3(0.018, 0.015, 0.012), seed.y);
 	l.through *= 1.0 - seed.y;
 	n = bend_normal(n, dFdx(VERTEX), dFdy(VERTEX), dFdx(UV), dFdy(UV), l.slope * (leaf ? 0.55 : 1.0));

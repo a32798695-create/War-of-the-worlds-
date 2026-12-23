@@ -170,10 +170,12 @@ func _add_subsystem(path: String, stand_in := "") -> void:
 	var chosen := path if ResourceLoader.exists(path) else stand_in
 	if chosen.is_empty() or not ResourceLoader.exists(chosen):
 		return
+	var shaders := ShaderGate.compile(chosen)
 	ResourceLoader.load_threaded_request(chosen)
 	while ResourceLoader.load_threaded_get_status(chosen) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 		await get_tree().process_frame
 	var node := (ResourceLoader.load_threaded_get(chosen) as PackedScene).instantiate()
+	shaders.clear()
 	add_child(node)
 	if node.has_method(&"prepare"):
 		@warning_ignore("redundant_await")

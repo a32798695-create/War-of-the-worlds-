@@ -1,4 +1,4 @@
-[gd_scene load_steps=57 format=3]
+[gd_scene load_steps=58 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/weather/atmosphere.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/systems/weather/weather_lighting.gd" id="2"]
@@ -31,6 +31,7 @@
 [ext_resource type="Shader" path="res://shaders/weather/valley_mist_high.gdshader" id="28"]
 [ext_resource type="Texture2D" path="res://textures/sky/cloud_map.png" id="29"]
 [ext_resource type="Shader" path="res://shaders/weather/valley_mist.gdshader" id="30"]
+[ext_resource type="Shader" path="res://shaders/weather/thrown.gdshader" id="31"]
 
 [sub_resource type="ShaderMaterial" id="mist_material"]
 render_priority = -100
@@ -102,8 +103,9 @@ shader = ExtResource("13")
 [sub_resource type="QuadMesh" id="drop_mesh"]
 size = Vector2(0.014, 0.62)
 
-[sub_resource type="ParticleProcessMaterial" id="splash_process"]
-gravity = Vector3(0, 0, 0)
+[sub_resource type="ShaderMaterial" id="splash_process"]
+shader = ExtResource("31")
+shader_parameter/fades = false
 
 [sub_resource type="ShaderMaterial" id="splash_material"]
 shader = ExtResource("14")

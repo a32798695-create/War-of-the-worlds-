@@ -42,6 +42,12 @@ func place(at: Transform3D) -> void:
 	stance_time = 10.0
 
 
+## The ground has given way by so much under the foot that has just landed.
+func sink(depth: float) -> void:
+	foot.origin.y -= depth
+	to.origin.y -= depth
+
+
 ## Start a step: first shed the load for `unload` seconds, then swing.
 func begin(target: Transform3D, seconds: float, height: float, unload: float, outward: Vector3, squareness := 0.0) -> void:
 	state = State.UNLOADING

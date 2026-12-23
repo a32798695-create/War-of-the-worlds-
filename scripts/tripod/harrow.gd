@@ -13,8 +13,9 @@ const RAY := preload("res://effects/tripod/machine_ray.tscn")
 const PLUME := preload("res://effects/tripod/machine_plume.tscn")
 
 ## Physics ticks per simulation step and rendered frames per rig solve, by tier. Two
-## ticks are one picture on a phone: a step more would only be blended away.
-const TICKS: PackedInt32Array = [2, 2, 4]
+## ticks are one picture on a phone: a step more would only be blended away. Blending
+## over four ticks moves a swinging foot by millimetres from its true way.
+const TICKS: PackedInt32Array = [2, 4, 4]
 const FRAMES: PackedInt32Array = [1, 1, 3]
 
 @export var config: HarrowConfig
@@ -161,11 +162,12 @@ func sound_horn() -> void:
 
 
 func _on_foot_landed(leg: int, strength: float) -> void:
-	land(walk.steps[leg].foot, strength)
+	walk.steps[leg].sink(land(walk.steps[leg].foot, strength))
 
 
-## Everything the world notices when a foot comes down.
-func land(foot: Transform3D, strength: float) -> void:
+## Everything the world notices when a foot comes down. Returns how far the ground gave
+## way below it: the sole has to follow or it would hang above its own print.
+func land(foot: Transform3D, strength: float) -> float:
 	var at := foot.origin - foot.basis.y * rig.ankle_height
 	var world := Game.world
 	fx.footfall(at, strength, world.get_surface(at.x, at.z), world.get_water_depth(at.x, at.z), tier == Tier.NEAR)
@@ -174,4 +176,6 @@ func land(foot: Transform3D, strength: float) -> void:
 	Events.machine_footfall.emit(self, at, strength)
 	Events.ground_impact.emit(at, 5.5, strength)
 	Events.camera_shake.emit(at, strength, 170.0, 0.8)
+	var level := world.get_height(at.x, at.z)
 	world.apply_impact(at, 4.2, strength, &"foot")
+	return maxf(level - world.get_height(at.x, at.z), 0.0)
