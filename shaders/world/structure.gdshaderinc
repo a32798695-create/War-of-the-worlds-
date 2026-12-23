@@ -266,7 +266,9 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		return f;
 	}
 	if (code >= 43 && code <= 48) {
-		f.albedo = vec3(0.02);
+		// Seats show through car windows as a lighter tint.
+		vec3 behind = tint.rgb * 2.0;
+		f.albedo = 0.02 * behind * behind;
 		f.roughness = 0.08;
 		f.specular = 0.7;
 		if (code == 44) {
