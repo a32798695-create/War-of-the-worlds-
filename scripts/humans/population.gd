@@ -7,13 +7,15 @@ const CAST := "res://models/humans/people.res"
 
 @export var tuning: CrowdTuning
 @export var body_material: ShaderMaterial
+@export var head_material: ShaderMaterial
 @export var hair_material: ShaderMaterial
 
 var cast: CivCast
-var crowd: CrowdFear
+var crowd: CrowdLeaving
 var looks: CrowdLooks
 var drawing: CrowdRenderer
 var avatars: CrowdAvatars
+var dissolve: CrowdDissolve
 var initial := 0
 var evacuated := 0
 var captured := 0
@@ -31,7 +33,7 @@ var _panic_time := -1.0
 func prepare() -> void:
 	seed_number = int(Game.config.emergence_profile.random_seed) * 7919 + 17 if Game.config != null else 17
 	cast = load(CAST)
-	crowd = CrowdFear.new()
+	crowd = CrowdLeaving.new()
 	crowd.rng.seed = seed_number
 	var places: Array[CrowdPlace] = []
 	for settlement in Game.world.get_settlements():
@@ -42,6 +44,7 @@ func prepare() -> void:
 	crowd.home = home
 	crowd.places = places
 	crowd.setup_daily(cast, tuning)
+	crowd.setup_storm(cast)
 	crowd.setup_fear(cast)
 	crowd.left_valley.connect(_on_left_valley)
 	for i in places.size():
@@ -59,14 +62,19 @@ func prepare() -> void:
 	avatars = CrowdAvatars.new()
 	avatars.name = "Avatars"
 	add_child(avatars)
-	avatars.setup(cast, crowd, looks, tuning, body_material, hair_material)
+	avatars.setup(cast, crowd, looks, tuning, body_material, head_material, hair_material)
 	drawing = CrowdRenderer.new()
 	drawing.name = "Crowd"
 	drawing.avatars = avatars
 	add_child(drawing)
 	drawing.setup(cast, crowd, looks, tuning)
+	dissolve = CrowdDissolve.new()
+	dissolve.name = "Dissolve"
+	add_child(dissolve)
+	dissolve.setup(cast, crowd, drawing.materials[0])
 	Events.settings_changed.connect(_on_settings_changed)
 	Events.emergence_strike.connect(_on_strike)
+	Events.emergence_phase_changed.connect(_on_phase_changed)
 	Events.ground_impact.connect(_on_impact)
 	Events.machine_horn.connect(_on_horn)
 	Events.machine_weapon_fired.connect(_on_weapon_fired)
@@ -117,11 +125,12 @@ func _process(delta: float) -> void:
 		_look_for_machines()
 	_second += delta
 	if _second >= 1.0:
-		crowd.fade_dread(_second)
+		crowd.pass_second(_second)
 		_second = 0.0
 	crowd.advance(delta, int(tuning.decisions * clampf(delta * 60.0, 1.0, 4.0)))
 	var camera := get_viewport().get_camera_3d()
 	drawing.update(delta, camera)
+	dissolve.update()
 	avatars.update(delta, camera.global_position if camera != null else Vector3.ZERO)
 	if _changed:
 		_changed = false
@@ -133,8 +142,6 @@ func _look_for_machines() -> void:
 	for machine in Game.machines.get_machines():
 		if is_instance_valid(machine):
 			crowd.threats.append(machine.global_position)
-	if not crowd.threats.is_empty():
-		crowd.exodus = true
 
 
 # -- questions ------------------------------------------------------------------------------
@@ -251,6 +258,9 @@ func capture_along(from: Vector3, to: Vector3, radius: float) -> int:
 		var f := clampf((at - from).dot(line) / length, 0.0, 1.0)
 		var near := from + line * f
 		if Vector2(at.x - near.x, at.z - near.z).length() <= radius and absf(at.y - near.y) < radius + 2.0:
+			dissolve.take(i, looks.height[i])
+			if taken < 3:
+				Sfx.play_3d(&"civilian_dissolve", at)
 			take_out(i)
 			taken += 1
 	if taken > 0:
@@ -309,7 +319,15 @@ func load_state(state: Dictionary) -> void:
 # -- what the world does to them ------------------------------------------------------------
 
 func _on_strike(_event: EmergenceEvent, _index: int, _total: int, at: Vector3) -> void:
-	crowd.alarm(at, 130.0, 0.65)
+	crowd.strike(at)
+
+
+func _on_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> void:
+	# The newest event is the one people look at.
+	if phase != EmergenceEvent.Phase.COMPLETE and phase != EmergenceEvent.Phase.CANCELLED:
+		crowd.storm = event
+		if phase == EmergenceEvent.Phase.EMERGENCE:
+			crowd.rouse(event.position(), 260.0)
 
 
 func _on_impact(at: Vector3, radius: float, strength: float) -> void:

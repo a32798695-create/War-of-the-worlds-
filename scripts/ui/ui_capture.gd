@@ -17,11 +17,13 @@ func _ready() -> void:
 	column.custom_minimum_size.x = 1000.0
 	holder.add_child(column)
 	column.add_child(_ink(UiStyle.text("The light has you", &"UiHeading"), 1.0))
-	column.add_child(_ink(UiStyle.text("For a moment there is no weight and no sound. Something lets go.", &"UiBody", true), 0.78))
+	column.add_child(_ink(UiStyle.text("For a moment there is no weight and no sound. Something lets go.", &"UiBody", true), 0.86))
 	column.add_child(UiStyle.gap(20))
 	for choice: Array in [["Go on from the last safe place", &"again"], ["Let the story end here", &"end"]]:
 		var entry := UiEntry.make(choice[0], func() -> void: chosen.emit(choice[1]))
 		entry.on_light = true
+		entry.framed = true
+		entry.quiet = choice[1] == &"end"
 		column.add_child(entry)
 
 

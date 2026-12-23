@@ -2,7 +2,7 @@ class_name CrowdDaily
 extends CrowdState
 ## An ordinary afternoon: strolls, errands, benches, talks in a circle, work, and time indoors.
 
-enum Plan { STROLL, STAND, CHAT, SIT, HOME, WORK }
+enum Plan { STROLL, STAND, CHAT, SIT, HOME, WORK, WATCH }
 
 ## Longest straight stretch; the ground between its ends is taken as even.
 const STEP := 11.0
@@ -15,6 +15,8 @@ var clip_idle := PackedInt32Array()
 var clip_talk := PackedInt32Array()
 var clip_listen := PackedInt32Array()
 var clip_sit := -1
+var clip_work := -1
+var clip_brisk := -1
 
 ## Per person: walking pace in m/s, gait clip, side of the pavement, age.
 var pace := PackedFloat32Array()
@@ -49,7 +51,7 @@ func setup_daily(cast: CivCast, numbers: CrowdTuning) -> void:
 	goal.fill(-1)
 	node.fill(-1)
 	before.fill(-1)
-	for clip_name: StringName in [&"idle", &"idle_b", &"look_around", &"arms_crossed"]:
+	for clip_name: StringName in [&"idle", &"idle_b", &"look_around", &"arms_crossed", &"pockets"]:
 		if cast.clip(clip_name) >= 0:
 			clip_idle.append(cast.clip(clip_name))
 	for clip_name: StringName in [&"talk", &"talk_b", &"talk_c"]:
@@ -59,6 +61,8 @@ func setup_daily(cast: CivCast, numbers: CrowdTuning) -> void:
 		if cast.clip(clip_name) >= 0:
 			clip_listen.append(cast.clip(clip_name))
 	clip_sit = cast.clip(&"sit")
+	clip_work = cast.clip(&"work")
+	clip_brisk = cast.clip(&"walk_brisk")
 
 
 ## Give somebody a first place: at home, on a way or at a spot.
@@ -97,7 +101,7 @@ func decide(i: int) -> void:
 	match mode[i]:
 		Mode.INSIDE:
 			# So many stay in that the streets look like an ordinary afternoon.
-			if inside_count < int(count * tuning.indoors) and rng.randf() < 0.85:
+			if inside_count < int(count * tuning.indoors) and rng.randf() < 0.96:
 				wake_in(i, rng.randf_range(15.0, 50.0))
 			else:
 				_leave_house(i)
@@ -114,26 +118,64 @@ func decide(i: int) -> void:
 
 func make_plan(i: int) -> void:
 	var here := places[home[i]]
+	var empty := inside_count < int(count * tuning.indoors * 0.97)
+	if here.doors.size() > 0 and rng.randf() < (0.45 if empty else 0.12):
+		_go_home(i)
+		return
 	var dice := rng.randf()
 	if here.jobs.size() > 0 and dice < 0.6:
 		_errand(i, here.jobs[rng.randi() % here.jobs.size()], Plan.WORK)
-	elif dice < 0.40 or (here.errands.is_empty() and here.doors.is_empty()):
-		_stroll(i, rng.randi_range(5, 22))
-	elif dice < 0.50 and here.benches.size() > 0:
+	elif dice < 0.36 or here.errands.is_empty():
+		_stroll(i, rng.randi_range(5, 18))
+	elif dice < 0.44 and here.benches.size() > 0:
 		_errand(i, here.benches[rng.randi() % here.benches.size()], Plan.SIT)
-	elif dice < 0.80 and here.errands.size() > 0:
-		# Mostly somewhere near.
-		var best := here.errands[rng.randi() % here.errands.size()]
-		var from := where(i)
-		for n in 3:
-			var other := here.errands[rng.randi() % here.errands.size()]
-			if here.spots[other].position.distance_squared_to(from) < here.spots[best].position.distance_squared_to(from):
-				best = other
-		_errand(i, best, Plan.CHAT if here.spots[best].capacity > 1 else Plan.STAND)
-	elif here.doors.size() > 0:
-		_go_home(i)
+	elif dice < 0.90:
+		_meet(i)
+	elif here.errands.size() > 0:
+		var spot := _best_of(here, here.errands, 5, where(i))
+		_errand(i, spot, Plan.CHAT if here.spots[spot].capacity > 1 else Plan.STAND)
 	else:
 		_stroll(i, rng.randi_range(4, 10))
+
+
+## Go and talk: join others close by, or begin a group and take somebody along who happens to pass.
+func _meet(i: int) -> void:
+	var here := places[home[i]]
+	var from := where(i)
+	var spot := here.meeting_near(from, 60.0)
+	if spot < 0:
+		_stroll(i, rng.randi_range(4, 10))
+		return
+	if here.spot_used[spot] == 0:
+		var asked := 0
+		for other in people_in(from, 30.0):
+			if other == i or home[other] != home[i] or here.spot_used[spot] >= here.spots[spot].capacity - 1:
+				continue
+			if mode[other] == Mode.STAND or mode[other] == Mode.WALK and plan[other] == Plan.STROLL:
+				_release_spot(other)
+				node[other] = -1
+				_errand(other, spot, Plan.CHAT)
+				asked += 1
+				if asked > i % 3:
+					break
+	_errand(i, spot, Plan.CHAT)
+
+
+## Some of the spots looked at, and the one that draws most.
+func _best_of(here: CrowdPlace, list: PackedInt32Array, tries: int, from: Vector3) -> int:
+	var best := list[rng.randi() % list.size()]
+	for n in tries:
+		var other := list[rng.randi() % list.size()]
+		if _pull(here, other, from) < _pull(here, best, from):
+			best = other
+	return best
+
+
+## Lower is better: near, and best with somebody there to talk to.
+func _pull(here: CrowdPlace, spot: int, from: Vector3) -> float:
+	var used := here.spot_used[spot]
+	var room := here.spots[spot].capacity - used
+	return here.spots[spot].position.distance_to(from) * (0.3 if used > 0 and room > 0 else (5.0 if room <= 0 else 1.0))
 
 
 func _stroll(i: int, count_of_legs: int) -> void:
@@ -150,7 +192,7 @@ func _errand(i: int, spot: int, what: Plan) -> void:
 	if here.spot_used[spot] >= here.spots[spot].capacity or here.spot_node[spot] < 0:
 		_stroll(i, rng.randi_range(3, 9))
 		return
-	here.spot_used[spot] += 1
+	here.book(spot, 1)
 	plan[i] = what
 	goal[i] = spot
 	_set_path(i, here.spots[spot].position)
@@ -194,7 +236,13 @@ func _walk_on(i: int) -> void:
 	if at >= way.size() or (at == way.size() - 1 and Vector2(way[at].x - from.x, way[at].z - from.z).length_squared() < 0.5):
 		_arrive(i)
 		return
-	walk_to(i, from, way[at], at < way.size() - 1)
+	var hurry := _hurry(i)
+	walk_to(i, from, way[at], at < way.size() - 1, pace[i] * hurry, clip_brisk if hurry > 1.3 else -1)
+
+
+## How much faster than usual somebody walks towards a goal.
+func _hurry(i: int) -> float:
+	return 1.2 if plan[i] == Plan.WATCH else 1.0
 
 
 func _stroll_on(i: int) -> void:
@@ -276,7 +324,7 @@ func _arrive(i: int) -> void:
 		Plan.WORK:
 			var job := here.spots[goal[i]]
 			mode[i] = Mode.WORK
-			stay(i, job.yaw + rng.randf_range(-0.6, 0.6), clip_idle[rng.randi() % clip_idle.size()], 1.0)
+			stay(i, job.yaw + rng.randf_range(-0.6, 0.6), clip_work if rng.randf() < 0.7 else clip_idle[rng.randi() % clip_idle.size()], rng.randf_range(0.85, 1.15))
 			wake_in(i, rng.randf_range(8.0, 40.0))
 		_:
 			_pause(i)
@@ -304,7 +352,7 @@ func _join(i: int) -> void:
 	var ring := 0.62 + 0.06 * minf(here.spot_used[goal[i]], 5.0) + rng.randf_range(0.0, 0.12)
 	var at := spot.position + Vector3(sin(angle), 0.0, cos(angle)) * ring
 	at.y = Game.world.get_floor_height(at.x, at.z)
-	legs[i] = rng.randi_range(4, 14)
+	legs[i] = rng.randi_range(8, 26)
 	var span := go(i, at, 0.9, gait[i])
 	wake_in(i, span + 0.02)
 
@@ -320,7 +368,11 @@ func _keep_talking(i: int) -> void:
 	var facing := atan2(-(spot.position.x - at.x), -(spot.position.z - at.z))
 	var key := home[i] * 4096 + goal[i]
 	var word: Vector2 = speakers.get(key, Vector2(-1.0, 0.0))
-	var alone: bool = places[home[i]].spot_used[goal[i]] < 2
+	var company := 0
+	for other in people_in(spot.position, 2.2):
+		if mode[other] == Mode.CHAT and goal[other] == goal[i]:
+			company += 1
+	var alone := company < 2
 	if not alone and (word.y < now or int(word.x) == i and word.y < now + 0.5):
 		# Somebody has to say something; the one who asks first does.
 		var until := now + rng.randf_range(3.0, 8.0)
@@ -335,8 +387,7 @@ func _keep_talking(i: int) -> void:
 
 func _release_spot(i: int) -> void:
 	if goal[i] >= 0 and plan[i] in [Plan.CHAT, Plan.SIT, Plan.WORK, Plan.STAND]:
-		var here := places[home[i]]
-		here.spot_used[goal[i]] = maxi(here.spot_used[goal[i]] - 1, 0)
+		places[home[i]].book(goal[i], -1)
 	goal[i] = -1
 
 

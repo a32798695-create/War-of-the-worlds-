@@ -1,6 +1,9 @@
 """Outfits: parts of garments put together, with the colours each person can change."""
+import bpy  # noqa: F401  (makes mathutils importable)
 import numpy as np
 import scipy.sparse as sparse
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from scipy.sparse import csgraph
 
 from . import hands
@@ -22,8 +25,6 @@ GARMENTS = {
     "shirt": ("outfit_male_casualsuit03", (0,)),
     "field_jacket": ("outfit_male_casualsuit05", (0, 3)),
     "shirt_front": ("outfit_male_casualsuit05", (2,)),
-    "suit_jacket": ("outfit_male_elegantsuit01", (0,)),
-    "suit_trousers": ("outfit_male_elegantsuit01", (1,)),
     "blouse": ("outfit_female_elegantsuit01", (0,)),
     "slacks": ("outfit_female_casualsuit01", (1,)),
     "db_trousers": ("outfit_toigo_male_double-breasted_suit", (0,)),
@@ -33,11 +34,6 @@ GARMENTS = {
     "ladies_trousers": ("outfit_toigo_female_double-breasted_suit", (0,)),
     "ladies_jacket": ("outfit_toigo_female_double-breasted_suit", (1, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)),
     "ladies_shirt": ("outfit_toigo_female_double-breasted_suit", (2, 4, 5, 6)),
-    "ladies_tie": ("outfit_toigo_female_double-breasted_suit", (3,)),
-    "blazer": ("outfit_toigo_suit_with_dinner_jacket", (0,)),
-    "blazer_shirt": ("outfit_toigo_suit_with_dinner_jacket", (4, 6)),
-    "dark_trousers": ("outfit_toigo_suit_with_dinner_jacket", (1,)),
-    "dungarees": ("outfit_male_worksuit01", (0, 2, 3, 4)),
     "long_skirt": ("outfit_toigo_dress_with_tiered_skirt", (0,)),
 }
 
@@ -109,6 +105,25 @@ def cut(piece, keep, name=None):
     number[used] = np.arange(len(used))
     return Piece(piece.kind, piece.verts[used], number[piece.tris[keep]], piece.uvs, piece.tri_uvs[keep], piece.weights[used],
                  piece.picture, piece.normal, piece.cutoff, name or piece.name)
+
+
+def tucked(shoe, over, rig, room=0.005):
+    """Shoes whose upper part stays inside the trousers."""
+    tree = BVHTree.FromPolygons(over.verts.tolist(), over.tris.tolist())
+    verts = shoe.verts.copy()
+    for i, p in enumerate(verts):
+        side = "l" if p[0] > 0 else "r"
+        ankle, knee = rig.heads[BONE_INDEX["foot_" + side]], rig.heads[BONE_INDEX["calf_" + side]]
+        middle = ankle + (knee - ankle) * (p[1] - ankle[1]) / (knee[1] - ankle[1])
+        way = (p - middle) * (1, 0, 1)
+        far = np.linalg.norm(way)
+        if far < 1e-4:
+            continue
+        hit = tree.ray_cast(Vector(middle), Vector(way / far), 0.2)
+        if hit[0] is not None and far > hit[3] - room:
+            verts[i] = middle + way / far * max(hit[3] - room, 0.01)
+    shoe.verts = verts
+    return shoe
 
 
 # -- colours -----------------------------------------------------------------------------------

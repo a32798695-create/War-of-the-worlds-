@@ -1,6 +1,7 @@
 extends AtmosphereCase
-## Main-thread time of a session on the bare stage: sky, sound, player, story and
-## interface together, since hardly anything else runs there. Budget: 1 ms.
+## Main-thread time of sky, sound, player, story and interface together, in a
+## session on the test ground where world, people and machines stand still but still
+## answer questions. Budget: 1 ms.
 
 const BUDGET_MS := 1.0
 
@@ -15,10 +16,10 @@ class Marker:
 		process_physics_priority = process_priority
 
 	func _process(_delta: float) -> void:
-		process_at = Time.get_ticks_usec()
+		process_at = TestCase.work_clock()
 
 	func _physics_process(_delta: float) -> void:
-		physics_at = Time.get_ticks_usec()
+		physics_at = TestCase.work_clock()
 
 
 func after_each() -> void:
@@ -50,6 +51,8 @@ func test_each_chapter_stays_in_budget() -> void:
 		await start(chapter)
 		hold(&"move_forward")
 		await seconds(1.0)
+		for other: Node in [Game.world, Game.population, Game.machines]:
+			other.process_mode = Node.PROCESS_MODE_DISABLED
 		var cost := await _measure()
 		print("        %s: %.2f ms per frame on the main thread" % [chapter, cost])
 		check(cost < BUDGET_MS, "%s takes %.2f ms" % [chapter, cost])

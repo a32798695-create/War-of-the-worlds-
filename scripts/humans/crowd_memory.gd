@@ -22,7 +22,15 @@ static func write(people: CrowdPopulation) -> Dictionary:
 		if crowd.mode[i] > CrowdState.Mode.INSIDE and near.size() < MOST * FIELDS:
 			var at := crowd.where(i)
 			near.append_array([i, at.x, at.z, crowd.yaw_of(i), crowd.mode[i], crowd.fear[i]])
-	return {"count": crowd.count, "gone": gone, "near": near, "evacuated": people.evacuated, "captured": people.captured, "exodus": crowd.exodus}
+	return {"count": crowd.count, "gone": gone, "near": near, "evacuated": people.evacuated, "captured": people.captured, "given_up": _left(crowd)}
+
+
+## Seconds until each settlement gives up, on a clock that starts anew.
+static func _left(crowd: CrowdFear) -> PackedFloat64Array:
+	var out := crowd.given_up.duplicate()
+	for p in out.size():
+		out[p] -= crowd.now
+	return out
 
 
 static func read(people: CrowdPopulation, state: Dictionary) -> void:
@@ -34,7 +42,9 @@ static func read(people: CrowdPopulation, state: Dictionary) -> void:
 	for i in crowd.count:
 		if gone[i >> 3] & (1 << (i & 7)) and crowd.mode[i] != CrowdState.Mode.GONE:
 			people.take_out(i)
-	crowd.exodus = state["exodus"]
+	var left: PackedFloat64Array = state["given_up"]
+	for p in left.size():
+		crowd.given_up[p] = crowd.now + left[p]
 	var near: PackedFloat32Array = state["near"]
 	for k in range(0, near.size(), FIELDS):
 		var i := int(near[k])

@@ -2,7 +2,7 @@
 // the direction of the wire, UV.y the edge (-1 or 1), UV2.x the radius in millimetres,
 // UV2.y how freely that point swings.
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_disabled, skip_vertex_transform, alpha_to_coverage_and_one;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_disabled, skip_vertex_transform, alpha_to_coverage_and_one;
 
 #include "world_common.gdshaderinc"
 #include "coverage.gdshaderinc"

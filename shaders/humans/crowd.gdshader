@@ -10,6 +10,9 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 
 #include "crowd_pose.gdshaderinc"
 
+// Metres by which a figure is thinner than usual: those that only throw shadows must not shade themselves.
+uniform highp float thinner = 0.0;
+
 varying lowp vec3 shade;
 
 void vertex() {
@@ -17,7 +20,7 @@ void vertex() {
 	vec3 facing;
 	vec4 paint;
 	int person = crowd_vertex(MODEL_MATRIX, COLOR, INSTANCE_CUSTOM, VERTEX.xy, place, facing, paint);
-	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
+	VERTEX = (VIEW_MATRIX * vec4(place - facing * thinner, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(facing, 0.0)).xyz;
 	shade = crowd_color(person, paint);
 }

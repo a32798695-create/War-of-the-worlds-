@@ -1,47 +1,5 @@
-extends TestCase
+extends HumansCase
 ## The people: counting, questions of the other teams, places they may stand in, clips that do not skate.
-
-var session: GameSession
-var people: CrowdPopulation
-
-
-func _start(on_test_ground := true) -> void:
-	Game.chapter = &"free_roam"
-	Game.on_test_ground = on_test_ground
-	session = (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
-	add_child(session)
-	if not session.is_ready:
-		await Events.session_ready
-	people = Game.population as CrowdPopulation
-
-
-func after_each() -> void:
-	if is_instance_valid(session):
-		session.queue_free()
-		await get_tree().process_frame
-		await get_tree().process_frame
-	session = null
-	people = null
-	Game.on_test_ground = false
-	Game.set_phase(Game.Phase.MENU)
-	Game.chapter = &"prologue"
-
-
-## Let the crowd live without waiting for pictures.
-func _live(seconds: float) -> void:
-	for step in int(seconds * 30.0):
-		people._process(1.0 / 30.0)
-		if step % 300 == 0:
-			await get_tree().process_frame
-
-
-func _check_sum(when: String) -> void:
-	check_eq(people.get_active_count() + people.get_evacuated_count() + people.get_captured_count(), people.get_initial_count(), "nobody is lost " + when)
-	var here := 0
-	for i in people.crowd.count:
-		if people.crowd.mode[i] != CrowdState.Mode.GONE:
-			here += 1
-	check_eq(here, people.get_active_count(), "as many people as are counted " + when)
 
 
 func test_everybody_is_counted() -> void:
@@ -82,9 +40,9 @@ func test_saved_and_back() -> void:
 	await _live(6.0)
 	var at: Vector3 = people.get_hotspots(1)[0].position
 	var taken := people.capture_along(at - Vector3(20.0, 0.0, 0.0), at + Vector3(20.0, 0.0, 0.0), 14.0)
-	var before := Time.get_ticks_usec()
+	var before := TestCase.work_clock()
 	var state := people.save_state()
-	var cost := Time.get_ticks_usec() - before
+	var cost := TestCase.work_clock() - before
 	check(cost < 6000, "saving took %d us" % cost)
 	check(var_to_bytes(state).size() < 6000, "%d bytes to save" % var_to_bytes(state).size())
 	await after_each()

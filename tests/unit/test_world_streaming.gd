@@ -29,9 +29,9 @@ func test_ride_without_hitches() -> void:
 	for i in 300:
 		walker.global_position.x += 20.0 / 60.0
 		walker.global_position.y = world.get_floor_height(walker.global_position.x, walker.global_position.z) + 1.7
-		var started := Time.get_ticks_usec()
+		var started := TestCase.work_clock()
 		world._process(1.0 / 60.0)
-		spent.append(Time.get_ticks_usec() - started)
+		spent.append(TestCase.work_clock() - started)
 		await get_tree().process_frame
 	spent.sort()
 	check(spent[150] < 1500, "half of the frames take less than %d microseconds" % spent[150])

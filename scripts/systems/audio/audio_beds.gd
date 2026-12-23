@@ -1,15 +1,19 @@
 class_name AudioBeds
 extends Node
 ## The constant layers: wind, leaves, rain, birds, insects, traffic. Each layer
-## is one looping voice whose loudness follows AudioScene. Silent layers stop,
-## so only what can be heard costs anything.
+## is one looping voice whose loudness follows AudioScene. A layer nobody hears
+## stops, and after a while its recording leaves the memory.
 
 const LAYERS: Array[StringName] = [
 	&"wind_calm", &"wind_gust", &"wind_gale", &"wind_trees", &"wind_wires", &"leaves_rustle",
 	&"rain_light", &"rain_heavy", &"rain_roof", &"birds_day", &"insects_night", &"traffic", &"crowd_panic",
 ]
 
+## Seconds a silent layer stays ready.
+const KEEP := 25.0
+
 var _voices: Dictionary[StringName, AudioStreamPlayer] = {}
+var _idle: Dictionary[StringName, float] = {}
 var _levels: Dictionary[StringName, float] = {}
 var _targets: Dictionary[StringName, float] = {}
 
@@ -52,6 +56,10 @@ func update(delta: float, scene: AudioScene, muted: float) -> void:
 		var level := lerpf(_levels[id], _targets[id], 1.0 - exp(-delta * 1.4))
 		_levels[id] = level
 		_apply(id, level)
+		_idle[id] = 0.0 if level >= 0.004 else float(_idle.get(id, 0.0)) + delta
+		if _idle[id] > KEEP and _voices.has(id):
+			_voices[id].queue_free()
+			_voices.erase(id)
 
 
 func get_level(id: StringName) -> float:
@@ -66,10 +74,10 @@ func _apply(id: StringName, level: float) -> void:
 		return
 	if voice == null:
 		var entry := Sfx.get_entry(id)
-		if entry == null or entry.streams.is_empty():
+		if entry == null or entry.is_silent() or not entry.fetch():
 			return
 		voice = AudioStreamPlayer.new()
-		voice.stream = entry.streams[0]
+		voice.stream = entry.pick()
 		voice.bus = entry.bus
 		voice.set_meta(&"gain", entry.volume_db)
 		add_child(voice)

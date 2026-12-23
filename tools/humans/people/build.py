@@ -5,8 +5,8 @@ import time
 
 import numpy as np
 
-from . import atlas, cast, heads, model
-from .bodies import Wardrobe
+from . import atlas, cast, heads, model, undershirt
+from .bodies import LEGS, SHOES, TOP, Wardrobe, tucked
 from .raster import linear_to_srgb
 
 CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_cache", "models")
@@ -20,7 +20,7 @@ def head(source, rig, number):
     if spec.get("hat"):
         parts += spec["hat"](source, rig, spec, info, hair)
     corner = number % HEADS_PER_LAYER
-    layer = len(cast.BODIES) + number // HEADS_PER_LAYER
+    layer = number // HEADS_PER_LAYER
     out = _finish(parts, HEAD_SIZE, layer, ((corner % 2) * 0.5, 0.5 - (corner // 2) * 0.5), 0.5)
     if hair is not None:
         out["hair"] = _hair(hair, spec, number)
@@ -32,12 +32,23 @@ def body(source, rig, number):
     spec = cast.BODIES[number]
     wardrobe = Wardrobe(source, rig, spec["macro"])
     parts = spec["make"](wardrobe)
+    shoes = [p for p in parts if p.zone == SHOES]
+    if len(shoes) == 1:
+        # Without boots over the trousers.
+        for part in [p for p in parts if p.zone in (TOP, LEGS)]:
+            if part.piece.verts[:, 1].min() < 0.3:
+                tucked(shoes[0].piece, part.piece, rig)
+    shirt = undershirt.sew([p for p in parts if p.zone not in (LEGS, SHOES)], spec["sit"], number)
+    parts.append(shirt)
     for i, part in enumerate(parts):
-        over = [p.piece for k, p in enumerate(parts) if k != i and p.zone < part.zone]
+        over = [p.piece for p in parts if p is not part and p is not shirt and (p.zone < part.zone or part is shirt)]
         if over:
             away = model.hidden(part.piece, over)
             if away.any():
                 from .bodies import cut
+                if part is shirt and (~away).sum() < 12:
+                    parts.remove(shirt)
+                    break
                 part.piece = cut(part.piece, ~away)
     parts.append(wardrobe.hands(spec["skin"], spec.get("forearms", False)))
     return _finish(parts, BODY_SIZE, number, (0.0, 0.0), 1.0)

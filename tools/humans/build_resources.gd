@@ -69,6 +69,7 @@ func _fill_people(out: CivCast) -> void:
 		var spec: Dictionary = _info.heads[i]
 		out.head_names.append(spec.name)
 		out.head_fits.append(FITS[spec.sit])
+		out.head_work.append(spec.work)
 		out.head_ages.append(spec.age)
 		out.head_races.append(spec.race)
 		out.head_colors.append(_colors(spec.colors))
@@ -138,6 +139,7 @@ func _fill_crowd(out: CivCast) -> void:
 	for clip: Dictionary in _info.clips:
 		out.clip_names.append(clip.name)
 		out.clip_table.append(Vector4(clip.first, clip.frames, clip.seconds, clip.way))
+		out.clip_hands.append(int(clip.hands))
 		out.clip_loops.append(0 if clip.kind == "once" else 1)
 
 
