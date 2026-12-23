@@ -84,7 +84,8 @@ void fragment() {
 		m.y = sqrt(max(1.0 - dot(m.xz, m.xz), 0.05));
 		n = normalize(mix(n, m, blend_far));
 		shade = mix(1.0, r.b, blend_far);
-		open_water = smoothstep(0.35, 0.65, r.r) * blend_far;
+		// The map is coarse: a wall that rises from a pond is not water.
+		open_water = smoothstep(0.35, 0.65, r.r) * smoothstep(0.45, 0.20, steep) * blend_far;
 	}
 	vec3 albedo = far * mix(1.0, 0.66, wet);
 	float rough = mix(0.93, 0.70, wet);
@@ -224,8 +225,13 @@ void fragment() {
 	// Bare rock has a grain of its own when seen from afar.
 	float crag = smoothstep(0.55, 0.95, steep) * blend_far;
 	if (crag > 0.01) {
-		vec4 grain = texture(macro_noise, vec2(xz.x - xz.y * 0.3, world_pos.y * 2.2) / 47.0);
-		albedo *= mix(1.0, 0.60 + 0.95 * grain.g * (0.5 + grain.b), crag);
+		vec2 beds = vec2(xz.x - xz.y * 0.3, world_pos.y * 2.2);
+		vec4 grain = texture(macro_noise, beds / 47.0);
+		vec4 chips = texture(macro_noise, beds.yx / 9.0);
+		// The map is painted from above and would smear down a wall, so walls have their own
+		// colour, dark in the joints between the beds.
+		albedo = mix(albedo, mix(vec3(0.140, 0.132, 0.120), vec3(0.262, 0.236, 0.198), chips.r * 0.6 + grain.r * 0.4), smoothstep(0.75, 1.15, steep) * blend_far);
+		albedo *= mix(1.0, (0.60 + 0.95 * grain.g * (0.5 + grain.b)) * (0.80 + 0.40 * chips.g), crag);
 		n = normalize(n + vec3(grain.r - 0.5, 0.0, grain.a - 0.5) * 0.8 * crag);
 	}
 	if (open_water > 0.0) {
