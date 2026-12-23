@@ -60,6 +60,12 @@ func prepare() -> void:
 	looks = CrowdLooks.new()
 	looks.setup(cast, places, home, crowd.rng)
 	_give_habits()
+	# Where the player will stand; the camera comes later.
+	var starts := Game.world.get_sites(&"player_start")
+	if Game.resume_state.has("player_at"):
+		crowd.eye = Game.resume_state.player_at
+	elif not starts.is_empty():
+		crowd.eye = starts[0].position
 	for i in initial:
 		crowd.settle(i)
 		if i % 300 == 299:

@@ -6,6 +6,8 @@ extends RefCounted
 const TRIES := 40
 ## Free ground wanted on every side, enough to walk around the thing.
 const ELBOW_ROOM := 2.4
+## No supply box within so many metres of another.
+const BOX_GAP := 130.0
 ## World, props and vegetation.
 const SOLID := 1 | 2 | 64
 
@@ -90,7 +92,12 @@ static func supplies() -> PackedVector3Array:
 	dice.seed = 907
 	var out := PackedVector3Array()
 	for site: SiteInfo in Game.world.get_sites(&"supply"):
-		out.append(site.position)
+		# Every shop could have one; a box is worth something as long as it is rare.
+		var crowded := false
+		for other in out:
+			crowded = crowded or Vector2(other.x - site.position.x, other.z - site.position.z).length() < BOX_GAP
+		if not crowded:
+			out.append(site.position)
 	if not out.is_empty():
 		return out
 	# None named: one near the middle of every settlement and at every way out.

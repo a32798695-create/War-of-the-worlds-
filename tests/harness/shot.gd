@@ -42,7 +42,7 @@ func _run() -> void:
 		push_error("shot: cannot load %s" % path)
 		get_tree().quit(2)
 		return
-	await _first_frame()
+	await ViewPoint.first_frame(self)
 	ViewPoint.draw(false)
 	_scene = packed.instantiate()
 	get_tree().root.add_child(_scene)
@@ -57,21 +57,6 @@ func _run() -> void:
 		await _take(shot)
 		print("SHOT programs built so far %s, this process held %.0f MB at most" % [PhoneBudget.programs(), SystemFile.memory("VmHWM")])
 	get_tree().quit()
-
-
-## The renderer builds some tables during its very first 3D frame and runs waiting commands in the
-## middle of it. The game's menu draws that frame long before the valley exists; so does this. With
-## glow, like every picture of the game: one single frame without it, and the engine builds each
-## material's program a second time for a way of drawing that is never used.
-func _first_frame() -> void:
-	var camera := Camera3D.new()
-	camera.environment = Environment.new()
-	camera.environment.glow_enabled = true
-	add_child(camera)
-	camera.make_current()
-	await RenderingServer.frame_post_draw
-	camera.queue_free()
-	await get_tree().process_frame
 
 
 ## Neutral light for scenes that bring none of their own.
