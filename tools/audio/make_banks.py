@@ -83,6 +83,10 @@ INTERFACE = {
 FIELDS = {"volume_jitter_db": 1.0, "pitch_jitter": 0.05, "distance_cutoff_hz": 5000.0, "travel_delay": False, "max_voices": 6, "priority": 5, "caption": "", "muffled": False}
 
 
+# Bytes from which a single recording stays on the disk until it is wanted.
+ON_DEMAND = 120_000
+
+
 def find(patterns):
     found = []
     for pattern in patterns.split():
@@ -95,13 +99,16 @@ def write_bank(name, table):
     ids, external, entries = {}, [], []
     for sound, (patterns, bus, volume, unit, reach, extra) in table.items():
         streams = []
-        for path in find(patterns):
+        files = find(patterns)
+        # A long loop is only named; the game reads it when it is wanted.
+        on_demand = f"res://{os.path.relpath(files[0], ROOT)}" if len(files) == 1 and os.path.getsize(files[0]) > ON_DEMAND else ""
+        for path in ([] if on_demand else files):
             if path not in ids:
                 ids[path] = f"s{len(ids) + 1}"
                 external.append(f'[ext_resource type="AudioStream" path="res://{os.path.relpath(path, ROOT)}" id="{ids[path]}"]')
             streams.append(f'ExtResource("{ids[path]}")')
-        lines = [f'[sub_resource type="Resource" id="{sound}"]', 'script = ExtResource("entry")',
-                 f'streams = Array[AudioStream]([{", ".join(streams)}])', f"volume_db = {float(volume)}", f'bus = &"{bus}"',
+        source = f'loop_file = "{on_demand}"' if on_demand else f'streams = Array[AudioStream]([{", ".join(streams)}])'
+        lines = [f'[sub_resource type="Resource" id="{sound}"]', 'script = ExtResource("entry")', source, f"volume_db = {float(volume)}", f'bus = &"{bus}"',
                  f"unit_size = {float(unit)}", f"max_distance = {float(reach)}"]
         loop = patterns.split()[0] in LOOPS or any(p.endswith("*") and patterns.startswith(p[:-1]) for p in LOOPS)
         if loop:

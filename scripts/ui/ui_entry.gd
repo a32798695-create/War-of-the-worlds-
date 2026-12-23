@@ -80,10 +80,15 @@ func _draw() -> void:
 	var accent := UiStyle.color(&"accent")
 	if framed:
 		var box := Rect2(Vector2(2, 12), size - Vector2(4, 24))
+		var line := size.y * 0.5 - (0.0 if note.is_empty() else 21.0)
+		if on_light:
+			draw_rect(box, UiStyle.color(&"ink", 0.05 + 0.10 * ease_ + 0.12 * _press))
+			draw_rect(box, UiStyle.color(&"ink", 0.45 if quiet else 0.85), false, 3.0)
+			UiStyle.draw_text(self, style, Vector2(0, line), caption, UiStyle.color(&"ink", 0.92), HORIZONTAL_ALIGNMENT_CENTER, size.x)
+			return
 		draw_rect(box, Color(UiStyle.color(&"ink"), 0.55))
 		draw_rect(box, Color(accent, 0.22 * ease_ + 0.3 * _press))
 		draw_rect(box, UiStyle.color(&"dim").lerp(accent, ease_) if quiet else accent, false, 3.0)
-		var line := size.y * 0.5 - (0.0 if note.is_empty() else 21.0)
 		UiStyle.draw_text(self, style, Vector2(0, line), caption, UiStyle.color(&"paper"), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		UiStyle.draw_text(self, &"label", Vector2(0, line + 48.0), note, UiStyle.color(&"paper", 0.8), HORIZONTAL_ALIGNMENT_CENTER, size.x)
 		return
@@ -95,7 +100,7 @@ func _draw() -> void:
 	var rest := UiStyle.color(&"paper", 0.84 if is_pick else 0.92) if UiDevice.is_touch() else UiStyle.color(&"dim")
 	var tint := rest.lerp(UiStyle.color(&"paper"), ease_)
 	if on_light:
-		tint = UiStyle.color(&"ink", 0.55 + 0.45 * ease_)
+		tint = UiStyle.color(&"ink", 0.62 + 0.38 * ease_)
 	if disabled:
 		tint = UiStyle.color(&"faint")
 	var x := 22.0 + 12.0 * ease_
