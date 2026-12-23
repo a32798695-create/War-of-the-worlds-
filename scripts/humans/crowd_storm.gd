@@ -33,7 +33,10 @@ func setup_storm(cast: CivCast) -> void:
 
 func decide(i: int) -> void:
 	if storm == null or not storm.is_running() or mode[i] == Mode.SIT and rng.randf() < 0.5:
-		super.decide(i)
+		if homewards > 1.0 and mode[i] > Mode.INSIDE and plan[i] != Plan.HOME and inside_count < int(count * indoors) and rng.randf() < 0.6:
+			_hurry_home(i)
+		else:
+			super.decide(i)
 		return
 	var at := where(i)
 	var to := storm.position() - at
@@ -94,7 +97,9 @@ func _hurry_home(i: int) -> void:
 		_stroll(i, 6)
 		return
 	# Any door will do that is not far.
-	var door := here.door_near(where(i), 60.0)
+	var door := here.door_near(where(i), 20.0)
+	if door < 0:
+		door = here.door_near(where(i), 45.0)
 	if door < 0 or rng.randf() < 0.2:
 		_go_home(i)
 		return
@@ -107,6 +112,16 @@ func _hurry(i: int) -> float:
 	if plan[i] == Plan.HOME and storm != null and storm.is_running():
 		return 1.35 + 0.02 * (i % 16)
 	return super(i)
+
+
+## Rain or a dry sky again. Rain makes those who are out think of a roof within half a minute.
+func set_weather(share_inside: float, wet: bool) -> void:
+	indoors = share_inside
+	homewards = 1.4 if wet else 1.0
+	if wet:
+		for i in count:
+			if mode[i] > Mode.INSIDE and mode[i] < Mode.WATCH:
+				wake_in(i, 1.0 + rng.randf() * 28.0)
 
 
 ## A new stage has begun: those near the place notice at once, not at their next step.

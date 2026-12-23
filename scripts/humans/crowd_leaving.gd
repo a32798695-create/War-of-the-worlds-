@@ -7,6 +7,8 @@ signal left_valley(person: int, site: SiteInfo)
 
 ## How much faster than on a stroll people walk who leave for good.
 const HASTE := 1.3
+## Mark in `legs`: has found a place to stand at the meeting point.
+const WAITING := -7
 ## Metres nearer to or farther from the machine to try when something stands in the way round it.
 const ELSEWHERE: Array[float] = [0.0, 7.0, -7.0, 14.0, 0.0, 9.0]
 
@@ -37,7 +39,7 @@ func _leave_on(i: int, at: Vector3, threat: Vector3) -> void:
 		k += 1
 	path_at[i] = k
 	if k >= way.size():
-		left_valley.emit(i, places[home[i]].exit_site)
+		_wait_for_ride(i, at, threat)
 		return
 	if threat != Vector3.INF and _mind_machine(i, at, threat):
 		return
@@ -50,6 +52,27 @@ func _leave_on(i: int, at: Vector3, threat: Vector3) -> void:
 			break
 	speed += maxf(fear[i] - 0.15, 0.0) * 2.6
 	walk_to(i, at, way[k], true, speed, clip_brisk if speed < 2.3 else run_clip(i, speed))
+
+
+## At the meeting point: as long as somebody looks on they stand together there, then they are on their way.
+func _wait_for_ride(i: int, at: Vector3, threat: Vector3) -> void:
+	if threat != Vector3.INF and Vector2(at.x - threat.x, at.z - threat.z).length() < tuning.danger:
+		legs[i] = 0
+		_run_over_land(i, at, threat)
+		return
+	if not is_seen(at, 110.0):
+		left_valley.emit(i, places[home[i]].exit_site)
+		return
+	if legs[i] != WAITING:
+		legs[i] = WAITING
+		var angle := i * 2.399
+		var stand := at + Vector3(sin(angle), 0.0, cos(angle)) * (2.0 + fmod(i * 1.37, 9.0))
+		if is_free(stand) and is_free(at.lerp(stand, 0.5)):
+			walk_to(i, at, stand, false, pace[i], gait[i])
+			return
+	var middle := places[home[i]].exit_site.position
+	stay(i, _facing(at, middle) + rng.randf_range(-0.8, 0.8), clip_talk[i % clip_talk.size()] if rng.randf() < 0.3 else clip_idle[rng.randi() % clip_idle.size()])
+	wake_in(i, rng.randf_range(3.0, 7.0))
 
 
 ## Never into a machine. Returns true when that decided the next step.

@@ -38,6 +38,9 @@ const SLOTS := 1024
 
 var count := 0
 var now := 0.0
+## The camera and where it looks; INF while there is none. Only small courtesies to the eye depend on it.
+var eye := Vector3.INF
+var gaze := Vector3.FORWARD
 var record := PackedFloat32Array()
 var mode := PackedByteArray()
 ## Settlement a person belongs to.
@@ -283,6 +286,15 @@ func _move_cell(i: int, cell: int) -> void:
 	cell_head[cell] = i
 	@warning_ignore("integer_division")
 	coarse_count[(cell / SIDE / COARSE) * COARSE_SIDE + (cell % SIDE) / COARSE] += 1
+
+
+## Could somebody at this place be watched from close by?
+func is_seen(at: Vector3, reach: float) -> bool:
+	if eye == Vector3.INF:
+		return false
+	var to := at - eye
+	var far := to.length()
+	return far < 6.0 or far < reach and to.dot(gaze) > far * 0.3
 
 
 ## Take somebody out of the neighbour lists.
