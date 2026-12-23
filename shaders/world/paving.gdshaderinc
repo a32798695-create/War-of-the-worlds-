@@ -168,12 +168,12 @@ void fragment() {
 		low = 0.36 + 0.30 * wheel + 0.38 * smoothstep(1.0, 0.1, rim) + 0.35 * (big.a - 0.5);
 	} else if (layer == S_CONCRETE) {
 		vec2 bay = abs(fract(uv / 4.5 + COLOR.g) - 0.5) * 4.5;
-		float joint = smoothstep(2.225 + aa * 0.5, 2.235, max(bay.x, bay.y)) * smoothstep(0.08, 0.02, aa);
+		float joint = smoothstep(2.225 - aa * 0.5, 2.235, max(bay.x, bay.y)) * smoothstep(0.08, 0.02, aa);
 		q.albedo *= (0.77 + 0.31 * big.g) * (1.0 - 0.5 * joint);
 		low = 0.35 + 0.45 * (big.a - 0.4);
 	} else if (layer == S_ASHLAR) {
 		// Kerb stones.
-		float joint = smoothstep(0.445 + aa * 0.5, 0.452, abs(mod(k == 16 ? s : u, 0.92) - 0.46)) * smoothstep(0.05, 0.01, aa);
+		float joint = smoothstep(0.445 - aa * 0.5, 0.452, abs(mod(k == 16 ? s : u, 0.92) - 0.46)) * smoothstep(0.05, 0.01, aa);
 		q.albedo *= (1.0 - 0.5 * joint) * (k == 16 ? 0.92 : 0.74 * smoothstep(-0.14, 0.07, s));
 		q.slope *= 0.4;
 		low = 0.25;
