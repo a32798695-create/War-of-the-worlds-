@@ -5,6 +5,9 @@ extends WorldLayer
 
 const NODES := 65
 const STEP := 2.0
+## The ground's shape lies turned by a quarter (see _turned) and is a millimetre wider than its
+## cell, so that no ray slips through between two of them.
+const TURNED := Basis(Vector3(0, 0, -STEP * 1.00002), Vector3.UP, Vector3(STEP * 1.00002, 0, 0))
 const LAYER_WORLD := 1 << 0
 const LAYER_PROPS := 1 << 1
 const LAYER_VEGETATION := 1 << 6
@@ -148,7 +151,7 @@ func commit(key: int, payload: Variant, _until: int) -> bool:
 	c.ground = PhysicsServer3D.heightmap_shape_create()
 	PhysicsServer3D.shape_set_data(c.ground, p.ground)
 	var body := _body(c.bodies, LAYER_WORLD)
-	PhysicsServer3D.body_add_shape(body, c.ground, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(STEP, 1, STEP)), p.ground_at))
+	PhysicsServer3D.body_add_shape(body, c.ground, Transform3D(TURNED, p.ground_at))
 	for i in p.solid:
 		PhysicsServer3D.body_add_shape(body, _box(c.shapes, p.halves[i]), p.boxes[i])
 	PhysicsServer3D.body_set_space(body, _space)

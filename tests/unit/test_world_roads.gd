@@ -14,6 +14,16 @@ const APPROACH := 40.0
 const STEP := 0.35
 const STEEPEST := 0.577
 
+static var _untouched := false
+
+
+## Other tests open the ground and burn streets: the roads are walked in a valley of their own.
+func before_each() -> void:
+	if not _untouched:
+		await let_go()
+		_untouched = true
+	await super()
+
 
 ## Along the middle of every road: no step, no wall, no water, no house in the way.
 func test_every_road_can_be_walked() -> void:
