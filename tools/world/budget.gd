@@ -19,7 +19,7 @@ func _run() -> void:
 	Settings.set_quality(int(_options.get("quality", "1")) as Settings.Quality)
 	Settings.set_value(&"graphics", &"auto_resolution", false)
 	Game.chapter = &"free_roam"
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 	var session := (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
 	get_tree().root.add_child(session)
 	if not session.is_ready:
@@ -59,7 +59,7 @@ func _measure(view: Dictionary) -> void:
 		await get_tree().process_frame
 	for i in 30:
 		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true
+	ViewPoint.draw(true)
 	for i in 6:
 		await get_tree().process_frame
 	var whole := await _count()
@@ -86,7 +86,7 @@ func _measure(view: Dictionary) -> void:
 		if cost.x > 0:
 			line += "    %-14s %4d draws %6.1f k   (shadows %d, %.1f k)\n" % [name, cost.x, cost.y / 1000.0, cost.z, cost.w / 1000.0]
 	print(line)
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 
 
 ## Draw calls and triangles of the frame, then those of the shadows alone.

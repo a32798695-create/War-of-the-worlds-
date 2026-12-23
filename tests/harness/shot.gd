@@ -43,7 +43,7 @@ func _run() -> void:
 		get_tree().quit(2)
 		return
 	await _first_frame()
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 	_scene = packed.instantiate()
 	get_tree().root.add_child(_scene)
 	if _scene is GameSession and not (_scene as GameSession).is_ready:
@@ -145,12 +145,12 @@ func _take(shot: Dictionary) -> void:
 		ViewPoint.face(str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
 	while not Game.world.is_ready_at(from) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true
+	ViewPoint.draw(true)
 	for i in int(shot.get("frames", 10)):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 	var file := "%s/%s.png" % [_options.get("out", OS.get_user_data_dir()), shot.get("name", "shot")]
 	image.save_png(file)
 	var draws := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)

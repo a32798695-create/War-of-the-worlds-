@@ -11,7 +11,7 @@ const IDLE_MS := 150
 func _run() -> void:
 	Settings.set_quality(int(_options.get("quality", "2")) as Settings.Quality)
 	Game.chapter = StringName(_options.get("chapter", "free_roam"))
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 	_scene = (load(Game.SESSION_SCENE) as PackedScene).instantiate()
 	get_tree().root.add_child(_scene)
 	if not (_scene as GameSession).is_ready:

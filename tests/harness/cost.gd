@@ -30,7 +30,7 @@ func _run() -> void:
 	Settings.set_quality(int(_options.get("quality", "1")) as Settings.Quality)
 	Settings.set_value(&"graphics", &"auto_resolution", false)
 	Game.chapter = StringName(_options.get("chapter", "prologue"))
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 	var session := (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
 	get_tree().root.add_child(session)
 	if not session.is_ready:
@@ -45,7 +45,7 @@ func _run() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	get_tree().paused = true
-	RenderingServer.render_loop_enabled = true
+	ViewPoint.draw(true)
 	await _measure_all()
 	get_tree().quit()
 

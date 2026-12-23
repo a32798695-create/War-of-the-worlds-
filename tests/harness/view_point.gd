@@ -4,22 +4,28 @@ extends RefCounted
 ## and measurements.
 
 
+## Stop or go on drawing. Without the render loop alone the engine still draws whole pictures as
+## long as it has memory to give back, and that is nearly always.
+static func draw(on: bool) -> void:
+	RenderingServer.render_loop_enabled = on
+	(Engine.get_main_loop() as SceneTree).root.disable_3d = not on
+
+
 ## Let the game run on without drawing it. The renderer gives memory back only while it draws, so
 ## an empty picture is drawn once a second.
 static func play(seconds: float) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var clock := 0.0
 	var drawn := 0.0
+	draw(false)
 	while clock < seconds:
 		await tree.physics_frame
 		clock += 1.0 / Engine.physics_ticks_per_second
 		if clock - drawn >= 1.0:
 			drawn = clock
-			tree.root.disable_3d = true
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			RenderingServer.render_loop_enabled = false
-			tree.root.disable_3d = false
 
 
 static func subject(what := "event") -> Vector3:

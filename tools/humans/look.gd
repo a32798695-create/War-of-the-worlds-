@@ -56,12 +56,12 @@ func _wait_for_ground(people: CrowdPopulation, shot: Dictionary) -> void:
 ## Draws and triangles with and without the people.
 func _count_share(people: CrowdPopulation) -> void:
 	people.set_process(false)
-	RenderingServer.render_loop_enabled = true
+	ViewPoint.draw(true)
 	var with_all := await _count()
 	people.visible = false
 	var without := await _count()
 	people.visible = true
-	RenderingServer.render_loop_enabled = false
+	ViewPoint.draw(false)
 	people.set_process(true)
 	print("look: people add %d draws, %.1f k triangles (whole picture %d draws, %.0f k)" % [with_all.x - without.x, (with_all.y - without.y) / 1000.0,
 		with_all.x, with_all.y / 1000.0])
