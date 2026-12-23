@@ -60,8 +60,22 @@ repository; without them the finished files in `models/`, `textures/` and
 with each level of detail, `share` prints what the people add to the picture. `tests/unit/test_humans_valley.gd`
 prints how many people are out in the village at each stage of the story.
 
+## Measured (23 December, MEDIUM, shadows included)
+
+| | Fennick, afternoon | Invasion, people running | Limit |
+|---|---|---|---|
+| Draws | 41 | 38 | 90 |
+| Triangles | 38 k | 50 k | 90 k |
+| Processor time per picture | 0.28 ms | 0.47 to 0.89 ms | 1.4 ms |
+
+One view each. The time is that of the main thread at 30 pictures a second, averaged over
+a minute, on the shared computer. The agents are 0.05 to 0.12 ms of it with sixty people
+in panic round the player. LOW and HIGH were not measured.
+
 ## Next
 
 - Steering between walkers who meet head on: they pass through each other now and then.
 - Rubber boots fade into the trousers on the simpler figures (colour per point only).
 - Both hands point when somebody points.
+- The pavement network brushes the corner of a house in Fennick between (-34, 680) and
+  (-38, 667); that is in the tables of the world.
