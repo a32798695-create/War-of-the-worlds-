@@ -12,6 +12,8 @@ var crowd: CrowdFear
 var tuning: CrowdTuning
 ## People drawn as avatars this time are left out here.
 var avatars: CrowdAvatars
+## Steps to the side, so that people do not walk through each other.
+var aside: CrowdAside
 var drawn := 0
 var materials: Array[ShaderMaterial] = []
 
@@ -25,6 +27,8 @@ var _with_shadows := true
 func setup(cast: CivCast, sim: CrowdFear, looks: CrowdLooks, numbers: CrowdTuning) -> void:
 	crowd = sim
 	tuning = numbers
+	aside = CrowdAside.new(sim)
+	avatars.aside = aside
 	var shapes := ImageTexture.create_from_image(cast.shapes)
 	var motion := ImageTexture.create_from_image(cast.motion)
 	var table := PackedVector4Array(cast.clip_table)
@@ -139,6 +143,7 @@ func _sort(camera: Camera3D) -> void:
 					far_count += 1
 			i = next[i]
 	close.sort()
+	aside.update(close, middle * 0.5, INTERVAL)
 	avatars.choose(close, near)
 	var near_buffer := PackedFloat32Array()
 	var middle_buffer := PackedFloat32Array()
@@ -156,6 +161,12 @@ func _sort(camera: Camera3D) -> void:
 			continue
 		var k := i * FLOATS
 		var row := record.slice(k, k + FLOATS)
+		var beside := aside.of(i)
+		if beside != Vector2.ZERO:
+			row[0] += beside.x
+			row[2] += beside.y
+			row[4] += beside.x
+			row[6] += beside.y
 		if _with_shadows and d < tuning.shadow_until and shadow_count < shadow_room:
 			shadow_buffer.append_array(row)
 			shadow_count += 1

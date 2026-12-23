@@ -115,7 +115,7 @@ listed in [docs/credits](docs/credits).
   its 26 strikes; the machine that climbs out of the ground for two minutes, walks on
   three legs, searches, hunts and burns; touch controls, menus, saving.
 - **Nobody has listened to the sounds yet.** They were made and checked by numbers.
-- **Known weaknesses:** people who run away can pass through each other, and only those close by have
-  real faces. Bark and hedge leaves are blurred up close, and so are cars. Buildings burn but
-  do not fall. Nobody has played it through by hand on a touch screen: the story is walked by a
-  computer player after every change.
+- **Known weaknesses:** only people close by step aside for each other and have real faces.
+  Bark and hedge leaves are blurred up close, and so are cars. Buildings burn but do not fall.
+  Nobody has played it through by hand on a touch screen: the story is walked by a computer
+  player after every change.
