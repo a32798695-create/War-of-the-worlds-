@@ -5,7 +5,7 @@ zone it has and which two bones carry it comes from one picture (columns: points
 Four numbers per texel, TEXELS texels per point:
   0  place x, y, z; bone a + 32 * bone b
   1  facing x, y, z; weight of bone b
-  2  colour zone (+ 8 * second zone); light 0..1; share of the second zone; openness
+  2  colour zone (+ 16 * second zone); light 0..1; share of the second zone; openness
 """
 import numpy as np
 import bpy  # noqa: F401  (makes mathutils importable)
@@ -254,7 +254,7 @@ def pull(rig, cloth, rays):
         wb = weights[b] / max(weights[a] + weights[b], 1e-9)
         out[i, 0] = (*place, a + 32 * b)
         out[i, 1] = (*normal, wb)
-        out[i, 2] = (zone + 8 * zone2, light, share, open_)
+        out[i, 2] = (zone + 16 * zone2, light, share, open_)
     # Points that met nothing take their colour from the nearest neighbour that did.
     for i in np.where(~found)[0]:
         near = [j for j in np.where(found)[0] if rays[j][0] == rays[i][0]]

@@ -28,6 +28,8 @@ const LEVELS := 2
 @export var hair_meshes: Array[ArrayMesh] = []
 @export var head_shades: Array[ArrayMesh] = []
 @export var head_fits := PackedInt32Array()
+## Heads that belong to a kind of work, like those with a hard hat.
+@export var head_work := PackedStringArray()
 @export var head_ages := PackedFloat32Array()
 @export var head_races := PackedStringArray()
 @export var head_colors: Array[Dictionary] = []
@@ -40,6 +42,8 @@ const LEVELS := 2
 @export var clip_names := PackedStringArray()
 ## First row, frames, seconds, metres per round (0: stands).
 @export var clip_table := PackedVector4Array()
+## Shape of the hands in each clip: 0 at rest, 1 closed, 2 pointing, 3 flat.
+@export var clip_hands := PackedByteArray()
 ## 1 for clips that repeat.
 @export var clip_loops := PackedByteArray()
 @export var library: AnimationLibrary

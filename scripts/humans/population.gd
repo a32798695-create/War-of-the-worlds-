@@ -7,6 +7,7 @@ const CAST := "res://models/humans/people.res"
 
 @export var tuning: CrowdTuning
 @export var body_material: ShaderMaterial
+@export var head_material: ShaderMaterial
 @export var hair_material: ShaderMaterial
 
 var cast: CivCast
@@ -61,7 +62,7 @@ func prepare() -> void:
 	avatars = CrowdAvatars.new()
 	avatars.name = "Avatars"
 	add_child(avatars)
-	avatars.setup(cast, crowd, looks, tuning, body_material, hair_material)
+	avatars.setup(cast, crowd, looks, tuning, body_material, head_material, hair_material)
 	drawing = CrowdRenderer.new()
 	drawing.name = "Crowd"
 	drawing.avatars = avatars

@@ -20,7 +20,7 @@ def head(source, rig, number):
     if spec.get("hat"):
         parts += spec["hat"](source, rig, spec, info, hair)
     corner = number % HEADS_PER_LAYER
-    layer = len(cast.BODIES) + number // HEADS_PER_LAYER
+    layer = number // HEADS_PER_LAYER
     out = _finish(parts, HEAD_SIZE, layer, ((corner % 2) * 0.5, 0.5 - (corner // 2) * 0.5), 0.5)
     if hair is not None:
         out["hair"] = _hair(hair, spec, number)
