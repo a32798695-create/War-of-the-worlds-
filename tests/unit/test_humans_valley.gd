@@ -61,7 +61,8 @@ func test_talks_and_benches() -> void:
 		elif people.crowd.mode[i] == CrowdState.Mode.SIT:
 			sitting += 1
 			var bench := people.crowd.places[people.crowd.home[i]].spots[people.crowd.goal[i]]
-			var seat := (at - bench.position).rotated(Vector3.UP, -bench.yaw)
+			# Whoever is just sitting down still moves back onto the seat.
+			var seat := (people.crowd.target_of(i) - bench.position).rotated(Vector3.UP, -bench.yaw)
 			seats["%d %d %d" % [people.crowd.home[i], people.crowd.goal[i], signf(seat.x)]] = true
 			check(absf(absf(seat.x) - 0.36) < 0.05 and absf(seat.z) < 0.12, "somebody sits beside a bench: %s" % seat)
 	print("%d talk, %d of them on asphalt, %d in a wall; %d sit" % [talking, in_the_way, in_walls, sitting])

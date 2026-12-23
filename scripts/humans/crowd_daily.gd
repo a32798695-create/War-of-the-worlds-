@@ -452,9 +452,9 @@ func _join(i: int) -> void:
 		for other in taken:
 			free = free and absf(angle_difference(angle, other)) > room
 		if free:
-			# Not in the wall of the house beside.
+			# Neither in the wall of the house beside nor on the roadway.
 			var stand := spot.position + Vector3(sin(angle), 0.0, cos(angle)) * ring
-			if CrowdFear.is_free(stand):
+			if CrowdFear.is_free(stand) and CrowdPlace.is_off_road(stand):
 				at = stand
 				break
 		angle += 0.7
