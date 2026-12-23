@@ -8,6 +8,8 @@ doors: (x, z, nx, nz) at the threshold with the outward normal. boxes: solid par
 (cx, cz, half w, half d, top) used for collision, sight lines and avoidance.
 open: people can walk in."""
 
+import math
+
 FRONT, BACK, LEFT, RIGHT = (0, -1), (0, 1), (-1, 0), (1, 0)
 B = {}
 
@@ -123,6 +125,34 @@ add("windpump", 3.6, 3.6, 13.0, "farm", (), boxes=[(0, 0, 0.7, 0.7, 12)])
 add("monument", 3.4, 3.4, 6.4, "landmark", ())
 add("bandstand", 7.0, 7.0, 5.6, "shelter", (), boxes=[], open_=True)
 add("well", 2.2, 2.2, 2.8, "landmark", ())
+
+# --- Country: the fair, the airfield, the lake, the woods ----------------------------------------------------
+_posts = lambda x, z, n, top: [(s * x, z * (2 * i / (n - 1) - 1), 0.15, 0.15, top) for s in (-1, 1) for i in range(n)]
+_ring = lambda rx, rz, n, top, gap=(): [(rx * math.sin(a), rz * math.cos(a), 0.9, 0.9, top) for i in range(n) for a in [(i + 0.5) / n * 2 * math.pi] if i not in gap]
+add("big_wheel", 16.6, 7.4, 32.6, "country", (), boxes=[(0, 0, 4.6, 3.2, 1.6), (-7.6, -3.2, 0.3, 0.3, 9), (7.6, -3.2, 0.3, 0.3, 9), (-7.6, 3.2, 0.3, 0.3, 9), (7.6, 3.2, 0.3, 0.3, 9)])
+add("carousel", 10.8, 10.8, 7.0, "country", (), boxes=[(0, 0, 3.6, 3.6, 6.0)])
+add("big_top", 22.0, 16.0, 11.0, "shelter", ((0.0, FRONT),), boxes=_ring(10.6, 7.6, 14, 3.4, (6, 7)), open_=True)
+add("helter_skelter", 6.0, 6.0, 14.4, "country", (), boxes=[(0, 0, 2.2, 2.2, 14)])
+add("fair_booth", 4.4, 3.0, 3.2, "country", (), boxes=[(0, 0, 2.1, 1.4, 2.8)])
+add("dodgems", 18.6, 12.6, 4.8, "shelter", (), boxes=_posts(8.8, 5.8, 3, 4.2), open_=True)
+add("windmill", 7.6, 7.6, 22.0, "country", ((0.0, FRONT),), boxes=[(0, 0, 3.0, 3.0, 14)], people=1)
+add("turbine", 5.4, 5.4, 64.0, "country", (), boxes=[(0, 0, 1.9, 1.9, 60)])
+add("sawmill", 10.4, 24.4, 6.6, "shelter", ((0.0, FRONT),), boxes=[(4.9, 6.0, 0.15, 6.0, 4.6), (-4.9, 6.0, 0.15, 6.0, 4.6), (0, -1.75, 1.1, 7.8, 1.4)], people=3, open_=True)
+add("hangar", 26.4, 30.4, 8.6, "shelter", ((0.0, FRONT),), boxes=[(-12.4, 0, 0.7, 15, 5), (12.4, 0, 0.7, 15, 5), (0, 14.9, 12, 0.2, 8), (-10.6, -14.6, 2.4, 0.2, 5), (10.6, -14.6, 2.4, 0.2, 5)], open_=True)
+add("control_tower", 9.4, 8.4, 8.6, "ruin", ((2.2, FRONT),), boxes=[(0, 0, 4.2, 4.2, 8.4)])
+add("lost_plane", 21.0, 17.0, 5.0, "country", (), boxes=[(0, 0, 1.2, 8.0, 3.2), (5.6, -0.4, 4.6, 1.2, 2.2), (-5.6, -0.4, 4.6, 1.2, 1.9)])
+add("observatory", 9.2, 9.2, 9.2, "country", ((0.0, FRONT),), boxes=[(0, 0, 4.0, 4.0, 9)], people=2)
+add("caravan", 2.3, 5.2, 2.6, "country", (), people=0)
+add("grandstand", 22.4, 6.8, 6.4, "country", ())
+add("barge", 4.0, 15.0, 3.9, "country", (), boxes=[(0, 0, 1.8, 7.0, 2.0)])
+add("polytunnel", 5.2, 18.2, 2.7, "country", ())
+add("market_cross", 3.4, 3.4, 5.6, "country", ())
+add("log_deck", 11.6, 4.8, 3.2, "country", ())
+add("plank_stack", 4.6, 4.4, 2.1, "country", ())
+add("digger", 2.7, 7.0, 4.1, "country", (), boxes=[(0, 0.3, 1.3, 1.8, 2.8)])
+add("scrap_crane", 3.3, 5.0, 13.2, "country", (), boxes=[(0, 0.4, 1.6, 2.4, 3.4)])
+add("scrap_cars", 2.0, 4.2, 2.6, "country", ())
+add("haycock", 3.6, 3.6, 4.4, "country", ())
 
 NAMES = list(B)
 INDEX = {n: i for i, n in enumerate(NAMES)}

@@ -18,16 +18,21 @@ import meshpack
 from common import cache_path, log, write_pack
 from kernel import CODE
 
-GROUPS = "homes shops farm industry ruins vehicles props runs".split()
+GROUPS = "homes shops farm industry ruins vehicles props country runs".split()
 # Triangles allowed at each level; the finest level that fits is taken.
-MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "runs": 140}
-FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "runs": 40}
+MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "country": 1500, "runs": 140}
+FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "country": 420, "runs": 40}
 # Props that can still be made out beyond 100 m.
 FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone",
              "bandstand", "stall", "goal", "allotment_a", "allotment_b", "allotment_c"}
 # These are many things in one.
 MORE = {"allotment_a": (1100, 160), "allotment_b": (1100, 160), "allotment_c": (1100, 160), "bandstand": (500, 240), "stall": (330, 240)}
-RESIDENT = {"pylon", "pole_wood"}
+# Things of the country that are props, not buildings: gone beyond 100 m unless named here.
+COUNTRY_PROPS = {"awning", "tent", "jetty", "rowing_boat", "sail_boat", "village_pump", "phone_box", "notice_board", "cafe_table", "flower_tub", "pumpkins", "road_works", "beehives", "orchard_set", "hop_row", "stooks", "windsock", "floodlight"}
+MORE.update({n: (260, 90) for n in COUNTRY_PROPS})
+FAR_PROPS |= {"tent", "jetty", "rowing_boat", "sail_boat", "phone_box", "pumpkins", "hop_row", "stooks", "windsock", "floodlight", "road_works"}
+# These turn, see WorldRotors.
+RESIDENT = {"pylon", "pole_wood", "sails", "turbine_blades"}
 SEE_THROUGH = (CODE["WIRE"], CODE["MESH"])
 
 
@@ -62,7 +67,7 @@ def main():
             col = tints(m)
             code = np.round(m["U2"][:, 0]).astype(int)
             for level, limit in zip(("mid", "far"), MORE.get(name, (MID[g], FAR[g]))):
-                if level == "far" and g == "props" and name not in FAR_PROPS:
+                if level == "far" and (g == "props" or name in COUNTRY_PROPS) and name not in FAR_PROPS:
                     continue
                 tris = np.asarray(pick(m, limit)).reshape(-1, 3)
                 lace = np.isin(code[tris[:, 0]], SEE_THROUGH)

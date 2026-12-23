@@ -1,7 +1,7 @@
 """Builds the model libraries.
 
   python tools/world/kit/build.py homes [name ...]     one library, or a few models of it
-Groups: homes shops farm industry ruins vehicles props runs bridges"""
+Groups: homes shops farm industry ruins vehicles props country runs bridges"""
 import importlib
 import os
 import pickle
@@ -16,7 +16,7 @@ from common import cache_path
 from kernel import bake, to_surface
 
 # Error in metres at which each coarser level is accepted; bigger things hold detail longer.
-ERRORS = {"homes": (0.045, 0.13), "shops": (0.045, 0.13), "farm": (0.05, 0.15), "industry": (0.08, 0.24), "ruins": (0.05, 0.16), "props": (0.018, 0.06), "vehicles": (0.018, 0.075), "bridges": (0.08, 0.25)}
+ERRORS = {"homes": (0.045, 0.13), "shops": (0.045, 0.13), "farm": (0.05, 0.15), "industry": (0.08, 0.24), "ruins": (0.05, 0.16), "props": (0.018, 0.06), "vehicles": (0.018, 0.075), "country": (0.05, 0.16), "bridges": (0.08, 0.25)}
 
 
 def main():

@@ -258,7 +258,10 @@ def flower(color, height, heads, radius, seed, umbel=1, leaves=10):
             g = np.repeat(end, umbel, 0) + np.column_stack([rng.normal(0, 0.035, n * umbel), rng.normal(0, 0.02, n * umbel), rng.normal(0, 0.035, n * umbel)])
             discs(p, lod, g, radius * rng.uniform(0.7, 1.2, len(g)), PLAIN[color], sides=5, seed=seed)
         else:
-            discs(p, lod, end, radius * (1.0 if umbel == 1 else 2.4) * (1 + 0.3 * lod), PLAIN[color], sides=6 - lod * 2, seed=seed)
+            # Further away two heads stand for five.
+            m = 1 if umbel == 1 else 2
+            g = np.repeat(end, m, 0) + np.column_stack([rng.normal(0, 0.05, n * m), rng.normal(0, 0.03, n * m), rng.normal(0, 0.05, n * m)]) * (m > 1)
+            discs(p, lod, g, radius * (1.15 if umbel == 1 else 1.55) * rng.uniform(0.8, 1.2, len(g)), PLAIN[color], sides=6 - lod, seed=seed)
         m = leaves if lod == 0 else 4
         b, a = spots(rng, m, 0.24)
         ribbons(p, lod, b, a, rng.uniform(0.14, 0.30, m), 0.022 * (1 + lod * 0.8), rng.uniform(0.4, 0.85, m), PLAIN["rush"], segs=2, droop=0.5, seed=seed + 2, ao0=0.35)
