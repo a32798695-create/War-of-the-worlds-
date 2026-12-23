@@ -229,7 +229,7 @@ static func _is_towards(at: Vector3, to: Vector3, from: Vector3) -> bool:
 
 
 func _leader_near(i: int, at: Vector3) -> int:
-	if temper[i] == Temper.LEADER or i % 2 == 0:
+	if temper[i] == Temper.LEADER or i % 2 == 0 or not is_seen(at, 90.0):
 		return -1
 	for other in people_in(at, 9.0):
 		if temper[other] == Temper.LEADER and mode[other] == Mode.FLEE and node[other] >= 0 and home[other] == home[i]:
