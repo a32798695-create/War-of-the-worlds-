@@ -1,18 +1,22 @@
 class_name PlayerView
-extends Node3D
-## The eyes: looking, breathing, bobbing, leaning, shaking, zooming.
+extends GameView
+## The eyes: looking, breathing, bobbing, leaning, shaking, zooming; and the camera that
+## follows a few steps behind.
 ##
 ## The body moves in physics steps; the view follows its interpolated position
 ## every frame, so motion stays smooth at any frame rate.
+##
+## This node always stays where the eyes are and looks where they look, in every mode: hands,
+## lamp, reach and everything else that asks for the view keep working. Only the camera moves.
 
 const PITCH_LIMIT := deg_to_rad(87.0)
 const ZOOM_FOV := Vector2(24.0, 6.0)
 
-@export var body: PlayerBody
-@export var camera: Camera3D
+## From the eyes to the camera behind: to the right, up, and back (metres).
+const SHOULDER := Vector3(0.42, 0.22, 2.7)
 
-var yaw := 0.0
-var pitch := 0.0
+@export var body: PlayerBody
+
 ## 0 naked eye .. 1 glasses fully up.
 var zoom := 0.0
 ## 0 widest .. 1 strongest magnification.
@@ -30,8 +34,9 @@ var _lean := 0.0
 var _clock := 0.0
 var _shakes: Array[Dictionary] = []
 var _noise := FastNoiseLite.new()
-var _mouse := Vector2.ZERO
-var _finger := Vector2.ZERO
+var _boom := CameraBoom.new()
+## 0 in the eyes .. 1 all the way behind.
+var _out := 0.0
 
 
 func _ready() -> void:
@@ -45,7 +50,29 @@ func _ready() -> void:
 	Events.camera_shake.connect(shake)
 	body.landed.connect(func(speed: float) -> void: _dip_speed -= minf(speed, 11.0) * 0.16)
 	body.jumped.connect(func() -> void: _dip_speed -= 0.25)
+	_boom.exclude = [body.get_rid()]
+	_out = 1.0 if get_mode() == &"behind" else 0.0
 	settle()
+	take_over()
+
+
+func get_modes() -> Array[StringName]:
+	return [&"behind", &"eyes"]
+
+
+func get_mode() -> StringName:
+	return &"eyes" if int(Settings.get_value(&"gameplay", &"human_view")) == 1 else &"behind"
+
+
+func set_mode(mode: StringName) -> void:
+	Settings.set_value(&"gameplay", &"human_view", 1 if mode == &"eyes" else 0)
+	Settings.save_settings()
+	mode_changed.emit(mode)
+
+
+## Nobody sees their own back through field glasses.
+func shows_player() -> bool:
+	return _out > 0.25
 
 
 func set_heading(new_yaw: float) -> void:
@@ -59,6 +86,7 @@ func settle() -> void:
 	_dip = 0.0
 	_dip_speed = 0.0
 	_place(body.global_position)
+	_hold_camera(0.0)
 
 
 func soften_step(height: float) -> void:
@@ -77,50 +105,61 @@ func shake(at: Vector3, strength: float, radius: float, duration: float) -> void
 		_shakes.append({"power": strength * near * near, "left": duration, "length": maxf(duration, 0.05), "seed": randf() * 1000.0})
 
 
-## Turn by an angle in degrees, as a finger does it: x to the right, y down.
-func drag(by: Vector2) -> void:
-	_finger += by
-
-
-## Move the glasses closer (up to 1) or wider (down to -1).
+## With the glasses up: closer (up to 1) or wider (down to -1). Otherwise the camera behind
+## comes nearer or goes farther away.
 func magnify(by: float) -> void:
-	magnification = clampf(magnification + by, 0.0, 1.0)
+	if zoom > 0.5:
+		magnification = clampf(magnification + by, 0.0, 1.0)
+	elif get_mode() == &"behind":
+		Settings.set_value(&"gameplay", &"human_distance", float(Settings.get_value(&"gameplay", &"human_distance")) - by)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		# Fingers also arrive as a made-up mouse. They turn the view through drag().
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and event.device != InputEvent.DEVICE_ID_EMULATION:
-			_mouse += (event as InputEventMouseMotion).screen_relative
-	elif zoom > 0.5:
-		if event.is_action_pressed(&"zoom_in"):
-			magnify(0.12)
-		elif event.is_action_pressed(&"zoom_out"):
-			magnify(-0.12)
+	super(event)
+	if not is_in_charge():
+		return
+	if event.is_action_pressed(&"zoom_in"):
+		magnify(0.12)
+	elif event.is_action_pressed(&"zoom_out"):
+		magnify(-0.12)
 
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if body.can_move or raising_glasses:
-		_look(delta)
-	_mouse = Vector2.ZERO
-	_finger = Vector2.ZERO
+	# Glasses slow the hand down in step with their magnification.
+	var turn := take_turn(delta, camera.fov / float(Settings.get_value(&"graphics", &"fov")))
+	if is_in_charge() and (body.can_move or raising_glasses):
+		_look(turn, delta)
 	_spring(delta)
 	_place(body.get_global_transform_interpolated().origin)
+	_hold_camera(delta)
 	_fit_lens(delta)
 
 
-func _look(delta: float) -> void:
+## The camera sits in the eyes, or on a pole behind the shoulder that nothing comes between.
+func _hold_camera(delta: float) -> void:
+	var goal := 1.0 if get_mode() == &"behind" and not raising_glasses else 0.0
+	_out = move_toward(_out, goal, delta * 4.5)
+	if _out <= 0.0:
+		camera.transform = Transform3D.IDENTITY
+		return
+	var share := smoothstep(0.0, 1.0, _out)
+	var far := SHOULDER.z * float(Settings.get_value(&"gameplay", &"human_distance"))
+	_boom.length = far * share
+	if delta <= 0.0:
+		_boom.reset(far * share)
+	# First to the side of the head, as far as there is room, then back.
+	var level := Basis(Vector3.UP, yaw)
+	var pivot := global_position
+	var aside := level.x * SHOULDER.x + Vector3.UP * SHOULDER.y
+	pivot += aside.normalized() * _boom.room_towards(get_world_3d().direct_space_state, global_position, aside * share)
+	var back := (level * Basis(Vector3.RIGHT, pitch)).z
+	camera.global_position = _boom.place(get_world_3d().direct_space_state, pivot, back, delta)
+	camera.global_basis = global_basis
+
+
+func _look(turn: Vector2, delta: float) -> void:
 	var before := Vector2(yaw, pitch)
-	# Glasses slow the hand down in step with their magnification.
-	var slow := camera.fov / float(Settings.get_value(&"graphics", &"fov"))
-	var mouse := _mouse * deg_to_rad(float(Settings.get_value(&"controls", &"mouse_sensitivity"))) * 0.55
-	var stick := Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
-	stick *= stick.length() * float(Settings.get_value(&"controls", &"stick_sensitivity")) * delta
-	var finger := Vector2(deg_to_rad(_finger.x), deg_to_rad(_finger.y))
-	var turn := (mouse + stick + finger) * slow
-	if Settings.get_value(&"controls", &"invert_y"):
-		turn.y = -turn.y
 	yaw = wrapf(yaw - turn.x, -PI, PI)
 	pitch = clampf(pitch - turn.y, -PITCH_LIMIT, PITCH_LIMIT)
 	sway = sway.lerp(Vector2(angle_difference(before.x, yaw), pitch - before.y) / maxf(delta, 0.001), 1.0 - exp(-delta * 14.0))
@@ -141,6 +180,8 @@ func _spring(delta: float) -> void:
 
 
 func _place(at: Vector3) -> void:
+	if body.seat and is_instance_valid(body.seat):
+		at = body.seat.get_global_transform_interpolated().origin - Vector3.UP * (_eye - PlayerBody.SEAT_EYE)
 	var bob := _bob()
 	var tremble := _tremble()
 	var turn := Basis(Vector3.UP, yaw)

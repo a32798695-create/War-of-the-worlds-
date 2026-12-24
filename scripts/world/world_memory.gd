@@ -12,6 +12,9 @@ const BUILDINGS := 160
 const OBJECTS := 80
 const MARKS := 160
 const FIRES := 24
+## Things somebody has driven off with, and those that stand somewhere else now.
+const GONE := 200
+const PUT := WorldObjects.MOST
 ## Two marks of the same kind closer together than this share of their radius count as one.
 const SAME := 0.35
 
@@ -26,6 +29,10 @@ var _burnt: Dictionary[int, int] = {}
 ## Buildings that have come down.
 var _fallen: Dictionary[int, int] = {}
 var _moved: Dictionary[int, Transform3D] = {}
+var _gone: Dictionary[int, int] = {}
+var _put: Dictionary[int, Transform3D] = {}
+## Those of them that are wrecked.
+var _put_wrecked: Dictionary[int, bool] = {}
 ## x, z, radius, burn in whole 1/255 + press as the fraction.
 var _marks := PackedVector4Array()
 
@@ -63,6 +70,22 @@ func note_moved(row: int, to: Transform3D) -> void:
 			_moved.erase(key)
 
 
+func note_gone(row: int) -> void:
+	_note(_gone, row, 1, GONE)
+
+
+func note_put(row: int, at: Transform3D, wrecked: bool) -> void:
+	forget_put(row)
+	_put[row] = at
+	if wrecked:
+		_put_wrecked[row] = true
+
+
+func forget_put(row: int) -> void:
+	_put.erase(row)
+	_put_wrecked.erase(row)
+
+
 func note_mark(position: Vector3, radius: float, burn: float, press: float) -> void:
 	for i in range(_marks.size() - 1, maxi(_marks.size() - 9, -1), -1):
 		var m := _marks[i]
@@ -89,17 +112,28 @@ func _map() -> int:
 	return (world.data.tables["object_kind"] as PackedInt32Array).size() * 1000003 + (world.data.tables["run_data"] as PackedFloat32Array).size() * 31 + world.forest.place.size()
 
 
+static func _flat(places: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for t: Transform3D in places:
+		out.append_array([t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z])
+	return out
+
+
+static func _place(flat: PackedFloat32Array, i: int) -> Transform3D:
+	var o := i * 12
+	return Transform3D(Vector3(flat[o], flat[o + 1], flat[o + 2]), Vector3(flat[o + 3], flat[o + 4], flat[o + 5]), Vector3(flat[o + 6], flat[o + 7], flat[o + 8]), Vector3(flat[o + 9], flat[o + 10], flat[o + 11]))
+
+
 func save() -> Dictionary:
-	var moved := PackedFloat32Array()
-	for t: Transform3D in _moved.values().slice(-OBJECTS):
-		moved.append_array([t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z])
 	return {
 		"map": _map(),
 		"trees": PackedInt32Array(_trees.keys().slice(-TREES)), "tree_state": PackedInt32Array(_trees.values().slice(-TREES)),
 		"fences": PackedInt32Array(_fences.keys().slice(-FENCES)), "fence_state": PackedByteArray(_fences.values().slice(-FENCES)),
 		"burnt": PackedInt32Array(_burnt.keys().slice(-BUILDINGS)), "burnt_state": PackedByteArray(_burnt.values().slice(-BUILDINGS)),
 		"fallen": PackedInt32Array(_fallen.keys().slice(-BUILDINGS)),
-		"moved": PackedInt32Array(_moved.keys().slice(-OBJECTS)), "moved_to": moved,
+		"moved": PackedInt32Array(_moved.keys().slice(-OBJECTS)), "moved_to": _flat(_moved.values().slice(-OBJECTS)),
+		"gone": PackedInt32Array(_gone.keys().slice(-GONE)),
+		"put": PackedInt32Array(_put.keys().slice(-PUT)), "put_at": _flat(_put.values().slice(-PUT)), "put_wrecked": PackedInt32Array(_put_wrecked.keys()),
 		"marks": _marks.slice(-MARKS), "fires": world.impacts.fires.save(FIRES),
 	}
 
@@ -171,12 +205,12 @@ func _restore_objects(state: Dictionary, stale: Dictionary[int, bool]) -> void:
 	var to: PackedFloat32Array = state["moved_to"]
 	for i in moved.size():
 		var row := moved[i]
-		var o := i * 12
 		var place := WorldImpacts.transform_at(xform, row * 12)
-		var now := Transform3D(Vector3(to[o], to[o + 1], to[o + 2]), Vector3(to[o + 3], to[o + 4], to[o + 5]), Vector3(to[o + 6], to[o + 7], to[o + 8]), Vector3(to[o + 9], to[o + 10], to[o + 11]))
+		var now := _place(to, i)
 		var key := WorldImpacts.key_at(place.origin.x, place.origin.z)
 		world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.toppled[row] = now)
 		note_moved(row, now)
+		world.impacts.settle(key, row, place, now)
 		stale[key] = true
 		world.state_map.set_moved(row)
 		var name := world.kit.names[kinds[row]]
@@ -184,3 +218,10 @@ func _restore_objects(state: Dictionary, stale: Dictionary[int, bool]) -> void:
 			world.lamps.knock_out(place.origin)
 		elif name == WorldSpans.POLE:
 			world.spans.pull_down(place, now, 0.0)
+	# Sessions saved before one could drive know nothing of the last two.
+	for row in state.get("gone", PackedInt32Array()) as PackedInt32Array:
+		world.objects.take(row)
+	var put: PackedInt32Array = state.get("put", PackedInt32Array())
+	var wrecked: PackedInt32Array = state.get("put_wrecked", PackedInt32Array())
+	for i in put.size():
+		world.objects.put(put[i], _place(state["put_at"], i), wrecked.has(put[i]))

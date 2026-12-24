@@ -7,9 +7,10 @@ extends RefCounted
 
 enum Device { DESK, PAD, TOUCH }
 
-## Rebindable actions in menu order. An empty id starts a new group.
+## Rebindable actions in menu order. An empty id starts a new group. The groups after "On foot"
+## to "Everywhere" are for one kind of player each, so the same key may stand in several of them.
 const LIST: Array[Array] = [
-	[&"", "Movement"],
+	[&"", "On foot"],
 	[&"move_forward", "Move forward"], [&"move_back", "Move back"],
 	[&"move_left", "Move left"], [&"move_right", "Move right"],
 	[&"sprint", "Run"], [&"stroll", "Stroll (hold)"], [&"crouch", "Crouch"], [&"jump", "Jump"],
@@ -17,17 +18,50 @@ const LIST: Array[Array] = [
 	[&"interact", "Use"], [&"flashlight", "Lamp"], [&"binoculars", "Field glasses (hold)"],
 	[&"zoom_in", "Glasses closer"], [&"zoom_out", "Glasses wider"],
 	[&"flare", "Throw flare"], [&"drink", "Drink water"], [&"shout", "Shout to people"],
-	[&"", "Other"],
+	[&"", "In a vehicle"],
+	[&"drive_accelerate", "Accelerate"], [&"drive_brake", "Brake"], [&"drive_reverse", "Reverse"],
+	[&"steer_left", "Steer left"], [&"steer_right", "Steer right"], [&"handbrake", "Handbrake"],
+	[&"vehicle_lights", "Headlights"], [&"vehicle_horn", "Horn"],
+	[&"", "As a machine"],
+	[&"machine_forward", "Walk forward"], [&"machine_back", "Walk backward"],
+	[&"machine_left", "Turn left"], [&"machine_right", "Turn right"], [&"machine_halt", "Stop"],
+	[&"machine_stride", "Long strides"], [&"machine_fire", "Energy weapon"], [&"machine_horn", "Horn"],
+	[&"machine_signal", "Next horn signal"], [&"machine_lamps", "Searchlights"], [&"machine_scan", "Scan"],
+	[&"machine_stomp", "Stomp"],
+	[&"", "Everywhere"],
+	[&"camera_mode", "Change camera"], [&"vehicle", "Get in or out"],
 	[&"map", "Map"], [&"photo_mode", "Photo mode"], [&"pause", "Pause"],
 ]
 
 ## Buttons for choosing and going back, missing from the built-in actions.
 const MENU_BUTTONS: Dictionary[StringName, JoyButton] = {&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B}
 
-## Actions that the project file does not know yet: key, gamepad button.
+## Actions that the project file does not know, as texts like those of the bindings.
 const EXTRA: Dictionary[StringName, Array] = {
-	&"stroll": [KEY_ALT, -1],
-	&"drink": [KEY_T, JOY_BUTTON_DPAD_DOWN],
+	&"stroll": ["key:4194328"],
+	&"drink": ["key:84", "button:12"],
+	&"camera_mode": ["key:86", "button:8"],
+	&"vehicle": ["key:82", "button:9"],
+	&"drive_accelerate": ["key:87", "axis:5:+"],
+	&"drive_brake": ["key:83", "axis:4:+"],
+	&"drive_reverse": ["key:88", "button:1"],
+	&"steer_left": ["key:65", "axis:0:-"],
+	&"steer_right": ["key:68", "axis:0:+"],
+	&"handbrake": ["key:32", "button:0"],
+	&"vehicle_lights": ["key:70", "button:11"],
+	&"vehicle_horn": ["key:72", "button:3"],
+	&"machine_forward": ["key:87", "axis:1:-"],
+	&"machine_back": ["key:83", "axis:1:+"],
+	&"machine_left": ["key:65", "axis:0:-"],
+	&"machine_right": ["key:68", "axis:0:+"],
+	&"machine_halt": ["key:67", "button:1"],
+	&"machine_stride": ["key:4194325", "button:7"],
+	&"machine_fire": ["mouse:1", "axis:5:+"],
+	&"machine_horn": ["key:72", "button:3"],
+	&"machine_signal": ["key:71", "button:13"],
+	&"machine_lamps": ["key:70", "button:11"],
+	&"machine_scan": ["key:69", "button:2"],
+	&"machine_stomp": ["key:32", "button:0"],
 }
 
 const _MOUSE_NAMES: Dictionary[int, String] = {
@@ -60,14 +94,8 @@ static func setup() -> void:
 		if InputMap.has_action(action):
 			continue
 		InputMap.add_action(action, 0.2)
-		var key := InputEventKey.new()
-		key.physical_keycode = EXTRA[action][0]
-		InputMap.action_add_event(action, key)
-		if int(EXTRA[action][1]) >= 0:
-			var button := InputEventJoypadButton.new()
-			button.button_index = EXTRA[action][1]
-			button.device = -1
-			InputMap.action_add_event(action, button)
+		for text: String in EXTRA[action]:
+			InputMap.action_add_event(action, from_text(text))
 	if _defaults.is_empty():
 		for entry in LIST:
 			if entry[0] != &"" and InputMap.has_action(entry[0]):
@@ -98,6 +126,24 @@ static func apply(bindings: Dictionary) -> void:
 					InputMap.action_add_event(action, standard)
 
 
+## Who an action is for: the name of its group. On foot has two of them.
+static func group_of(action: StringName) -> String:
+	var group := ""
+	for entry in LIST:
+		if entry[0] == &"":
+			group = entry[1]
+		elif entry[0] == action:
+			break
+	return "On foot" if group == "Equipment" else group
+
+
+## Whether both actions can be asked for in the same moment, so that they need keys of their own.
+static func may_clash(one: StringName, other: StringName) -> bool:
+	var a := group_of(one)
+	var b := group_of(other)
+	return a == b or a == "Everywhere" or b == "Everywhere"
+
+
 ## Returns the bindings with `action` moved to `event`. An action that already
 ## used it takes over the old one, so nothing is ever left without a control.
 static func rebind(bindings: Dictionary, action: StringName, event: InputEvent) -> Dictionary:
@@ -108,7 +154,7 @@ static func rebind(bindings: Dictionary, action: StringName, event: InputEvent) 
 	if text.is_empty() or text == before:
 		return out
 	for other in actions():
-		if other != action and to_text(current(other, device)) == text and not before.is_empty():
+		if other != action and may_clash(action, other) and to_text(current(other, device)) == text and not before.is_empty():
 			_store(out, other, device, before)
 	_store(out, action, device, text)
 	return out

@@ -45,6 +45,8 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 	&"controls": {
 		&"mouse_sensitivity": 0.22, &"stick_sensitivity": 2.4, &"invert_y": false,
 		&"toggle_crouch": true, &"toggle_sprint": false,
+		# How a car is steered by touch: 0 two arrows, 1 a wheel under the thumb, 2 tilting the phone.
+		&"drive_controls": 0,
 		&"touch_look": 1.0, &"touch_size": 1.0, &"touch_opacity": 0.85, &"left_handed": false, &"vibration": true,
 		# One bit for each first step that has been done; see UiLessons.
 		&"lessons": 0,
@@ -52,6 +54,13 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 	&"gameplay": {
 		&"camera_shake": 1.0, &"head_bob": 0.8, &"captions": true, &"caption_size": 1, &"reduce_flashes": false,
 		&"crosshair": true,
+		# Game.Mode chosen last: 0 human, 1 tripod.
+		&"mode": 0,
+		# Which of GameView.get_modes() each player likes: 0 from outside, 1 from inside; for the
+		# machine 0 behind it, 1 cinema.
+		&"human_view": 0, &"drive_view": 0, &"machine_view": 0,
+		# How far away the camera stays, as a share of its usual distance.
+		&"human_distance": 1.0, &"drive_distance": 1.0, &"machine_distance": 1.0,
 	},
 	# Action name to {"desk": text, "pad": text}; empty while nothing was rebound.
 	&"bindings": {},
@@ -69,6 +78,9 @@ const LIMITS: Dictionary[StringName, Vector2] = {
 	&"touch_look": Vector2(0.4, 2.5), &"touch_size": Vector2(0.8, 1.3), &"touch_opacity": Vector2(0.3, 1.0),
 	&"lessons": Vector2(0, 255),
 	&"camera_shake": Vector2(0, 1), &"head_bob": Vector2(0, 1), &"caption_size": Vector2(0, 2),
+	&"mode": Vector2(0, 1), &"drive_controls": Vector2(0, 2),
+	&"human_view": Vector2(0, 1), &"drive_view": Vector2(0, 1), &"machine_view": Vector2(0, 1),
+	&"human_distance": Vector2(0.5, 2.0), &"drive_distance": Vector2(0.5, 2.0), &"machine_distance": Vector2(0.5, 2.0),
 }
 
 ## Where the settings live. Tests point it somewhere else.

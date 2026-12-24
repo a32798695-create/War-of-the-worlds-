@@ -44,9 +44,10 @@ func _process(delta: float) -> void:
 	var ride := Vector3(cos(cycle) * 0.010, -absf(sin(cycle)) * 0.014, 0.0) * push
 	var up := smoothstep(0.0, 1.0, _lamp_up)
 	var fling := sin(_throw * PI) * (1.0 - _throw)
-	lamp_grip.visible = up > 0.01
+	# Seen from behind, the player's own figure holds the lamp.
+	lamp_grip.visible = up > 0.01 and not view.shows_player()
 	lamp_grip.position = Vector3(0.215, -0.245, -0.36) + REST * (1.0 - up) + ride + Vector3(-_swing.x, _swing.y, 0.0) * 0.8 + Vector3(0.05, -0.08, 0.10) * fling
 	lamp_grip.rotation = Vector3(deg_to_rad(5.0) - _swing.y * 1.4 - 0.5 * (1.0 - up), deg_to_rad(5.0) + _swing.x * 1.6, deg_to_rad(-6.0) + ride.x * 2.0 - 0.5 * fling)
 	var raise := smoothstep(0.0, 0.55, view.zoom)
-	glasses_grip.visible = raise > 0.01 and view.zoom < 0.55
+	glasses_grip.visible = raise > 0.01 and view.zoom < 0.55 and not view.shows_player()
 	glasses_grip.position = Vector3(0.0, lerpf(-0.36, -0.02, raise), lerpf(-0.30, -0.13, raise))

@@ -5,7 +5,8 @@ extends Node3D
 ## All queries are analytic (no physics) so distant simulation works for areas
 ## that are not streamed in. They must be safe and fast from _physics_process.
 
-enum Surface { GRASS, DIRT, FOREST, ROCK, SAND, GRAVEL, ASPHALT, CONCRETE, FIELD, WATER, WOOD, METAL }
+## The last two are only met indoors, see InteriorProvider.get_surface().
+enum Surface { GRASS, DIRT, FOREST, ROCK, SAND, GRAVEL, ASPHALT, CONCRETE, FIELD, WATER, WOOD, METAL, CARPET, TILE }
 enum Biome { MEADOW, FOREST, FARMLAND, TOWN, INDUSTRIAL, HILLS, MOUNTAIN, WETLAND, RIVERSIDE, PLAINS }
 
 ## Returned by get_water_height() where there is no water.
@@ -113,6 +114,56 @@ func is_sheltered(_position: Vector3) -> bool:
 	return false
 
 
+## All roads one can drive. Shared, only for reading; null when there are none.
+func get_road_graph() -> RoadGraph:
+	return null
+
+
+# --- Things that stand in the world ----------------------------------------------------------
+
+## Things of these kinds whose middle lies within the circle, nearest first. kinds: names such
+## as &"car" or &"cottage_a"; empty for everything. Those that were taken are left out.
+func find_objects(_kinds: Array[StringName], _center: Vector3, _radius: float) -> Array[WorldObject]:
+	return []
+
+
+## The thing with this number as it stands now, or null when it was taken or never existed.
+func get_object(_id: int) -> WorldObject:
+	return null
+
+
+## Take something out of the world: from now on it is neither seen nor felt nor in anybody's
+## way, here and from afar. Only for things that are not buildings. True when it was there.
+func take_object(_id: int) -> bool:
+	return false
+
+
+## Put something that was taken (or still stands elsewhere) here. It is drawn, solid and hides
+## what is behind it as before, machines can crush and burn it, and it is saved. A wrecked one
+## has lost its lamps; its transform may be tilted and squeezed. Some 90 things can stand
+## somewhere new at the same time; after that the one farthest from the camera disappears.
+func place_object(_id: int, _at: Transform3D, _wrecked := false) -> bool:
+	return false
+
+
+## Give a model of our own the very finish of a thing in the world: paint, dirt, soot, power.
+## The model must be made with the codes of tools/world/kit/kernel.py.
+func dress_object(_instance: GeometryInstance3D, _id: int, _wrecked := false) -> void:
+	pass
+
+
+## Somebody is about to enter: draw this shell, which has doorways, instead of the closed
+## house, in the same finish, and let people through its walls: from now on whoever opened it
+## provides what is solid inside. It still hides what is behind it, and it gives shelter.
+## False when the house is not in place, burns or has come down.
+func open_building(_id: int, _shell: Mesh) -> bool:
+	return false
+
+
+func close_building(_id: int) -> void:
+	pass
+
+
 ## Open a hole in the rendered terrain so an event can supply its own ground
 ## mesh there. Returns an id for set_crater() / close_ground(). Max 4 at once.
 func open_ground(_center: Vector3, _radius: float) -> int:
@@ -131,7 +182,8 @@ func close_ground(_id: int) -> void:
 
 
 ## Heavy impact: flatten trees and fences, leave a dent or scorch mark.
-## kind is &"foot", &"beam", &"strike" or &"emergence".
+## kind is &"foot", &"beam", &"strike", &"emergence", or &"bump" for a car that runs into light
+## fences, signs and bins.
 func apply_impact(_position: Vector3, _radius: float, _strength: float, _kind: StringName) -> void:
 	pass
 

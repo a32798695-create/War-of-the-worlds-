@@ -22,7 +22,7 @@ var _used := false
 
 
 func _physics_process(delta: float) -> void:
-	if not body.can_move or body.exposure.is_taken:
+	if not body.can_move or body.exposure.is_taken or body.seat:
 		_clear()
 		return
 	_scan -= delta

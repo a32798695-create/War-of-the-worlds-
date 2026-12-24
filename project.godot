@@ -727,6 +727,7 @@ look_right={
 3d_physics/layer_7="vegetation"
 3d_physics/layer_8="interactables"
 3d_physics/layer_9="debris"
+3d_physics/layer_10="posts"
 
 [physics]
 

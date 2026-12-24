@@ -177,6 +177,18 @@ func _start_running(i: int, at: Vector3) -> void:
 	_run_on(i, at)
 
 
+## Somebody gets a shock and goes on once they are this far from what gave it to them.
+func startle(i: int, from: Vector3, until: float) -> void:
+	_release_spot(i)
+	mode[i] = Mode.FLEE
+	node[i] = -1
+	before[i] = -1
+	path[i] = PackedVector3Array()
+	scare[i] = from
+	safe[i] = until
+	fear[i] = maxf(fear[i], 0.38)
+
+
 func _away_from(i: int, from: Vector3, speed: float, until: float) -> void:
 	scare[i] = from
 	safe[i] = until

@@ -4,12 +4,24 @@ extends CharacterBody3D
 ## view, tools, feet and exposure are children that read from it.
 ##
 ## Other teams rely on get_detectability(), expose() and get_eye_position().
+##
+## Whoever sits in a car is still this body: sit_down() hands it over to the seat, stand_up()
+## gives it back. Everything that follows the player goes on working.
 
 signal landed(speed: float)
 signal jumped
 signal stance_changed(crouched: bool)
+## Sits down on something, or stands up again (null).
+signal seated(on: Node3D)
 
 enum Pace { STILL, STROLL, WALK, RUN, CROUCH, SWIM }
+
+## Somebody who sits has the hips this far above the point this node marks.
+const SEAT_HEIGHT := 0.55
+## And the eyes this far above the hips.
+const SEAT_EYE := 0.66
+## Nobody comes closer to the edge of the map than this.
+const EDGE := 30.0
 
 @export_group("Speed")
 @export var stroll_speed := 1.7
@@ -44,6 +56,8 @@ enum Pace { STILL, STROLL, WALK, RUN, CROUCH, SWIM }
 
 ## False while a reading, a menu or an ending holds the player.
 var can_move := true
+## What the player sits in, or null. Movement, tools and reach rest meanwhile.
+var seat: Node3D
 var crouched := false
 var pace := Pace.STILL
 ## 0 spent .. 1 fresh.
@@ -86,6 +100,9 @@ func get_detectability() -> float:
 		return 0.0
 	var world := Game.world
 	var seen: float = [0.42, 0.55, 0.72, 1.0, 0.36, 0.30][pace]
+	if seat:
+		# A car standing at the kerb is one of many; one that drives is seen and heard.
+		seen = lerpf(0.25, 1.0, smoothstep(0.5, 14.0, get_ground_speed()))
 	if crouched and pace == Pace.STILL:
 		seen = 0.18
 	seen *= lerpf(1.0, 0.55, Game.weather.get_darkness())
@@ -107,6 +124,8 @@ func expose(amount: float, source: Node3D) -> void:
 
 
 func get_eye_position() -> Vector3:
+	if seat:
+		return global_position + Vector3.UP * (SEAT_HEIGHT + SEAT_EYE)
 	return global_position + Vector3.UP * (_height - (stand_height - stand_eye))
 
 
@@ -120,8 +139,38 @@ func has_footing() -> bool:
 	return is_on_floor() or _carry > 0.0
 
 
+## Sit down on something that moves. The seat's origin is where the hips rest, its -Z looks
+## ahead; see docs/UPDATE_2.md for the measures of a driver's place.
+func sit_down(on: Node3D) -> void:
+	seat = on
+	velocity = Vector3.ZERO
+	_carry = 0.0
+	crouched = false
+	_height = stand_height
+	_resize(_height)
+	shape.set_deferred(&"disabled", true)
+	if tools.light_on:
+		tools.set_lamp(false)
+	pace = Pace.STILL
+	swimming = false
+	seated.emit(on)
+
+
+## Back on the own feet: the place on the ground, and where to look.
+func stand_up(at: Vector3, yaw := NAN) -> void:
+	if seat == null:
+		return
+	seat = null
+	shape.set_deferred(&"disabled", false)
+	place(at, yaw)
+	seated.emit(null)
+
+
 ## Put the player somewhere at rest, e.g. after being taken.
 func place(at: Vector3, yaw := NAN) -> void:
+	if seat:
+		stand_up(at, yaw)
+		return
 	velocity = Vector3.ZERO
 	global_position = at
 	if not is_nan(yaw):
@@ -158,6 +207,9 @@ func load_state(state: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	_clock += delta
 	_sense_ground(delta)
+	if seat:
+		_ride(delta)
+		return
 	var wish := _wish()
 	_choose_pace(wish)
 	_change_height(delta)
@@ -182,12 +234,32 @@ func _physics_process(delta: float) -> void:
 	_keep_inside()
 
 
+## The seat carries the body. Its speed is known to everybody who asks for it.
+func _ride(delta: float) -> void:
+	if not is_instance_valid(seat):
+		stand_up(global_position + Vector3.UP * 0.3)
+		return
+	var hips := seat.global_position - Vector3.UP * SEAT_HEIGHT
+	velocity = (hips - global_position) / maxf(delta, 0.001)
+	if velocity.length() > 90.0:
+		velocity = Vector3.ZERO
+	global_position = hips
+	swimming = false
+	_breathe(delta)
+
+
 func _sense_ground(delta: float) -> void:
 	_probe -= delta
 	if _probe > 0.0:
 		return
 	_probe = 0.08
 	var at := global_position
+	var indoors := Game.interiors.get_surface(at + Vector3.UP * 0.2)
+	if indoors >= 0:
+		surface = indoors as WorldProvider.Surface
+		water_depth = 0.0
+		swimming = false
+		return
 	surface = Game.world.get_surface(at.x, at.z)
 	var level := Game.world.get_water_height(at.x, at.z)
 	water_depth = maxf(level - at.y, 0.0) if level > WorldProvider.NO_WATER else 0.0
@@ -370,7 +442,7 @@ func _has_headroom() -> bool:
 
 ## Never fall out of the world, and turn back at its edge.
 func _keep_inside() -> void:
-	var limit := Game.world.get_half_extent() - 30.0
+	var limit := Game.world.get_half_extent() - EDGE
 	global_position.x = clampf(global_position.x, -limit, limit)
 	global_position.z = clampf(global_position.z, -limit, limit)
 	var ground := Game.world.get_height(global_position.x, global_position.z)

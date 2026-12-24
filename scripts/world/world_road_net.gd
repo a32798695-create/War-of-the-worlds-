@@ -3,33 +3,32 @@ extends RefCounted
 ## Route finding along the regional roads: one graph over every road of the map, weighted
 ## by how fast a road is.
 
-var _astar := AStar3D.new()
-var _points := PackedFloat32Array()
+var graph := RoadGraph.new()
 var _lock := Mutex.new()
 
 
+## Any thread, once.
 func setup(data: WorldData) -> void:
-	_points = data.tables["road_points"]
-	var edges: PackedInt32Array = data.tables["road_edges"]
-	var cost: PackedFloat32Array = data.tables["road_cost"]
-	var n := _points.size() / 3
-	_astar.reserve_space(n)
-	for i in n:
-		_astar.add_point(i, _at(i), maxf(cost[i], 0.05))
-	for e in range(0, edges.size(), 2):
-		_astar.connect_points(edges[e], edges[e + 1])
+	var at: PackedFloat32Array = data.tables["road_points"]
+	graph.points.resize(at.size() / 3)
+	for i in graph.points.size():
+		graph.points[i] = Vector3(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])
+	graph.edges = data.tables["road_edges"]
+	graph.cost = data.tables["road_cost"]
+	graph.half = data.tables["road_half"]
+	graph.pace = data.tables["road_pace"]
+	graph.way = data.tables["road_way"]
+	graph.build()
 
 
 func point_count() -> int:
-	return _points.size() / 3
+	return graph.points.size()
 
 
 ## Points from `from` along the roads to `to`; both ends are included.
 func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	_lock.lock()
-	var a := _astar.get_closest_point(from)
-	var b := _astar.get_closest_point(to)
-	var ids := _astar.get_id_path(a, b) if a >= 0 and b >= 0 else PackedInt64Array()
+	var ids := graph.find_way(graph.closest(from), graph.closest(to))
 	_lock.unlock()
 	var out := PackedVector3Array()
 	if ids.is_empty():
@@ -51,7 +50,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 
 func _at(i: int) -> Vector3:
-	return Vector3(_points[i * 3], _points[i * 3 + 1], _points[i * 3 + 2])
+	return graph.points[i]
 
 
 func _flat(a: Vector3, b: Vector3) -> float:

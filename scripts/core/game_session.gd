@@ -3,14 +3,21 @@ extends Node3D
 ## Builds a playable session from the subsystem scenes and moves it through the
 ## story phases. Any missing subsystem is replaced by a stand-in, so each one
 ## can be developed and tested by itself.
+##
+## Both modes play in the same valley with the same people, machines and weather. Only who the
+## player is, what is on the screen and the story differ (see PARTS).
 
 const WORLD := "res://scenes/world/world.tscn"
 const ATMOSPHERE := "res://scenes/environment/atmosphere.tscn"
 const POPULATION := "res://scenes/humans/population.tscn"
 const MACHINES := "res://scenes/tripod/machine_director.tscn"
-const PLAYER := "res://scenes/player/player.tscn"
-const HUD := "res://scenes/ui/hud.tscn"
-const STORY := "res://scenes/main/story_director.tscn"
+const INTERIORS := "res://scenes/interiors/interiors.tscn"
+const VEHICLES := "res://scenes/vehicles/vehicles.tscn"
+## Per Game.Mode: who is played, what is on the screen, what there is to do.
+const PARTS: Array[Dictionary] = [
+	{&"player": "res://scenes/player/player.tscn", &"hud": "res://scenes/ui/hud.tscn", &"story": "res://scenes/main/story_director.tscn"},
+	{&"player": "res://scenes/tripod/machine_player.tscn", &"hud": "res://scenes/ui/machine_hud.tscn", &"story": "res://scenes/tripod/machine_story.tscn"},
+]
 const STAGE_WORLD := "res://tests/harness/stage_world.tscn"
 ## Seconds between saves while playing.
 const KEEP_EVERY := 20.0
@@ -53,13 +60,23 @@ func _physics_process(delta: float) -> void:
 	_keep_in -= delta
 	if _keep_in <= 0.0:
 		keep()
-	if Game.phase == Game.Phase.PROLOGUE and Game.chapter != &"free_roam":
+	if Game.phase == Game.Phase.PROLOGUE and Game.mode == Game.Mode.HUMAN and Game.chapter != &"free_roam":
 		if elapsed >= Game.config.prologue_seconds:
 			begin_emergence()
 	elif Game.phase == Game.Phase.INVASION:
 		_invasion_time += delta
 		if _invasion_time >= _next_remote_at:
 			_begin_remote_emergence()
+
+
+## What every player can do, whoever it is.
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_ready or not Game.is_in_session():
+		return
+	if event.is_action_pressed(&"camera_mode") and Game.view:
+		Game.view.next_mode()
+	elif event.is_action_pressed(&"vehicle"):
+		Game.vehicles.toggle_ride()
 
 
 ## Start the main event now. Safe to call more than once.
@@ -74,7 +91,7 @@ func keep() -> void:
 	_keep_in = KEEP_EVERY
 	if not Game.keeps_session or not _can_keep or not Game.is_in_session():
 		return
-	if SavedSession.write(save_state()) != OK:
+	if SavedSession.write(save_state(), Game.mode) != OK:
 		push_warning("The session could not be saved.")
 
 
@@ -83,10 +100,11 @@ func save_state() -> Dictionary:
 	for site in _remote_sites:
 		open_sites.append(site.position)
 	var state := {
-		"chapter": String(Game.chapter), "elapsed": elapsed, "stats": Game.stats.duplicate(true),
+		"mode": Game.mode, "chapter": String(Game.chapter), "elapsed": elapsed, "stats": Game.stats.duplicate(true),
 		"invasion_time": _invasion_time, "next_remote_at": _next_remote_at, "remote_sites": open_sites,
 		"events": Emergence.save_state(), "world": Game.world.save_state(), "weather": Game.weather.save_state(),
 		"population": Game.population.save_state(), "machines": Game.machines.save_state(),
+		"interiors": Game.interiors.save_state(), "vehicles": Game.vehicles.save_state(),
 	}
 	if Game.player:
 		state["player_at"] = Game.player.global_position
@@ -96,7 +114,7 @@ func save_state() -> Dictionary:
 
 
 ## Go on from a saved moment. The order matters: ground before what stands on it,
-## events before the machines they brought.
+## events before the machines they brought, the house and the car before whoever sits in them.
 func _continue(state: Dictionary) -> void:
 	elapsed = state.get("elapsed", 0.0)
 	Game.stats = state.get("stats", {})
@@ -109,6 +127,8 @@ func _continue(state: Dictionary) -> void:
 	_next_remote_at = state.get("next_remote_at", INF)
 	Game.population.load_state(state.get("population", {}))
 	Game.machines.load_state(state.get("machines", {}))
+	Game.interiors.load_state(state.get("interiors", {}))
+	Game.vehicles.load_state(state.get("vehicles", {}))
 	for part: Array in _optional_parts():
 		(part[1] as Node).call(&"load_state", state.get(part[0], {}))
 
@@ -138,14 +158,17 @@ func _build() -> void:
 	await _add_subsystem(ATMOSPHERE)
 	Events.loading_progress.emit(0.65, "Waking the towns")
 	await _add_subsystem(POPULATION)
-	Events.loading_progress.emit(0.8, "Listening underground")
+	Events.loading_progress.emit(0.78, "Listening underground")
 	await _add_subsystem(MACHINES)
-	Events.loading_progress.emit(0.88, "Finding your feet")
+	Events.loading_progress.emit(0.84, "Unlocking the doors")
+	await _add_subsystem(INTERIORS)
+	Events.loading_progress.emit(0.88, "Looking for the keys")
+	await _add_subsystem(VEHICLES)
+	Events.loading_progress.emit(0.91, "Finding your feet" if Game.mode == Game.Mode.HUMAN else "Waking the machine")
 	_add_player()
-	if ResourceLoader.exists(HUD):
-		add_child((load(HUD) as PackedScene).instantiate())
-	if ResourceLoader.exists(STORY):
-		add_child((load(STORY) as PackedScene).instantiate())
+	for part: StringName in [&"hud", &"story"]:
+		if ResourceLoader.exists(PARTS[Game.mode][part]):
+			add_child((load(PARTS[Game.mode][part]) as PackedScene).instantiate())
 	await _wait_for_ground()
 	_remote_sites = Game.world.get_sites(&"emergence").duplicate()
 	if not _remote_sites.is_empty():
@@ -197,14 +220,25 @@ func _add_subsystem(path: String, stand_in := "") -> void:
 		Game.population = node
 	elif node is MachineProvider:
 		Game.machines = node
+	elif node is InteriorProvider:
+		Game.interiors = node
+	elif node is VehicleProvider:
+		Game.vehicles = node
 
 
+## The player enters the tree where the session begins: a person at the first gauge, a machine
+## where the ground opens, or in a quiet valley where it can stand.
 func _add_player() -> void:
-	if not ResourceLoader.exists(PLAYER):
+	if not ResourceLoader.exists(PARTS[Game.mode][&"player"]):
+		# Another team's worktree: play as a person there.
+		Game.mode = Game.Mode.HUMAN
+	if not ResourceLoader.exists(PARTS[Game.mode][&"player"]):
 		return
 	var starts := Game.world.get_sites(&"player_start")
 	var start := starts[0] if not starts.is_empty() else SiteInfo.make(&"player_start", "", Vector3(0, 0, 60))
-	var player := (load(PLAYER) as PackedScene).instantiate() as Node3D
+	if Game.mode == Game.Mode.TRIPOD:
+		start = _primary_site()
+	var player := (load(PARTS[Game.mode][&"player"]) as PackedScene).instantiate() as Node3D
 	player.position = start.position + Vector3.UP * 0.1
 	player.position.y = Game.world.get_floor_height(start.position.x, start.position.z) + 0.1
 	player.rotation.y = start.yaw
@@ -216,6 +250,8 @@ func _add_player() -> void:
 	Game.population.set_focus(player)
 	Game.machines.set_focus(player)
 	Game.weather.set_focus(player)
+	Game.interiors.set_focus(player)
+	Game.vehicles.set_focus(player)
 	Events.player_spawned.emit(player)
 
 
@@ -232,6 +268,9 @@ func _primary_site() -> SiteInfo:
 
 
 func _apply_chapter() -> void:
+	if Game.mode == Game.Mode.TRIPOD:
+		_apply_machine_chapter()
+		return
 	match Game.chapter:
 		&"storm":
 			begin_emergence()
@@ -243,6 +282,18 @@ func _apply_chapter() -> void:
 			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE)
 		&"invasion":
 			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+
+
+## The machine that comes out of the ground is the player's (MachinePlayer waits for it). In the
+## quiet valley there is no event: MachinePlayer asks Game.machines for one that already stands.
+func _apply_machine_chapter() -> void:
+	match Game.chapter:
+		&"march":
+			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+		&"quiet":
+			pass
+		_:
+			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE, Game.config.rising_from)
 
 
 func _on_emergence_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> void:

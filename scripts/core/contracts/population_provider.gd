@@ -56,6 +56,25 @@ func rally(_position: Vector3, _radius: float) -> int:
 	return 0
 
 
+## Somebody who was indoors comes into sight here, for example out of a car that has stopped.
+## fright 0..1: above 0.4 they run at once. False when nobody was left to come.
+func step_out(_position: Vector3, _yaw: float, _fright := 0.0) -> bool:
+	return false
+
+
+## A car comes along from one point to the other and will need so many seconds: whoever stands
+## within `width` metres of its way jumps aside in time. Call it a few times a second for the
+## next two or three seconds of the way. Returns how many are in the way at this moment.
+func make_way(_from: Vector3, _to: Vector3, _width: float, _seconds: float) -> int:
+	return 0
+
+
+## A dressed person for others to place and pose, or null when there are no people. `who` picks
+## clothes and face, always the same for the same number; below 0 it is the player's own figure.
+func make_figure(_who := -1) -> PersonFigure:
+	return null
+
+
 func set_focus(_node: Node3D) -> void:
 	pass
 

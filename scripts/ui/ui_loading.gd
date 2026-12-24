@@ -41,7 +41,7 @@ static func begin(tree: SceneTree, chapter: StringName) -> UiLoading:
 static func resume(tree: SceneTree) -> UiLoading:
 	var screen := UiLoading.new()
 	tree.root.add_child(screen)
-	var state := SavedSession.read()
+	var state := SavedSession.read(Game.mode)
 	screen._start(StringName(state.get("chapter", "prologue")), Game.continue_session)
 	screen._time.text = UiHome.saved_moment(state).get_slice(", ", 1)
 	return screen

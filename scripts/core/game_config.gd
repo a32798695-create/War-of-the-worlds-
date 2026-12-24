@@ -20,3 +20,8 @@ extends Resource
 @export_range(10.0, 1200.0, 1.0, "suffix:s") var first_remote_delay := 150.0
 @export_range(30.0, 1800.0, 1.0, "suffix:s") var remote_interval := 260.0
 @export var emergence_profile: EmergenceProfile
+
+@export_group("Tripod mode")
+## How far the machine has risen when the player's own story as a machine begins (0..1 of the
+## 120 seconds). The people's story always shows all of it.
+@export_range(0.0, 0.95, 0.01) var rising_from := 0.45

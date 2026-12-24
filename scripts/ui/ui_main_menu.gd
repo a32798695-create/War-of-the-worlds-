@@ -66,7 +66,7 @@ func _on_begun(chapter: StringName) -> void:
 		Sfx.play_ui(&"ui_start")
 		UiLoading.begin(get_tree(), chapter)
 	if Game.has_saved_session():
-		question.ask("Begin a new day?", "You left one unfinished: %s. It will be lost." % UiHome.saved_moment(SavedSession.read()),
+		question.ask("Begin a new day?", "You left one unfinished: %s. It will be lost." % UiHome.saved_moment(SavedSession.read(Game.mode)),
 				"Keep it", "Begin anew", begin)
 		stack.push(question)
 	else:

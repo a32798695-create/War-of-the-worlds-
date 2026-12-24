@@ -50,7 +50,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not body.can_move or not Game.is_in_session():
+	if not body.can_move or not Game.is_in_session() or body.seat:
 		return
 	if event.is_action_pressed(&"flashlight"):
 		set_lamp(not light_on)
@@ -65,7 +65,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	_refreshed_for = maxf(_refreshed_for - delta, 0.0)
-	var glasses := Input.is_action_pressed(&"binoculars") and body.can_move and not body.swimming
+	var glasses := Input.is_action_pressed(&"binoculars") and body.can_move and not body.swimming and body.seat == null
 	if glasses != view.raising_glasses:
 		view.raising_glasses = glasses
 		Sfx.play_ui(&"binoculars")

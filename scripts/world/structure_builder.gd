@@ -9,6 +9,8 @@ extends RefCounted
 const CELL := 64.0
 const SIDE := 128
 const NOBODY := 0xffff
+## Spot of a thing that no longer stands in its cell: no viewer is ever close to it.
+const NOWHERE := Vector4(0, 0, 0, -1e6)
 ## Flags.
 const FOLLOWS_GROUND := 1
 const DEAD := 2
@@ -50,6 +52,28 @@ class Pool:
 		into.resize(at + index.size())
 		for i in index.size():
 			into[at + i] = index[i] + base
+
+	## For the material of single objects, which reads the tint from the vertex colour.
+	func to_single() -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = pos
+		arrays[Mesh.ARRAY_NORMAL] = nrm
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		var colors := PackedColorArray()
+		var bytes := tint.to_byte_array()
+		colors.resize(tint.size())
+		for i in tint.size():
+			colors[i] = Color8(bytes[i * 4], bytes[i * 4 + 1], bytes[i * 4 + 2], bytes[i * 4 + 3])
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = near
+		var lods := {}
+		if far.size() < near.size():
+			lods[1.0] = far
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+		return mesh
 
 	func to_mesh() -> ArrayMesh:
 		if pos.is_empty():
@@ -154,6 +178,28 @@ func build(key: int) -> Payload:
 	return out
 
 
+## Only the part of build() that hides what is behind the houses; quick enough for the main thread.
+func shade(key: int) -> Payload:
+	var out := Payload.new()
+	var origin := Vector3(key % SIDE * CELL - WorldData.HALF, 0.0, key / SIDE * CELL - WorldData.HALF)
+	_occluder(origin, out, world.damage.cell(wide(key)).fallen.keys())
+	return out
+
+
+## A thing of its own, merged like a cell: the two plain levels of one model.
+static func alone(levels: Dictionary) -> ArrayMesh:
+	if not levels.has("mid"):
+		return null
+	var pool := Pool.new()
+	var base := pool.add(levels["mid"], Transform3D.IDENTITY, Transform3D.IDENTITY, 0, pool.near)
+	var far: Dictionary = levels.get("far", {})
+	if far.is_empty() or (far["idx"] as PackedInt32Array).size() == (levels["mid"]["idx"] as PackedInt32Array).size():
+		pool.link(levels["mid"], base, pool.far)
+	else:
+		pool.add(far, Transform3D.IDENTITY, Transform3D.IDENTITY, 0, pool.far)
+	return pool.to_single()
+
+
 ## shade collects triangles that only throw a shadow.
 func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, solid: Pool, shade: PackedVector3Array) -> void:
 	var kinds: PackedInt32Array = world.data.tables["object_kind"]
@@ -162,6 +208,9 @@ func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, sol
 	for row in out.rows:
 		var kind := kinds[row]
 		var place := place_of(row)
+		if damage.gone.has(row):
+			out.spots.append(NOWHERE)
+			continue
 		var fallen := damage.fallen.has(row)
 		# A ruin has no finer level: nobody is ever close enough for one.
 		out.spots.append(Vector4(place.origin.x, place.origin.y, place.origin.z, -1e6 if fallen else kit.radius[kind]))
@@ -233,11 +282,13 @@ func _runs(key: int, damage: WorldDamage.CellDamage, origin: Vector3, solid: Poo
 
 
 ## Slightly shrunken boxes, so nothing beside or above a roof is ever hidden by mistake.
-## What has fallen hides nothing.
+## What has fallen hides nothing, and neither does a house that stands open: whoever is inside
+## would see nothing of the outside.
 func _occluder(origin: Vector3, out: Payload, fallen: Array[int]) -> void:
-	var list := world.ground.blockers(Vector3(origin.x + CELL * 0.5, 0, origin.z + CELL * 0.5), CELL * 0.5)
-	for o in range(0, list.size(), 6):
-		if list[o] < origin.x or list[o] >= origin.x + CELL or list[o + 1] < origin.z or list[o + 1] >= origin.z + CELL:
+	const o := 0
+	for i in world.ground.boxes(Vector3(origin.x + CELL * 0.5, 0, origin.z + CELL * 0.5), CELL * 0.5):
+		var list := world.ground.box(i)
+		if world.ground.is_passable(i) or list[o] < origin.x or list[o] >= origin.x + CELL or list[o + 1] < origin.z or list[o + 1] >= origin.z + CELL:
 			continue
 		var base := world.data.ground(list[o], list[o + 1])
 		var tall := list[o + 5] - base

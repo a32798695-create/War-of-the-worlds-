@@ -62,7 +62,7 @@ func _opened() -> void:
 	_continue.visible = Game.has_saved_session()
 	_play.quiet = _continue.visible
 	if _continue.visible:
-		_continue.note = saved_moment(SavedSession.read())
+		_continue.note = saved_moment(SavedSession.read(Game.mode))
 
 
 func _first_focus() -> Control:

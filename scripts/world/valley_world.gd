@@ -24,6 +24,8 @@ var rotors: WorldRotors
 var streamer: WorldStreamer
 var structures: StructureLayer
 var bodies: BodyLayer
+## Parked cars, benches, houses one by one.
+var objects: WorldObjects
 var navigation: NavLayer
 var trees: TreeLayer
 var far_trees: FarWoods
@@ -115,6 +117,7 @@ func _assemble() -> void:
 	bodies = BodyLayer.new(self)
 	bodies.on_change = _on_cell_changed
 	navigation = NavLayer.new(self)
+	objects = WorldObjects.new(self)
 	streamer.add_layer(bodies)
 	streamer.add_layer(structures)
 	streamer.add_layer(navigation)
@@ -223,6 +226,7 @@ func _process(delta: float) -> void:
 	impacts.follow(at, delta)
 	ground_meshes.follow(eye)
 	far_town.follow(eye)
+	objects.follow(eye)
 	viewer.follow(camera, eye, delta)
 	state_map.flush()
 
@@ -271,12 +275,15 @@ func _apply_settings() -> void:
 	for layer in viewer.layers:
 		layer.dirty = true
 	viewer.reset()
+	objects.apply_settings()
 
 
 func _exit_tree() -> void:
 	_end_loading()
 	_ready_to_stream = false
 	viewer.stop()
+	if objects != null:
+		objects.release()
 	for layer: ViewLayer in [terrain, far_trees, grass]:
 		if layer != null:
 			layer.release()
@@ -372,6 +379,42 @@ func get_doors(settlement_index: int) -> PackedVector3Array:
 
 func find_road_path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return roads.path(from, to)
+
+
+func get_road_graph() -> RoadGraph:
+	return roads.graph if _knows else null
+
+
+# --- Contract: things ------------------------------------------------------------------------------------------
+
+func find_objects(kinds: Array[StringName], center: Vector3, radius: float) -> Array[WorldObject]:
+	return objects.find(kinds, center, radius) if _ready_to_stream else ([] as Array[WorldObject])
+
+
+func get_object(id: int) -> WorldObject:
+	return objects.describe(id) if _ready_to_stream else null
+
+
+func take_object(id: int) -> bool:
+	return _ready_to_stream and objects.take(id)
+
+
+func place_object(id: int, at: Transform3D, wrecked := false) -> bool:
+	return _ready_to_stream and objects.put(id, at, wrecked)
+
+
+func dress_object(instance: GeometryInstance3D, id: int, wrecked := false) -> void:
+	if _ready_to_stream:
+		objects.dress(instance, id, wrecked)
+
+
+func open_building(id: int, shell: Mesh) -> bool:
+	return _ready_to_stream and objects.open(id, shell)
+
+
+func close_building(id: int) -> void:
+	if _ready_to_stream:
+		objects.shut(id)
 
 
 # --- Contract: damage ------------------------------------------------------------------------------------------

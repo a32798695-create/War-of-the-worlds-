@@ -49,10 +49,12 @@ func _ready() -> void:
 	_glasses.let_go.connect(func(_meant: bool) -> void: _on_glasses(false))
 	looked.connect(func(by: Vector2) -> void:
 		if _player:
-			_player.view.drag(by))
+			if Game.view:
+				Game.view.drag(by))
 	pinched.connect(func(by: float) -> void:
 		if _player:
-			_player.view.magnify(by * 0.5))
+			if Game.view:
+				Game.view.magnify(by * 0.5))
 	resized.connect(arrange)
 	Events.settings_changed.connect(func(section: StringName) -> void:
 		if section == &"controls" and _wishes() != _arranged:

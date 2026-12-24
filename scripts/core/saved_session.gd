@@ -1,25 +1,30 @@
 class_name SavedSession
 extends RefCounted
-## The one interrupted session. A phone may close a game in the background at any
+## The interrupted session of each mode. A phone may close a game in the background at any
 ## moment, so GameSession keeps this up to date while playing.
 
 const VERSION := 1
 
-## Where it is stored. Tests point it somewhere else.
+## Where the one of Game.Mode.HUMAN is stored; the other lies next to it. Tests point it
+## somewhere else.
 static var path := "user://session.dat"
 
 
-static func exists() -> bool:
-	return not read().is_empty()
+static func path_of(mode: int) -> String:
+	return path if mode == 0 else path.get_basename() + "_tripod." + path.get_extension()
 
 
-static func write(state: Dictionary) -> Error:
-	return store(path, state)
+static func exists(mode := 0) -> bool:
+	return not read(mode).is_empty()
+
+
+static func write(state: Dictionary, mode := 0) -> Error:
+	return store(path_of(mode), state)
 
 
 ## The stored state, or an empty dictionary when there is none that can be used.
-static func read() -> Dictionary:
-	return fetch(path)
+static func read(mode := 0) -> Dictionary:
+	return fetch(path_of(mode))
 
 
 ## Write next to the old file and swap, so that being closed in the middle leaves
@@ -54,6 +59,6 @@ static func fetch(at: String) -> Dictionary:
 	return state if state is Dictionary else {}
 
 
-static func clear() -> void:
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+static func clear(mode := 0) -> void:
+	if FileAccess.file_exists(path_of(mode)):
+		DirAccess.remove_absolute(path_of(mode))

@@ -17,6 +17,7 @@ var drawing: CrowdRenderer
 var avatars: CrowdAvatars
 var dissolve: CrowdDissolve
 var guides: CrowdGuides
+var traffic: CrowdTraffic
 var initial := 0
 var evacuated := 0
 var captured := 0
@@ -49,6 +50,7 @@ func prepare() -> void:
 	crowd.setup_storm(cast)
 	crowd.setup_fear(cast)
 	crowd.left_valley.connect(_on_left_valley)
+	traffic = CrowdTraffic.new(crowd)
 	for i in places.size():
 		while not places[i].link(400):
 			await get_tree().process_frame
@@ -316,6 +318,14 @@ func rally(at: Vector3, radius: float) -> int:
 			crowd.call_out(i)
 			heard += 1
 	return heard
+
+
+func step_out(at: Vector3, yaw: float, fright := 0.0) -> bool:
+	return _ready_to_run and traffic.step_out(at, yaw, fright) >= 0
+
+
+func make_way(from: Vector3, to: Vector3, width: float, seconds: float) -> int:
+	return traffic.make_way(from, to, width, seconds) if _ready_to_run else 0
 
 
 func set_focus(_node: Node3D) -> void:

@@ -9,13 +9,14 @@ extends Node
 ## tools/common/storyboard.sh. --watch=130 stays so many metres from the green
 ## with a free view of it until the machine stands, instead of keeping away;
 ## --linger=40 stands still for so many seconds after that, so that it gets caught.
+## --view=eyes looks through the eyes instead of from behind.
 
 const TURN_RATE := 5.0
 ## Directions tried around the wanted one, in radians.
 const FAN: Array[float] = [0.0, 0.3, -0.3, 0.6, -0.6, 1.0, -1.0, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7]
 const LOOK_AHEAD := 3.2
-## World, props and vegetation.
-const SOLID := 1 | 2 | 64
+## World, props, vegetation and posts: all that stops the player.
+const SOLID := 1 | 2 | 64 | 512
 const SAFE_DISTANCE := 320.0
 ## Seconds after the light has taken the player until he presses the button on the page.
 const ANSWER_AFTER := 6.0
@@ -61,7 +62,11 @@ func _ready() -> void:
 
 func _run() -> void:
 	var speed := 10.0
+	# What a tool sets is nobody's own choice.
+	Settings.path = "user://tool_settings.cfg"
+	Game.mode = Game.Mode.HUMAN
 	Game.chapter = &"prologue"
+	Settings.set_value(&"gameplay", &"human_view", 0)
 	for argument: String in OS.get_cmdline_user_args():
 		var value := argument.get_slice("=", 1)
 		if argument.begins_with("--speed="):
@@ -70,6 +75,8 @@ func _run() -> void:
 			Game.chapter = StringName(value)
 		elif argument.begins_with("--limit="):
 			_limit = float(value) * 60.0
+		elif argument == "--view=eyes":
+			Settings.set_value(&"gameplay", &"human_view", 1)
 		elif argument.begins_with("--every="):
 			_every = float(value)
 		elif argument.begins_with("--watch="):

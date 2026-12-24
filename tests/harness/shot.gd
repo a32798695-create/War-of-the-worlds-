@@ -10,13 +10,16 @@ extends Node
 ##   --quality=0..3            Settings preset (default 1, Medium: the phone the
 ##                             budgets are written for)
 ##   --touch                   behave like a phone: touch controls on screen
+##   --mode=human|tripod       who the player is (default: human)
 ##
 ## Shot keys: name, cam [x,y,z], look [x,y,z], fov, frames (rendered before the
 ## capture, default 10), advance (seconds simulated first without rendering),
 ## ground (true: cam/look heights are above the terrain), hud (default false),
 ## run (expression evaluated first with Game, Events, Emergence, Settings, scene),
 ## stand (put the player this many metres from the event, with a free view of it),
-## at ("event" or "machine"), aim (metres above its foot to look at, default 14).
+## at ("event" or "machine"), aim (metres above its foot to look at, default 14),
+## view (without cam: which of the player's perspectives, see GameView.get_modes(); a
+## person's is "eyes" unless told otherwise).
 
 var _options: Dictionary[String, String] = {}
 var _scene: Node
@@ -32,6 +35,10 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	# What a tool sets is nobody's own choice.
+	Settings.path = "user://tool_settings.cfg"
+	if not _options.has("mode"):
+		Game.mode = Game.Mode.HUMAN
 	Settings.set_quality(int(_options.get("quality", "1")) as Settings.Quality)
 	# Software rendering is slow; the governor would shrink every picture.
 	Settings.set_value(&"graphics", &"auto_resolution", false)
@@ -120,6 +127,10 @@ func _take(shot: Dictionary) -> void:
 		Game.population.set_focus(_camera)
 		Game.machines.set_focus(_camera)
 		Game.weather.set_focus(_camera)
+	elif Game.view:
+		var perspective := StringName(shot.get("view", "eyes" if Game.mode == Game.Mode.HUMAN else "behind"))
+		if Game.view.get_modes().has(perspective) and Game.view.get_mode() != perspective:
+			Game.view.set_mode(perspective)
 	_set_hud_visible(shot.get("hud", false))
 	if shot.has("stand"):
 		ViewPoint.stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))

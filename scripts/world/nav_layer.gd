@@ -179,6 +179,7 @@ func _add_obstacles(key: int, area: Rect2, source: NavigationMeshSourceGeometryD
 					var r := maxf(trunks[o + 3], THIN)
 					var p := Vector2(trunks[o], trunks[o + 2])
 					_block(source, [p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)], trunks[o + 1] - 1.0, 4.0)
+				_add_posts(other, source)
 	for hole in world.scars.open_holes():
 		var middle := Vector2(hole.x, hole.y)
 		var ring: Array[Vector2] = []
@@ -186,6 +187,20 @@ func _add_obstacles(key: int, area: Rect2, source: NavigationMeshSourceGeometryD
 			ring.append(middle + Vector2.from_angle(TAU * i / 12.0) * hole.z)
 		if area.intersects(Rect2(middle, Vector2.ZERO).grow(hole.z)):
 			_block(source, ring, world.data.ground(middle.x, middle.y) - 40.0, 60.0)
+
+
+## Benches, crates and the like. Whoever meets a mere post slides past it.
+func _add_posts(key: int, source: NavigationMeshSourceGeometryData3D) -> void:
+	var kinds: PackedInt32Array = world.data.tables["object_kind"]
+	for row in world.bodies.standing_posts(key):
+		var size := BodyLayer.POSTS[world.kit.names[kinds[row]]]
+		if size.x < THIN:
+			continue
+		var at := world.structures.builder.place_of(row)
+		var right := Vector2(at.basis.x.x, at.basis.x.z).normalized() * size.x
+		var back := Vector2(at.basis.z.x, at.basis.z.z).normalized() * maxf(size.y if size.y > 0.0 else size.x, THIN)
+		var p := Vector2(at.origin.x, at.origin.z)
+		_block(source, [p - right - back, p + right - back, p + right + back, p - right + back], at.origin.y - 1.0, size.z + 1.0)
 
 
 func _block(source: NavigationMeshSourceGeometryData3D, ring: Array[Vector2], base: float, tall: float) -> void:

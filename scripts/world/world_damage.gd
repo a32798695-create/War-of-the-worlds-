@@ -10,12 +10,16 @@ class CellDamage:
 	var burnt: Dictionary[int, float] = {}
 	## Rows of buildings that have come down after burning through.
 	var fallen: Dictionary[int, bool] = {}
+	## Rows that no longer stand here at all: somebody has driven off with them (WorldObjects).
+	var gone: Dictionary[int, bool] = {}
 	## Fence piece row -> crushed 0..1.
 	var crushed: Dictionary[int, float] = {}
 	## Tree number in its cell -> fall direction (x, z) and burn (y).
 	var trees: Dictionary[int, Vector3] = {}
 
 var _cells: Dictionary[int, CellDamage] = {}
+## Where nothing has happened.
+var _whole := CellDamage.new()
 var _lock := Mutex.new()
 
 
@@ -28,6 +32,7 @@ func cell(key: int) -> CellDamage:
 		out.toppled = c.toppled.duplicate()
 		out.burnt = c.burnt.duplicate()
 		out.fallen = c.fallen.duplicate()
+		out.gone = c.gone.duplicate()
 		out.crushed = c.crushed.duplicate()
 		out.trees = c.trees.duplicate()
 	_lock.unlock()
@@ -44,6 +49,24 @@ func write(key: int, change: Callable) -> void:
 
 func is_empty() -> bool:
 	return _cells.is_empty()
+
+
+## What has happened to one object: {burnt: 0..1, fallen: bool, toppled: Transform3D or null}.
+## Main thread: nothing is copied.
+func of(key: int, row: int) -> Dictionary:
+	if not _cells.has(key):
+		return {"burnt": 0.0, "fallen": false, "toppled": null}
+	var c := _cells[key]
+	return {"burnt": c.burnt.get(row, 0.0), "fallen": c.fallen.has(row), "toppled": c.toppled.get(row)}
+
+
+## Main thread, only for reading: nothing is copied.
+func crushed_of(key: int) -> Dictionary[int, float]:
+	return _cells[key].crushed if _cells.has(key) else _whole.crushed
+
+
+func toppled_in(key: int) -> Dictionary[int, Transform3D]:
+	return _cells[key].toppled if _cells.has(key) else _whole.toppled
 
 
 ## Where a toppled object lies now, or null. Main thread.

@@ -61,7 +61,8 @@ func update(keys: PackedInt64Array, reach: float, seconds: float) -> void:
 	var push := PackedVector2Array()
 	push.resize(people)
 	var player := Game.player
-	if is_instance_valid(player):
+	# Nobody steps aside for a machine: they run.
+	if is_instance_valid(player) and Game.mode == Game.Mode.HUMAN:
 		at.append(Vector2(player.global_position.x, player.global_position.z))
 		go.append(Vector2.ZERO)
 		yields.append(0.0)

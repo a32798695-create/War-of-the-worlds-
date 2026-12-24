@@ -268,7 +268,7 @@ def barrier_gaps(net):
     p, s = hw["p"][:, :2], arclength(hw["p"])
     t = np.gradient(p, axis=0)
     t /= np.linalg.norm(t, axis=1, keepdims=True)
-    P, E, _ = road_graph(net)
+    P, E = road_graph(net)[:2]
 
     def across(q):
         i = int(np.argmin(np.hypot(*(p - q[[0, 2]]).T)))
@@ -293,8 +293,11 @@ def barrier_gaps(net):
 
 
 def road_graph(net):
-    """Points about every 9 m along all drivable roads, with neighbours and speeds."""
-    pts, edges, cost, kinds = [], [], [], []
+    """Points about every 9 m along all drivable roads, with neighbours and speeds; half the
+    width of the carriageway there, how fast one drives (m/s), and which way: 0 both, 1 or -1
+    only towards the higher or the lower number. One drives on the right."""
+    pts, edges, cost, half, pace, way = [], [], [], [], [], []
+    usual = {"highway": 27.0, "slip": 14.0, "main": 19.0, "country": 15.0, "high_street": 8.5, "street": 9.0, "lane": 9.0, "yard": 5.0, "gravel": 6.0, "drive": 4.0}
     speed = {"highway": 1.0, "slip": 1.3, "main": 1.15, "country": 1.35, "high_street": 1.7, "street": 1.9, "lane": 2.0, "yard": 2.0, "gravel": 3.2, "drive": 4.0}
     node_pts = {}
     for road in net["roads"]:
@@ -309,7 +312,10 @@ def road_graph(net):
                 if last is not None and i - marks[marks.index(i) - 1] < 2 and i not in road["nodes"] and i != len(p) - 1:
                     continue
                 pts.append((p[i, 0], road["h"][i], p[i, 1]))
-                kinds.append(1 if road["kind"] in ("highway", "main") else 0)
+                half.append(road["half"])
+                pace.append(usual[road["kind"]])
+                # offset() goes to the right of the direction the points are numbered in.
+                way.append(int(np.sign(o)))
                 k = len(pts) - 1
                 cost.append(speed[road["kind"]])
                 if last is not None:
@@ -331,7 +337,7 @@ def road_graph(net):
         j = int(np.argmin(d))
         if d[j] < 26:
             edges.append((int(i), j))
-    return P, np.array(edges, np.int32), np.array(cost, np.float32)
+    return P, np.array(edges, np.int32), np.array(cost, np.float32), np.array(half, np.float32), np.array(pace, np.float32), np.array(way, np.int32)
 
 
 def decks(net):
@@ -360,20 +366,23 @@ def walls(info):
             q["walls"] = [v for w in bridges.Passage(bridges.Deck(D.road, D.b, True)).solid() for v in w]
 
 
+# Things that stop whoever walks into them: half width, half depth, height.
+SOLID = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "bus": (1.25, 4.8, 3.0), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "container_stack": (3.75, 3.08, 7.8), "container_pair": (2.5, 3.08, 5.2), "semi_box": (1.25, 5.0, 3.7), "semi_flat": (1.25, 5.0, 1.3), "skip": (0.95, 1.9, 1.35),
+            "spoil_heap": (6.4, 5.0, 3.6), "stone_blocks": (2.6, 0.9, 1.9), "billet_row": (7.0, 1.7, 1.0), "beam_row": (5.2, 3.9, 1.1), "pipe_row": (4.2, 3.1, 1.5), "coil_row": (4.5, 0.7, 2.3), "forklift": (0.55, 1.0, 2.1), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
+            "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5),
+            "bandstand": (2.9, 2.9, 4.6), "stall": (1.5, 0.95, 2.3), "climbing_dome": (1.4, 1.4, 1.6), "slide": (0.4, 1.9, 1.9), "roundabout": (0.9, 0.9, 0.8),
+            "bale_round": (0.62, 0.7, 1.3), "stooks": (0.6, 0.6, 1.3), "tent": (1.1, 1.5, 1.4), "phone_box": (0.48, 0.48, 2.5), "village_pump": (0.45, 0.45, 1.9), "sail_boat": (0.8, 2.4, 1.0), "rowing_boat": (0.6, 1.7, 0.5)}
+
+
 def blockers(P):
     rows = []
     for b in P["buildings"]:
         c, s = np.cos(b["yaw"]), np.sin(b["yaw"])
         for cx, cz, hw, hd, top in cat.B[b["type"]]["boxes"]:
             rows.append((b["x"] + cx * c + cz * s, b["z"] - cx * s + cz * c, hw, hd, b["yaw"], b["y"] + top))
-    size = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "bus": (1.25, 4.8, 3.0), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "container_stack": (3.75, 3.08, 7.8), "container_pair": (2.5, 3.08, 5.2), "semi_box": (1.25, 5.0, 3.7), "semi_flat": (1.25, 5.0, 1.3), "skip": (0.95, 1.9, 1.35),
-            "spoil_heap": (6.4, 5.0, 3.6), "stone_blocks": (2.6, 0.9, 1.9), "billet_row": (7.0, 1.7, 1.0), "beam_row": (5.2, 3.9, 1.1), "pipe_row": (4.2, 3.1, 1.5), "coil_row": (4.5, 0.7, 2.3), "forklift": (0.55, 1.0, 2.1), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
-            "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5),
-            "bandstand": (2.9, 2.9, 4.6), "stall": (1.5, 0.95, 2.3), "climbing_dome": (1.4, 1.4, 1.6), "slide": (0.4, 1.9, 1.9), "roundabout": (0.9, 0.9, 0.8),
-            "bale_round": (0.62, 0.7, 1.3), "stooks": (0.6, 0.6, 1.3), "tent": (1.1, 1.5, 1.4), "phone_box": (0.48, 0.48, 2.5), "village_pump": (0.45, 0.45, 1.9), "sail_boat": (0.8, 2.4, 1.0), "rowing_boat": (0.6, 1.7, 0.5)}
     for name, x, z, yaw, *_ in P["props"]:
-        if name in size:
-            hw, hd, top = size[name]
+        if name in SOLID:
+            hw, hd, top = SOLID[name]
             rows.append((x, z, hw, hd, yaw, top))
     return np.array(rows, np.float32)
 
@@ -496,6 +505,9 @@ def main():
     for i, n in enumerate(cat.NAMES):
         q = cat.B[n]
         size[i] = q["w"], q["d"], q["h"], 1.0 if q["open"] else 0.0
+    for i, n in enumerate(names):
+        if n in SOLID:
+            size[i, :3] = SOLID[n][0] * 2, SOLID[n][1] * 2, SOLID[n][2]
     A["kind_size"] = size
     log("objects", len(rows))
     allr = np.array([(RUN_NAMES.index(k), *q) for k, v in runs.items() for q in v], np.float32)
@@ -512,7 +524,7 @@ def main():
     np.save(cache_path("s8_trees.npy"), T)  # merged with the woods in s10_trees.py
     np.save(cache_path("s8_runs.npy"), r)
     A["wire_data"], A["wire_start"] = wires(P, h)
-    A["road_points"], A["road_edges"], A["road_cost"] = road_graph(net)
+    A["road_points"], A["road_edges"], A["road_cost"], A["road_half"], A["road_pace"], A["road_way"] = road_graph(net)
     A["deck_points"], meta["decks"] = decks(net)
     walls(meta["decks"])
     b = blockers(P)

@@ -25,7 +25,9 @@ class Cell:
 	var solid := RID()
 	var fine := true
 	var height := 0.0
+	## What its houses hide, and where that is.
 	var occluder := RID()
+	var shade := RID()
 
 ## An object that is drawn on its own.
 class Single:
@@ -39,6 +41,8 @@ class Single:
 	var hop := 0.0
 	## Waits until its cell has been merged anew.
 	var pinned := false
+	## What is drawn instead of its own model: a house that stands open. It stays until close().
+	var shell: Mesh
 
 var world: ValleyWorld
 var builder := StructureBuilder.new()
@@ -114,16 +118,34 @@ func _put(key: int, p: StructureBuilder.Payload) -> void:
 		c.rids.append(rid)
 		if mesh != p.strips:
 			c.solid = rid if not c.solid.is_valid() else c.solid
-	if not p.occluder_faces.is_empty():
-		c.occluder = RenderingServer.occluder_create()
-		RenderingServer.occluder_set_mesh(c.occluder, p.occluder_points, p.occluder_faces)
-		c.rids.append(RenderingServer.instance_create2(c.occluder, _scenario))
+	_shade(c, p)
 	cells[key] = c
+	var opened := world.objects.opened_in(key)
+	for row in opened:
+		_single(row, key, opened[row])
 	c.fine = not _is_near(key, c)
 	_set_level(key, c)
 	world.state_map.set_cell(key, true)
 	world.far_town.renew()
 	_last = Vector3(INF, 0, INF)
+
+
+func _shade(c: Cell, p: StructureBuilder.Payload) -> void:
+	if c.occluder.is_valid():
+		RenderingServer.free_rid(c.shade)
+		RenderingServer.free_rid(c.occluder)
+		c.shade = RID()
+		c.occluder = RID()
+	if not p.occluder_faces.is_empty():
+		c.occluder = RenderingServer.occluder_create()
+		RenderingServer.occluder_set_mesh(c.occluder, p.occluder_points, p.occluder_faces)
+		c.shade = RenderingServer.instance_create2(c.occluder, _scenario)
+
+
+## A house of this cell has been opened or closed: what is hidden behind its houses changes.
+func shade_anew(key: int) -> void:
+	if cells.has(key):
+		_shade(cells[key], builder.shade(key))
 
 
 func _is_near(key: int, c: Cell) -> bool:
@@ -158,6 +180,7 @@ func _free(c: Cell) -> void:
 	for rid in c.rids:
 		RenderingServer.free_rid(rid)
 	if c.occluder.is_valid():
+		RenderingServer.free_rid(c.shade)
 		RenderingServer.free_rid(c.occluder)
 
 
@@ -211,21 +234,22 @@ func _survey() -> void:
 					_single(c.rows[i], key)
 	for row: int in _singles.keys():
 		var s := _singles[row]
-		if not close.has(row) and not s.pinned and s.time < 0.0:
+		if not close.has(row) and not s.pinned and s.time < 0.0 and s.shell == null:
 			_release(row)
 
 
-func _single(row: int, key: int) -> Single:
+func _single(row: int, key: int, shell: Mesh = null) -> Single:
 	if _singles.has(row):
 		return _singles[row]
 	var t := world.data.tables
 	var kind := (t["object_kind"] as PackedInt32Array)[row]
-	var mesh := world.kit.mesh_for(kind, (t["object_look"] as PackedByteArray)[row * 5 + 4])
+	var mesh := shell if shell != null else world.kit.mesh_for(kind, (t["object_look"] as PackedByteArray)[row * 5 + 4])
 	if mesh == null:
 		return null
 	var hurt: Variant = world.damage.toppled_of(StructureBuilder.wide(key), row)
 	var s := Single.new()
 	s.key = key
+	s.shell = shell
 	s.rid = RenderingServer.instance_create2(mesh.get_rid(), _scenario)
 	RenderingServer.instance_set_transform(s.rid, builder.place_of(row) if hurt == null else hurt)
 	RenderingServer.instance_geometry_set_material_override(s.rid, world.materials.structure_single.get_rid())
@@ -244,6 +268,37 @@ func _release(row: int) -> void:
 	RenderingServer.free_rid(_singles[row].rid)
 	_singles.erase(row)
 	world.state_map.set_alone(row, false)
+
+
+## A thing has gone somewhere else: from now on nothing of it is drawn here. Its copy in the
+## merged cell stays hidden until that has been merged without it.
+func forget(row: int) -> void:
+	if _singles.has(row):
+		RenderingServer.free_rid(_singles[row].rid)
+		_singles.erase(row)
+	var at := builder.place_of(row).origin
+	var key := StructureBuilder.cell_of(at.x, at.z)
+	if cells.has(key):
+		var i := cells[key].rows.find(row)
+		if i >= 0:
+			cells[key].spots[i] = StructureBuilder.NOWHERE
+	renew(key)
+
+
+## A house is drawn with this shell from now on, whatever the distance.
+func open(row: int, key: int, shell: Mesh) -> void:
+	_release(row)
+	_single(row, key, shell)
+
+
+func close(row: int) -> void:
+	_release(row)
+	var at := builder.place_of(row).origin
+	var key := StructureBuilder.cell_of(at.x, at.z)
+	if cells.has(key):
+		# Drawn alone at once, so that nobody sees it change; the next survey sorts it out.
+		_single(row, key)
+		_last = Vector3(INF, 0, INF)
 
 
 # --- Damage ------------------------------------------------------------------------------------------

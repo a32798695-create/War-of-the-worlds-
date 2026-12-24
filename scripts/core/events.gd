@@ -23,6 +23,9 @@ signal ground_impact(position: Vector3, radius: float, strength: float)
 ## A house that has burnt through comes down. place: the middle of its floor; size: width,
 ## height and depth of what it was.
 signal building_fell(place: Transform3D, size: Vector3)
+## A house, a car or anything else that stands in the world burns (0..1), was knocked over or
+## has come down. id: WorldObject.id.
+signal object_hurt(id: int, burnt: float, wrecked: bool)
 
 # --- Emergence timeline (see EmergenceEvent.Phase) ------------------------------
 signal emergence_started(event: EmergenceEvent)
@@ -42,6 +45,8 @@ signal machine_weapon_fired(machine: Node3D, origin: Vector3, target: Vector3)
 signal machine_weapon_stopped(machine: Node3D)
 signal machine_spotted_player(machine: Node3D)
 signal machine_lost_player(machine: Node3D)
+## A machine feels for people and vehicles around it. found: how many.
+signal machine_scanned(machine: Node3D, position: Vector3, radius: float, found: int)
 
 # --- People --------------------------------------------------------------------
 signal population_changed(active: int, evacuated: int, captured: int)
@@ -56,6 +61,17 @@ signal player_captured(by: Node3D)
 signal player_exposure_changed(ratio: float)
 signal player_rallied(position: Vector3, radius: float)
 signal player_flare_landed(position: Vector3, duration: float)
+## Another view is in charge: somebody got into a car or out, a machine woke up.
+signal view_changed(view: GameView)
+
+# --- Houses and vehicles ---------------------------------------------------------
+signal door_moved(position: Vector3, open: bool)
+## The player has walked into another room; &"" stands for the open air.
+signal room_entered(building: int, room: StringName)
+signal vehicle_entered(vehicle: Node3D)
+signal vehicle_left(vehicle: Node3D)
+## A driven vehicle hits something. strength 0..1.
+signal vehicle_crashed(vehicle: Node3D, position: Vector3, strength: float)
 
 # --- Atmosphere ----------------------------------------------------------------
 signal weather_changed(state: StringName)

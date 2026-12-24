@@ -78,7 +78,7 @@ static func stand(far: float, what := "event", aim := 14.0) -> void:
 
 
 static func face(what := "event", aim := 14.0) -> void:
-	var view := (Game.player as PlayerBody).view
+	var view := Game.view
 	var goal := subject(what)
 	var away := Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + aim, goal.z) - view.global_position
 	view.yaw = atan2(-away.x, -away.z)

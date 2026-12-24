@@ -8,6 +8,7 @@ const SURFACES: Dictionary[int, StringName] = {
 	WorldProvider.Surface.ROCK: &"concrete", WorldProvider.Surface.SAND: &"dirt", WorldProvider.Surface.GRAVEL: &"gravel",
 	WorldProvider.Surface.ASPHALT: &"asphalt", WorldProvider.Surface.CONCRETE: &"concrete", WorldProvider.Surface.FIELD: &"grass",
 	WorldProvider.Surface.WATER: &"water", WorldProvider.Surface.WOOD: &"wood", WorldProvider.Surface.METAL: &"concrete",
+	WorldProvider.Surface.CARPET: &"dirt", WorldProvider.Surface.TILE: &"concrete",
 }
 ## Length of one step in metres at a stroll and at a run.
 const STEP_SLOW := 0.62

@@ -7,6 +7,10 @@ extends RefCounted
 const PAVEMENT := 0.12
 const CELL := 32.0
 const CELLS := 256
+## Things that were put down somewhere else than the tables have them, at the same time.
+const EXTRAS := 96
+## Houses that stand open at the same time.
+const OPENED := 16
 ## Paved classes in the tile data.
 enum Paved { NONE, ASPHALT, PAVEMENT, GRAVEL, CONCRETE, TRACK }
 
@@ -30,6 +34,17 @@ var _deck_points := PackedFloat32Array()
 var _deck_cells: Dictionary[int, PackedInt32Array] = {}
 ## Footprints one can walk into: [x, z, half width, half depth, yaw, top] by cell.
 var _roofs: Dictionary[int, PackedFloat32Array] = {}
+# The next four are written in place while workers read, so they never change their size.
+## 1 for boxes that hide what is behind them but stop nobody: opened houses.
+var _passable := PackedByteArray()
+## Boxes of what was put down, like _blockers; a free slot ends far below the ground.
+var _extras := PackedFloat32Array()
+## How many extra boxes reach into a cell.
+var _extras_in := PackedByteArray()
+## Opened houses like _roofs; half width 0: a free slot. Main thread only: which row has which.
+var _opened := PackedFloat32Array()
+var _opened_rows := PackedInt32Array()
+const NOWHERE := -1e6
 
 
 func setup(p_data: WorldData, p_scars: WorldScars) -> void:
@@ -40,6 +55,13 @@ func setup(p_data: WorldData, p_scars: WorldScars) -> void:
 	_tile_data = t["tile_data"]
 	# A copy of its own: lower() writes into it while workers read, so it must never move.
 	_blockers = (t["blockers"] as PackedFloat32Array).duplicate()
+	_passable.resize(_blockers.size() / 6)
+	_extras.resize(EXTRAS * 6)
+	_extras.fill(NOWHERE)
+	_extras_in.resize(CELLS * CELLS)
+	_opened.resize(OPENED * 6)
+	_opened_rows.resize(OPENED)
+	_opened_rows.fill(-1)
 	_blocker_start = t["blocker_start"]
 	_blocker_items = t["blocker_items"]
 	_deck_points = t["deck_points"]
@@ -142,6 +164,23 @@ func surface(x: float, z: float) -> WorldProvider.Surface:
 
 func blockers(center: Vector3, radius: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
+	var more := false
+	for i in boxes(center, radius):
+		out.append_array(_blockers.slice(i * 6, i * 6 + 6))
+	for r in range(maxi(int((center.z - radius + WorldData.HALF) / CELL), 0), mini(int((center.z + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
+		for c in range(maxi(int((center.x - radius + WorldData.HALF) / CELL), 0), mini(int((center.x + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
+			more = more or _extras_in[r * CELLS + c] > 0
+	if more:
+		for o in range(0, _extras.size(), 6):
+			var reach := radius + maxf(_extras[o + 2], _extras[o + 3])
+			if _extras[o + 5] > NOWHERE and absf(_extras[o] - center.x) < reach and absf(_extras[o + 1] - center.z) < reach:
+				out.append_array(_extras.slice(o, o + 6))
+	return out
+
+
+## Numbers of the boxes of the tables near a point, always in the same order.
+func boxes(center: Vector3, radius: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
 	var seen := {}
 	for r in range(maxi(int((center.z - radius + WorldData.HALF) / CELL), 0), mini(int((center.z + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
 		for c in range(maxi(int((center.x - radius + WorldData.HALF) / CELL), 0), mini(int((center.x + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
@@ -154,18 +193,104 @@ func blockers(center: Vector3, radius: float) -> PackedFloat32Array:
 				var o := i * 6
 				var reach := radius + maxf(_blockers[o + 2], _blockers[o + 3])
 				if absf(_blockers[o] - center.x) < reach and absf(_blockers[o + 1] - center.z) < reach:
-					out.append_array(_blockers.slice(o, o + 6))
+					out.append(i)
+	return out
+
+
+## One of them: x, z, half width, half depth, yaw, top.
+func box(i: int) -> PackedFloat32Array:
+	return _blockers.slice(i * 6, i * 6 + 6)
+
+
+func is_passable(i: int) -> bool:
+	return _passable[i] > 0
+
+
+## Numbers of the boxes an object is made of. A building has several, all with its own yaw and
+## their middle within its walls; anything else has one at its own place, or none.
+func boxes_of(row: int, builder: StructureBuilder, building: bool) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var place := builder.place_of(row)
+	for i in boxes(place.origin, 30.0 if building else 1.0):
+		var x := _blockers[i * 6]
+		var z := _blockers[i * 6 + 1]
+		if builder.covers(x, z, row) if building else absf(x - place.origin.x) + absf(z - place.origin.z) < 0.05:
+			out.append(i)
 	return out
 
 
 ## What is left of a building hides less: every box it is made of now ends at this height.
-func lower(center: Vector3, radius: float, belongs: Callable, top: float) -> void:
-	for r in range(maxi(int((center.z - radius + WorldData.HALF) / CELL), 0), mini(int((center.z + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
-		for c in range(maxi(int((center.x - radius + WorldData.HALF) / CELL), 0), mini(int((center.x + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
-			for k in range(_blocker_start[r * CELLS + c], _blocker_start[r * CELLS + c + 1]):
-				var o := _blocker_items[k] * 6
-				if _blockers[o + 5] > top and belongs.call(_blockers[o], _blockers[o + 1]):
-					_blockers[o + 5] = top
+func lower(list: PackedInt32Array, top: float) -> PackedInt32Array:
+	for i in list:
+		_blockers[i * 6 + 5] = minf(_blockers[i * 6 + 5], top)
+	return list
+
+
+## These boxes are in nobody's way any more.
+func clear_away(list: PackedInt32Array) -> PackedInt32Array:
+	return lower(list, NOWHERE)
+
+
+## People walk through these boxes, or no longer; one still cannot see through them.
+func let_through(list: PackedInt32Array, on: bool) -> void:
+	for i in list:
+		_passable[i] = 1 if on else 0
+
+
+## Something stands here now that is not in the tables. Returns its slot, or -1.
+func put_extra(x: float, z: float, half_width: float, half_depth: float, yaw: float, top: float) -> int:
+	for slot in EXTRAS:
+		var o := slot * 6
+		if _extras[o + 5] > NOWHERE:
+			continue
+		_extras[o] = x
+		_extras[o + 1] = z
+		_extras[o + 2] = half_width
+		_extras[o + 3] = half_depth
+		_extras[o + 4] = yaw
+		_count_extra(o, 1)
+		_extras[o + 5] = top
+		return slot
+	return -1
+
+
+func free_extra(slot: int) -> void:
+	if slot >= 0 and _extras[slot * 6 + 5] > NOWHERE:
+		_extras[slot * 6 + 5] = NOWHERE
+		_count_extra(slot * 6, -1)
+
+
+func _count_extra(o: int, by: int) -> void:
+	var reach := Vector2(_extras[o + 2], _extras[o + 3]).length()
+	var seen := {}
+	for dz: float in [-reach, reach]:
+		for dx: float in [-reach, reach]:
+			var key := _cell_key(clampf(_extras[o] + dx, -WorldData.HALF, WorldData.HALF - 0.1), clampf(_extras[o + 1] + dz, -WorldData.HALF, WorldData.HALF - 0.1))
+			if not seen.has(key):
+				seen[key] = true
+				_extras_in[key] += by
+
+
+## An opened house gives shelter. at: its middle as position, its half width and depth as size.
+func shelter(row: int, at: Rect2, yaw: float, top: float) -> void:
+	var slot := _opened_rows.find(-1)
+	if slot < 0:
+		return
+	_opened_rows[slot] = row
+	var o := slot * 6
+	_opened[o] = at.position.x
+	_opened[o + 1] = at.position.y
+	_opened[o + 3] = at.size.y
+	_opened[o + 4] = yaw
+	_opened[o + 5] = top
+	_opened[o + 2] = at.size.x
+
+
+func unshelter(row: int) -> void:
+	var slot := _opened_rows.find(row)
+	if slot >= 0:
+		_opened_rows[slot] = -1
+		_opened[slot * 6 + 2] = 0.0
 
 
 ## Terrain first (cheap), then every box along the way.
@@ -177,6 +302,7 @@ func line_of_sight(from: Vector3, to: Vector3) -> bool:
 		if p.y < data.ground(p.x, p.z) - 0.25:
 			return false
 	var seen := {}
+	var more := false
 	var flat := Vector2(to.x - from.x, to.z - from.z).length()
 	var cells := maxi(int(flat / (CELL * 0.5)), 1)
 	for i in cells + 1:
@@ -187,27 +313,32 @@ func line_of_sight(from: Vector3, to: Vector3) -> bool:
 		if seen.has(key):
 			continue
 		seen[key] = true
+		more = more or _extras_in[key] > 0
 		for k in range(_blocker_start[key], _blocker_start[key + 1]):
-			if _crosses(from, to, _blocker_items[k] * 6):
+			if _crosses(from, to, _blockers, _blocker_items[k] * 6):
+				return false
+	if more:
+		for o in range(0, _extras.size(), 6):
+			if _extras[o + 5] > NOWHERE and _crosses(from, to, _extras, o):
 				return false
 	return true
 
 
-## Slab test of a segment against one box; the ends may lie inside.
-func _crosses(from: Vector3, to: Vector3, o: int) -> bool:
-	var yaw := _blockers[o + 4]
+## Slab test of a segment against one box of a list; the ends may lie inside.
+static func _crosses(from: Vector3, to: Vector3, list: PackedFloat32Array, o: int) -> bool:
+	var yaw := list[o + 4]
 	var c := cos(yaw)
 	var s := sin(yaw)
-	var ax := from.x - _blockers[o]
-	var az := from.z - _blockers[o + 1]
-	var bx := to.x - _blockers[o]
-	var bz := to.z - _blockers[o + 1]
+	var ax := from.x - list[o]
+	var az := from.z - list[o + 1]
+	var bx := to.x - list[o]
+	var bz := to.z - list[o + 1]
 	var p0 := Vector2(ax * c - az * s, ax * s + az * c)
 	var p1 := Vector2(bx * c - bz * s, bx * s + bz * c)
 	var t0 := 0.0
 	var t1 := 1.0
 	for axis in 2:
-		var half := _blockers[o + 2 + axis]
+		var half := list[o + 2 + axis]
 		var a := p0[axis]
 		var d := p1[axis] - a
 		if absf(d) < 1e-6:
@@ -223,21 +354,29 @@ func _crosses(from: Vector3, to: Vector3, o: int) -> bool:
 	# Ends count as free so that something standing against a wall still sees and is seen.
 	if t1 < 0.02 or t0 > 0.98:
 		return false
-	return minf(lerpf(from.y, to.y, t0), lerpf(from.y, to.y, t1)) < _blockers[o + 5]
+	return minf(lerpf(from.y, to.y, t0), lerpf(from.y, to.y, t1)) < list[o + 5]
 
 
 func sheltered(position: Vector3) -> bool:
 	if deck_height(position.x, position.z) > position.y + 1.6:
 		return true
 	var list: PackedFloat32Array = _roofs.get(_cell_key(position.x, position.z), PackedFloat32Array())
+	if _is_under(position, list) or _is_under(position, _opened):
+		return true
+	return data.land_at(position.x, position.z) in [WorldData.Land.BROADLEAF, WorldData.Land.CONIFER, WorldData.Land.MIXED]
+
+
+static func _is_under(position: Vector3, list: PackedFloat32Array) -> bool:
 	for o in range(0, list.size(), 6):
+		if list[o + 2] <= 0.0:
+			continue
 		var c := cos(list[o + 4])
 		var s := sin(list[o + 4])
 		var dx := position.x - list[o]
 		var dz := position.z - list[o + 1]
 		if absf(dx * c - dz * s) < list[o + 2] and absf(dx * s + dz * c) < list[o + 3] and position.y < list[o + 5]:
 			return true
-	return data.land_at(position.x, position.z) in [WorldData.Land.BROADLEAF, WorldData.Land.CONIFER, WorldData.Land.MIXED]
+	return false
 
 
 # --- Indexes ----------------------------------------------------------------------------------------

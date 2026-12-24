@@ -10,6 +10,15 @@ const VEHICLES: Array[String] = ["car", "van", "pickup", "truck", "bus", "tracto
 const STANDS := Vector2(6.0, 22.0)
 ## Fence kinds of stone: broken down but not flattened.
 const STONE: Array[String] = ["wall_stone", "wall_low", "wall_brick", "wall_field"]
+## Fences a car breaks through, and how hard it has to come (strength of the impact).
+const SOFT: Dictionary[String, float] = {"picket": 0.12, "hedge_low": 0.15, "wire": 0.15, "panel": 0.2, "post_rail": 0.25, "chain": 0.4, "mesh_fence": 0.4}
+## Things a car knocks over, likewise. Whatever is not here stops it.
+const LIGHT: Dictionary[String, float] = {
+	"litter_bin": 0.1, "bin_wheeled": 0.05, "sign_street": 0.15, "sign_road": 0.25, "sign_arm": 0.25, "sign_bus": 0.15, "sign_board": 0.3, "notice_board": 0.3,
+	"lamp_street": 0.55, "lamp_old": 0.6, "washing_line": 0.05, "gate_small": 0.05, "gate_field": 0.2, "bench": 0.3, "picnic_table": 0.3, "cafe_table": 0.05,
+	"flower_tub": 0.2, "crates": 0.2, "barrels": 0.3, "pallet_stack": 0.35, "hay_feeder": 0.3, "stooks": 0.05, "stall": 0.3, "road_works": 0.05, "tent": 0.1,
+	"beehives": 0.15, "bollard": 0.45, "phone_box": 0.5, "pumpkins": 0.0, "bale_square": 0.4, "goal": 0.3,
+}
 
 var world: ValleyWorld
 var fires: WorldFires
@@ -39,6 +48,8 @@ func apply(position: Vector3, radius: float, strength: float, kind: StringName) 
 			_strike(position, radius, strength)
 		&"emergence":
 			_emergence(position, radius)
+		&"bump":
+			_bump(position, radius, strength)
 
 
 func follow(focus: Vector3, delta: float) -> void:
@@ -91,6 +102,12 @@ func _emergence(position: Vector3, radius: float) -> void:
 	world.undergrowth.crush(position, radius * 1.3)
 
 
+## A car runs into light things.
+func _bump(position: Vector3, radius: float, strength: float) -> void:
+	_crush_runs(position, radius, strength)
+	_topple(position, radius, false, strength)
+
+
 # --- Trees ----------------------------------------------------------------------------------------------
 
 func _fell(position: Vector3, radius: float, burn: float) -> void:
@@ -128,7 +145,7 @@ func _scorch(i: int) -> void:
 
 # --- Fences and small things --------------------------------------------------------------------------------
 
-func _keys(position: Vector3, reach: float) -> PackedInt32Array:
+static func keys_round(position: Vector3, reach: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for r in range(maxi(int((position.z - reach + WorldData.HALF) / 128.0), 0), mini(int((position.z + reach + WorldData.HALF) / 128.0), 63) + 1):
 		for c in range(maxi(int((position.x - reach + WorldData.HALF) / 128.0), 0), mini(int((position.x + reach + WorldData.HALF) / 128.0), 63) + 1):
@@ -136,13 +153,17 @@ func _keys(position: Vector3, reach: float) -> PackedInt32Array:
 	return out
 
 
-func _crush_runs(position: Vector3, radius: float) -> void:
+## By a car: only what is soft enough for it (`bump`: its strength).
+func _crush_runs(position: Vector3, radius: float, bump := INF) -> void:
 	var rows: PackedFloat32Array = world.data.tables["run_data"]
 	var start: PackedInt32Array = world.data.tables["run_start"]
-	for key in _keys(position, radius + 5.0):
+	for key in keys_round(position, radius + 5.0):
 		var hit: Dictionary[int, float] = {}
+		var known := world.damage.crushed_of(key)
 		for i in range(start[key], start[key + 1]):
 			var o := i * 5
+			if bump < INF and (known.has(i) or bump < SOFT.get(world.kit.run_names[int(rows[o])], INF)):
+				continue
 			var dx := position.x - rows[o + 1]
 			var dz := position.z - rows[o + 2]
 			if dx * dx + dz * dz > (radius + 5.5) * (radius + 5.5):
@@ -156,25 +177,33 @@ func _crush_runs(position: Vector3, radius: float) -> void:
 		if hit.is_empty():
 			continue
 		world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.crushed.merge(hit, true))
+		world.bodies.let_fall(key, hit.keys())
 		world.structures.renew_wide(key)
 		world.bodies.renew(key)
 		world.navigation.renew(key)
 
 
-func _topple(position: Vector3, radius: float, thrown: bool) -> void:
+func _topple(position: Vector3, radius: float, thrown: bool, bump := INF) -> void:
 	var t := world.data.tables
 	var kinds: PackedInt32Array = t["object_kind"]
 	var xform: PackedFloat32Array = t["object_xform"]
 	var start: PackedInt32Array = t["object_start"]
-	for key in _keys(position, radius + 3.0):
-		var known := world.damage.cell(key).toppled
+	if bump == INF:
+		world.objects.hit(position, radius, func(name: String, place: Transform3D, off: Vector2) -> Transform3D:
+			return _thrown(place, off, radius) if thrown else _knocked(name, place, off, radius))
+	for key in keys_round(position, radius + 3.0):
+		var known := world.damage.toppled_in(key)
 		for i in range(start[key], start[key + 1]):
 			var o := i * 12
 			var off := Vector2(xform[o + 3] - position.x, xform[o + 11] - position.z)
+			if absf(off.x) > radius + 1.6 or absf(off.y) > radius + 1.6:
+				continue
 			var kind := kinds[i]
-			if kind < world.kit.building_kinds or world.kit.resident[kind]:
+			if kind < world.kit.building_kinds or world.kit.resident[kind] or world.objects.is_gone(i):
 				continue
 			var name := world.kit.names[kind]
+			if bump < INF and bump < LIGHT.get(name, INF):
+				continue
 			var wide := 1.6 if VEHICLES.has(name) else 0.2
 			if off.length() > radius + wide or known.has(i):
 				continue
@@ -182,11 +211,27 @@ func _topple(position: Vector3, radius: float, thrown: bool) -> void:
 			var to := _thrown(place, off, radius) if thrown else _knocked(name, place, off, radius)
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.toppled[i] = to)
 			world.memory.note_moved(i, to)
+			settle(key, i, place, to)
+			Events.object_hurt.emit(i, world.damage.of(key, i).burnt, true)
 			if WorldLamps.KINDS.has(name):
 				world.lamps.knock_out(place.origin)
 			elif name == WorldSpans.POLE:
 				world.spans.pull_down(place, to, 0.8)
 			world.structures.move(i, place, to, 1.1 if thrown else (0.9 if TALL.has(name) else 0.18), 2.2 if thrown else 0.0)
+
+
+## What was knocked over or thrown is no longer in the way as it was: its box, if it has one,
+## ends where the thing ends now, or goes with it.
+func settle(key: int, row: int, from: Transform3D, to: Transform3D) -> void:
+	var boxes := world.ground.boxes_of(row, world.structures.builder, false)
+	if boxes.is_empty():
+		world.bodies.let_fall_post(key, row)
+	elif from.origin.distance_to(to.origin) > 1.8:
+		world.bodies.refresh(world.ground.clear_away(boxes))
+	else:
+		var size: PackedFloat32Array = world.data.tables["kind_size"]
+		var tall := size[(world.data.tables["object_kind"] as PackedInt32Array)[row] * 4 + 2]
+		world.bodies.refresh(world.ground.lower(boxes, to.origin.y + tall * clampf(to.basis.get_scale().y, 0.2, 1.0)))
 
 
 static func transform_at(xform: PackedFloat32Array, o: int) -> Transform3D:
@@ -226,7 +271,7 @@ func _building_at(position: Vector3, margin: float) -> int:
 	var kinds: PackedInt32Array = t["object_kind"]
 	var size: PackedFloat32Array = t["kind_size"]
 	var xform: PackedFloat32Array = t["object_xform"]
-	for key in _keys(position, 30.0):
+	for key in keys_round(position, 30.0):
 		if not _buildings.has(key):
 			var list := PackedInt32Array()
 			var start: PackedInt32Array = t["object_start"]
@@ -258,6 +303,7 @@ func _burn_building(row: int, amount: float) -> void:
 	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[row] = now)
 	world.state_map.set_burnt(row, now)
 	world.memory.note_burnt(row, now)
+	Events.object_hurt.emit(row, now, false)
 	var kind := (t["object_kind"] as PackedInt32Array)[row]
 	if now >= 1.0:
 		doom(row)
@@ -279,6 +325,8 @@ func bring_down(row: int) -> void:
 	var place := transform_at(world.data.tables["object_xform"], row * 12)
 	if world.damage.cell(key_at(place.origin.x, place.origin.z)).fallen.has(row):
 		return
+	# Whoever has opened it learns from the event that its rooms are gone.
+	world.objects.shut(row)
 	var bulk := ruin(row)
 	world.structures.fall(row, place, bulk.y)
 	fires.sink(place.origin, maxf(bulk.x, bulk.z) * 0.5)
@@ -286,6 +334,7 @@ func bring_down(row: int) -> void:
 	Events.camera_shake.emit(place.origin, 0.55, 130.0, 1.6)
 	Events.ground_impact.emit(place.origin, maxf(bulk.x, bulk.z), 0.8)
 	Events.building_fell.emit(place, bulk)
+	Events.object_hurt.emit(row, 1.0, true)
 
 
 ## From now on this house is a ruin, for everyone who asks. Returns what it measured: width,
@@ -301,35 +350,46 @@ func ruin(row: int) -> Vector3:
 	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.fallen[row] = true)
 	world.memory.note_fallen(row)
 	world.state_map.set_top(row, left - 0.9)
-	world.ground.lower(place.origin, maxf(bulk.x, bulk.z), world.structures.builder.covers.bind(row), left)
-	world.bodies.lower(key)
+	world.bodies.refresh(world.ground.lower(world.ground.boxes_of(row, world.structures.builder, true), left))
 	world.lamps.knock_out(place.origin)
 	return bulk
 
 
 func _burn_objects(position: Vector3, radius: float) -> void:
+	for row in world.objects.placed_near(position, radius + 1.6):
+		_burn_object(row, world.objects.place_of(row).origin)
 	var t := world.data.tables
 	var kinds: PackedInt32Array = t["object_kind"]
 	var xform: PackedFloat32Array = t["object_xform"]
 	var start: PackedInt32Array = t["object_start"]
-	for key in _keys(position, radius + 3.0):
+	for key in keys_round(position, radius + 3.0):
 		for i in range(start[key], start[key + 1]):
 			var kind := kinds[i]
-			if kind < world.kit.building_kinds or world.kit.resident[kind]:
+			if kind < world.kit.building_kinds or world.kit.resident[kind] or world.objects.is_gone(i):
 				continue
 			var o := i * 12
 			var vehicle := VEHICLES.has(world.kit.names[kind])
 			if Vector2(xform[o + 3] - position.x, xform[o + 11] - position.z).length() > radius + (1.6 if vehicle else 0.0):
 				continue
-			if world.damage.cell(key).burnt.has(i):
-				continue
-			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[i] = 1.0)
-			world.state_map.set_burnt(i, 1.0)
-			world.memory.note_burnt(i, 1.0)
-			if WorldLamps.KINDS.has(world.kit.names[kind]):
-				world.lamps.knock_out(Vector3(xform[o + 3], 0, xform[o + 11]))
-			if vehicle:
-				fires.add(Vector3(xform[o + 3], xform[o + 7] + 0.9, xform[o + 11]), Vector3(0.9, 0.5, 0.9), 45.0, 120.0)
+			_burn_object(i, Vector3(xform[o + 3], xform[o + 7], xform[o + 11]))
+
+
+## Anything but a building burns at once. at: where it stands now.
+func _burn_object(row: int, at: Vector3) -> void:
+	var xform: PackedFloat32Array = world.data.tables["object_xform"]
+	var name := world.kit.names[(world.data.tables["object_kind"] as PackedInt32Array)[row]]
+	var key := key_at(xform[row * 12 + 3], xform[row * 12 + 11])
+	var known := world.damage.of(key, row)
+	if known.burnt > 0.0:
+		return
+	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[row] = 1.0)
+	world.state_map.set_burnt(row, 1.0)
+	world.memory.note_burnt(row, 1.0)
+	if WorldLamps.KINDS.has(name):
+		world.lamps.knock_out(Vector3(at.x, 0, at.z))
+	if VEHICLES.has(name):
+		fires.add(at + Vector3.UP * 0.9, Vector3(0.9, 0.5, 0.9), 45.0, 120.0)
+	Events.object_hurt.emit(row, 1.0, known.toppled != null)
 
 
 ## Burns and footprints; water keeps none.
