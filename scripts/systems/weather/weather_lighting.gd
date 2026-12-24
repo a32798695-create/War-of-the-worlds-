@@ -26,6 +26,9 @@ const DRAINED := Vector2(0.22, 0.25)
 const DECK_GREY := Color(0.95, 0.985, 1.02)
 ## A deck seen from below is darker than the light it lets through to the land.
 const DECK_SHOWS := 0.72
+## Under a roof or in a wood: how far the eye opens, and the share of the sky's light that is lost.
+const SHADE_OPENS := 0.5
+const SHADE_TAKES := 0.30
 const SULPHUR := Color(1.0, 0.74, 0.27)
 ## What the yellow heart does to the light everywhere, at even brightness.
 const SICKLY := Color(1.10, 1.01, 0.62)
@@ -130,8 +133,9 @@ func apply_settings() -> void:
 	_brightness = float(Settings.get_value(&"graphics", &"brightness"))
 
 
-## cloud_shadow: 1 in open sun, 0 under a passing cloud. indoors: 1 under a roof.
-func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: float, indoors: float, eye: Vector3) -> void:
+## cloud_shadow: 1 in open sun, 0 under a passing cloud. pupil: 1 for an eye that has got used to the
+## shade under a roof or in a wood.
+func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: float, pupil: float, eye: Vector3) -> void:
 	sun_direction = SkyClock.sun_direction(hours)
 	moon_direction = SkyClock.moon_direction(hours)
 	sun_elevation = asin(sun_direction.y)
@@ -165,7 +169,7 @@ func update(hours: float, look: WeatherLook, storm: WeatherStorm, cloud_shadow: 
 	# What an open sky would give at this hour decides how far the eye opens up.
 	var open := direct * maxf(sun_direction.y, 0.0) + by_moon * maxf(moon_direction.y, 0.0) + sky_e * (1.0 / PI / maxf(look.sky_gain, 0.05))
 	_adaptation = clampf(pow(1.05 / maxf(_luma(open), 0.0001), 0.36), 0.92, 3.4)
-	_update_environment(look, storm, indoors)
+	_update_environment(look, storm, pupil)
 	_add_storm(storm, eye, sky_e)
 	_shine(_mix)
 
@@ -208,9 +212,9 @@ static func ambient_high_for(sky_e: Color, shut: float) -> Color:
 	return (sky_e * (1.0 / PI)).lerp(DECK_GREY * _luma(sky_e) * (0.88 / PI), shut)
 
 
-func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float) -> void:
-	# Under a roof the eye opens a little, so the street outside looks bright.
-	exposure = look.exposure * _adaptation * _brightness * (1.0 + 0.2 * indoors)
+func _update_environment(look: WeatherLook, storm: WeatherStorm, pupil: float) -> void:
+	# In the shade the eye opens: what lies there stays as bright as before, the street outside dazzles.
+	exposure = look.exposure * _adaptation * _brightness * (1.0 + SHADE_OPENS * pupil)
 	_eye.exposure_multiplier = exposure
 	# With the sun on the horizon the eye lives on the light of the sky.
 	var low_sun := (1.0 - smoothstep(deg_to_rad(3.0), deg_to_rad(16.0), sun_elevation)) * (1.0 - night * 0.6)
@@ -219,7 +223,7 @@ func _update_environment(look: WeatherLook, storm: WeatherStorm, indoors: float)
 	# A closed storm hides the glow, and the eye has opened far enough already.
 	low_sun *= 1.0 - smoothstep(0.25, 0.85, storm.cover)
 	var cast := Color.WHITE.lerp(SICKLY, 0.55 * minf(storm.yellow, 1.0))
-	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), cast, STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - 0.42 * indoors)
+	_set_fill(maxf(look.ambient + 1.9 * low_sun, 1.0), cast, STARLIGHT * night * (1.0 - 0.6 * storm.blackness), 1.0 - SHADE_TAKES * pupil)
 	_environment.fog_density = log(2.0) / look.land_visibility
 	_environment.fog_light_color = _to_srgb(air_light)
 	# The engine exposes lights and sky, but not the flat colours.

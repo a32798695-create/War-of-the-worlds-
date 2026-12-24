@@ -67,6 +67,28 @@ float dash(float s, float period, float mark, float aa) {
 	return 1.0 - smoothstep(mark * 0.5 - aa * 0.5, mark * 0.5 + aa * 0.5 + 1e-4, f);
 }
 
+// Share of a pixel, `w` metres wide, that a line of this half width covers.
+float share(float d, float half_width, float w) {
+	return (clamp(d + w * 0.5, -half_width, half_width) - clamp(d - w * 0.5, -half_width, half_width)) / max(w, 1e-4);
+}
+
+// The chalk lines of a football pitch of 96 by 60 metres, p metres from its middle.
+float chalk(vec2 p, vec2 w) {
+	const float H = 0.06;
+	vec2 q = abs(p);
+	vec2 goal = vec2(48.0 - q.x, q.y);
+	float inside = step(q.x, 48.0 + H) * step(q.y, 30.0 + H);
+	float wr = max(w.x, w.y);
+	float l = max(share(goal.x, H, w.x), share(q.y - 30.0, H, w.y));
+	l = max(l, max(share(p.x, H, w.x), share(length(p) - 9.15, H, wr)));
+	l = max(l, max(share(goal.x - 16.5, H, w.x) * step(goal.y, 20.15), share(goal.y - 20.15, H, w.y) * step(goal.x, 16.5)));
+	l = max(l, max(share(goal.x - 5.5, H, w.x) * step(goal.y, 9.16), share(goal.y - 9.16, H, w.y) * step(goal.x, 5.5)));
+	float spot = length(goal - vec2(11.0, 0.0));
+	l = max(l, max(share(spot - 9.15, H, wr) * step(16.5, goal.x), 1.0 - smoothstep(0.10, 0.12 + wr, spot)));
+	l = max(l, share(length(vec2(48.0, 30.0) - q) - 1.0, H, wr));
+	return l * inside;
+}
+
 void fragment() {
 	vec2 xz = world_pos.xz;
 #ifdef HOLES
@@ -114,9 +136,17 @@ void fragment() {
 	}
 	Skin q;
 	if (earth) {
-		int id = k == 22 ? 6 : (k == 25 ? 4 : 5);
+		int id = k == 30 ? 0 : (k == 22 ? 6 : (k == 25 ? 4 : 5));
 		Ground g = ground_layer(id, xz, dwx, dwy);
 		q.albedo = g.albedo * (k == 22 ? 1.05 : 0.85) * (0.85 + 0.3 * big.g);
+		if (k == 30) {
+			// The colour of the lawns around it, mown up and down in lanes of six metres.
+			vec2 w = abs(dux) + abs(duy);
+			float lane = smoothstep(-0.02 - w.x / 6.0, 0.02 + w.x / 6.0, abs(fract(u / 12.0) - 0.5) - 0.25);
+			q.albedo = g.albedo * vec3(0.93, 1.0, 0.78) * (0.84 + 0.32 * big.r) * (0.92 + 0.16 * mid.r) * mix(0.88, 1.10, lane);
+			paint = vec3(0.78, 0.79, 0.74);
+			painted = chalk(uv, w) * (0.70 + 0.30 * smoothstep(0.25, 0.55, small.g));
+		}
 		q.height = g.height;
 		q.slope = g.slope;
 		q.roughness = g.roughness;
@@ -136,7 +166,8 @@ void fragment() {
 		vec2 bed = vec2(u / max(half_width, 1.0), s / 7.3);
 		vec2 inner = min(fract(bed), 1.0 - fract(bed)) * vec2(half_width, 7.3) - vec2(0.32, 0.45);
 		float seam = min(inner.x, inner.y);
-		float relaid = step(0.80, hash12(floor(bed) + vec2(half_width * 13.0, float(k) * 7.0))) * smoothstep(0.1, 0.9, worn);
+		// The width comes interpolated: a hair's breadth between two pixels would draw another lot.
+		float relaid = step(0.80, hash12(floor(bed) + vec2(round(half_width * 20.0) * 0.65, float(k) * 7.0))) * smoothstep(0.1, 0.9, worn);
 		q.albedo *= 1.0 - relaid * (0.24 * smoothstep(-aa, aa, seam) + 0.30 * smoothstep(0.035 + aa, 0.012, abs(seam)) * smoothstep(0.10, 0.03, aa));
 		float across = k == 0 ? abs(mod(u + 5.05, 3.65) - 1.825) : abs(abs(u) - half_width * 0.5);
 		// Polished wheel lines and a darker strip between them.
@@ -203,7 +234,8 @@ void fragment() {
 		q.albedo *= 1.0 - 0.25 * gum;
 		low = 0.32 + 0.45 * (big.a - 0.4) + (1.0 - q.height) * 0.12;
 	} else {
-		low = 0.35 + 0.45 * (big.a - 0.4) + (1.0 - q.height) * 0.15;
+		// Rain sinks into a lawn.
+		low = (0.35 + 0.45 * (big.a - 0.4) + (1.0 - q.height) * 0.15) * (k == 30 ? 0.68 : 1.0);
 	}
 
 	vec3 albedo = mix(q.albedo, paint * (0.8 + 0.3 * small.a), painted * (0.65 + 0.35 * smoothstep(0.2, 0.6, q.height)));

@@ -38,6 +38,7 @@ ENVIRONMENT = {
     "owl_call": ("nature/owl_*", "Ambience", -11, 22, 420, {"max_voices": 1, "priority": 3, "caption": "[an owl calls]"}),
     "traffic": ("places/traffic", "Ambience", 0, 10, 100, {}),
     "ironworks": ("places/ironworks", "Ambience", -8, 70, 1100, {"distance_cutoff_hz": 2600}),
+    "fair_organ": ("places/fair_organ", "Ambience", -7, 13, 420, {"near_db": 0.0, "distance_cutoff_hz": 5200, "caption": "[a fairground organ]"}),
     "siren_town": ("places/siren", "Effects", -1, 200, 3600, {"distance_cutoff_hz": 2400, "max_voices": 2, "priority": 8, "caption": "[a siren winds up over the town]", "volume_jitter_db": 0, "pitch_jitter": 0.02}),
     "bell_church": ("places/bell_*", "Ambience", -4, 110, 2600, {"travel_delay": True, "distance_cutoff_hz": 3500, "max_voices": 3, "priority": 6, "pitch_jitter": 0.0, "caption": "[a church bell]"}),
     "ground_tremor": ("places/tremor_*", "Effects", 2, 60, 900, {"max_voices": 1, "priority": 7, "caption": "[the ground shivers]"}),

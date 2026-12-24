@@ -87,8 +87,9 @@ void fragment() {
 		// The map is coarse: a wall that rises from a pond is not water.
 		open_water = smoothstep(0.35, 0.65, r.r) * smoothstep(0.45, 0.20, steep) * blend_far;
 	}
-	vec3 albedo = far * mix(1.0, 0.66, wet);
-	float rough = mix(0.93, 0.70, wet);
+	// What is green in the picture from above is grass or leaves (see wet_ground).
+	vec3 albedo = far * mix(1.0, mix(0.66, 0.88, smoothstep(-0.02, 0.01, far.g - far.r)), wet);
+	float rough = mix(0.93, 0.78, wet);
 
 	if (blend_far < 1.0) {
 		vec4 aux = texture(aux_map, mapuv + 0.5 / 2048.0);
@@ -205,9 +206,10 @@ void fragment() {
 		}
 		float low = (1.0 - mixed.a) * 0.30 + (1.0 - fine.g) * 0.42 + (1.0 - slow.a) * 0.30;
 		low *= smoothstep(0.16, 0.03, steep) * smoothstep(0.65, 0.25, aux.r * 0.8 + 0.2 * float(main_id == 2));
-		// Rain sinks into a lawn: water stands only in its deepest hollows, or it would mirror the
-		// pale horizon like ice.
-		low *= mix(1.0, 0.68, step(0.5, grassy));
+		// Rain sinks into a lawn or a bed of leaves: water stands only in the deepest hollows, or it
+		// would mirror the pale horizon like ice.
+		bool litter = main_id == 2 || main_id == 3;
+		low *= litter ? 0.62 : mix(1.0, 0.68, step(0.5, grassy));
 		float near_rough = r.x;
 		// In yards and wheel ruts the last rain still stands in pools with a damp rim.
 		if (main_id == 6 || track > 0.5) {
@@ -217,7 +219,7 @@ void fragment() {
 			near_rough = mix(near_rough, 0.07, pool);
 			bump *= 1.0 - 0.94 * pool;
 		}
-		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden);
+		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden, litter ? 0.5 : grassy);
 		albedo = mix(near, albedo, blend_far);
 		rough = mix(near_rough, rough, blend_far);
 		// The hollows between blades are dark in the colours already.

@@ -1138,6 +1138,8 @@ def main():
     global S
     S = Site()
     S.lines = []
+    # Places with people of their own, and rectangles that no wood may grow into: see s5_country.py.
+    S.company, S.clear = [], []
     for r in S.net["roads"]:
         r["_s"] = arclength(r["p"])
     for name, x, z, r in dp.EMERGENCE:
@@ -1185,7 +1187,7 @@ def main():
         by.setdefault(b["place"] or "-", []).append(b["type"])
     log({k: len(v) for k, v in by.items() if len(v) > 9}, "total", len(S.buildings))
     log("props", len(S.props), "trees", len(S.trees), "fences", len(S.fences), "patches", len(S.patches), "plots", len(S.plots), "lines", len(S.lines), "drives", len(S.drives))
-    pickle.dump(dict(buildings=S.buildings, props=S.props, trees=S.trees, fences=S.fences, patches=S.patches, plots=S.plots, lines=S.lines, drives=S.drives, farms=spots, pads=S.pads, paths=S.paths, tracks=S.tracks),
+    pickle.dump(dict(buildings=S.buildings, props=S.props, trees=S.trees, fences=S.fences, patches=S.patches, plots=S.plots, lines=S.lines, drives=S.drives, farms=spots, pads=S.pads, paths=S.paths, tracks=S.tracks, company=S.company, clear=S.clear),
                 open(cache_path("s5_places.pkl"), "wb"))
 
 

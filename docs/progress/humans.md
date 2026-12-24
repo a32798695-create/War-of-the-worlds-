@@ -12,6 +12,7 @@ instanced figures. Sources and licences: `docs/credits/humans.md`.
 | Places | `crowd_place.gd` | Ways, spots, doors and the way out of one settlement; street corners to meet at. |
 | Afternoon | `crowd_daily.gd` | Strolls, errands, talks in a ring with one speaker at a time, work, time indoors (55 %). |
 | Benches | `crowd_benches.gd` | Two seats each: walk to the front, turn round, sit down; up and a step forward before anything else. |
+| Stalls | `crowd_stalls.gd` | Those who sell stand behind their counter, others come to look and buy; people line up in front of a carousel, a match, an old wall. |
 | Storm | `crowd_storm.gd` | Looking up, pointing, going in when the wind rises, flinching, the ring of the curious, stepping back. |
 | Fear | `crowd_fear.gd` | Seven tempers, fear per person and in the air, running along the ways away from the nearest machine, doors, cowering. |
 | Together | `crowd_together.gd` | Somebody trips, a helpful one stops and pulls them up; small groups crouch in the sheds and barns the map calls shelters. |

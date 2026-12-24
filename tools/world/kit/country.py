@@ -1,8 +1,12 @@
 """Places in the country with a character of their own: autumn fair, airfield, windmill, wind
 turbines, caravan site, sawmill, sports ground, boats. Metres, front toward -Z; footprints and
 entrances follow catalogue.py."""
+from scipy.interpolate import PchipInterpolator
+
 from farm import *
 from homes import *
+from vehicles import car_a, car_b, car_c
+from yard import heap
 
 # Tints of the pale layers paint_metal, canvas and render.
 CREAM, RED, TEAL, GOLD = (1.18, 1.08, 0.88), (0.64, 0.075, 0.06), (0.08, 0.33, 0.36), (0.92, 0.52, 0.08)
@@ -21,14 +25,22 @@ def few(k, *n):
     return n[min(k.lod, len(n) - 1)]
 
 
+def bulb(k, x, y, z, r):
+    """One lamp of a light string or of a ride: round for those who stand below it."""
+    if k.lod == 0:
+        k.lathe([(0.0, y - 1.25 * r), (0.72 * r, y - 0.80 * r), (0.95 * r, y - 0.05 * r), (0.38 * r, y + 0.95 * r)], 6, "LAMP", x, z)
+    else:
+        r *= 0.85
+        k.box(x - r, x + r, y - r, y + r, z - r, z + r, "LAMP", skip="bt")
+
+
 def bulbs(k, a, b, n, r=0.07):
     """Row of lamps between two points."""
     if k.lod > 1:
         return
     a, b = np.asarray(a, float), np.asarray(b, float)
     for i in range(n if k.lod == 0 else (n + 1) // 2):
-        p = a + (b - a) * (i + 0.5) / (n if k.lod == 0 else (n + 1) // 2)
-        k.box(p[0] - r, p[0] + r, p[1] - r, p[1] + r, p[2] - r, p[2] + r, "LAMP")
+        bulb(k, *(a + (b - a) * (i + 0.5) / (n if k.lod == 0 else (n + 1) // 2)), r)
 
 
 def striped(k, pts, n, code, tints, **kw):
@@ -77,9 +89,11 @@ def wheel_ring(k):
             k.beam(c + rim[i] * R, c + rim[j] * R, 0.12, 0.16, "paint_metal", caps=False, tint=CREAM, up=np.array([0, 0, 1.0]))
             if k.lod < 2:
                 k.beam(c + rim[i] * R * 0.86, c + rim[j] * R * 0.86, 0.07, 0.09, "paint_metal", caps=False, tint=CREAM, up=np.array([0, 0, 1.0]))
-            if k.lod == 0:
-                x, y = rim[i][:2] * (R + 0.02)
-                k.box(x - 0.10, x + 0.10, y - 0.10, y + 0.10, z - 0.16, z + 0.16, "LAMP")
+        # Lamps, seen from all over the valley at night: larger where the wheel is smaller.
+        m = few(k, 28, 28, 20, 14)
+        for i in range(m):
+            a = i / m * 2 * np.pi
+            bulb(k, np.sin(a) * (R + 0.05), np.cos(a) * (R + 0.05), z * 1.06, (0.15, 0.20, 0.28, 0.42)[k.lod])
         m = few(k, 14, 14, 7, 6)
         for i in range(m):
             a = i / m * 2 * np.pi
@@ -146,7 +160,7 @@ def carousel_top(k):
         k.face([low[i], low[j], rim[j], rim[i]], "paint_metal", tint=(CREAM, GOLD)[i % 2])
         k.face([rim[j], rim[i], (0, 4.3, 0)], "canvas", tint=(0.9, 0.85, 0.75))
         if k.lod < 2:
-            k.box(low[i][0] - 0.09, low[i][0] + 0.09, 3.36, 3.54, low[i][2] - 0.09, low[i][2] + 0.09, "LAMP")
+            bulb(k, low[i][0], 3.42, low[i][2], 0.10)
     k.lathe([(0.22, 6.3), (0.30, 6.55), (0.0, 7.0)], 6, "paint_metal", tint=GOLD)
     m = few(k, 12, 12, 8, 0)
     tones = (CREAM, (0.45, 0.22, 0.10), (0.95, 0.95, 1.0), (0.10, 0.09, 0.09))
@@ -207,9 +221,9 @@ def big_top(k):
         # Benches in rows and a low ring.
         for z in (2.4, 3.6, 4.8):
             for x in (-4.6, 0.0, 4.6):
-                k.box(x - 1.9, x + 1.9, 0.30 + (z - 2.4) * 0.25, 0.36 + (z - 2.4) * 0.25, z - 0.16, z + 0.16, "timber", skip="b")
+                k.box(x - 1.9, x + 1.9, 0.40 + (z - 2.4) * 0.22, 0.46 + (z - 2.4) * 0.22, z - 0.18, z + 0.18, "timber", skip="b")
                 for s in (-1.6, 1.6):
-                    k.box(x + s - 0.05, x + s + 0.05, 0, 0.30 + (z - 2.4) * 0.25, z - 0.12, z + 0.12, "timber", skip="tb")
+                    k.box(x + s - 0.05, x + s + 0.05, 0, 0.40 + (z - 2.4) * 0.22, z - 0.14, z + 0.14, "timber", skip="tb")
         k.lathe([(2.6, 0), (2.6, 0.35), (2.45, 0.35), (2.45, 0)], 14, "paint_metal", 0, -1.2, tint=RED, smooth=False)
 
 
@@ -295,7 +309,7 @@ def light_string(k):
         k.face(q[::-1], "canvas", tint=tuple(np.array(colours[i % 4]) * 1.5))
         c = line((i + 0.86) / few(k, 12, 6, 4))
         s = 0.055 if k.lod < 2 else 0.09
-        k.box(c[0] - s, c[0] + s, c[1] - 0.05 - 2 * s, c[1] - 0.05, -s, s, "LAMP", skip="" if k.lod < 1 else "bt")
+        bulb(k, c[0], c[1] - 0.05 - s, 0.0, 1.15 * s)
 
 
 def dodgems(k):
@@ -687,19 +701,25 @@ def jetty(k):
 
 
 def hull(k, half, deep, code, tint, inside=True, fine=4):
-    """Boat along z: half breadths at stations (z, half width, keel height, rim height)."""
-    prev = None
-    for z, w, keel, rim in half:
-        sec = [np.array([w * np.sin(t), keel + (rim - keel) * (1 - np.cos(t)) ** 0.8, z]) for t in np.linspace(0, np.pi / 2, fine)]
-        line = [np.array([-p[0], p[1], p[2]]) for p in sec[::-1]] + sec[1:]
-        if prev is not None:
-            for i in range(len(line) - 1):
-                a, b, c, d = prev[i], prev[i + 1], line[i + 1], line[i]
-                f = [a, b, c, d]
-                k.face(f, code, tint=tint)
-                if inside:
-                    k.face([p + UP * 0.03 for p in f[::-1]], code, tint=(tint[0] * 0.7, tint[1] * 0.7, tint[2] * 0.7), ao=0.8)
-        prev = line
+    """Boat along z: half breadths at stations (z, half width, keel height, rim height). The planks run
+    round from station to station, so they are shaded round."""
+    half = np.array(half, float)
+    if k.lod < 2:
+        z = np.unique(np.concatenate([np.linspace(a, b, few(k, 4, 3)) for a, b in zip(half[:-1, 0], half[1:, 0])]))
+        half = np.column_stack([z] + [PchipInterpolator(half[:, 0], half[:, c])(z) for c in (1, 2, 3)])
+    a = np.linspace(-np.pi / 2, np.pi / 2, 2 * fine - 1)
+    G = np.array([[(w * np.sin(t), keel + (rim - keel) * (1 - np.cos(t)) ** 0.8, z) for t in a] for z, w, keel, rim in half])
+    n = np.cross(np.gradient(G, axis=0), np.gradient(G, axis=1))
+    n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+    n *= np.where((n * (G - G.mean(1, keepdims=True))).sum(2, keepdims=True).mean() < 0, -1, 1)
+    for s in range(len(G) - 1):
+        for i in range(len(a) - 1):
+            at = [(s, i), (s, i + 1), (s + 1, i + 1), (s + 1, i)]
+            f = [G[q] for q in at]
+            k.face(f, code, tint=tint, nrm=[n[q] for q in at])
+            if inside:
+                k.face([p + UP * 0.03 for p in f[::-1]], code, tint=(tint[0] * 0.7, tint[1] * 0.7, tint[2] * 0.7), ao=0.8, nrm=[-n[q] for q in at[::-1]])
+    return G
 
 
 def rowing_boat(k):
@@ -738,10 +758,18 @@ def sail_boat(k):
 
 def barge(k):
     """River barge, 15 m, with a wheelhouse and tarpaulins over the hold. Water line at 0."""
-    f = few(k, 5, 4, 3)
-    s = [(-7.6, 0.25, 0.2, 1.35), (-6.6, 1.35, -0.2, 1.1), (-5.0, 1.9, -0.4, 1.0), (5.0, 1.9, -0.4, 1.0), (6.8, 1.6, -0.2, 1.15), (7.4, 1.2, 0.2, 1.25)]
-    hull(k, s if k.lod < 2 else s[::2] + s[-1:], 0, "paint_metal", (0.05, 0.075, 0.095), inside=False, fine=f)
-    k.face([(-1.2, 0.2, 7.4), (1.2, 0.2, 7.4), (1.2, 1.25, 7.4), (-1.2, 1.25, 7.4)], "paint_metal", tint=(0.05, 0.075, 0.095))
+    f, dark = few(k, 7, 5, 3), (0.05, 0.075, 0.095)
+    s = [(-7.7, 0.10, 0.45, 1.42), (-7.2, 0.95, 0.0, 1.25), (-6.4, 1.52, -0.25, 1.10), (-5.0, 1.9, -0.4, 1.0), (5.0, 1.9, -0.4, 1.0), (6.8, 1.6, -0.2, 1.15), (7.4, 1.2, 0.2, 1.25)]
+    G = hull(k, s, 0, "paint_metal", dark, inside=False, fine=f)
+    k.face(G[0][::-1], "paint_metal", tint=dark)
+    k.face([(-1.2, 0.2, 7.4), (1.2, 0.2, 7.4), (1.2, 1.25, 7.4), (-1.2, 1.25, 7.4)], "paint_metal", tint=dark)
+    s = [(g[-1][2], g[-1][0], 0, g[-1][1]) for g in G]
+    if k.lod < 3:
+        # A rubbing strake along the rim, and a white line under it.
+        for side in (-1, 1):
+            for a, b in zip(G[:-1], G[1:]):
+                p, q = (g[-1] * (side, 1, 1) for g in (a, b))
+                k.beam(p, q, 0.10, 0.14, "timber", caps=False, tint=(0.55, 0.42, 0.30))
     for (za, wa, _, ra), (zb, wb, _, rb) in zip(s, s[1:]):
         k.face([(-wa, ra - 0.05, za), (-wb, rb - 0.05, zb), (wb, rb - 0.05, zb), (wa, ra - 0.05, za)], "planks", tint=(0.8, 0.72, 0.62))
     n = few(k, 6, 4, 2)
@@ -1032,19 +1060,49 @@ def stooks(k):
                 k.tube([d * 0.48, d * 0.10 + UP * 0.88, d * -0.06 + UP * 1.25], [0.25, 0.12, 0.24], n, "straw", tint=tuple(np.array([1.05, 0.90, 0.62]) * k.rng.uniform(0.85, 1.1)))
 
 
+def pressed(k, make, tone, seed, x, y, z, turn, roll):
+    """A real car as the press leaves it: the roof down on the doors, every panel a little bent."""
+    first = len(k.P)
+    make(k, wheels=False, details=False)
+    g = np.random.default_rng(seed)
+    a, fold = g.uniform(0, 2 * np.pi, 6), g.uniform(-0.5, 0.5)
+    # Bonnet, boot, roof, both sides, both ends: some of them have no paint left.
+    rusty = g.random(7) < 0.40
+    c, s_ = np.cos(turn), np.sin(turn)
+    e, f = np.cos(roll), np.sin(roll)
+    m = np.array([[c, 0, s_], [0, 1, 0], [-s_, 0, c]]) @ np.array([[e, -f, 0], [f, e, 0], [0, 0, 1]])
+    swap = {CODE["DARKGLASS"]: "SOOT", CODE["GLASS"]: "SOOT", CODE["LAMP"]: "SOOT", CODE["REDLAMP"]: "SOOT", CODE["PLATE"]: "SOOT", CODE["CHROME"]: "rust"}
+    for i in range(first, len(k.P)):
+        p = k.P[i]
+        h = p[:, 1]
+        # How much of the bending a point feels: nothing at the sill, all of it at the roof.
+        loose = np.clip((h - 0.2) / 0.9, 0, 1)
+        q = np.column_stack([
+            p[:, 0] + loose * (0.055 * np.sin(2.3 * p[:, 2] + a[0]) + 0.025 * np.sin(6.1 * p[:, 2] + 4 * h + a[1])),
+            np.interp(h, (0.0, 0.18, 0.92, 1.46), (0.0, 0.0, 0.52, 0.70)) - loose * (0.09 * np.exp(-((p[:, 2] - fold) / 0.45) ** 2) + 0.030 * np.sin(4.3 * p[:, 2] + a[2]) * np.cos(2.6 * p[:, 0] + a[3])),
+            p[:, 2] + 0.05 * np.sin(2.9 * p[:, 0] + a[4]) + loose * 0.04 * np.sin(5.2 * p[:, 0] + a[5])]) @ m.T + (x, y, z)
+        # Bent sheet has no round highlights any more.
+        n = unit(np.cross(q, np.roll(q, -1, 0)).sum(0))
+        k.P[i], k.N[i] = q, np.tile(n, (len(q), 1))
+        inward = q.mean(0) - q
+        k.Q[i] = q + inward * np.minimum(0.5, 1.1 / np.maximum(np.linalg.norm(inward, axis=1, keepdims=True), 1e-6))
+        code = int(k.U2[i][0, 0])
+        if code == CODE["PAINT"]:
+            o, way = p.mean(0), np.abs(unit(np.cross(p, np.roll(p, -1, 0)).sum(0)))
+            panel = (5 if o[2] < 0 else 6) if way[2] > 0.7 else ((0 if o[2] < -0.9 else 1 if o[2] > 1.3 else 2) if way[1] > 0.6 else 3 if o[0] < 0 else 4)
+            k.U2[i][:, 0] = CODE["rust" if rusty[panel] else "paint_metal"]
+            k.C[i][:, :3] = 0.9 if rusty[panel] else tone
+        elif code in swap:
+            k.U2[i][:, 0] = CODE[swap[code]]
+            k.C[i][:, :3] = 1.0
+
+
 def scrap_cars(k):
-    """Three pressed cars in a pile."""
-    tones = ((0.9, 0.3, 0.2), (0.35, 0.5, 0.65), (0.75, 0.7, 0.5))
-    for i, t in enumerate(tones):
-        y = i * 0.86
-        with k.at(k.rng.uniform(-0.15, 0.15), y, k.rng.uniform(-0.2, 0.2), k.rng.uniform(-0.12, 0.12) + (np.pi if i == 1 else 0), 0, k.rng.uniform(-0.03, 0.03)):
-            k.box(-0.82, 0.82, 0.08, 0.55, -1.95, 1.95, "rust" if i == 1 else "paint_metal", tint=(1, 1, 1) if i == 1 else t)
-            k.box(-0.72, 0.72, 0.55, 0.84, -0.85, 1.15, "rust", skip="b")
-            if k.lod < 2:
-                k.box(-0.74, 0.74, 0.60, 0.78, -0.87, 1.17, "SOOT", skip="tb")
-                for x in (-0.83, 0.83):
-                    for z in (-1.25, 1.2):
-                        k.box(x - 0.02, x + 0.02, 0.05, 0.42, z - 0.32, z + 0.32, "SOOT")
+    """Three pressed cars in a pile. The lowest one has sunk into dirt, rust and small bits."""
+    heap(k, 1.0, 0.30, "rust", 21, sx=1.28, sz=2.62, rough=0.3, tint=(0.40, 0.42, 0.46))
+    tones = ((0.42, 0.10, 0.07), (0.16, 0.25, 0.33), (0.62, 0.56, 0.42))
+    for i, make in enumerate((car_c, car_a, car_b)):
+        pressed(k, make, tones[i], 11 + i, k.rng.uniform(-0.12, 0.12), i * 0.66, k.rng.uniform(-0.15, 0.15), k.rng.uniform(-0.12, 0.12) + (np.pi if i == 1 else 0), k.rng.uniform(-0.035, 0.035))
 
 
 def scrap_crane(k):

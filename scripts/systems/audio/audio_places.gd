@@ -7,11 +7,19 @@ const WATER_RINGS: Array[float] = [6.0, 18.0, 40.0, 80.0]
 const WATER_DIRECTIONS := 10
 ## The town siren starts with this strike and dies with the power at the last.
 const SIREN_FROM := 7
+## Only a place with so many workers can be heard for a kilometre.
+const WORKS := 100
+## The organ of the fair is heard so far, metres, and its bellows are empty as soon as the rides stand.
+const ORGAN_REACH := 420.0
+const ORGAN_RUNS_DOWN := 6.5
 
 var _water: AudioStreamPlayer3D
 var _water_kind: StringName = &""
 var _water_at := Vector3.INF
 var _works: AudioStreamPlayer3D
+var _organ: AudioStreamPlayer3D
+## Wind in its bellows, 0..1; below 0: not asked yet.
+var _bellows := -1.0
 var _siren: AudioStreamPlayer3D
 var _siren_until := 0.0
 var _scan := 0.0
@@ -40,6 +48,7 @@ func update(delta: float, scene: AudioScene) -> void:
 		_find_water(scene)
 		_follow_works(scene)
 	_flow(delta)
+	_play_organ(delta, scene)
 	_birds(delta, scene)
 	_rumble(delta, scene)
 	_bell(scene)
@@ -89,7 +98,7 @@ func _flow(delta: float) -> void:
 func _follow_works(scene: AudioScene) -> void:
 	var place: SettlementInfo = null
 	for settlement: SettlementInfo in Game.world.get_settlements():
-		if settlement.kind == SettlementInfo.Kind.INDUSTRIAL and settlement.center.distance_to(scene.eye) < 1200.0:
+		if settlement.kind == SettlementInfo.Kind.INDUSTRIAL and settlement.population >= WORKS and settlement.center.distance_to(scene.eye) < 1200.0:
 			place = settlement
 	# The power fails with the last strike, and the works fall silent.
 	var running := place != null and scene.event_phase < EmergenceEvent.Phase.WAIT
@@ -102,6 +111,24 @@ func _follow_works(scene: AudioScene) -> void:
 		if _works.volume_db < -65.0:
 			_works.queue_free()
 			_works = null
+
+
+## The waltz of the carousel. When the power fails it slows down with the rides and dies.
+func _play_organ(delta: float, scene: AudioScene) -> void:
+	var on := Game.weather.get_power() > 0.5
+	_bellows = move_toward(_bellows, 1.0 if on else 0.0, delta / ORGAN_RUNS_DOWN) if _bellows >= 0.0 else (1.0 if on else 0.0)
+	if _organ == null:
+		var there := Game.world.get_sites(&"carousel")
+		if _bellows > 0.05 and not there.is_empty() and there[0].position.distance_to(scene.eye) < ORGAN_REACH and Sfx.get_entry(&"fair_organ").fetch():
+			_organ = Sfx.attach(&"fair_organ", self)
+			if _organ:
+				_organ.global_position = there[0].position + Vector3.UP * 2.6
+	elif _bellows <= 0.05 or _organ.global_position.distance_to(scene.eye) > ORGAN_REACH * 1.1:
+		_organ.queue_free()
+		_organ = null
+	else:
+		_organ.pitch_scale = lerpf(0.42, 1.0, _bellows)
+		_organ.volume_db = Sfx.get_entry(&"fair_organ").volume_db + linear_to_db(smoothstep(0.0, 0.4, _bellows))
 
 
 ## One bird now and then from a real direction gives the chorus depth.
@@ -215,11 +242,13 @@ func _on_impact(position: Vector3, radius: float, strength: float) -> void:
 
 
 func _silence() -> void:
-	for voice: AudioStreamPlayer3D in [_water, _works, _siren]:
+	for voice: AudioStreamPlayer3D in [_water, _works, _organ, _siren]:
 		if voice:
 			voice.queue_free()
 	_water = null
 	_works = null
+	_organ = null
+	_bellows = -1.0
 	_siren = null
 	_siren_until = 0.0
 	_next_toll = INF

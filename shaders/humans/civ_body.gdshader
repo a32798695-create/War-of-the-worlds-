@@ -8,6 +8,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 uniform sampler2DArray albedo_layers : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2DArray detail_layers : filter_linear_mipmap, repeat_disable;
 global uniform float wetness;
+global uniform float night_factor;
 
 varying flat lowp vec3 tint;
 varying flat lowp vec3 tint_two;
@@ -39,6 +40,7 @@ void fragment() {
 	SPECULAR = 0.35;
 	AO = open;
 	AO_LIGHT_AFFECT = 0.25;
-	// Blood under the skin: light leaks a little round the edge.
-	BACKLIGHT = look.z * color * vec3(0.32, 0.10, 0.06);
+	// Blood under the skin: light leaks a little round the edge. The engine gives it to the whole side
+	// turned away, which by lamplight would be all there is to see of it.
+	BACKLIGHT = look.z * color * vec3(0.30, 0.11, 0.07) * (1.0 - 0.8 * night_factor);
 }

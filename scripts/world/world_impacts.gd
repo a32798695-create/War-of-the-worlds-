@@ -182,7 +182,7 @@ func _topple(position: Vector3, radius: float, thrown: bool) -> void:
 			var to := _thrown(place, off, radius) if thrown else _knocked(name, place, off, radius)
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.toppled[i] = to)
 			world.memory.note_moved(i, to)
-			if name.begins_with("lamp"):
+			if WorldLamps.KINDS.has(name):
 				world.lamps.knock_out(place.origin)
 			elif name == WorldSpans.POLE:
 				world.spans.pull_down(place, to, 0.8)
@@ -303,6 +303,7 @@ func ruin(row: int) -> Vector3:
 	world.state_map.set_top(row, left - 0.9)
 	world.ground.lower(place.origin, maxf(bulk.x, bulk.z), world.structures.builder.covers.bind(row), left)
 	world.bodies.lower(key)
+	world.lamps.knock_out(place.origin)
 	return bulk
 
 
@@ -325,7 +326,7 @@ func _burn_objects(position: Vector3, radius: float) -> void:
 			world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[i] = 1.0)
 			world.state_map.set_burnt(i, 1.0)
 			world.memory.note_burnt(i, 1.0)
-			if world.kit.names[kind].begins_with("lamp"):
+			if WorldLamps.KINDS.has(world.kit.names[kind]):
 				world.lamps.knock_out(Vector3(xform[o + 3], 0, xform[o + 11]))
 			if vehicle:
 				fires.add(Vector3(xform[o + 3], xform[o + 7] + 0.9, xform[o + 11]), Vector3(0.9, 0.5, 0.9), 45.0, 120.0)

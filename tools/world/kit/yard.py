@@ -191,7 +191,7 @@ def skip(k):
 
 # --- Heaps and stone --------------------------------------------------------------------------------------
 
-def heap(k, r, h, code, seed, sx=1.0, sz=1.0, lumps=(), rough=0.12):
+def heap(k, r, h, code, seed, sx=1.0, sz=1.0, rough=0.12, tint=None):
     """Irregular pile with an angle-of-repose profile."""
     rng = np.random.default_rng(seed)
     n, m = {0: (22, 6), 1: (12, 4)}.get(k.lod, (8, 3))
@@ -214,7 +214,7 @@ def heap(k, r, h, code, seed, sx=1.0, sz=1.0, lumps=(), rough=0.12):
             a, b, c, d = (i + 1, j), (i, j), (i, j + 1), (i + 1, j + 1)
             for t in ((a, b, c), (a, c, d)) if j < m - 1 else ((a, b, (0, m)),):
                 p = np.array([at(*q) for q in t])
-                k.face(p, code, uv=p[:, [0, 2]] * 1.15, nrm=[up(*q) for q in t])
+                k.face(p, code, uv=p[:, [0, 2]] * 1.15, nrm=[up(*q) for q in t], tint=tint)
     return rng
 
 

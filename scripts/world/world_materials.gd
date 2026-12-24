@@ -22,7 +22,9 @@ var water: ShaderMaterial
 var structure: ShaderMaterial
 ## The same for an object that is drawn on its own.
 var structure_single: ShaderMaterial
+## Everything built, from afar, and the plain shapes that throw its shadows.
 var horizon: ShaderMaterial
+var caster: ShaderMaterial
 var fence: ShaderMaterial
 var strip: ShaderMaterial
 var wire: ShaderMaterial
@@ -101,6 +103,7 @@ func load_structure() -> void:
 	structure = create("structure")
 	structure_single = create("structure_single")
 	horizon = create("horizon")
+	caster = create("caster")
 	fence = create("fence")
 	strip = create("strip")
 

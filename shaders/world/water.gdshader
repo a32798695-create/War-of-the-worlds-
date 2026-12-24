@@ -103,6 +103,8 @@ void fragment() {
 	if (scar_count > 0) {
 		depth -= scar_height(xz);
 	}
+	// How fast it gets deeper from one pixel to the next.
+	float steep = fwidth(depth);
 	depth = max(depth, 0.0);
 	float down = max(abs((INV_VIEW_MATRIX * vec4(v, 0.0)).y), 0.12);
 	vec3 pass = pow(clearness, vec3(min(depth * (0.45 + 0.35 / down), 30.0)));
@@ -117,7 +119,9 @@ void fragment() {
 	float bank = smoothstep(line + 0.05, line - 0.05, ray.y + (patches.g - 0.5) * 0.10);
 
 	// Foam where the water shoals and in rapids, carried along like the ripples.
+	// Below a steep bank or far away the rim would be a hard white line: there it stays away.
 	float shore = 1.0 - smoothstep(0.02, 0.16 + 0.10 * patches.r, depth);
+	shore *= (1.0 - smoothstep(0.03, 0.10, steep)) * (0.65 + 0.35 * sin(xz.x * 0.83 + 2.0 * sin(xz.y * 0.61)));
 	float breaks = clamp(rapid * 0.62 + shore * (0.16 + 0.30 * wind + min(speed, 1.2) * 0.25), 0.0, 1.0);
 	float foam = 0.0;
 	if (breaks > 0.02) {

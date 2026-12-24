@@ -86,24 +86,64 @@ def ruin_house(k):
 
 
 def ivy(k, x, z, w, h, out, seed):
-    """Climbing ivy: a lumpy skin of leaves on a wall face."""
+    """Climbing ivy: a cushion of leaves, thick in the middle, flat at its ragged rim, single
+    shoots ahead of the rest. All levels follow the same outline."""
     if k.lod >= 3:
         return
     rng = np.random.default_rng(seed)
-    a = (x + out[1] * -w / 2 * 1.0, z + out[0] * w / 2) if False else None
     o = np.array([out[0], 0, out[1]], float)
     s = np.cross(UP, o)
     c = np.array([x, 0, z], float)
-    n = 8 if k.lod == 0 else 4
-    m = 6 if k.lod == 0 else 3
-    X, Y = np.linspace(-w / 2, w / 2, m + 1), np.linspace(-0.3, h, n + 1)
-    edge = rng.uniform(0.55, 1.0, m + 1)
-    P = np.array([[c + s * (u * (1 + 0.15 * rng.normal())) + UP * min(v, h * edge[i]) + o * (rng.uniform(0.06, 0.24) if 0 < i < m else 0.0) for i, u in enumerate(X)] for v in Y])
-    for j in range(n):
+    ph = rng.uniform(0, 2 * np.pi, 8)
+    turning = rng.random() < 0.5
+    heart = 0.44 * h
+
+    def rim(a):
+        """How far it reaches from its heart in the direction a: 0 to the side, pi / 2 up."""
+        # Round above, straight down to a broad foot below.
+        high, e = (h - heart, 2.4) if np.sin(a) > 0 else (heart + 0.9, 7.0)
+        round_ = ((abs(np.cos(a)) / (w / 2)) ** e + (abs(np.sin(a)) / high) ** e) ** (-1 / e)
+        return round_ * (0.80 + 0.13 * np.sin(2 * a + ph[0]) + 0.10 * np.sin(5 * a + ph[1]) + 0.06 * np.sin(11 * a + ph[2]))
+
+    def at(a, f):
+        r = rim(a) * f
+        u, v = r * np.cos(a), max(heart + r * np.sin(a), -0.3)
+        lump = 0.62 + 0.24 * np.sin(3.1 * u + 2.3 * v + ph[4]) + 0.14 * np.sin(6.7 * u - 4.9 * v + ph[5])
+        return c + s * u + UP * v + o * (0.015 + min(0.24, 0.09 * w) * lump * (1 - f ** 3))
+
+    def away(a, f):
+        """Rounded: at the rim it looks aside."""
+        side = s * np.cos(a) + UP * np.sin(a)
+        d = 0.05
+        p, q = at(a, f), at(a, min(f + d, 1.0) if f < 0.5 else f - d)
+        slope = (q - p) @ o / max(np.linalg.norm(q - p), 1e-6) * (1 if f < 0.5 else -1)
+        return unit(o - side * slope * 0.8)
+
+    def tone(p, rand=0.0):
+        """Green below; what gets the sun has turned in autumn."""
+        red = np.clip((p[1] / h - 0.45) * 1.8 + rand, 0, 1) if turning else 0.0
+        return np.array([1.0, 1.05, 0.9]) * (1 - red) + np.array([2.6, 0.95, 0.6]) * red
+
+    m, rings = {0: (22, (0.0, 0.35, 0.68, 0.90, 1.0)), 1: (22, (0.0, 0.5, 0.85, 1.0)), 2: (16, (0.0, 0.7, 1.0))}[k.lod]
+    A = np.arange(m) / m * 2 * np.pi
+    grid = [[(at(a, f), away(a, f), tone(at(a, f), 0.25 * np.sin(4 * a + ph[6]))) for a in A] for f in rings]
+    for j in range(len(rings) - 1):
         for i in range(m):
-            q = [P[j, i], P[j, i + 1], P[j + 1, i + 1], P[j + 1, i]]
-            if np.linalg.norm(q[0] - q[3]) + np.linalg.norm(q[1] - q[2]) > 0.05:
-                k.face(q, "ivy")
+            q = [grid[j][i], grid[j + 1][i], grid[j + 1][(i + 1) % m], grid[j][(i + 1) % m]]
+            for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                k.face([e[0] for e in t], "ivy", nrm=[e[1] for e in t], tint=[e[2] for e in t])
+    # Shoots along the rim, close to the wall.
+    for i in range(int((w + h) * (5.0, 2.5, 1.0)[k.lod])):
+        a = rng.uniform(-0.5, np.pi + 0.5)
+        turn, i = np.modf(a / (2 * np.pi) % 1.0 * m)
+        foot = grid[-1][int(i)][0] * (1 - turn) + grid[-1][(int(i) + 1) % m][0] * turn
+        way = unit(s * np.cos(a) + UP * (np.sin(a) + 0.35) + (s * rng.normal() + UP * rng.normal()) * 0.35)
+        wide = np.cross(way, o)
+        long, broad = rng.uniform(0.14, 0.48), rng.uniform(0.06, 0.13)
+        foot = foot + o * rng.uniform(0.004, 0.02) - way * 0.14
+        if foot[1] < 0.1:
+            continue
+        k.face([foot - wide * broad, foot + wide * broad, foot + wide * broad * 0.7 + way * long * 0.7, foot + way * long, foot - wide * broad * 0.8 + way * long * 0.55], "ivy", nrm=[o] * 5, tint=tone(foot, 0.2))
 
 
 def ruin_cottage(k):

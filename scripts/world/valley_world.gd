@@ -104,7 +104,7 @@ func _assemble() -> void:
 	lamps = WorldLamps.new()
 	lamps.name = "Lamps"
 	add_child(lamps)
-	lamps.setup(_lamp_heads())
+	lamps.setup(WorldLamps.heads(kit.names, data.tables["object_kind"], data.tables["object_xform"]))
 	rotors = WorldRotors.new()
 	rotors.name = "Rotors"
 	add_child(rotors)
@@ -204,23 +204,6 @@ func _measure_runs() -> void:
 
 func run_length(kind: int) -> float:
 	return _run_lengths[kind]
-
-
-func _lamp_heads() -> PackedVector4Array:
-	var out := PackedVector4Array()
-	var kinds: PackedInt32Array = data.tables["object_kind"]
-	var xform: PackedFloat32Array = data.tables["object_xform"]
-	var street := kit.names.find("lamp_street")
-	var old := kit.names.find("lamp_old")
-	for i in kinds.size():
-		if kinds[i] != street and kinds[i] != old:
-			continue
-		var o := i * 12
-		var head := Vector3(0, 5.95, -1.15) if kinds[i] == street else Vector3(0, 3.3, 0)
-		out.append(Vector4(xform[o] * head.x + xform[o + 1] * head.y + xform[o + 2] * head.z + xform[o + 3],
-			xform[o + 4] * head.x + xform[o + 5] * head.y + xform[o + 6] * head.z + xform[o + 7],
-			xform[o + 8] * head.x + xform[o + 9] * head.y + xform[o + 10] * head.z + xform[o + 11], float(kinds[i] == old)))
-	return out
 
 
 # --- Every frame -------------------------------------------------------------------------------------

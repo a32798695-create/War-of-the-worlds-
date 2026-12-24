@@ -3,7 +3,9 @@ extends RefCounted
 ## Somewhere people naturally spend time: a bench, a shop front, a green.
 
 ## &"bench", &"shopfront", &"plaza", &"doorway", &"bus_stop", &"yard",
-## &"work", &"field", &"church", &"viewpoint"
+## &"work", &"field", &"church"; &"viewpoint" and &"counter": side by side, all
+## with the yaw of the spot; &"stall": who sells there; &"table": the bench of a
+## picnic table, which one reaches from behind.
 var kind: StringName = &"plaza"
 var position: Vector3 = Vector3.ZERO
 var yaw: float = 0.0

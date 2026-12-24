@@ -81,7 +81,7 @@ def barn_a(k):
         D = z1 - z0
         thick(k, a, b, 0.7, e, [(D * f - 0.12, D * f + 0.12, 2.2, 3.4) for f in (0.2, 0.4, 0.6, 0.8)], t, "planks", "planks")
     slopes(k, x0, x1, z0, z1, e, r, 0.45, 0.35, gut=True)
-    k.face([(x0, 0.0, z1), (x1, 0.0, z1), (x1, 0.0, z0), (x0, 0.0, z0)], "straw", tint=(0.42, 0.36, 0.30))
+    k.face([(x0, 0.0, z1), (x1, 0.0, z1), (x1, 0.0, z0), (x0, 0.0, z0)], "straw", tint=(0.78, 0.68, 0.56))
     for z in np.linspace(z0 + 0.3, z1 - 0.3, 6):
         truss(k, x0 + 0.2, x1 - 0.2, e, r, z, 0.2, 0.0)
     # Doors standing open against the front.

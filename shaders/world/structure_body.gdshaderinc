@@ -109,7 +109,7 @@ void fragment() {
 	// brightness it keeps the colour of lamplight. EXPOSURE is one over the factor the engine applies.
 	float steady = min(0.62 * EXPOSURE, 1.0);
 	f.emission *= v_state.z * steady * vec3(1.15, 0.92, 0.66);
-	finish_face(f, code, v_state.y, UV, dux, duy, v_state.x, steady, world_pos, wn, above);
+	finish_face(f, code, v_state.y, UV, dux, duy, v_state.x, pane_seed(v_tint.a, v_state.x), steady, world_pos, wn, above);
 	NORMAL = tilt_normal(n, dpx, dpy, dux, duy, f.slope);
 	ALBEDO = f.albedo;
 	EMISSION = min(f.emission, vec3(2.0));

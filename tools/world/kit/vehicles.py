@@ -383,21 +383,21 @@ def car_a(k, wheels=True, paint="PAINT", glass_="DARKGLASS", details=True):
     body(k, 4.32, 1.72, spec, paint, glass_, wheels, details=details)
 
 
-def car_b(k, wheels=True):
+def car_b(k, wheels=True, details=True):
     """Small hatchback."""
     spec = dict(top=[(-1.85, 0.72), (-1.74, 0.80), (-1.06, 0.92), (-0.92, 0.94), (-0.30, 1.42), (0.15, 1.46), (1.25, 1.42), (1.70, 0.96), (1.80, 0.90), (1.85, 0.84)], belt=[(-1.85, 0.70), (-0.92, 0.90), (1.70, 0.94), (1.85, 0.82)],
                 width=[(-1.85, 0.66), (-1.76, 0.75), (-1.45, 0.80), (-0.6, 0.83), (1.0, 0.83), (1.7, 0.78), (1.85, 0.70)], roof=[(-0.92, 0.70), (-0.30, 0.58), (1.25, 0.58), (1.70, 0.68)], axles=(-1.18, 1.14), front=(-0.92, -0.30),
                 rear=(1.25, 1.70), glass=[(-0.52, 0.30), (0.38, 1.10)], doors=(0.34,), plain=True, bumper=0.44)
-    body(k, 3.7, 1.66, spec, wheels=wheels, wr=0.29)
+    body(k, 3.7, 1.66, spec, wheels=wheels, wr=0.29, details=details)
 
 
-def car_c(k, wheels=True):
+def car_c(k, wheels=True, details=True):
     """Estate car with a roof rack."""
     spec = dict(top=[(-2.24, 0.72), (-2.12, 0.79), (-1.18, 0.93), (-1.0, 0.95), (-0.36, 1.43), (0.10, 1.47), (1.80, 1.44), (2.10, 0.98), (2.20, 0.90), (2.24, 0.84)], belt=[(-2.24, 0.70), (-1.0, 0.91), (2.10, 0.95), (2.24, 0.82)],
                 width=[(-2.24, 0.70), (-2.14, 0.79), (-1.8, 0.85), (-0.6, 0.875), (1.4, 0.875), (2.1, 0.82), (2.24, 0.74)], roof=[(-1.0, 0.74), (-0.36, 0.62), (1.80, 0.62), (2.10, 0.72)], axles=(-1.40, 1.36), front=(-1.0, -0.36), rear=(1.80, 2.10),
                 glass=[(-0.60, 0.10), (0.16, 0.82), (0.90, 1.72)], doors=(0.13, 0.96))
-    body(k, 4.48, 1.75, spec, wheels=wheels, wr=0.315)
-    if k.lod < 2:
+    body(k, 4.48, 1.75, spec, wheels=wheels, wr=0.315, details=details)
+    if k.lod < 2 and details:
         for s in (-1, 1):
             k.beam((s * 0.52, 1.54, -0.1), (s * 0.52, 1.54, 1.6), 0.03, 0.03, "CHROME")
             for z in (0.0, 0.75, 1.5):

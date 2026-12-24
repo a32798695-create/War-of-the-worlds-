@@ -6,6 +6,10 @@ const DOOR_CELL := 16.0
 ## One place to stop for a talk on the pavement for so many inhabitants.
 const PEOPLE_PER_CORNER := 14.0
 const MEETING_CELL := 32.0
+## Where people do not stand in a circle and talk.
+const NO_CIRCLE: Array[StringName] = [&"bench", &"table", &"work", &"field", &"stall", &"counter", &"viewpoint"]
+## A shelter so large keeps a whole crowd dry, metres.
+const ROOF := 10.0
 
 var info: SettlementInfo
 var graph: WalkGraph
@@ -14,6 +18,16 @@ var spots: Array[SocialSpot] = []
 var errands := PackedInt32Array()
 var benches := PackedInt32Array()
 var jobs := PackedInt32Array()
+## Places behind a counter, and what there is to buy or to look at.
+var stalls := PackedInt32Array()
+var sights := PackedInt32Array()
+## Points of the ways under a big roof.
+var roofed := PackedInt32Array()
+## Chance that a new plan is to sit down, or to go and look at something; and how much room the houses have for
+## the people of the place, 1: for all.
+var rest := 0.06
+var draw := 0.0
+var room := 1.0
 ## Spots with room for several people who talk, by map cell of MEETING_CELL metres; and those where somebody
 ## already is, or is on the way to, with room left.
 var meeting_cells: Dictionary[Vector2i, PackedInt32Array] = {}
@@ -45,6 +59,7 @@ static func make(settlement: SettlementInfo) -> CrowdPlace:
 	out._add_corners()
 	out.doors = Game.world.get_doors(settlement.index)
 	out.spot_used.resize(out.spots.size())
+	out.room = minf(out.doors.size() * 2.0 / maxf(settlement.population, 1.0), 1.0)
 	return out
 
 
@@ -55,14 +70,18 @@ func link(budget: int) -> bool:
 			var k := spot_node.size()
 			var spot := spots[k]
 			spot_node.append(graph.nearest_point(spot.position))
-			if spot.capacity > 1 and spot.kind != &"bench" and spot.kind != &"work" and spot.kind != &"field":
+			if spot.capacity > 1 and not NO_CIRCLE.has(spot.kind):
 				var here := Vector2i(floori(spot.position.x / MEETING_CELL), floori(spot.position.z / MEETING_CELL))
 				var there: PackedInt32Array = meeting_cells.get(here, PackedInt32Array())
 				there.append(k)
 				meeting_cells[here] = there
 			match spot.kind:
-				&"bench":
+				&"bench", &"table":
 					benches.append(k)
+				&"stall":
+					stalls.append(k)
+				&"counter", &"viewpoint":
+					sights.append(k)
 				&"work", &"field":
 					jobs.append(k)
 				&"plaza":
@@ -81,9 +100,27 @@ func link(budget: int) -> bool:
 			list.append(d)
 			door_cells[cell] = list
 		else:
+			_weigh()
 			return true
 		budget -= 1
 	return false
+
+
+## What there is to do here, for so many people.
+func _weigh() -> void:
+	var people := maxf(info.population, 1.0)
+	rest = clampf(benches.size() / people, 0.06, 0.25)
+	if not sights.is_empty():
+		var together := 0
+		for k in sights:
+			together += spots[k].capacity
+		draw = clampf(together * 1.3 / people, 0.05, 0.6)
+	if room < 1.0:
+		for roof in Game.world.get_sites(&"shelter"):
+			if roof.radius >= ROOF and roof.position.distance_to(info.center) < info.radius:
+				for p in graph.points.size():
+					if graph.points[p].distance_to(roof.position) < roof.radius * 0.8:
+						roofed.append(p)
 
 
 ## People meet anywhere along the pavement, not only where the map has a spot for it.
@@ -135,9 +172,8 @@ func meeting_near(at: Vector3, reach: float) -> int:
 	var best := -1
 	var nearest := reach * reach
 	for spot: int in company:
-		var kind := spots[spot].kind
 		var d := spots[spot].position.distance_squared_to(at)
-		if d < nearest and kind != &"bench" and kind != &"work" and kind != &"field":
+		if d < nearest and not NO_CIRCLE.has(spots[spot].kind):
 			nearest = d
 			best = spot
 	if best >= 0:
@@ -185,7 +221,7 @@ func behind(door: int) -> Vector3:
 		# How far outside each pair of walls the door point lies.
 		var a := absf(u) - walls[k + 2]
 		var b := absf(v) - walls[k + 3]
-		if maxf(a, b) < nearest and minf(walls[k + 2], walls[k + 3]) > 1.2:
+		if maxf(a, b) < nearest and minf(walls[k + 2], walls[k + 3]) > 1.0:
 			nearest = maxf(a, b)
 			if a > b:
 				u -= signf(u) * (a + 0.9)

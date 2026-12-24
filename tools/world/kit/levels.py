@@ -17,7 +17,7 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 
 import meshpack
 from common import cache_path, log, write_pack
-from kernel import CHOICE, CODE, codes
+from kernel import CHOICE, CODE, codes, tints
 
 GROUPS = "homes shops farm industry ruins vehicles props country runs fallen".split()
 # Triangles allowed at each level; the finest level that fits is taken.
@@ -45,13 +45,6 @@ def pick(m, limit):
         if 0 < np.count_nonzero(always[l[:, 0]]) <= limit:
             return l
     return min((l for l in m["lists"] if len(l)), key=len)
-
-
-def tints(m):
-    c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
-    glassy = codes(m["U2"]) == CODE["GLASS"]
-    c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
-    return c.astype(np.uint8)
 
 
 def part(m, tris, col):

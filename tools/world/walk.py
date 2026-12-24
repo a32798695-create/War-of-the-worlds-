@@ -42,8 +42,9 @@ class Walk:
         w = p + (q - p) * np.linspace(0, 1, 8)[:, None]
         return bool(sample(self.deep, w[:, 0], w[:, 1]).max() > 0.25)
 
-    def build(self, roads, center, radius, extra=()):
-        """extra: loose polylines (paths over a green). Returns points (n, 2) and edges (m, 2)."""
+    def build(self, roads, center, radius, extra=(), joined=False):
+        """extra: loose polylines (paths over a green); joined: they meet wherever they share a point.
+        Returns points (n, 2) and edges (m, 2)."""
         pts, edges, grid = [], set(), Grid()
         on_deck = []
 
@@ -101,10 +102,12 @@ class Walk:
                 for i in rows[-1]:
                     if i in rows[1] and i % step == 0 and not on_deck[rows[-1][i]]:
                         link(rows[-1][i], rows[1][i])
+        first = len(pts)
         for line in extra:
             last = None
             for x in line:
-                k = add(x)
+                same = [i for i in grid.near(x, 0.2) if i >= first and np.hypot(*(pts[i] - x)) < 0.2] if joined else ()
+                k = same[0] if same else add(x)
                 if last is not None:
                     link(last, k)
                 last = k

@@ -481,6 +481,8 @@ def main():
     boxes = blockers(P)
     trunks = [q[:2] for q in P["trees"] if not (q[2].startswith("shrub") or q[2] in ("bramble", "hawthorn"))]
     for t in todo:
+        if "company" in t:
+            continue  # its ways were laid through its own gates
         R = t["radius"] * 1.12
         doors = [w for b in P["buildings"] if np.hypot(b["x"] - t["center"][0], b["z"] - t["center"][1]) < R and b["type"] not in NO_DOOR and cat.B[b["type"]]["group"] != "ruin" for w, _ in doors_of(b)]
         doors = [outside(x, z, boxes[np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 40]) for x, z in doors]
@@ -531,14 +533,23 @@ def main():
     write_pack(cache_path("tables.pack"), A, meta, level=3)
 
 
+# Drives that do not lead to a farm, and where they lead.
+ELSEWHERE = {"Airfield Lane": "Plain Airfield", "Sawmill Lane": "Forest Sawmill", "Observatory Lane": "Skarn Observatory", "Scrapyard Lane": "Kessler Scrapyard"}
+
+
 def places(P, rng):
-    """Settlements; farms count as hamlets."""
+    """Settlements, the farms at the end of their drives, and the places with visitors or workers of their own (company() in s5_country.py)."""
     todo = [dict(s) for s in dp.SETTLEMENTS]
+    company = {c["name"]: dict(c, company=True) for c in P["company"]}
     farmhouses = [b for b in P["buildings"] if b["type"].startswith("farmhouse")]
     for d in P["drives"]:
+        people = int(rng.integers(3, 9))
+        if d["name"] in ELSEWHERE:
+            todo.append(company.pop(ELSEWHERE[d["name"]]))
+            continue
         f = min(farmhouses, key=lambda b: min(np.hypot(b["x"] - d["p"][0][0], b["z"] - d["p"][0][1]), np.hypot(b["x"] - d["p"][-1][0], b["z"] - d["p"][-1][1])))
-        todo.append(dict(name=d["name"].replace(" Lane", ""), kind="FARM", center=(f["x"], f["z"]), radius=75, population=int(rng.integers(3, 9)), plaza=(f["x"] - 14 * np.sin(f["yaw"]), f["z"] - 14 * np.cos(f["yaw"]))))
-    return todo
+        todo.append(dict(name=d["name"].replace(" Lane", ""), kind="FARM", center=(f["x"], f["z"]), radius=75, population=people, plaza=(f["x"] - 14 * np.sin(f["yaw"]), f["z"] - 14 * np.cos(f["yaw"]))))
+    return todo + list(company.values())
 
 
 def doors_of(b):
@@ -550,6 +561,19 @@ def doors_of(b):
 
 
 NO_DOOR = ("shed_a", "shed_b", "outhouse", "boarded_house")
+SPOTS = ["bench", "shopfront", "plaza", "doorway", "bus_stop", "yard", "work", "field", "church", "viewpoint", "stall", "counter", "table"]
+
+
+def spots_at(name, x, z, yaw):
+    """Where one sits or stands at a piece of furniture. One faces -Z of the yaw."""
+    at = lambda u, v: (x + u * np.cos(yaw) + v * np.sin(yaw), z - u * np.sin(yaw) + v * np.cos(yaw))
+    if name == "bench":
+        return [("bench", x, z, yaw, 2)]
+    if name == "stall":
+        return [("stall", *at(0.2, 0.72), yaw, 1), ("counter", *at(0.0, -1.42), yaw + np.pi, 3)]
+    if name == "picnic_table":
+        return [("table", *at(0.0, 0.66), yaw, 2), ("table", *at(0.0, -0.66), yaw + np.pi, 2)]
+    return []
 
 
 def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
@@ -569,11 +593,14 @@ def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
             extra = [np.array(inner)]
             for k in range(8):
                 extra.append(np.array([inner[k], (inner[k] + ring[k]) / 2, ring[k]]))
-        pts, edges = W.build(roads, c, R * 1.08, extra)
+        own = t.get("company", False)
+        pts, edges = W.build(roads, c, R * 1.08, t["ways"] if own else extra, joined=own)
         near = [b for b in P["buildings"] if np.hypot(b["x"] - c[0], b["z"] - c[1]) < R * 1.12]
-        doors, spots = [], []
+        doors, spots = list(t["doors"]) if own else [], list(t["spots"]) if own else []
         for b in near:
             info = cat.B[b["type"]]
+            if own and info["open"]:
+                continue
             for k, (w, n) in enumerate(doors_of(b)):
                 yaw = float(np.arctan2(-n[0], -n[1]))
                 if b["type"] not in NO_DOOR and info["group"] not in ("ruin",):
@@ -593,10 +620,10 @@ def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
             if b["type"] == "bus_shelter":
                 spots.append(("bus_stop", b["x"] - 0.2 * np.sin(b["yaw"]), b["z"] - 0.2 * np.cos(b["yaw"]), b["yaw"], 4))
         for name, x, z, yaw, *_ in P["props"]:
-            if name == "bench" and np.hypot(x - c[0], z - c[1]) < R * 1.1:
-                spots.append(("bench", x, z, yaw, 2))
+            if name in ("bench", "stall", "picnic_table") and np.hypot(x - c[0], z - c[1]) < R * 1.1:
+                spots += spots_at(name, x, z, yaw)
         q = np.array(t["plaza"], float)
-        ring = [(22, 5), (40, 7)] if t["name"] == "Fennick" else [(5, 3)]
+        ring = [(22, 5), (40, 7)] if t["name"] == "Fennick" else [] if own else [(5, 3)]
         for rad, count in ring:
             for k in range(count):
                 a = 2 * np.pi * (k + 0.3 * (rad % 7)) / count
@@ -616,11 +643,10 @@ def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
         A[f"walk_points_{i}"] = np.column_stack([pts, np.zeros(len(pts))]).astype(np.float32) if len(pts) else np.zeros((0, 3), np.float32)
         A[f"walk_edges_{i}"] = np.asarray(edges, np.int32).reshape(-1, 2)
         A[f"doors_{i}"] = np.array(doors, np.float32).reshape(-1, 2)
-        kinds = ["bench", "shopfront", "plaza", "doorway", "bus_stop", "yard", "work", "field", "church", "viewpoint"]
-        A[f"spots_{i}"] = np.array([(kinds.index(k), x, z, yaw, cap) for k, x, z, yaw, cap in spots], np.float32).reshape(-1, 5)
-        meta["spot_kinds"] = kinds
+        A[f"spots_{i}"] = np.array([(SPOTS.index(k), x, z, yaw, cap) for k, x, z, yaw, cap in spots], np.float32).reshape(-1, 5)
+        meta["spot_kinds"] = SPOTS
         out.append(dict(name=t["name"], kind=t["kind"], center=[float(v) for v in c], radius=float(R), population=int(t["population"]), plaza=[float(v) for v in t["plaza"]]))
-        if i < 9:
+        if i < 9 or own:
             log(f"{t['name']}: walk {len(pts)} points {len(edges)} edges, doors {len(doors)}, spots {len(spots)}")
     meta["settlements"] = out
 
@@ -651,8 +677,10 @@ def sites(P, h, meta):
         if t in nice and not (t in last and np.hypot(last[t][0] - b["x"], last[t][1] - b["z"]) < 200):
             last[t] = (b["x"], b["z"])
             add("landmark", (b["place"] + " " + nice[t]).strip() if t in ("school", "mill_a") else nice[t], b["x"], b["z"], max(g["w"], g["d"]) / 2 + 6, b["yaw"])
+        if t == "carousel":
+            add("carousel", "Carousel", b["x"], b["z"], g["w"] / 2, b["yaw"])
         if g["open"] and t not in ("filling_station",):
-            add("shelter", dict(barn_a="Barn", dutch_barn="Hay Barn", nissen="Shed", workshop="Workshop", bus_shelter="Bus Shelter", boathouse="Boathouse", bandstand="Bandstand").get(t, "Ruin"), b["x"], b["z"], max(g["w"], g["d"]) / 2, b["yaw"])
+            add("shelter", dict(barn_a="Barn", dutch_barn="Hay Barn", nissen="Shed", workshop="Workshop", bus_shelter="Bus Shelter", boathouse="Boathouse", bandstand="Bandstand", big_top="Big Tent", dodgems="Dodgems", hangar="Hangar", sawmill="Sawmill").get(t, "Ruin"), b["x"], b["z"], max(g["w"], g["d"]) / 2, b["yaw"])
         if t in ("shop_f", "filling_station", "surgery", "fire_station", "warehouse_a", "warehouse_b", "farmhouse_a", "farmhouse_b", "pub_a", "pub_b") or t.startswith("shop_"):
             add("supply", dict(shop_f="General Store", filling_station="Filling Station", surgery="Surgery", fire_station="Fire Station", warehouse_a="Warehouse", warehouse_b="Warehouse", pub_a="Inn", pub_b="Inn").get(t, "Shop" if t.startswith("shop") else "Farmhouse"),
                 front[0], front[1], 3, b["yaw"])

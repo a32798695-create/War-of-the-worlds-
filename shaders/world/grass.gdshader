@@ -96,7 +96,9 @@ void vertex() {
 	// Toward the end of the sward the blades take on the colour of the ground.
 	base = mix(base, plain * (0.9 + 0.35 * t), smoothstep(band.z * 0.6, band.w, d) * step(20.0, band.w));
 	base = mix(base, vec3(0.02, 0.017, 0.014), smoothstep(0.1, 0.6, hit.r));
-	tone = base * mix(0.62, 1.0, smoothstep(0.0, 0.6, t)) * mix(1.0, 0.70, clamp(wetness, 0.0, 1.0));
+	// Between tall blades less light gets down to the roots.
+	float deep = smoothstep(0.15, 0.55, tall);
+	tone = base * mix(mix(0.62, 0.36, deep), 1.0, smoothstep(0.0, 0.6 + 0.3 * deep, t)) * mix(1.0, 0.88, clamp(wetness, 0.0, 1.0));
 	along = t;
 	float edge = (UV.x * 2.0 - 1.0) * 0.30;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(heading.x * edge + wind_direction.x * 0.1, 1.0, heading.y * edge + wind_direction.y * 0.1)), 0.0)).xyz);
@@ -106,7 +108,8 @@ void vertex() {
 void fragment() {
 	ALBEDO = tone;
 	BACKLIGHT = tone * (0.35 + 0.65 * along);
-	NORMAL = normalize(NORMAL);
+	// The engine turns the normal of a blade seen from behind to the ground, where no light comes from.
+	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = 0.8;
 	AO = mix(0.7, 1.0, along);
 	AO_LIGHT_AFFECT = 0.2;

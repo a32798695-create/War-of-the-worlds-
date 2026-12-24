@@ -33,7 +33,13 @@ func setup_storm(cast: CivCast) -> void:
 
 func decide(i: int) -> void:
 	if storm == null or not storm.is_running() or mode[i] == Mode.SIT and rng.randf() < 0.5:
-		if homewards > 1.0 and mode[i] > Mode.INSIDE and plan[i] != Plan.HOME and inside_count < int(count * indoors) and rng.randf() < 0.6:
+		if homewards > 1.0 and plan[i] == Plan.SHELTER and mode[i] > Mode.INSIDE:
+			# Under a roof already, or on the way there.
+			if mode[i] == Mode.WALK:
+				_walk_on(i)
+			else:
+				_pause(i)
+		elif homewards > 1.0 and mode[i] > Mode.INSIDE and plan[i] != Plan.HOME and inside_count < int(count * indoors) and rng.randf() < 0.6:
 			_hurry_home(i)
 		else:
 			super.decide(i)
@@ -55,7 +61,7 @@ func decide(i: int) -> void:
 			# The wind rises: doors close one after the other.
 			if mode[i] == Mode.INSIDE:
 				wake_in(i, rng.randf_range(20.0, 60.0))
-			elif plan[i] == Plan.HOME and mode[i] == Mode.WALK:
+			elif plan[i] in [Plan.HOME, Plan.SHELTER] and mode[i] == Mode.WALK:
 				super.decide(i)
 			elif rng.randf() < 0.08 + 0.22 * storm.get_phase_progress():
 				_hurry_home(i)
@@ -93,8 +99,9 @@ func _glance_up(i: int, chance: float, far: float, to: Vector3) -> void:
 func _hurry_home(i: int) -> void:
 	_release_spot(i)
 	var here := places[home[i]]
-	if here.doors.is_empty():
-		_stroll(i, 6)
+	if here.doors.is_empty() or rng.randf() > here.room:
+		if not _run_under_roof(i):
+			_stroll(i, 6)
 		return
 	# Any door will do that is not far.
 	var door := here.door_near(where(i), 20.0)
@@ -108,7 +115,23 @@ func _hurry_home(i: int) -> void:
 	_set_path(i, here.doors[door])
 
 
+## Into the big tent of a fair, where the houses have no room for everybody.
+func _run_under_roof(i: int) -> bool:
+	var here := places[home[i]]
+	for n in mini(here.roofed.size(), 4):
+		var stand := here.graph.points[here.roofed[rng.randi() % here.roofed.size()]] + Vector3(rng.randf_range(-1.2, 1.2), 0.0, rng.randf_range(-1.2, 1.2))
+		if CrowdFear.is_free(stand):
+			stand.y = Game.world.get_floor_height(stand.x, stand.z)
+			plan[i] = Plan.SHELTER
+			goal[i] = -1
+			_set_path(i, stand)
+			return true
+	return false
+
+
 func _hurry(i: int) -> float:
+	if plan[i] == Plan.SHELTER:
+		return 1.35 + 0.02 * (i % 16)
 	if plan[i] == Plan.HOME and storm != null and storm.is_running():
 		return 1.35 + 0.02 * (i % 16)
 	return super(i)
@@ -160,7 +183,7 @@ func _under_lightning(i: int, far: float, to: Vector3) -> void:
 	if mode[i] == Mode.INSIDE:
 		wake_in(i, rng.randf_range(8.0, 30.0))
 		return
-	if mode[i] == Mode.WALK and plan[i] in [Plan.HOME, Plan.WATCH]:
+	if mode[i] == Mode.WALK and plan[i] in [Plan.HOME, Plan.WATCH, Plan.SHELTER]:
 		super.decide(i)
 		return
 	if far < STRIKE_NEAR:
@@ -190,7 +213,7 @@ func _in_silence(i: int, far: float, to: Vector3) -> void:
 		else:
 			wake_in(i, rng.randf_range(10.0, 40.0))
 		return
-	if mode[i] == Mode.WALK and plan[i] in [Plan.WATCH, Plan.HOME]:
+	if mode[i] == Mode.WALK and plan[i] in [Plan.WATCH, Plan.HOME, Plan.SHELTER]:
 		super.decide(i)
 		return
 	if far > 520.0:

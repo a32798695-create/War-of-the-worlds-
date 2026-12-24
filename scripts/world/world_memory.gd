@@ -180,7 +180,7 @@ func _restore_objects(state: Dictionary, stale: Dictionary[int, bool]) -> void:
 		stale[key] = true
 		world.state_map.set_moved(row)
 		var name := world.kit.names[kinds[row]]
-		if name.begins_with("lamp"):
+		if WorldLamps.KINDS.has(name):
 			world.lamps.knock_out(place.origin)
 		elif name == WorldSpans.POLE:
 			world.spans.pull_down(place, now, 0.0)

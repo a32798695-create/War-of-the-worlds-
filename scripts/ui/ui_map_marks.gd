@@ -7,6 +7,9 @@ const KIND_STYLE: Dictionary[int, StringName] = {
 	SettlementInfo.Kind.TOWN: &"subheading", SettlementInfo.Kind.VILLAGE: &"body", SettlementInfo.Kind.INDUSTRIAL: &"body",
 }
 
+## A sawmill is no village, metres.
+const SMALL := 100.0
+
 var knowledge: UiKnowledge
 var roads: Array[PackedVector3Array] = []
 var centre := Vector2.ZERO
@@ -33,7 +36,8 @@ func _draw() -> void:
 		_draw_place(place)
 	for kind: StringName in [&"shelter", &"viewpoint", &"landmark"]:
 		for site: SiteInfo in Game.world.get_sites(kind):
-			_draw_note(site)
+			if not _is_named(site):
+				_draw_note(site)
 	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
 		way_out(self, at(site.position), 1.0)
 		UiStyle.draw_text(self, &"label", at(site.position) + Vector2(30, 0), site.name, UiStyle.color(&"accent"))
@@ -57,10 +61,20 @@ func _draw_place(place: SettlementInfo) -> void:
 		return
 	draw_arc(here, maxf(place.radius / metres_per_pixel, 5.0), 0.0, TAU, 40, Color(paper, 0.16), 1.0, true)
 	var style: StringName = KIND_STYLE.get(place.kind, &"small")
+	if place.radius < SMALL:
+		style = &"small"
 	if style == &"small" and metres_per_pixel > 3.2:
 		draw_circle(here, 2.5, Color(paper, 0.6))
 		return
 	UiStyle.draw_text(self, style, here + Vector2(-300, 0), place.name, Color(paper, 0.92 if style != &"small" else 0.7), HORIZONTAL_ALIGNMENT_CENTER, 600.0)
+
+
+## Does a settlement of the same name stand there already?
+func _is_named(site: SiteInfo) -> bool:
+	for place: SettlementInfo in Game.world.get_settlements():
+		if place.name == site.name:
+			return true
+	return false
 
 
 func _draw_note(site: SiteInfo) -> void:

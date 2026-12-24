@@ -48,10 +48,10 @@ void fragment() {
 	}
 	Leaf l = plain_part(code, COLOR, seed);
 	float wet = clamp(wetness, 0.0, 1.0);
-	ALBEDO = l.albedo * mix(0.55, 1.0, l.ao) * mix(1.0, 0.72, wet);
+	ALBEDO = l.albedo * mix(0.55, 1.0, l.ao) * mix(1.0, 0.87, wet);
 	BACKLIGHT = vec3(l.through * l.ao * 0.5);
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	ROUGHNESS = mix(0.7, 0.4, wet);
+	ROUGHNESS = mix(0.7, 0.55, wet);
 	SPECULAR = 0.25;
 	AO = l.ao;
 	AO_LIGHT_AFFECT = 0.4;

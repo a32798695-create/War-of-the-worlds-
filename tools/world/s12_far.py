@@ -3,21 +3,24 @@ down to its walls and roofs; windows become a pattern that the shader draws. Mer
 mesh per 128 m tile, and per 1024 m for the far distance.   -> res://models/world/kit/horizon.res
 
 h_: 128 m tiles, second level without small parts. x_: 1024 m tiles, second level with the
-largest faces only. s_: 256 m tiles of plain hulls that throw the shadows.
+largest faces only. s_: 256 m tiles of plain shapes that throw the shadows.
 
 Vertex data: UV window field across and up, UV2 (object row, map cell of 64 m + 16384 * pattern),
-COLOR square root of the colour, alpha 1 for glass. Pattern: columns | rows << 5 | width << 8."""
+COLOR square root of the colour, alpha the share of lit rooms (kit/panes.py), 1 for a pane that is
+modelled: UV then holds its room and that share. Pattern: columns | rows << 5 | width << 8;
+in s_ tiles the step back in centimetres instead, see caster.gdshader."""
 import pickle
 
 import bpy  # before bmesh
 import bmesh
 import numpy as np
-from PIL import Image
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
+from mathutils.bvhtree import BVHTree
+from PIL import Image, ImageDraw
+from scipy.spatial import cKDTree
 
 import meshpack
 from common import *
+from kit.panes import LIT, grid, numbers, pieces, windows
 
 TILE, SHADE, WIDE = 128.0, 256.0, 1024.0
 GROUPS = "homes shops farm industry ruins vehicles props country".split()
@@ -30,6 +33,12 @@ CARS = ["car_a", "car_b", "car_c"]
 UP = np.array([0.0, 1.0, 0.0])
 # Share of its field that a window fills, by class.
 WIDTHS = np.array([0.30, 0.45, 0.62, 0.84])
+# So far, in metres, the corners of a shape that throws a shadow step back into the body.
+STEP = 0.14
+# A sheet without any inside goes this far away from the light instead.
+AWAY = 0.09
+# Where the light comes from when two shapes are compared.
+SUNS = [(-0.6, 0.5, 0.63), (0.6, 0.5, 0.63), (0.6, 0.5, -0.63), (-0.6, 0.5, -0.63), (0.1, 0.99, 0.1), (0.8, 0.25, 0.1)]
 
 lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 v3 = lambda *a: np.array(a if len(a) == 3 else a * 3, np.float32)
@@ -73,36 +82,6 @@ def colours(code, tint, look, mean):
         c[code == k] = v
     return c * 0.95
 
-def pieces(T, n):
-    """Label of the connected piece of each triangle."""
-    e = np.vstack([T[:, [0, 1]], T[:, [1, 2]]])
-    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n)), directed=False)
-    return lab[T[:, 0]]
-
-
-def clusters(x, tol):
-    x = np.sort(x)
-    cut = np.nonzero(np.diff(x) > tol)[0] + 1
-    return np.array([g.mean() for g in np.split(x, cut)])
-
-
-def windows(m):
-    """Centre, normal, width and height of every pane of the second coarsest level."""
-    T = np.asarray(m["lists"][2]).reshape(-1, 3)
-    T = T[np.round(m["U2"][T[:, 0], 0]) == 40]
-    out = []
-    if len(T):
-        lab = pieces(T, len(m["P"]))
-        for l in np.unique(lab):
-            v = np.unique(T[lab == l])
-            p, n = m["P"][v], m["N"][v[0]]
-            if abs(n[1]) > 0.3:
-                continue
-            u = np.cross(UP, n)
-            out.append((p.mean(0), n, np.ptp(p @ u), np.ptp(p[:, 1])))
-    return out
-
-
 def massing(m):
     """Walls and roofs of the coarsest level, with window fields. Returns the arrays and,
     per triangle, whether it is big enough for the far distance."""
@@ -110,7 +89,7 @@ def massing(m):
     P, code = m["P"], np.round(m["U2"][T[:, 0], 0]).astype(int)
     area = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) / 2
     lab = pieces(T, len(P))
-    wins = windows(m)
+    wins, number = windows(m), numbers(m)
     used = np.zeros(len(wins), bool)
     out, big = [], []
     for l in np.unique(lab):
@@ -120,26 +99,29 @@ def massing(m):
         p, n = P[v], m["N"][v]
         if a < 0.45 or (c in (34, 35, 41, 42, 45, 46) and a < 6.0) or (c == 40 and a < 4.0):
             continue
-        uv, pattern = np.zeros((len(v), 2)), 0
+        uv, pattern, share = np.zeros((len(v), 2)), 0, 0.0
         flat = np.abs(n - n[0]).max() < 0.05 and abs(n[0, 1]) < 0.3
         if flat and c != 40 and wins:
             u = np.cross(UP, n[0])
             pu, pv = p @ u, p[:, 1]
-            hit = [i for i, (q, k, w, h) in enumerate(wins) if k @ n[0] > 0.95 and abs((q - p[0]) @ n[0]) < 0.35 and pu.min() - 0.1 < q @ u < pu.max() + 0.1 and pv.min() - 0.1 < q[1] < pv.max() + 0.1]
-            if hit:
+            found = grid(p, n[0], wins)
+            if found:
+                hit, cu, cv = found
                 used[hit] = True
-                q = np.array([wins[i][0] for i in hit])
+                share = LIT[wins[hit[0]][4]]
                 w, h = np.mean([wins[i][2] for i in hit]), np.mean([wins[i][3] for i in hit])
-                cu, cv = clusters(q @ u, 0.6), clusters(q[:, 1], 0.7)
                 step = (cu[-1] - cu[0]) / (len(cu) - 1) if len(cu) > 1 else w / 0.45
                 kind = int(np.argmin(np.abs(WIDTHS - w / step)))
                 step = step if len(cu) > 1 else w / WIDTHS[kind]
                 rise = (cv[-1] - cv[0]) / (len(cv) - 1) if len(cv) > 1 else h / 0.55
                 uv = np.column_stack([(pu - cu[0]) / step + 0.5, (pv - cv[0]) / rise + 0.5])
                 pattern = min(len(cu), 31) | min(len(cv), 7) << 5 | kind << 8
-        elif c == 40 and any(np.linalg.norm(q - p.mean(0)) < 0.5 and used[i] for i, (q, *_) in enumerate(wins)):
-            continue
-        out.append((p, n, uv, np.full(len(v), c), m["C"][v], inv.reshape(-1, 3), np.full(len(v), pattern)))
+        elif c == 40:
+            if any(np.linalg.norm(q - p.mean(0)) < 0.5 and used[i] for i, (q, *_) in enumerate(wins)):
+                continue
+            # A pane on its own: its room and how likely that is lit.
+            uv = np.tile([number[v[0]] // 16, LIT[min(int(round(m["U2"][v[0], 1])), 9)]], (len(v), 1))
+        out.append((p, n, uv, np.full(len(v), c), m["C"][v], inv.reshape(-1, 3), np.full(len(v), pattern), np.full(len(v), share)))
         big += [a > 5.0 and c not in (36, 40)] * len(t)
     # Panes that already show as part of a wall's pattern are not drawn again.
     keep = [not (o[3][0] == 40 and any(np.linalg.norm(q - o[0].mean(0)) < 0.6 and used[i] for i, (q, *_) in enumerate(wins))) for o in out]
@@ -147,8 +129,34 @@ def massing(m):
     return join([o for o, k in zip(out, keep) if k]), big
 
 
-def hull(P, T):
-    """Few large faces for the shadow: welded, coplanar neighbours joined."""
+def sheets(P, T, tol=0.004):
+    """Cloth and tin are two faces back to back in one place. Returns the triangles without the second
+    of each such pair and the points in which a sheet lies."""
+    if not len(T):
+        return T, np.zeros((0, 3))
+    f = np.cross(P[T[:, 2]] - P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]])
+    size = np.linalg.norm(f, axis=1)
+    f /= np.maximum(size, 1e-9)[:, None]
+    tree = BVHTree.FromPolygons(P.tolist(), T.tolist())
+    gone, thin = np.zeros(len(T), bool), []
+    for i in np.argsort(size):
+        if size[i] < 1e-6:
+            continue
+        behind = []
+        for w in ((0.34, 0.33, 0.33), (0.8, 0.1, 0.1), (0.1, 0.8, 0.1), (0.1, 0.1, 0.8)):
+            q = np.array(w) @ P[T[i]]
+            behind.append([j for _, _, j, _ in tree.find_nearest_range(q.tolist(), tol) if f[j] @ f[i] < -0.99 and not gone[j]])
+        if all(behind):
+            gone[i] = True
+            thin.append(P[T[i]])
+            thin.extend(P[T[j]] for b in behind for j in b)
+    return T[~gone], np.vstack(thin) if thin else np.zeros((0, 3))
+
+
+def hull(P, T, weld=0.02):
+    """Triangles as a shape that only throws a shadow: welded, coplanar neighbours joined. The last
+    array says how many centimetres each corner may step back into the body, see caster.gdshader."""
+    T, thin = sheets(np.asarray(P, float), T)
     bm = bmesh.new()
     v = [bm.verts.new(p) for p in P]
     for t in T:
@@ -157,26 +165,110 @@ def hull(P, T):
                 bm.faces.new([v[i] for i in t])
             except ValueError:
                 pass
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.12)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=weld)
     bmesh.ops.dissolve_limit(bm, angle_limit=np.radians(4), use_dissolve_boundaries=False, verts=bm.verts[:], edges=bm.edges[:])
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.delete(bm, geom=[q for q in bm.verts if not q.link_faces], context="VERTS")
     bm.verts.index_update()
     pos = np.array([q.co[:] for q in bm.verts], np.float32).reshape(-1, 3)
     idx = np.array([[q.index for q in f.verts] for f in bm.faces], np.int32).reshape(-1, 3)
-    nrm = np.zeros_like(pos)
-    face = np.cross(pos[idx[:, 1]] - pos[idx[:, 0]], pos[idx[:, 2]] - pos[idx[:, 0]])
+    bm.free()
+    nrm, room = np.zeros_like(pos), np.full(len(pos), STEP)
+    # Seen from outside the corners go round clockwise.
+    face = np.cross(pos[idx[:, 2]] - pos[idx[:, 0]], pos[idx[:, 1]] - pos[idx[:, 0]])
     for k in range(3):
         np.add.at(nrm, idx[:, k], face)
     nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
-    bm.free()
-    return pos, nrm, idx
+    if len(idx):
+        # Not through the other side of a post or a board.
+        tree = BVHTree.FromPolygons(pos.tolist(), idx.tolist())
+        inward = -face / np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-9)
+        for t, n, q in zip(idx, inward, pos[idx]):
+            for w in ((0.34, 0.33, 0.33), (0.7, 0.15, 0.15), (0.15, 0.7, 0.15), (0.15, 0.15, 0.7)):
+                hit = tree.ray_cast((np.array(w) @ q + n * 0.002).tolist(), n.tolist(), 1.0)
+                if hit[3] is not None:
+                    room[t] = np.minimum(room[t], 0.4 * hit[3])
+        # A sheet has no inside at all.
+        if len(thin):
+            room[cKDTree(thin).query(pos, distance_upper_bound=weld * 1.5)[0] < weld * 1.5] = 0.0
+    return pos, nrm, idx, np.floor(room * 100).astype(int)
+
+
+def cast(H, sun):
+    """Where the corners stand while the shadows are drawn (caster.gdshader)."""
+    pos, nrm, _, room = H
+    inside = room[:, None] * 0.01
+    return pos - nrm * inside - np.asarray(sun, float) / np.linalg.norm(sun) * np.maximum(AWAY - 0.65 * inside, 0.0)
+
+
+def light_errors(m, H, n=600):
+    """How much of what the sun hits is dark all the same, and how much of what lies in the shade is
+    lit: shares of the surface, for the worst direction of the light. Surfaces with something right
+    in front of them do not count, nor the shade of anything nearer than half a metre."""
+    T = np.asarray(m["lists"][0]).reshape(-1, 3)
+    glass = np.isin(np.round(m["U2"][T[:, 0], 0]).astype(int), (40, 41, 48, 49))
+    P = np.asarray(m["P"], float)
+    f = np.cross(P[T[:, 2]] - P[T[:, 0]], P[T[:, 1]] - P[T[:, 0]])
+    size = np.linalg.norm(f, axis=1) / 2
+    rng = np.random.default_rng(5)
+    pick = rng.choice(len(T), n, p=np.where(glass, 0, size) / np.where(glass, 0, size).sum())
+    w = rng.dirichlet((1, 1, 1), n)
+    at, up = np.einsum("ij,ijk->ik", w, P[T[pick]]), f[pick] / np.maximum(2 * size[pick], 1e-9)[:, None]
+    true = BVHTree.FromPolygons(P.tolist(), T[~glass].tolist())
+    free = np.array([y > 0 and true.ray_cast(q, u, 0.25)[3] is None for y, q, u in zip(at[:, 1], (at + up * 0.01).tolist(), up.tolist())])
+    at, up = (at + up * 0.03)[free], up[free]
+    dark, leak = 0.0, 0.0
+    for s in SUNS:
+        d = np.asarray(s, float) / np.linalg.norm(s)
+        ours = BVHTree.FromPolygons(cast(H, d).tolist(), H[2].tolist())
+        hits = [(true.ray_cast(q, d.tolist(), 60.0)[3], ours.ray_cast(q, d.tolist(), 60.0)[3]) for q in at[up @ d > 0.12].tolist()]
+        dark = max(dark, sum(a is None and b is not None for a, b in hits) / len(at))
+        leak = max(leak, sum(a is not None and a > 0.5 and b is None for a, b in hits) / len(at))
+    return dark, leak
+
+
+def outline(P, T, sun, box=None, n=128):
+    """What of the light from there the triangles stop, as a mask."""
+    d = np.asarray(sun, float) / np.linalg.norm(sun)
+    u = np.cross(UP, d)
+    u /= np.linalg.norm(u)
+    q = np.column_stack([P @ u, P @ np.cross(d, u)])
+    lo, hi = box or (q.min(0), q.max(0))
+    picture = Image.new("L", (n + 1, n + 1))
+    pen = ImageDraw.Draw(picture)
+    for t in np.round((q - lo) / (hi - lo).max() * n)[T] if len(T) else ():
+        pen.polygon([tuple(c) for c in t], fill=1, outline=1)
+    return np.array(picture, bool), (lo, hi)
+
+
+def shade(m, walls, name):
+    """The plainest shape that stops as much light as the building itself, but for one part in
+    sixteen: its large faces, or one of its coarser levels without the glass."""
+    best, least = None, 9.0
+    every = np.asarray(m["lists"][0]).reshape(-1, 3)
+    true = [outline(m["P"], every, s) for s in SUNS]
+    for level in ("walls", 3, 2, 1):
+        if level == "walls":
+            H = hull(*walls)
+        else:
+            T = np.asarray(m["lists"][level]).reshape(-1, 3)
+            H = hull(m["P"], T[~np.isin(np.round(m["U2"][T[:, 0], 0]).astype(int), (40, 41))])
+        if len(H[2]) > 1000:
+            break
+        miss = max((a & ~outline(H[0], H[2], s, box)[0]).sum() / a.sum() for s, (a, box) in zip(SUNS, true))
+        if best is None or miss < least - 0.02:
+            best, least, found = H, miss, level
+        if miss < 0.062:
+            break
+    if least > 0.10:
+        log(f"  {name:16s} shadow from level {found} misses {100 * least:.0f} %")
+    return best
 
 
 def join(parts):
-    base, cols = 0, [[] for _ in range(7)]
+    base, cols = 0, [[] for _ in parts[0]]
     for o in parts:
-        for i in range(7):
+        for i in range(len(cols)):
             cols[i].append(o[i] + base if i == 5 else o[i])
         base += len(o[0])
     return [np.concatenate(c) for c in cols]
@@ -195,7 +287,7 @@ def box(lo, hi, code, tint, taper=(0.0, 0.0), top=None):
         t = np.array([(0, 1, 2), (0, 2, 3)])
         if n @ (p.mean(0) - q.mean(0)) < 0:
             n, t = -n, t[:, ::-1]
-        out.append((p, np.tile(n, (4, 1)), np.zeros((4, 2)), np.full(4, cc), np.tile([*tint, 0.9], (4, 1)), t, np.zeros(4, int)))
+        out.append((p, np.tile(n, (4, 1)), np.zeros((4, 2)), np.full(4, cc), np.tile([*tint, 0.9], (4, 1)), t, np.zeros(4, int), np.zeros(4)))
     return out
 
 
@@ -253,23 +345,24 @@ def main():
                 else:
                     t = np.asarray(min((l for l in m["lists"] if len(l)), key=len)).reshape(-1, 3)
                     u, inv = np.unique(t, return_inverse=True)
-                    a = [m["P"][u], m["N"][u], np.zeros((len(u), 2)), own_colour(m["U2"][u]), m["C"][u], inv.reshape(-1, 3), np.zeros(len(u), int)]
+                    a = [m["P"][u], m["N"][u], np.zeros((len(u), 2)), own_colour(m["U2"][u]), m["C"][u], inv.reshape(-1, 3), np.zeros(len(u), int), np.zeros(len(u))]
                 b = np.zeros(len(a[5]), bool)
             else:
                 a, b = massing(m)
             size = np.linalg.norm(np.cross(a[0][a[5][:, 1]] - a[0][a[5][:, 0]], a[0][a[5][:, 2]] - a[0][a[5][:, 0]]), axis=1) / 2
             huge = b & (size > 7.0)
-            H = hull(a[0], a[5][b] if k < nb else a[5])
+            H = shade(m, (a[0], a[5][b]), v) if k < nb else hull(a[0], a[5])
             # Which side of a face is out follows from the normals of the source.
             ready.setdefault(k, []).append((a, b, huge if huge.sum() > 3 else b, H))
             if k < nb:
-                log(f"  {v:16s} {len(m['lists'][3]):5d} -> {len(a[5]):4d}, far {int(b.sum()):4d}, farther {int(huge.sum()):4d}, shadow {len(H[2]):4d}, window fields {len(np.unique(a[6][a[6] > 0]))}")
+                dark, leak = light_errors(m, H)
+                log(f"  {v:16s} {len(m['lists'][3]):5d} -> {len(a[5]):4d}, far {int(b.sum()):4d}, farther {int(huge.sum()):4d}, shadow {len(H[2]):4d} (wrongly dark {100 * dark:2.0f} %, lit {100 * leak:2.0f} %), window fields {len(np.unique(a[6][a[6] > 0]))}")
     tiles = {}
     count = {}
     for i in range(len(kind)):
         if kind[i] not in ready:
             continue
-        (P, N, UV, code, C, T, pat), big, huge, (hp, hn, ht) = ready[kind[i]][int(look[i, 4]) % len(ready[kind[i]])]
+        (P, N, UV, code, C, T, pat, share), big, huge, (hp, hn, ht, room) = ready[kind[i]][int(look[i, 4]) % len(ready[kind[i]])]
         M = X[i].reshape(3, 4)
         w = P @ M[:, :3].T + M[:, 3]
         n = N @ np.linalg.inv(M[:, :3])
@@ -277,7 +370,7 @@ def main():
         x, z = M[0, 3] + HALF, M[2, 3] + HALF
         cell = int(z // 64) * 128 + int(x // 64)
         col = colours(code, C[:, :3], look[i], mean) * (0.55 + 0.45 * C[:, 3:4])
-        rgba = np.round(np.column_stack([np.sqrt(np.clip(col, 0, 1)) * 255, np.where(code == 40, 255, 0)])).astype(np.uint8)
+        rgba = np.round(np.column_stack([np.sqrt(np.clip(col, 0, 1)) * 255, np.where(code == 40, 255, share * 255)])).astype(np.uint8)
         turn = np.linalg.inv(M[:, :3])
         none = np.zeros(len(T), bool)
         for tag, size, t, less in (("h", TILE, T, big if kind[i] < nb else ~none), ("x", WIDE, T[big] if kind[i] < nb else T[:0], huge[big]), ("s", SHADE, ht, None)):
@@ -290,7 +383,7 @@ def main():
                 s = tiles.setdefault(key, [[], [], [], [], 0])
                 q = hn @ turn
                 s[0].append(hp @ M[:, :3].T + M[:, 3] - corner); s[1].append(q / np.linalg.norm(q, axis=1, keepdims=True))
-                s[2].append(np.column_stack([np.full(len(hp), float(i)), np.full(len(hp), float(cell))]))
+                s[2].append(np.column_stack([np.full(len(hp), float(i)), cell + 16384.0 * room]))
                 s[3].append(t + s[4])
                 s[4] += len(hp)
                 count[tag] = count.get(tag, 0) + len(t)

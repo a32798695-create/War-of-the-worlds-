@@ -1,7 +1,7 @@
 class_name CrowdBenches
-extends CrowdDaily
+extends CrowdStalls
 ## Sitting down, sitting for a while and getting up again. A bench has two places; its spot is its middle, and
-## it faces -Z.
+## it faces -Z. To the bench of a picnic table one comes from behind, because the table stands before it.
 
 ## Marks in `legs`: on the way to the front of a seat, and turning round there.
 const TO_SEAT := -10
@@ -9,6 +9,7 @@ const TURNING := -11
 ## Where the two places are, seen from the middle of the bench, and where one stands before sitting down.
 const SEAT := Vector3(0.36, 0.0, 0.06)
 const BEFORE := Vector3(0.36, 0.0, -0.42)
+const BEHIND := Vector3(0.36, 0.0, 0.52)
 ## Nobody walks farther for a rest.
 const FAR := 150.0
 
@@ -20,7 +21,8 @@ func rises(i: int, wants_to_stay: bool) -> bool:
 	if wants_to_stay and rng.randf() < 0.6:
 		wake_in(i, rng.randf_range(15.0, 45.0))
 		return true
-	var front := where(i) + Vector3.FORWARD.rotated(Vector3.UP, yaw_of(i)) * 0.6
+	var out := Vector3.BACK if goal[i] >= 0 and places[home[i]].spots[goal[i]].kind == &"table" else Vector3.FORWARD
+	var front := where(i) + out.rotated(Vector3.UP, yaw_of(i)) * 0.6
 	front.y = Game.world.get_floor_height(front.x, front.z)
 	_release_spot(i)
 	mode[i] = Mode.STAND
@@ -45,11 +47,11 @@ func _find_bench(i: int) -> bool:
 	goal[i] = best
 	legs[i] = 0
 	var bench := here.spots[best]
-	_set_path(i, bench.position + Vector3(0.0, 0.0, -0.8).rotated(Vector3.UP, bench.yaw))
+	_set_path(i, bench.position + Vector3(0.0, 0.0, 0.9 if bench.kind == &"table" else -0.8).rotated(Vector3.UP, bench.yaw))
 	return true
 
 
-## Arrived in front of the bench: to the free seat, round, and down.
+## Arrived at the bench: to the free seat, round, and down.
 func _sit_down(i: int) -> void:
 	var bench := places[home[i]].spots[goal[i]]
 	var side := _side_of(i, bench)
@@ -71,7 +73,7 @@ func _sit_down(i: int) -> void:
 		wake_in(i, 0.6)
 	else:
 		legs[i] = TO_SEAT
-		wake_in(i, go(i, _beside(bench, BEFORE, side), 0.9, gait[i]))
+		wake_in(i, go(i, _beside(bench, BEHIND if bench.kind == &"table" else BEFORE, side), 0.9, gait[i]))
 
 
 static func _beside(bench: SocialSpot, place: Vector3, side: float) -> Vector3:

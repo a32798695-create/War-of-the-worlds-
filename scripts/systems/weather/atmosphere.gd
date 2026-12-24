@@ -174,7 +174,7 @@ func _process(delta: float) -> void:
 	_evolution += delta * lerpf(0.9, 3.4, clampf(look.wind, 0.0, 1.0))
 	wetness = move_toward(wetness, 1.0 if look.rain > 0.05 else 0.0, delta * (0.045 * look.rain if look.rain > 0.05 else 0.006 + 0.01 * (1.0 - lighting.darkness)))
 	_shadow = move_toward(_shadow, _cloud_shadow(eye), delta * 0.35)
-	lighting.update(hours, look, storm, _shadow, air.indoors, eye)
+	lighting.update(hours, look, storm, _shadow, air.pupil, eye)
 	_update_sky(eye, delta)
 	air.update(delta, look, storm, wind, _rain_light(), lightning.flash.w, eye)
 	mist.update(delta, look.mist + extra_mist, storm, lighting, wind.strength, hours, _drift, eye)

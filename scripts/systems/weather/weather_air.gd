@@ -23,6 +23,8 @@ const SHEET_SPEED: Array[float] = [1.15, 0.95, 0.72]
 
 ## 1 with a roof over the eye. Changes over a second or so, as eyes do.
 var indoors := 0.0
+## The same for the pupil, which takes longer: nothing may pulse along the edge of a wood.
+var pupil := 0.0
 
 var _clock := 0.0
 var _scroll := PackedFloat32Array([0.0, 0.0, 0.0])
@@ -46,6 +48,7 @@ func update(delta: float, look: WeatherLook, storm: WeatherStorm, wind: WeatherW
 		_probe = 0.35
 		_covered = Game.world.is_sheltered(eye)
 	indoors = move_toward(indoors, 1.0 if _covered else 0.0, delta * 0.9)
+	pupil = move_toward(pupil, 1.0 if _covered else 0.0, delta * 0.4)
 	var glow := light + Color(0.72, 0.82, 1.0) * flash * 0.9
 	_rain(delta, look.rain, velocity, glow, eye)
 	_carried(leaves, look.leaves, velocity, eye + Vector3.UP * 2.0)

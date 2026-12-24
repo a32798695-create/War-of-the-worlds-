@@ -2,7 +2,7 @@
 from design_places import FINGER_SIGNS, STREET_SIGNS
 from industry import *
 from leisure import LEISURE
-from yard import YARD
+from yard import YARD, heap
 
 Z_ = np.array([0, 0, 1.0])
 
@@ -110,11 +110,13 @@ def bale_round(k):
 
 
 def bale_square(k):
-    k.box(-1.2, 1.2, -0.05, 0.85, -0.45, 0.45, "straw", skip="b")
-    k.box(-1.15, 1.2, 0.85, 1.74, -0.42, 0.46, "straw", skip="b")
-    if k.lod < 2:
-        for x in (-0.8, -0.27, 0.27, 0.8):
-            k.box(x - 0.012, x + 0.012, 0, 1.747, -0.456, 0.466, "RUBBER", skip="b", tint=(3, 2.5, 1.6))
+    """Two big straw bales on top of each other, tied with twine."""
+    for i, (x0, x1, y0, y1, z0, z1) in enumerate(((-1.2, 1.2, -0.05, 0.85, -0.45, 0.45), (-1.15, 1.2, 0.85, 1.74, -0.42, 0.46))):
+        t = np.array([1.75, 1.45, 0.92]) * (1.0, 1.08)[i]
+        k.box(x0, x1, y0, y1, z0, z1, "straw", skip="b", tint=tuple(t))
+        if k.lod < 2:
+            for x in (-0.86, -0.43, 0.0, 0.43, 0.86):
+                k.box(x - 0.007, x + 0.007, y0, y1 + 0.006, z0 - 0.006, z1 + 0.006, "canvas", skip="b", tint=(0.55, 0.25, 0.10))
 
 
 def litter_bin(k):

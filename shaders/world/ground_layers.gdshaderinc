@@ -59,12 +59,13 @@ Ground ground_layer(int id, vec2 xz, vec2 dx, vec2 dy) {
 	return g;
 }
 
-// Darkening, puddles and shine of wet ground. `low` is 1 in hollows that fill first.
-void wet_ground(inout vec3 albedo, inout float roughness, inout vec2 slope, float porous, float low) {
+// Darkening, puddles and shine of wet ground. `low` is 1 in hollows that fill first. `leafy`: rain runs
+// off grass and leaves; they hardly get darker and go on scattering light, where soil soaks it up.
+void wet_ground(inout vec3 albedo, inout float roughness, inout vec2 slope, float porous, float low, float leafy) {
 	float w = clamp(wetness, 0.0, 1.0);
 	float film = smoothstep(1.02 - 0.55 * w, 1.10 - 0.55 * w, low) * smoothstep(0.30, 0.65, w);
-	albedo *= mix(1.0, 0.52, w * porous);
-	roughness = mix(roughness, roughness * 0.55, w);
+	albedo *= mix(1.0, mix(0.52, 0.84, leafy), w * porous);
+	roughness = mix(roughness, roughness * mix(0.55, 0.92, leafy), w);
 	albedo *= mix(1.0, 0.72, film);
 	roughness = mix(roughness, 0.06, film);
 	slope *= 1.0 - 0.92 * film;

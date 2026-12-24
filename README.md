@@ -110,12 +110,14 @@ listed in [docs/credits](docs/credits).
   pictures and measurements come from the same renderer on a computer. How fast it runs
   and how it feels on a phone is still unknown.
 - **Working:** the whole story from the first gauge to the way out. The valley with its
-  villages, towns, industry, farms, roads, lakes and forests; 2400 people who go about
-  their day, take fright, hide and flee; wind, rain, fog, day and night, and the storm with
-  its 26 strikes; the machine that climbs out of the ground for two minutes, walks on
-  three legs, searches, hunts and burns; touch controls, menus, saving.
+  villages, towns, industry, farms, roads, lakes and forests, an autumn fair, a castle ruin, an
+  airfield; 2400 people who go about their day, take fright, hide and flee; wind, rain, fog,
+  day and night, and the storm with its 26 strikes; the machine that climbs out of the ground
+  for two minutes, walks on three legs, searches, hunts and burns, and houses that fall in
+  when they have burnt through; touch controls, menus, saving.
 - **Nobody has listened to the sounds yet.** They were made and checked by numbers.
 - **Known weaknesses:** only people close by step aside for each other and have real faces.
-  Bark and hedge leaves are blurred up close. Buildings burn but do not fall.
+  Bark and hedge leaves are blurred up close. Halls, towers and churches burn but never fall.
+  Beyond the edge of the valley there is nothing.
   Nobody has played it through by hand on a touch screen: the story is walked by a computer
   player after every change.

@@ -388,6 +388,14 @@ def main():
     w[stones] *= 0.6
     grass[(paved < 0.25) | (soft < -0.2) | (b_dist < 0.6)] = 0
     grass[water > h] *= 0.0
+    # A mown pitch is drawn as one piece, without blades of grass.
+    for kind, x, z, yaw, hw, hd in P["patches"]:
+        if kind == "pitch":
+            k = int(np.hypot(hw, hd) / CELL) + 2
+            r0, c0 = int((z + HALF) / CELL) - k, int((x + HALF) / CELL) - k
+            dz, dx = np.meshgrid(np.arange(r0, r0 + 2 * k) * CELL - HALF - z, np.arange(c0, c0 + 2 * k) * CELL - HALF - x, indexing="ij")
+            cut = (np.abs(dx * np.cos(yaw) - dz * np.sin(yaw)) < hw) & (np.abs(dx * np.sin(yaw) + dz * np.cos(yaw)) < hd)
+            grass[r0:r0 + 2 * k, c0:c0 + 2 * k][cut] = 0
     # 1.2 m marks standing maize for the plant layers.
     grass[(land == MAIZE) & (grass >= 0) & (soft > 0.6) & (paved > 1.0)] = 1.2
     raster("ground_ids", one_layer(a, b, w, paved, soft), "L")

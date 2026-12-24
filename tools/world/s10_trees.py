@@ -241,6 +241,9 @@ def main():
     clear = [(e[1], e[2], e[3] if len(e) > 3 else 45.0) for e in dp.EMERGENCE] if isinstance(dp.EMERGENCE[0], (tuple, list)) else []
     for x, z, r in clear:
         W = W[np.hypot(W[:, 0] - x, W[:, 1] - z) > r + 6]
+    for x, z, yaw, hw, hd in pickle.load(open(cache_path("s5_places.pkl"), "rb"))["clear"]:
+        u, v = (W[:, 0] - x) * np.cos(yaw) - (W[:, 1] - z) * np.sin(yaw), (W[:, 0] - x) * np.sin(yaw) + (W[:, 1] - z) * np.cos(yaw)
+        W = W[(np.abs(u) > hw) | (np.abs(v) > hd)]
     near = cKDTree(T[:, :2]).query(W[:, :2], distance_upper_bound=3.6)[0]
     W = W[~np.isfinite(near)]
     A = np.vstack([W, T])

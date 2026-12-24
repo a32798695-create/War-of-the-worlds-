@@ -59,6 +59,40 @@ def near_tree(S, x, z, gap):
     return bool((np.hypot(t[:, 0] - x, t[:, 1] - z) < gap).any())
 
 
+# --- Who is about ---------------------------------------------------------------------------------------
+
+def company(S, name, kind, x, z, radius, people):
+    """A place with visitors or workers of its own. s8_tables.py turns it into a small settlement: its ways,
+    where one stands and sits, and the doors one may vanish through."""
+    c = dict(name=name, kind=kind, center=(float(x), float(z)), radius=float(radius), population=int(people), plaza=(float(x), float(z)), ways=[], spots=[], doors=[])
+    S.company.append(c)
+    return c
+
+
+def way(c, *points, closed=False):
+    """A footpath, with a point to turn off at least every seven metres."""
+    p = [np.asarray(q, float) for q in points]
+    p += p[:1] if closed else []
+    line = [p[0]]
+    for a, b in zip(p[:-1], p[1:]):
+        n = max(int(np.ceil(np.hypot(*(b - a)) / 7.0)), 1)
+        line += [a + (b - a) * (i + 1) / n for i in range(n)]
+    c["ways"].append(np.array(line))
+
+
+def post(c, kind, q, look=None, yaw=0.0, room=3):
+    """Somewhere to stop, with the eyes on the point `look`."""
+    if look is not None:
+        yaw = np.arctan2(q[0] - look[0], q[1] - look[1])
+    c["spots"].append((kind, float(q[0]), float(q[1]), float(yaw), int(room)))
+
+
+def booth(c, at, yaw, room=3):
+    """Somebody behind the counter of a fair_booth, and room for customers before it. `at` is the frame of the booth."""
+    post(c, "stall", at(0.35, -0.45), yaw=yaw, room=1)
+    post(c, "counter", at(0.0, -2.05), look=at(0.0, 0.0), room=room)
+
+
 # --- The fair -------------------------------------------------------------------------------------------
 
 def fair(S):
@@ -66,10 +100,15 @@ def fair(S):
     x, z, yaw = 14.0, 1318.0, Q
     at = lambda u, v: S.local(x, z, yaw, u, v)
     ground(S, x, z, yaw, 50, 68, GARDEN)
+    S.clear.append((x, z, yaw, 38, 56))
+    c = company(S, "Harvest Fair", "HAMLET", x, z, 100, 130)
+    inside = lambda u, v, turn: lambda a, b: S.local(*at(u, v), yaw + turn, a, b)
     for s in (-1, 1):
         build(S, "fair_booth", *at(s * 5.4, -55), yaw)
+        booth(c, inside(s * 5.4, -55, 0.0), yaw, room=2)
         for v in np.arange(-46, -10, 6.2):
             build(S, "fair_booth", *at(s * 6.6, v), yaw + s * Q)
+            booth(c, inside(s * 6.6, v, s * Q), yaw + s * Q)
         for v in np.arange(-47, -8, 12.2):
             put(S, "light_string", *at(s * 3.9, v + 6.1), yaw + Q, 0)
         for v in (-40, -20):
@@ -90,6 +129,7 @@ def fair(S):
     for u in (-42, -34, -26, -18, 18, 26, 34, 42):
         if build(S, "caravan", *at(u, 57 + r.uniform(-1, 1)), yaw + r.normal(0, 0.08)) and r.random() < 0.6:
             put(S, "awning", *S.local(*at(u, 57), yaw, -1.1, 0), yaw + Q)
+        c["doors"].append(at(u - 1.95, 56.9))
     for u, v, t in ((-40, 38, 0.0), (-36, 38, 0.05), (38, 36, 0.0), (43, 36, 0.04)):
         put(S, "truck", *at(u, v), yaw + t)
     for u, v in ((-32, 40), (32, 42), (13, 50)):
@@ -104,6 +144,41 @@ def fair(S):
     S.claim(*at(65, -8), yaw, 10, 42, PLOT, only_free=True)
     road = np.array([-83.0, 1318.0])
     S.paths += [np.array([road, at(0, -50), at(0, -20), at(-9, -2), at(-9, 18), at(0, 30)], float), np.array([at(0, -20), at(9, -2), at(10, 20), at(0, 30)], float), np.array([at(0, -16), at(-14, -20), at(-22, -30)], float), np.array([road + (4, -30), at(48, -60), at(65.5, -48), at(65.5, 26)], float)]
+    # Up and down between the booths, round the carousel, and a look into the tent.
+    c["plaza"] = tuple(map(float, at(0, -6)))
+    way(c, road, at(0, -62), at(0, -51))
+    gaps = np.arange(-49.1, -9, 6.2)
+    for s in (-1, 1):
+        way(c, at(0, -51), *[at(s * 2.3, v) for v in gaps], at(0, -7.5))
+        # Behind the booths, where those who serve go in and out.
+        way(c, at(s * 2.3, gaps[0]), at(s * 9.4, gaps[0]), at(s * 9.4, gaps[2]), at(s * 9.4, gaps[4]), at(s * 9.4, gaps[-1]), at(s * 2.3, gaps[-1]))
+    for v in gaps[1::2]:
+        way(c, at(-2.3, v), at(2.3, v))
+    circle = [at(8.7 * np.sin(a), 8 - 8.7 * np.cos(a)) for a in np.arange(12) * np.pi / 6]
+    way(c, *circle, closed=True)
+    way(c, at(0, -7.5), circle[0])
+    way(c, circle[6], at(0, 26), at(0, 33.8))
+    way(c, at(0, 26), at(-11, 33), at(-12.5, 47), at(-12.5, 52), at(12.5, 52), at(12.5, 47), at(11, 33), at(0, 26))
+    way(c, at(-12.5, 52), at(-43, 52.5))
+    way(c, at(12.5, 52), at(41, 52.5))
+    way(c, circle[9], at(-14.3, 8), at(-14.3, 24), at(-11, 33))
+    way(c, circle[3], at(14.6, 11.5), at(14.6, 20), at(11, 33))
+    way(c, at(2.3, gaps[4]), at(9.4, gaps[4]), at(15.2, -26), at(18.6, -26))
+    way(c, at(18.6, -26), at(19.8, -29.9), at(26.7, -31.4), at(26.85, -26), at(26.7, -20.6), at(19.8, -22.1), closed=True)
+    way(c, at(-2.3, gaps[2]), at(-9.4, gaps[2]), at(-11.6, gaps[2]), at(-12.4, -48), at(-21, -50), at(-21, -32), at(-21.4, -25.5), at(-11.6, -24), at(-11.6, gaps[2]))
+    way(c, at(-21.4, -25.5), at(-24.2, -18), at(-15.5, -9.5), at(0, -7.5))
+    way(c, at(0, -62), at(28, -62), at(48, -60), at(65.5, -48), at(65.5, 26))
+    way(c, at(65.5, -6), at(33, -5), at(15.5, -5.5), at(0, -7.5))
+    for k in range(5):
+        a = (2 * k + 0.5) * np.pi / 6
+        post(c, "viewpoint", at(7.1 * np.sin(a), 8 - 7.1 * np.cos(a)), look=at(0, 8))
+    for u, v, to, room in ((-3.1, 33.4, (-3.1, 40), 3), (3.1, 33.4, (3.1, 40), 3), (-8.5, 28, (0, 40), 3), (8.5, 28, (0, 40), 3), (15.7, 13.4, (20, 14), 3), (-15.4, 10.5, (-23, 11), 3), (-15.4, 16, (-23, 16), 3), (-15.4, 21.5, (-23, 21), 3)):
+        post(c, "viewpoint", at(u, v), look=at(*to), room=room)
+    for u in (-30.6, -29.4, -26.6, -25.4, -22.6, -21.4):
+        # The front row in the tent; the others are up on boards.
+        post(c, "bench", at(27.4, u), yaw=yaw + Q, room=2)
+    for u, v in ((0.6, -10.5), (11.5, -9), (-11.4, -17), (-12, 1), (12.6, 26), (0, 22.4), (-20.5, -20.5), (-30, 50), (30, 50), (55, -56), (0, -58.6)):
+        post(c, "plaza", at(u, v), room=5)
 
 
 # --- Wind -------------------------------------------------------------------------------------------------
@@ -166,6 +241,15 @@ def airfield(S):
     S.fence("mesh_fence", [at(126, -118), at(168, -118), at(168, -48)])
     lane = catmull(np.array([(-2603, 3040), at(178, -140), at(119, -130), at(119, -100), at(116, -76)], float), 2.0)
     S.drives.append(dict(name="Airfield Lane", kind="drive", p=lane, half=1.9))
+    c = company(S, "Plain Airfield", "HAMLET", *at(70, -45), 120, 6)
+    way(c, at(116, -76), at(110, -70), at(66, -64))
+    way(c, at(110, -70), at(146, -70))
+    way(c, at(116, -76), at(120, -50), at(120, -1), at(40, 0), at(-58, 1), at(-60, 15))
+    post(c, "viewpoint", at(-59.5, 16.5), look=at(-64, 26))
+    post(c, "plaza", at(108, -66), room=4)
+    for u in (101, 131):
+        post(c, "work", at(u, -80.5), look=at(u, -94), room=2)
+    c["doors"].append(at(62, -72 + 4.6))
     S.claim(*at(98, -84), yaw, 78, 38, PLOT, only_free=True)
     S.claim(x, z, yaw, 214, 14, PLOT, only_free=True)
 
@@ -207,6 +291,7 @@ def pier(S, x, z, toward, boats=2, sails=0):
 def camp(S):
     """Caravans and tents between the shore road and the lake."""
     ground(S, 126, -2207, 0.10, 72, 30, GARDEN)
+    c = company(S, "Isley Camp", "HAMLET", 122, -2210, 84, 26)
     n = 0
     for row, z0 in enumerate((-2187, -2205)):
         for x in np.arange(62, 190, 11.5):
@@ -214,6 +299,7 @@ def camp(S):
             yaw = 0.1 + r.normal(0, 0.08)
             if S.free(*q, yaw, 3.6, 4.4, relief=3.0) and build(S, "caravan", *q, yaw, relief=3.0):
                 n += 1
+                c["doors"].append(S.local(*q, yaw, -1.95, -0.1))
                 if r.random() < 0.6:
                     put(S, "awning", *S.local(*q, yaw, -1.1, 0), yaw + Q)
                 if r.random() < 0.5:
@@ -232,8 +318,19 @@ def camp(S):
     build(S, "shed_a", 52, -2196, 0.1, "board_white", "tin")
     put(S, "notice_board", 134, -2176, np.pi)
     for x, k in ((92, 3), (126, 4), (152, 2)):
-        pier(S, x, -2236, (0.12, -1.0), k, 2)
+        p = pier(S, x, -2236, (0.12, -1.0), k, 2)
+        if p is not None:
+            # On the bank beside the landing stage, with the lake before them.
+            q = p + (3.2, 1.6)
+            post(c, "viewpoint", q, look=q + (0.12, -1.0))
+            way(c, q + (0, 1.6), (x + 1.0, -2214.5))
     S.paths += [np.array([(130, -2166), (128, -2196), (112, -2214), (94, -2244), (93, -2258)], float), np.array([(112, -2214), (140, -2212), (150, -2232)], float)]
+    c["plaza"] = (112.0, -2214.0)
+    way(c, (130, -2166), (128, -2196), (112, -2214), (94, -2244), (93, -2252))
+    way(c, (60, -2195.5), (128, -2196), (186, -2198))
+    way(c, (76, -2212), (112, -2214), (140, -2212), (168, -2213))
+    for q in ((112, -2215.5), (133, -2179), (144, -2196.8), (76, -2196.2)):
+        post(c, "plaza", q, room=4)
     S.claim(126, -2210, 0.1, 74, 34, PLOT, only_free=True)
     # A few quiet landing stages round the lake.
     for x, z, d in ((-120, -2330, (0.4, -1)), (-330, -2390, (0.5, -1)), (-600, -2560, (1, 0.05)), (-470, -2820, (1, 0.1)), (60, -2760, (-1, 0.2)), (250, -2560, (-1, 0))):
@@ -275,6 +372,14 @@ def sawmill(S):
         build(S, "plank_stack", *at(u, v), yaw + r.normal(0, 0.05), relief=6)
     for name, u, v, t in (("truck", 2, -12, Q), ("tractor", 5, 4, 0.4), ("log_pile", 4, 13, 0.0), ("log_pile", -3, 18, 0.1), ("barrels", 6, 16, 0), ("trailer", 21, -14, 0.0)):
         put(S, name, *at(u, v), yaw + t)
+    c = company(S, "Forest Sawmill", "INDUSTRIAL", x, z, 44, 7)
+    way(c, at(0, -18), at(0, -4), at(0, 9), at(8.5, 11))
+    way(c, at(0, -4), at(8.6, -4.5))
+    way(c, at(0, -10.5), at(-8, -11), at(-13.6, -7), at(-14.4, 5))
+    way(c, at(-8, -11), at(-8.9, -5.5))
+    for q, to in (((8.9, -6.5), (14, -8)), ((8.9, 0.5), (14, -1)), ((-15.0, -1.0), (-18, -1)), ((-10.4, -5.0), (-8, -4)), ((-15.0, 5.0), (-18, 5))):
+        post(c, "work", at(*q), look=at(*to), room=2)
+    post(c, "plaza", at(1.5, -7.5), room=4)
     S.drives.append(dict(name="Sawmill Lane", kind="drive", p=resample(np.array([gate, at(0, -18), at(0, -4)], float), 2.0), half=2.0))
     S.claim(x, z, yaw, 27, 22, PLOT, only_free=True)
     log("  sawmill at %d %d" % (x, z))
@@ -305,6 +410,12 @@ def observatory(S):
     put(S, "bench", *at(6, -8), yaw)
     ground(S, *p, yaw, 12, 12, MOOR)
     S.drives.append(dict(name="Observatory Lane", kind="drive", p=resample(np.array([gate, at(0, -14), at(0, -6)], float), 2.0), half=1.7))
+    c = company(S, "Skarn Observatory", "HAMLET", *p, 36, 4)
+    way(c, gate, at(0, -14), at(0, -7.4))
+    way(c, at(0, -10), at(6.5, -10), at(8.5, -3))
+    way(c, at(0, -10), at(-9, -11))
+    post(c, "viewpoint", at(-9.5, -12), look=(0, 0))
+    post(c, "plaza", at(2.5, -11.5), room=3)
     S.claim(*p, yaw, 14, 14, PLOT, only_free=True)
     log("  observatory at %d %d, %d m up" % (*p, S.height(*p)))
 
@@ -314,6 +425,9 @@ def football(S):
     x, z, yaw = 3352.0, 432.0, 0.0
     at = lambda u, v: S.local(x, z, yaw, u, v)
     ground(S, x, z, yaw, 60, 42, GARDEN)
+    S.patch("pitch", x, z, yaw, 51, 31.9)
+    S.clear.append((x, z, yaw, 57, 46))
+    c = company(S, "Kessler Football Ground", "HAMLET", x, z, 74, 16)
     for s in (-1, 1):
         put(S, "goal", *at(s * 48, 0), yaw + s * Q)
         for t in (-1, 1):
@@ -322,13 +436,21 @@ def football(S):
     build(S, "grandstand", *at(13, -38.6), yaw + np.pi)
     build(S, "shed_b", *at(33, -38), yaw + np.pi, "brick_red", "tin")
     for u in (-20, 0, 20):
-        put(S, "bench", *at(u, 34.2), yaw)
+        put(S, "bench", *at(u, 32.2), yaw)
     S.fence("railing", [at(-3, -33), at(-52, -33), at(-52, 33), at(52, 33), at(52, -33), at(3, -33)])
     S.paths += [np.array([at(-6, -72), at(0, -52), at(0, -34)], float)]
     for u in np.arange(-44, -14, 3.2):
         if r.random() < 0.6:
             put(S, "car", *at(u, -52), yaw + r.normal(0, 0.05))
     S.claim(x, z, yaw, 58, 44, PLOT, only_free=True)
+    # Round the pitch between the line and the railing, and out to the track.
+    way(c, at(-6, -72), at(0, -52), at(0, -36), at(0, -31.2))
+    way(c, at(-51, -31.2), at(0, -31.2), at(51, -31.2), at(51, 30.8), at(0, 30.8), at(-51, 30.8), closed=True)
+    way(c, at(0, -31.2), at(0, -6), at(-22, 2))
+    for u, v in ((-22, -31.6), (18, -31.6), (-33, 31.4), (31, 31.4)):
+        post(c, "viewpoint", at(u, v), look=at(u, 0))
+    for u, v in ((-24, 2), (3, -5), (5, -48)):
+        post(c, "plaza", at(u, v), room=5)
 
 
 def scrapyard(S):
@@ -356,6 +478,13 @@ def scrapyard(S):
         put(S, name, *at(u, v), yaw + t)
     build(S, "shed_b", *at(-13, -13), yaw + np.pi, "board_grey", "tin", relief=6)
     S.fence("panel", [at(-3, -16), at(-18, -16), at(-18, 13), at(18, 13), at(18, -16), at(3, -16)])
+    c = company(S, "Kessler Scrapyard", "INDUSTRIAL", *p, 34, 5)
+    way(c, gate, at(0, -14), at(0, -6.5), at(4.4, -4.4))
+    way(c, at(0, -6.5), at(-5.6, -5), at(-10.8, -1), at(-10.8, 4))
+    way(c, at(4.4, -4.4), at(9.8, -2), at(9.8, 3.4))
+    for q, to in (((4.9, -3.6), (7, -5)), ((-6.2, -6.2), (-8, -8)), ((-11.3, 1.8), (-14, 2)), ((10.2, 2.6), (13, 3))):
+        post(c, "work", at(*q), look=at(*to), room=2)
+    post(c, "plaza", at(1.8, -9.5), room=4)
     S.drives.append(dict(name="Scrapyard Lane", kind="drive", p=resample(np.array([gate, at(0, -14), at(0, -6)], float), 2.0), half=2.0))
     S.claim(*p, yaw, 20, 17, PLOT, only_free=True)
     log("  scrapyard at %d %d" % p)
@@ -602,6 +731,21 @@ def harvest(S, farms):
     log("  harvest:", count)
 
 
+def visitors(S):
+    """People at places that are built elsewhere."""
+    k = next((b for b in S.buildings if b["type"] == "castle_keep"), None)
+    if k is None:
+        return
+    at = lambda u, v: S.local(k["x"], k["z"], k["yaw"], u, v)
+    c = company(S, "Skarrow Keep", "HAMLET", k["x"], k["z"], 46, 9)
+    way(c, at(0, -14), at(0, -8), at(0, -1), at(2.5, 2.5))
+    way(c, at(0, -14), at(13, -13), at(14, 0), at(13, 13), at(0, 14), at(-13, 13), at(-14, 0), at(-13, -13), closed=True)
+    post(c, "viewpoint", at(-1.0, -13.4), look=at(0, 0), room=3)
+    post(c, "viewpoint", at(14.6, 3), look=at(40, 6), room=2)
+    post(c, "viewpoint", at(-0.8, 14.6), look=at(-0.8, 40), room=3)
+    post(c, "plaza", at(-1, 1), room=4)
+
+
 def dress(S, farms):
     state = S.rng.bit_generator.state
     S.stamps = []
@@ -618,4 +762,6 @@ def dress(S, farms):
     squares(S)
     road_works(S)
     harvest(S, farms)
+    visitors(S)
+    log("  company:", {c["name"]: (c["population"], len(c["ways"]), len(c["spots"]), len(c["doors"])) for c in S.company})
     S.rng.bit_generator.state = state

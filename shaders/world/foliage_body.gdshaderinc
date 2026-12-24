@@ -118,10 +118,11 @@ void fragment() {
 	// Light glancing off the far side of a crown would flare white.
 	NORMAL = normalize(n + VIEW * max(0.35 - dot(n, VIEW), 0.0));
 	float wet = clamp(wetness, 0.0, 1.0);
-	ALBEDO = l.albedo * mix(1.0, l.ao, 0.45) * mix(1.0, 0.72, wet);
+	ALBEDO = l.albedo * mix(1.0, l.ao, 0.45) * mix(1.0, leaf ? 0.87 : 0.66, wet);
 	BACKLIGHT = vec3(l.through * l.ao * 0.55);
-	ROUGHNESS = mix(l.roughness, l.roughness * 0.55, wet);
-	SPECULAR = leaf ? 0.10 + 0.25 * wet : 0.30;
+	// Only a little more shine: in a wood most leaves see other leaves, not the pale sky.
+	ROUGHNESS = l.roughness * mix(1.0, leaf ? 0.75 : 0.6, wet);
+	SPECULAR = leaf ? 0.10 + 0.06 * wet : 0.30;
 	AO = l.ao;
 	AO_LIGHT_AFFECT = 0.45;
 }

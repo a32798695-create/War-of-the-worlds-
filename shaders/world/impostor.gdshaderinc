@@ -122,7 +122,7 @@ void fragment() {
 	vec4 n = textureGrad(tree_far_normal, uv, dx, dy);
 	vec3 nv = normalize((VIEW_MATRIX * vec4(frame * normalize(n.rgb * 2.0 - 1.0), 0.0)).xyz);
 	NORMAL = normalize(nv + VIEW * max(0.35 - dot(nv, VIEW), 0.0));
-	ALBEDO = mix(c.rgb * tint, vec3(0.022, 0.018, 0.015), fade.w) * mix(1.0, 0.72, clamp(wetness, 0.0, 1.0));
+	ALBEDO = mix(c.rgb * tint, vec3(0.022, 0.018, 0.015), fade.w) * mix(1.0, 0.87, clamp(wetness, 0.0, 1.0));
 	BACKLIGHT = vec3(n.a * 0.50 * (1.0 - fade.w));
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.10;

@@ -15,7 +15,7 @@ SIDE = 64
 FOOT = {"high_street": 3.0, "street": 2.1}
 KIND = {"highway": 0, "slip": 1, "main": 1, "country": 2, "high_street": 3, "street": 4, "lane": 5, "yard": 6}
 RANK = {"highway": 0, "main": 1, "slip": 2, "high_street": 1, "country": 3, "street": 4, "yard": 4, "lane": 5}
-PATCH = {k: i for i, k in enumerate(["slab", "flag", "gravel", "tarmac", "concrete", "bed", "yard_dirt", "zebra", "stop", "bay"])}
+PATCH = {k: i for i, k in enumerate(["slab", "flag", "gravel", "tarmac", "concrete", "bed", "yard_dirt", "zebra", "stop", "bay", "pitch"])}
 
 
 @njit(cache=True)

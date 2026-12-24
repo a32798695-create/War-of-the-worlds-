@@ -35,10 +35,10 @@ func _open(path: String) -> bool:
 
 func _read(entry: String) -> Variant:
 	var info: Dictionary = _header["arrays"][entry]
-	if int(info["raw"]) == 0:
-		return PackedByteArray()
-	_file.seek(_base + int(info["offset"]))
-	var raw := _file.get_buffer(int(info["size"])).decompress(int(info["raw"]), FileAccess.COMPRESSION_ZSTD)
+	var raw := PackedByteArray()
+	if int(info["raw"]) > 0:
+		_file.seek(_base + int(info["offset"]))
+		raw = _file.get_buffer(int(info["size"])).decompress(int(info["raw"]), FileAccess.COMPRESSION_ZSTD)
 	match str(info["dtype"]):
 		"float32":
 			return raw.to_float32_array()

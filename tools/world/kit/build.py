@@ -1,6 +1,7 @@
 """Builds the model libraries.
 
   python tools/world/kit/build.py homes [name ...]     one library, or a few models of it
+  python tools/world/kit/build.py homes --pack         only writes the models of the last run again
 Groups: homes shops farm industry ruins vehicles props country runs bridges"""
 import importlib
 import os
@@ -24,7 +25,7 @@ def main():
     module = importlib.import_module(group)
     store = cache_path(f"kit_{group}.pkl")
     done = pickle.load(open(store, "rb")) if os.path.exists(store) else {}
-    names = sys.argv[2:] or list(module.ALL)
+    names = [n for n in sys.argv[2:] if n != "--pack"] or (list(module.ALL) if len(sys.argv) < 3 else [])
     for name in names:
         t = time.time()
         opt = getattr(module, "OPTIONS", {}).get(name, {})

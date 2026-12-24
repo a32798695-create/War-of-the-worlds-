@@ -59,7 +59,7 @@ func test_banks_are_sound() -> void:
 
 func test_beds_loop() -> void:
 	for id: StringName in [&"wind_calm", &"wind_gust", &"wind_gale", &"wind_trees", &"wind_wires", &"rain_light", &"rain_heavy", &"rain_roof",
-			&"birds_day", &"insects_night", &"river", &"stream", &"traffic", &"crowd_murmur", &"crowd_uneasy", &"crowd_panic", &"flare_loop", &"ironworks"]:
+			&"birds_day", &"insects_night", &"river", &"stream", &"traffic", &"crowd_murmur", &"crowd_uneasy", &"crowd_panic", &"flare_loop", &"ironworks", &"fair_organ"]:
 		var stream := Sfx.get_entry(id).pick()
 		check(stream is AudioStreamOggVorbis and (stream as AudioStreamOggVorbis).loop, "%s loops" % id)
 		check(stream.get_length() > 1.5, "%s is long enough not to be noticed (%.1f s)" % [id, stream.get_length()])

@@ -2,7 +2,8 @@ class_name CrowdDaily
 extends CrowdState
 ## An ordinary afternoon: strolls, errands, benches, talks in a circle, work, and time indoors.
 
-enum Plan { STROLL, STAND, CHAT, SIT, HOME, WORK, WATCH }
+## LOOK and SELL: see CrowdStalls; SHELTER: see CrowdStorm.
+enum Plan { STROLL, STAND, CHAT, SIT, HOME, WORK, WATCH, LOOK, SELL, SHELTER }
 
 ## Longest straight stretch; the ground between its ends is taken as even.
 const STEP := 11.0
@@ -101,7 +102,7 @@ func settle(i: int) -> void:
 		var other := rng.randi() % here.doors.size()
 		if here.doors[other].distance_squared_to(middle) < here.doors[door].distance_squared_to(middle):
 			door = other
-	if ways == 0 or (here.doors.size() > 0 and rng.randf() < (indoors * 0.2 if _is_lively(here.doors[door]) else indoors)):
+	if ways == 0 or (here.doors.size() > 0 and rng.randf() < here.room * (indoors * 0.2 if _is_lively(here.doors[door]) else indoors)):
 		_go_inside(i, door)
 		wake_in(i, rng.randf_range(1.0, 50.0))
 		return
@@ -155,10 +156,12 @@ func decide(i: int) -> void:
 func make_plan(i: int) -> void:
 	var here := places[home[i]]
 	var empty := inside_count < int(count * indoors * 0.97)
-	if here.doors.size() > 0 and rng.randf() < (0.04 if _is_lively(where(i)) else (0.45 if empty else 0.12)):
+	if here.doors.size() > 0 and rng.randf() < here.room * (0.04 if _is_lively(where(i)) else (0.45 if empty else 0.12)):
 		_go_home(i)
 		return
-	if rng.randf() < 0.06 and _find_bench(i):
+	if rng.randf() < here.rest and _find_bench(i):
+		return
+	if rng.randf() < here.draw and _find_sight(i):
 		return
 	var dice := rng.randf()
 	if here.jobs.size() > 0 and dice < 0.6:
@@ -497,14 +500,18 @@ func _keep_talking(i: int) -> void:
 
 
 func _release_spot(i: int) -> void:
-	if goal[i] >= 0 and plan[i] in [Plan.CHAT, Plan.SIT, Plan.WORK, Plan.STAND]:
+	if goal[i] >= 0 and plan[i] in [Plan.CHAT, Plan.SIT, Plan.WORK, Plan.STAND, Plan.LOOK, Plan.SELL]:
 		places[home[i]].book(goal[i], -1)
 	goal[i] = -1
 
 
-# -- benches, see CrowdBenches --------------------------------------------------------------
+# -- benches, see CrowdBenches, and what there is to see, see CrowdStalls --------------------
 
 func _find_bench(_i: int) -> bool:
+	return false
+
+
+func _find_sight(_i: int) -> bool:
 	return false
 
 

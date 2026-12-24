@@ -6,6 +6,8 @@ extends CrowdFear
 ## Marks in `legs`: on the way to somebody who fell, and crouched in a shelter or on the way there.
 const HELPING := -5
 const SHELTERED := -6
+## Mark: has been called to come along, and gets up or out of the booth first.
+const CALLED := -12
 ## Share of the stretches run in fear on which somebody trips.
 const TRIPS := 0.02
 ## The fall takes longer when somebody is coming to help.
@@ -37,7 +39,14 @@ func setup_fear(cast: CivCast) -> void:
 
 
 func decide(i: int) -> void:
+	if sells(i):
+		_mind_or_leave(i)
+		return
 	if rises(i, fear[i] < 0.3 and homewards <= 1.0 and (storm == null or not storm.is_running())):
+		return
+	if legs[i] == CALLED:
+		legs[i] = 0
+		start_leaving(i)
 		return
 	if guides != null and guides.leads(i):
 		if _keeps_on(i) and guides.go_on(i):
@@ -52,6 +61,37 @@ func decide(i: int) -> void:
 			return
 		legs[i] = 0
 	super.decide(i)
+
+
+## Whoever sells something stays through the first dark clouds, packs up when the wind rises, and leaves
+## everything where it is once it gets serious.
+func _mind_or_leave(i: int) -> void:
+	var at := where(i)
+	_feel(i, at, nearest_threat(at))
+	var runs := storm != null and storm.is_running()
+	var struck := runs and storm.phase >= EmergenceEvent.Phase.LIGHTNING and at.distance_to(storm.position()) < STRIKE_NEAR
+	if fear[i] > 0.3 or struck or gives_up(i):
+		leave_stall(i, 2.6)
+	elif runs and storm.phase > EmergenceEvent.Phase.DARK_CLOUDS and rng.randf() < 0.25:
+		leave_stall(i, 1.2)
+	elif runs and rng.randf() < 0.35:
+		var to := storm.position() - at
+		stay(i, atan2(-to.x, -to.z), clip_look_up, rng.randf_range(0.85, 1.15))
+		wake_in(i, rng.randf_range(2.0, 6.0))
+	else:
+		serve(i)
+
+
+func call_out(i: int) -> void:
+	if not sells(i) and mode[i] != Mode.SIT:
+		super.call_out(i)
+		return
+	fear[i] = maxf(fear[i], 0.3)
+	if sells(i):
+		leave_stall(i, 2.0)
+	else:
+		rises(i, false)
+	legs[i] = CALLED
 
 
 ## On the way round something people feel as ever, and who would come too close to a machine turns back.

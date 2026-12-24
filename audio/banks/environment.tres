@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=99 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=100 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -333,6 +333,19 @@ volume_jitter_db = 0.0
 pitch_jitter = 0.0
 distance_cutoff_hz = 2600.0
 
+[sub_resource type="Resource" id="fair_organ"]
+script = ExtResource("entry")
+loop_file = "res://audio/places/fair_organ.ogg"
+volume_db = -7.0
+bus = &"Ambience"
+unit_size = 13.0
+max_distance = 420.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+near_db = 0.0
+distance_cutoff_hz = 5200.0
+caption = "[a fairground organ]"
+
 [sub_resource type="Resource" id="siren_town"]
 script = ExtResource("entry")
 loop_file = "res://audio/places/siren.ogg"
@@ -476,6 +489,7 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"owl_call": SubResource("owl_call"),
 &"traffic": SubResource("traffic"),
 &"ironworks": SubResource("ironworks"),
+&"fair_organ": SubResource("fair_organ"),
 &"siren_town": SubResource("siren_town"),
 &"bell_church": SubResource("bell_church"),
 &"ground_tremor": SubResource("ground_tremor"),

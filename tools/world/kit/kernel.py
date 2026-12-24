@@ -7,6 +7,11 @@ A model function receives a Kit and builds itself at the detail `k.lod`:
 from contextlib import contextmanager
 
 import numpy as np
+from numba import njit, prange
+from scipy import sparse
+from scipy.sparse.linalg import spsolve
+
+import panes
 
 LAYERS = ["brick_red", "brick_buff", "brick_dark", "rubble", "ashlar", "render", "clapboard", "planks", "tiles", "slate", "corrugated", "corrugated_rust", "concrete", "asphalt", "setts", "flags", "paint_wood", "paint_metal",
           "rust", "galvanised", "timber", "plaster", "floor", "ballast", "canvas", "ivy", "straw", "coal", "felt", "slabs", "leaves", "gravel"]
@@ -17,6 +22,10 @@ CODE.update(WALL=32, ROOF=33, TRIM=34, DOOR=35, WALL2=36, PAINT=37, ACCENT=38, G
 # sidewalls.py and dress_of() in structure_body.gdshaderinc.
 CHOICE = 64
 UP = np.array([0.0, 1.0, 0.0])
+# What has something this close in front of it is not seen by anybody.
+COVERED = 0.35
+# As far as a hall is wide: what is shut in on all sides up to here lies inside.
+HORIZON = 40.0
 
 
 def unit(v):
@@ -245,39 +254,166 @@ def planar(p, n):
     return np.column_stack([p @ u, -(p @ w)])
 
 
-def occlude(P, N, I, rays=28, reach=5.0, floor=True, seed=1, at=None):
-    """Vertex occlusion by ray casting against the model itself and the ground, sampled at
-    the points `at`. Outside surfaces stay fairly light, enclosed ones go dark."""
-    import bpy  # noqa: F401  (makes mathutils importable)
-    from mathutils import Vector
-    from mathutils.bvhtree import BVHTree
-    tree = BVHTree.FromPolygons([tuple(v) for v in P], [tuple(int(q) for q in t) for t in I])
+@njit(cache=True)
+def _tree(lo, hi, mid):
+    """Boxes in boxes round triangles, for rays."""
+    n = len(mid)
+    order = np.arange(n)
+    box = np.zeros((2 * n + 1, 6))
+    node = np.zeros((2 * n + 1, 2), np.int64)
+    stack = np.zeros((128, 3), np.int64)
+    stack[0, 2] = n
+    top, used = 1, 1
+    while top > 0:
+        top -= 1
+        me, a, b = stack[top, 0], stack[top, 1], stack[top, 2]
+        axis, widest = 0, -1.0
+        for x in range(3):
+            small, big, first, last = 1e30, -1e30, 1e30, -1e30
+            for i in order[a:b]:
+                small, big = min(small, lo[i, x]), max(big, hi[i, x])
+                first, last = min(first, mid[i, x]), max(last, mid[i, x])
+            box[me, x], box[me, x + 3] = small, big
+            if last - first > widest:
+                axis, widest = x, last - first
+        if b - a <= 4:
+            node[me, 0], node[me, 1] = a, b - a
+            continue
+        own = order[a:b].copy()
+        order[a:b] = own[np.argsort(mid[own, axis])]
+        m = (a + b) // 2
+        node[me, 0] = used
+        for start, end in ((a, m), (m, b)):
+            stack[top, 0], stack[top, 1], stack[top, 2] = used, start, end
+            top += 1
+            used += 1
+    return box[:used], node[:used], order
+
+
+@njit(cache=True)
+def _hit(tree, O, E, F, o, d, far):
+    """Way to the first triangle along a ray; `far` when there is none nearer."""
+    box, node, order = tree
+    inv = np.array([1.0 / (x if abs(x) > 1e-12 else 1e-12) for x in d])
+    stack = np.zeros(128, np.int64)
+    top = 1
+    while top > 0:
+        top -= 1
+        me = stack[top]
+        t0, t1 = 0.0, far
+        for x in range(3):
+            u, v = (box[me, x] - o[x]) * inv[x], (box[me, x + 3] - o[x]) * inv[x]
+            t0, t1 = max(t0, min(u, v)), min(t1, max(u, v))
+        if t0 > t1:
+            continue
+        if node[me, 1] == 0:
+            stack[top], stack[top + 1] = node[me, 0], node[me, 0] + 1
+            top += 2
+            continue
+        for i in order[node[me, 0]:node[me, 0] + node[me, 1]]:
+            e, f = E[i], F[i]
+            p0, p1, p2 = d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]
+            det = e[0] * p0 + e[1] * p1 + e[2] * p2
+            if abs(det) < 1e-12:
+                continue
+            s0, s1, s2 = o[0] - O[i, 0], o[1] - O[i, 1], o[2] - O[i, 2]
+            u = (s0 * p0 + s1 * p1 + s2 * p2) / det
+            if u < 0.0 or u > 1.0:
+                continue
+            q0, q1, q2 = s1 * e[2] - s2 * e[1], s2 * e[0] - s0 * e[2], s0 * e[1] - s1 * e[0]
+            v = (d[0] * q0 + d[1] * q1 + d[2] * q2) / det
+            if v < 0.0 or u + v > 1.0:
+                continue
+            t = (f[0] * q0 + f[1] * q1 + f[2] * q2) / det
+            if 1e-6 < t < far:
+                far = t
+    return far
+
+
+@njit(cache=True, parallel=True)
+def _light(tree, O, E, F, at, N, local, reach, floor):
+    """How much light gets to points, and which of them have something right in front."""
+    out, covered = np.ones(len(at)), np.zeros(len(at), np.bool_)
+    rays = len(local)
+    for i in prange(len(at)):
+        n = N[i]
+        up = np.array([0.0, 1.0, 0.0]) if abs(n[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+        t = np.cross(n, up)
+        t /= max(np.sqrt((t * t).sum()), 1e-9)
+        b = np.cross(n, t)
+        o = at[i] + n * 0.012
+        lost, shut = 0.0, 0
+        for j in range(rays):
+            d = local[j, 0] * t + local[j, 1] * b + local[j, 2] * n
+            far = _hit(tree, O, E, F, o, d, HORIZON)
+            shut += far < HORIZON
+            if far < reach:
+                lost += 1.0 - 0.75 * (far / reach) ** 1.5
+            elif floor and d[1] < 0 and at[i, 1] / max(-d[1], 1e-6) < reach * 0.5:
+                lost += 0.55
+        v = 1.0 - lost / rays
+        soft = min(max((v - 0.08) / 0.32, 0.0), 1.0)
+        v += (1.0 - 0.55 * (1.0 - v) - v) * soft * soft * (3 - 2 * soft)
+        # Inside, light only comes in through doors and windows. A little is enough: the eye adapts.
+        inside = min(max((shut / rays - 0.72) / 0.24, 0.0), 1.0)
+        out[i] = v * (1.0 - 0.18 * inside * inside * (3 - 2 * inside))
+        covered[i] = v < 0.6 and _hit(tree, O, E, F, o, n, COVERED) < COVERED
+    return out, covered
+
+
+def occlude(P, N, T, solid, at, rays=28, reach=5.0, floor=True, seed=1):
+    """Light that reaches every corner from sky and surroundings, by casting rays against the model
+    (triangles T, those marked `solid`) and the ground. Outside surfaces stay fairly light,
+    enclosed ones go dark.
+    Corners alone tell little: they lie in creases, behind signs, sills and lintels. So every face is
+    also looked at all over, and its corners get the values that come closest to what was found
+    there (least squares). `at`: where the corners themselves are looked at, a little inside."""
+    if not solid.any():
+        return np.ones(len(P))
+    A, B, C = P[T[solid]].transpose(1, 0, 2)
+    tree = _tree(np.minimum(np.minimum(A, B), C), np.maximum(np.maximum(A, B), C), (A + B + C) / 3)
     rng = np.random.default_rng(seed)
-    u, w = rng.random(rays), (np.arange(rays) + 0.5) / rays
-    phi = 2 * np.pi * (np.arange(rays) * 0.6180339 + u * 0.2)
+    w = (np.arange(rays) + 0.5) / rays
+    phi = 2 * np.pi * (np.arange(rays) * 0.6180339 + rng.random((1,)) * 0.2)
     r = np.sqrt(w)
     local = np.column_stack([r * np.cos(phi), r * np.sin(phi), np.sqrt(1 - w)])
-    out = np.ones(len(P))
-    key, inv = np.unique(np.round(np.column_stack([P if at is None else at, N]), 3), axis=0, return_inverse=True)
-    inv = inv.reshape(-1)
-    val = np.ones(len(key))
-    for i, k in enumerate(key):
-        p, n = k[:3], unit(k[3:])
-        t = unit(np.cross(n, UP if abs(n[1]) < 0.9 else np.array([1.0, 0, 0])))
-        b = np.cross(n, t)
-        d = local[:, 0:1] * t + local[:, 1:2] * b + local[:, 2:3] * n
-        o = Vector(p + n * 0.012)
-        s = 0.0
-        for q in d:
-            hit = tree.ray_cast(o, Vector(q), reach)
-            if hit[0] is not None:
-                s += 1.0 - 0.75 * (hit[3] / reach) ** 1.5
-            elif floor and q[1] < 0 and p[1] / max(-q[1], 1e-6) < reach * 0.5:
-                s += 0.55
-        val[i] = 1.0 - s / rays
-    soft = np.clip((val - 0.08) / 0.32, 0, 1)
-    val = val + (1.0 - 0.55 * (1.0 - val) - val) * soft * soft * (3 - 2 * soft)
-    return val[inv]
+    look = lambda at, n: _light(tree, A, B - A, C - A, np.ascontiguousarray(at), n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9), local, reach, floor)
+
+    # Corners at one place that face one way share their value: no seams between faces.
+    _, first, own = np.unique(np.round(np.column_stack([P * 1000, N * 50])), axis=0, return_index=True, return_inverse=True)
+    own, count = own.reshape(-1), len(first)
+    value, covered = look(at, N)
+    seen = np.where(covered, 1e-6, 1.0)
+    start = np.bincount(own, seen * value, count) / np.bincount(own, seen, count)
+
+    q = P[T]
+    area = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1) / 2
+    share = np.where(area > 0.02, np.clip(np.ceil(area / 0.3), 1, 32), 0).astype(int)
+    tri = np.repeat(np.arange(len(T)), share)
+    if len(tri) == 0:
+        return start[own]
+    turn = np.arange(len(tri)) - np.repeat(np.cumsum(share) - share, share)
+    u, v = (0.5 + turn * 0.7548776662) % 1.0, (0.5 + turn * 0.5698402910) % 1.0
+    over = u + v > 1.0
+    u, v = np.where(over, 1 - u, u), np.where(over, 1 - v, v)
+    mix = np.column_stack([1 - u - v, u, v])
+    found, hidden = look((q[tri] * mix[:, :, None]).sum(1), (N[T[tri]] * mix[:, :, None]).sum(1))
+    weight = np.where(hidden, 0.0, (area / np.maximum(share, 1))[tri])
+    corners = own[T[tri]]
+    S = sparse.csr_matrix((mix.reshape(-1), (np.repeat(np.arange(len(tri)), 3), corners.reshape(-1))), (len(tri), count))
+    # What was seen at the corners themselves counts a little, and alone where a face is tiny.
+    hold = (np.bincount(own[T].reshape(-1), np.repeat(area / 3, 3), count) * 0.12 + 1e-4) * np.where(np.bincount(own, seen, count) > 0.5, 1.0, 1e-3)
+    fit = spsolve((S.T @ sparse.diags(weight) @ S + sparse.diags(hold)).tocsc(), S.T @ (weight * found) + hold * start)
+    # Never outside of what was found around a corner.
+    low, high = start.copy(), start.copy()
+    bare = np.bincount(own, seen, count) < 0.5
+    low[bare], high[bare] = 1.0, 0.0
+    ok = weight > 0
+    for i in range(3):
+        np.minimum.at(low, corners[ok, i], found[ok])
+        np.maximum.at(high, corners[ok, i], found[ok])
+    none = high < low
+    return np.where(none, start, np.clip(fit, low, np.maximum(high, low)))[own]
 
 
 def weld(P, N, UV, U2, C, I):
@@ -302,7 +438,7 @@ def bake(build, name, lod_error=(0.045, 0.14, 0.42), lods=3, ao=True, rays=28, r
             solid = U2[I[:, 0], 0] < CHOICE
             for first, end in k.loose:
                 solid[first:end] = False
-            C[:, 3] *= np.clip(occlude(P, N, I[solid], rays if lod == 0 else 16, reach, floor, at=np.vstack(k.Q)), 0.03, 1)
+            C[:, 3] *= np.clip(occlude(P, N, I, solid, np.vstack(k.Q), rays, reach, floor), 0.05, 1)
         P, N, UV, U2, C, I = weld(P, N, UV, U2, C, I)
         parts.append((P, N, UV, U2, C))
         # Godot's front faces are clockwise.
@@ -311,6 +447,17 @@ def bake(build, name, lod_error=(0.045, 0.14, 0.42), lods=3, ao=True, rays=28, r
         count.append(len(I))
     cols = [np.vstack([p[i] for p in parts]) for i in range(5)]
     return dict(P=cols[0], N=cols[1], UV=cols[2], U2=cols[3], C=cols[4], lists=lists, errors=lod_error, count=count)
+
+
+def tints(m):
+    """Colours as bytes. They may be brighter than white; the shader doubles them. Glass keeps its
+    size and its bars there, and its number instead of the shade in its corner."""
+    c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
+    glassy = codes(m["U2"]) == CODE["GLASS"]
+    if glassy.any():
+        c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
+        c[glassy, 3] = panes.numbers(m)[glassy]
+    return c.astype(np.uint8)
 
 
 def to_surface(m, material=0):
@@ -323,8 +470,4 @@ def to_surface(m, material=0):
         if len(l) < last * 0.85:
             coarser.append((e, l))
             last = len(l)
-    # Tints may be brighter than white; the shader doubles them.
-    c = np.clip(np.column_stack([m["C"][:, :3] * 127.5, m["C"][:, 3] * 255]) + 0.5, 0, 255)
-    glassy = codes(m["U2"]) == CODE["GLASS"]
-    c[glassy, :3] = np.clip(m["C"][glassy, :3] * 255 + 0.5, 0, 255)
-    return meshpack.surface(m["P"], m["lists"][0], m["N"], m["UV"], m["U2"], c.astype(np.uint8), coarser, material)
+    return meshpack.surface(m["P"], m["lists"][0], m["N"], m["UV"], m["U2"], tints(m), coarser, material)

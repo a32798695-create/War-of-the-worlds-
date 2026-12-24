@@ -53,7 +53,7 @@ func build(world: ValleyWorld) -> void:
 		t.at = Vector2(number % side, number / side) * size - Vector2(WorldData.HALF, WorldData.HALF)
 		t.rid = RenderingServer.instance_create2((_library.meshes[key] as ArrayMesh).get_rid(), world.get_world_3d().scenario)
 		RenderingServer.instance_set_transform(t.rid, Transform3D(Basis.IDENTITY, Vector3(t.at.x, 0, t.at.y)))
-		RenderingServer.instance_geometry_set_material_override(t.rid, world.materials.horizon.get_rid())
+		RenderingServer.instance_geometry_set_material_override(t.rid, (world.materials.caster if kind == "s" else world.materials.horizon).get_rid())
 		RenderingServer.instance_geometry_set_cast_shadows_setting(t.rid, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY if kind == "s" else RenderingServer.SHADOW_CASTING_SETTING_OFF)
 		var wide := _wides[int((t.at.y + WorldData.HALF) / WIDE) * 8 + int((t.at.x + WorldData.HALF) / WIDE)]
 		match kind:

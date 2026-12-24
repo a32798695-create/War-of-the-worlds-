@@ -128,6 +128,11 @@ struct Face {
 	vec2 duy;
 };
 
+// A random number for a window pane, from the lower half of the number it carries.
+float pane_seed(float number, float seed) {
+	return hash12(vec2(float(int(number * 255.0 + 0.5) & 15) * 1.7 + 0.3, round(seed * 255.0)));
+}
+
 // Looks up a code. `look`: wall, roof, trim, door; `seed`: 0..1 per building.
 // `above`: height over the ground.
 Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed, vec3 wpos, vec3 wn, vec3 ray, vec2 dux, vec2 duy, float dist, float above) {
@@ -156,10 +161,11 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 	if (code == 40) {
 		vec2 size = max(tint.rg * 6.0, vec2(0.05));
 		int pattern = int(tint.b * 255.0 + 0.5);
-		float ws = fract(sin(dot(floor(wpos * 0.9 + wn * 0.7), vec3(12.99, 78.23, 37.72))) * 4375.85);
+		float ws = pane_seed(tint.a, seed);
+		f.ao = 0.92;
 		int kind = int(par + 0.5);
-		float awake = step(ws, kind == 1 ? 0.75 : (kind == 2 ? 0.6 : 0.52));
-		float lit = night_factor * mains * awake;
+		// LIT in tools/world/kit/panes.py.
+		float lit = night_factor * mains * at_home(int(tint.a * 255.0 + 0.5) >> 4, round(seed * 255.0), kind == 1 ? 0.75 : (kind == 2 ? 0.60 : (kind == 4 ? 0.0 : 0.52)));
 		// Beyond a few houses a room is only a dark hole or a warm light.
 		vec3 c = dist < 60.0 ? room_behind(uv, size, ray, ws + seed, kind, lit) : mix(vec3(0.075, 0.07, 0.06), mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.86, 0.62), fract(ws * 13.7)) * 0.75, lit);
 		float veil = 0.0;
@@ -389,8 +395,8 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 }
 
 // Soot, embers and rain, the same for every structure. steady holds a light at one brightness
-// however far the eye has opened.
-void finish_face(inout Face f, int code, float burnt, vec2 uv, vec2 dux, vec2 duy, float seed, float steady, vec3 wpos, vec3 wn, float above) {
+// however far the eye has opened. ws: pane_seed() of a window.
+void finish_face(inout Face f, int code, float burnt, vec2 uv, vec2 dux, vec2 duy, float seed, float ws, float steady, vec3 wpos, vec3 wn, float above) {
 	vec2 hit = impact_at(wpos.xz);
 	float char_ = clamp(max(burnt, hit.r * smoothstep(9.0, 1.0, above)), 0.0, 1.0);
 	if (char_ > 0.01) {
@@ -406,7 +412,6 @@ void finish_face(inout Face f, int code, float burnt, vec2 uv, vec2 dux, vec2 du
 			float hot = smoothstep(0.55, 1.0, burnt) * steady;
 			if (code == 40) {
 				// Behind some panes it still burns.
-				float ws = fract(sin(dot(floor(wpos * 0.9 + wn * 0.7), vec3(12.99, 78.23, 37.72))) * 4375.85);
 				float flicker = 0.72 + 0.28 * sin(TIME * (3.1 + 3.0 * ws) + ws * 40.0) * sin(TIME * 5.3 + ws * 17.0);
 				float lick = textureGrad(macro_noise, vec2(uv.x / 3.1 + ws, uv.y / 5.7 + TIME * 0.13), dux / 3.1, duy / 5.7).r;
 				f.emission += vec3(0.85, 0.17, 0.02) * (hot * step(0.42, ws) * flicker * (0.22 + 1.2 * smoothstep(0.38, 0.72, lick)));

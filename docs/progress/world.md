@@ -8,7 +8,8 @@ A valley of 8192 x 8192 m: Fennick with its Market Green, Pell Crossing, Orin's 
 Low Tarrow, the Kessler Works, Ganton Quarry, Isley Dam and its lake, a railway and a highway,
 33 farms, woods, moor, marsh, about 3,260 buildings, 8,100 other objects and 620,000 trees. Places with a
 character of their own: autumn fair, two wind farms, airfield, lake camp, sawmill, scrapyard, football
-ground, observatory, windmills, orchards, hop gardens.
+ground, observatory, castle ruin, windmills, orchards, hop gardens. Eight of them (`ELSEWHERE` in
+`s8_tables.py`) have paths, spots and people like a small settlement.
 
 All 88 km of road, 52 km of footpath and 23 bridges can be walked (`tests/unit/test_world_roads.gd`).
 
@@ -47,6 +48,23 @@ So a new bend does not reshuffle the valley.
   puts its triangles together to large convex pieces. `NavLayer.layers_between(from, to)` limits a search
   to the cells near the way: 0.2 ms instead of 1.1.
 
+## Buildings, near and far
+- One model exists at four levels. Within its cell (64 m) everything is one mesh; beyond that a far tile
+  (256 m, `horizon.res`, made by `s12_far.py`) draws the town. What a machine has touched is drawn alone.
+- Shadows of buildings come only from shapes in the far tiles that nobody sees. They stand 14 cm inside
+  the walls and are moved another 9 cm away from the sun (`caster.gdshader`), so that a wall never lies in its own
+  shadow. `s12_far.py` measures each building against its real model for six positions of the sun: 1 % of
+  its sunlit surface is wrongly dark, 1.7 % wrongly lit.
+- Every pane has the number of its room (`kit/panes.py`), the same at every level: the lamps that burn in
+  a house are the same ones from near and far. Greenhouses stay dark.
+- The shade of a model (`occlude()` in `kernel.py`) is stored in the corners of its faces, but measured all over
+  them; the corners get the values that fit best. Measured at the corners alone, roofs beside a chimney, walls
+  under a sill and whole shop fronts behind their sign came out up to black.
+- `WorldLamps`: ten real lights serve the lamps closest to the player, in the streets and at the fair.
+  All others only glow. Power failure, a fallen post and a burnt-out house put them out.
+- Changing one model: `kit/build.py <group> <names>`, then `rebuild.sh models`. `build.py <group> --pack`
+  only writes the library again.
+
 ## Conventions
 - Map x, z in -4096..4096. Height sample (row, col) sits at x = -4096 + 2 col, z = -4096 + 2 row.
 - Both the GPU and the CPU split every 2 m cell along the (x, z) to (x+1, z+1) diagonal. Jolt splits a
@@ -70,11 +88,6 @@ Not measured: a real phone, and LOW, HIGH and ULTRA beyond a first look.
 ## Known weaknesses
 - The village green with all its people is the dearest view: 0.39 M triangles, 431 MB of video memory.
 - Up close: blurred bark, large orchard leaves, mown grass like specks.
-- Buildings burn but are not crushed.
-- At LOW walls and trunks that the sun only grazes show a fine pattern of dots: they shade themselves in the
-  small shadow map. `shadow_normal_bias` 4 instead of 1.5 on the sun clears the walls and nearly the trunks (tried
-  in pictures; `atmosphere.tscn` belongs to another team).
-- HIGH, ULTRA, night, rain and burning streets were looked at little; airfield, scrapyard, football ground,
-  sawmill, barges and observatory hardly at all.
+- Burning streets by night were looked at little.
 - Nothing stands beyond the edge of the valley. Side walls lose their creeper and patches beyond the range of
   the cells. Optional pieces of walls throw no shadow.

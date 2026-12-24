@@ -260,6 +260,14 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   leaf in front of a leaf would keep a rim of sky. It is for hair only. Look for pale rims,
   black specks and broken lines. Never `ALPHA_ANTIALIASING_EDGE`: the engine then makes a
   program that breaks the rules of Vulkan (`test_core_shaders.gd` checks all this).
+- **Random choices in a shader** start from whole numbers: round a value that comes through a
+  `varying` before it goes into a hash or a threshold, or mark it `flat`. Even one that is the
+  same at every corner differs a little from pixel to pixel, and differently on every chip:
+  that striped a road and cut windows in two. Whole numbers above 8 million need
+  `int(round(x))`, because adding 0.5 already rounds up there.
+- **Things seen from both sides** (`cull_disabled`): the engine turns the normal of a face seen
+  from behind. For grass and leaves turn it back, `FRONT_FACING ? NORMAL : -NORMAL`, or half of
+  them look at the ground and stay black.
 - At most 8 omni and 8 spot lights and 8 decals touch one mesh. No depth prepass: overdraw
   is what kills a phone. Keep see-through layers under 3 on average, and large ones few.
 - `#if CURRENT_RENDERER == RENDERER_MOBILE` exists, but one path for everyone is better.

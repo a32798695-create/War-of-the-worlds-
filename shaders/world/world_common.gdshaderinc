@@ -44,6 +44,12 @@ vec2 hash22(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
+// Whether a light is on at night in room 0..15 of a house (tools/world/kit/panes.py), `seed` its
+// random number 0..255, `share` how many rooms of this kind are lit. The same from near and afar.
+float at_home(int room, float seed, float share) {
+	return step(hash12(vec2(float(room) * 3.7 + 1.3, seed + 0.5)), share);
+}
+
 // Same bowl as WorldScars.profile(): depth inside, a raised rim that dies out at 1.6 radii.
 float scar_profile(float t, float depth, float rim) {
 	if (t < 1.0) {
