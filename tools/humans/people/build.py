@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from . import atlas, cast, heads, model, sleeves, undershirt
+from . import atlas, cast, heads, model, sleeves, tailor, undershirt
 from .bodies import LEGS, SHOES, TOP, UNDER, Wardrobe, cut, tucked
 from .raster import linear_to_srgb
 
@@ -38,6 +38,10 @@ def body(source, rig, number):
         for part in [p for p in parts if p.zone in (TOP, LEGS)]:
             if part.piece.verts[:, 1].min() < 0.3:
                 tucked(shoes[0].piece, part.piece, rig)
+    for part in [p for p in parts if p.zone == UNDER]:
+        # A shirt has room under the jacket: it came through on the shoulders when an arm went up.
+        for over in [p.piece for p in parts if p.zone == TOP]:
+            part.piece = tailor.tucked_under(part.piece, over, 0.010, 2)
     shirt = undershirt.sew([p for p in parts if p.zone not in (LEGS, SHOES)], spec["sit"], spec.get("shirt", number))
     parts.append(shirt)
     for i, part in enumerate(parts):
