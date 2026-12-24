@@ -446,6 +446,9 @@ def bake(build, name, lod_error=(0.045, 0.14, 0.42), lods=3, ao=True, rays=28, r
         base += len(P)
         count.append(len(I))
     cols = [np.vstack([p[i] for p in parts]) for i in range(5)]
+    if not all(np.isfinite(c).all() for c in cols):
+        # A colour that is not a number would be stored as black.
+        raise ValueError(f"{name}: a place, direction or colour is not a number")
     return dict(P=cols[0], N=cols[1], UV=cols[2], U2=cols[3], C=cols[4], lists=lists, errors=lod_error, count=count)
 
 

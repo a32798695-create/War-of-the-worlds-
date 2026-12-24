@@ -191,10 +191,10 @@ def skip(k):
 
 # --- Heaps and stone --------------------------------------------------------------------------------------
 
-def heap(k, r, h, code, seed, sx=1.0, sz=1.0, rough=0.12, tint=None):
+def heap(k, r, h, code, seed, sx=1.0, sz=1.0, rough=0.12, tint=(1.0, 1.0, 1.0)):
     """Irregular pile with an angle-of-repose profile."""
     rng = np.random.default_rng(seed)
-    n, m = {0: (22, 6), 1: (12, 4)}.get(k.lod, (8, 3))
+    n, m = {0: (40, 11), 1: (20, 6)}.get(k.lod, (9, 3))
     ph = rng.uniform(0, 6.28, 4)
     def at(i, j):
         a, f = i / n * 2 * np.pi, j / m
@@ -219,9 +219,7 @@ def heap(k, r, h, code, seed, sx=1.0, sz=1.0, rough=0.12, tint=None):
 
 
 def muck_heap(k):
-    rng = heap(k, 2.2, 1.35, "straw", 5)
-    for f in k.C:
-        f[:, :3] *= np.array([0.42, 0.34, 0.27])
+    heap(k, 2.2, 1.35, "straw", 5, tint=(0.42, 0.34, 0.27))
 
 
 def coal_heap(k):
@@ -233,7 +231,7 @@ def gravel_heap(k):
 
 
 def scrap_heap(k):
-    rng = heap(k, 3.3, 1.7, "rust", 8, rough=0.35)
+    rng = heap(k, 3.3, 1.7, "rust", 8, rough=0.35, tint=(0.80, 0.76, 0.74))
     if k.lod < 2:
         for i in range(46 if k.lod == 0 else 16):
             a, d = rng.uniform(0, 6.28), rng.uniform(0, 2.7)
@@ -270,7 +268,7 @@ STONE = (0.86, 0.78, 0.66)
 
 def spoil_heap(k):
     """Broken stone out of the quarry, with blocks that rolled to its foot."""
-    rng = heap(k, 7.6, 4.0, "gravel", 11, sx=1.15, sz=0.92, rough=0.22)
+    rng = heap(k, 7.6, 4.0, "gravel", 11, sx=1.15, sz=0.92, rough=0.22, tint=(0.88, 0.76, 0.62))
     if k.lod < 3:
         for i in range((30, 14, 6)[k.lod]):
             a = rng.uniform(0, 6.28)

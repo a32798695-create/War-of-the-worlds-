@@ -265,6 +265,13 @@ def shade(m, walls, name):
     return best
 
 
+def core(m):
+    """A heap for its own shadow: the second level drawn in a little. A coarser one, or a box, would
+    look out of the hollows of the round heap that is seen and darken them."""
+    use, tris = np.unique(np.asarray(m["lists"][1]), return_inverse=True)
+    return np.asarray(m["P"][use], float) * 0.965, tris.reshape(-1, 3)
+
+
 def join(parts):
     base, cols = 0, [[] for _ in parts[0]]
     for o in parts:
@@ -351,10 +358,11 @@ def main():
                 a, b = massing(m)
             size = np.linalg.norm(np.cross(a[0][a[5][:, 1]] - a[0][a[5][:, 0]], a[0][a[5][:, 2]] - a[0][a[5][:, 0]]), axis=1) / 2
             huge = b & (size > 7.0)
-            H = shade(m, (a[0], a[5][b]), v) if k < nb else hull(a[0], a[5])
+            heap = name.endswith("_heap")
+            H = shade(m, (a[0], a[5][b]), v) if k < nb else hull(*core(m)) if heap else hull(a[0], a[5])
             # Which side of a face is out follows from the normals of the source.
             ready.setdefault(k, []).append((a, b, huge if huge.sum() > 3 else b, H))
-            if k < nb:
+            if k < nb or heap:
                 dark, leak = light_errors(m, H)
                 log(f"  {v:16s} {len(m['lists'][3]):5d} -> {len(a[5]):4d}, far {int(b.sum()):4d}, farther {int(huge.sum()):4d}, shadow {len(H[2]):4d} (wrongly dark {100 * dark:2.0f} %, lit {100 * leak:2.0f} %), window fields {len(np.unique(a[6][a[6] > 0]))}")
     tiles = {}

@@ -8,8 +8,9 @@ from trees import crown_light
 UP = np.array([0.0, 1.0, 0.0])
 
 
-def ribbons(plant, lod, base, heading, length, width, lift, color, phase=0.3, ao0=0.45, ao1=1.0, segs=3, droop=0.5, sway=0.8, seed=1, tip=0.05, soft=0.75, twist=0.35):
-    """Curved blades that grow out of the ground. lift 1 stands upright, 0 lies flat."""
+def ribbons(plant, lod, base, heading, length, width, lift, color, phase=0.3, ao0=0.45, ao1=1.0, segs=3, droop=0.5, sway=0.8, seed=1, tip=0.05, soft=0.75, twist=0.35, foot=1.0):
+    """Curved blades that grow out of the ground. lift 1 stands upright, 0 lies flat. `foot`: how
+    wide they are where they begin; the middle is always full."""
     rng = np.random.default_rng(seed)
     n = len(base)
     b = lambda a: np.broadcast_to(np.asarray(a, float), (n,))
@@ -21,7 +22,7 @@ def ribbons(plant, lod, base, heading, length, width, lift, color, phase=0.3, ao
     y = np.concatenate([np.zeros((n, 1)), np.cumsum(np.sin(pitch[:, 1:]) * step, 1)], 1)
     d = np.stack([np.cos(heading), np.zeros(n), np.sin(heading)], 1)
     side = unit(np.stack([-d[:, 2], np.zeros(n), d[:, 0]], 1) + d * rng.normal(0, twist, (n, 1)))
-    w = width[:, None] * 0.5 * np.maximum(1 - t[None] ** 2.0, tip)
+    w = width[:, None] * 0.5 * np.maximum(1 - t[None] ** 2.0, tip) * np.minimum(foot + 2 * (1 - foot) * t[None], 1)
     mid = base[:, None] + d[:, None] * h[..., None] + UP * y[..., None]
     P = np.stack([mid - side[:, None] * w[..., None], mid + side[:, None] * w[..., None]], 2)
     face = np.cross(side[:, None], np.gradient(mid, axis=1))
@@ -208,11 +209,11 @@ def reed():
         b, a = spots(rng, n, 0.42)
         l = rng.uniform(1.5, 2.3, n)
         end = ribbons(p, lod, b, a, l, 0.013 * w, 0.985, PLAIN["reed"], segs=segs, droop=0.05, seed=4, tip=0.6, ao0=0.35)
-        # The plume: rising threads in two tones, all leaning to the same side.
+        # The plume: rising threads, buff over brown, all leaning to the same side.
         m = n * (6 if lod == 0 else 3)
         k = np.arange(m) % n
         q = end[k] - UP * (0.26 * (np.arange(m) // n + 0.5) / (m // n) - 0.02)[:, None]
-        ribbons(p, lod, q, a[k] + rng.normal(0, 0.55, m), rng.uniform(0.14, 0.25, m) * (1.0 + 0.25 * lod), 0.019 * w, 0.97, np.where(np.arange(m) // n % 3 < 2, PLAIN["heather"], PLAIN["reed"]), segs=2 - lod, droop=0.42 - 0.12 * lod, seed=5, tip=0.3, ao0=0.9, sway=1.0)
+        ribbons(p, lod, q, a[k] + rng.normal(0, 0.55, m), rng.uniform(0.14, 0.25, m) * (1.0 + 0.25 * lod), 0.019 * w, 0.97, np.where(np.arange(m) // n % 3 < 2, PLAIN["wood"], PLAIN["dock"]), segs=2 - lod, droop=0.42 - 0.12 * lod, seed=5, tip=0.2, foot=0.3, ao0=0.8, sway=1.0)
         m = n * (3 if lod == 0 else 2)
         k = np.arange(m) % n
         q = b[k] + UP * (l[k] * np.random.default_rng(31).uniform(0.12, 0.75, m))[:, None]
@@ -262,13 +263,21 @@ def flower(color, height, heads, radius, seed, umbel=1, leaves=10):
         b, a = spots(rng, n, 0.26)
         end = ribbons(p, lod, b, a, rng.uniform(0.65, 1.1, n) * height, 0.007 * (1 + lod), 0.97, PLAIN["rush"], segs=2 - lod, droop=0.10, tip=0.8, seed=seed + 1, ao0=0.35)
         if umbel > 1 and lod == 0:
-            g = np.repeat(end, umbel, 0) + np.column_stack([rng.normal(0, 0.035, n * umbel), rng.normal(0, 0.02, n * umbel), rng.normal(0, 0.035, n * umbel)])
-            discs(p, lod, g, radius * rng.uniform(0.7, 1.2, len(g)), PLAIN[color], sides=5, seed=seed)
+            # A flat plate of small heads on rays: one in the middle, a ring of three, the rest around.
+            i = np.tile(np.arange(umbel), n)
+            out = np.where(i == 0, 0.0, np.where(i < 4, 0.028, 0.055)) * np.repeat(rng.uniform(0.75, 1.15, n), umbel) * rng.uniform(0.85, 1.15, len(i))
+            turn = np.where(i < 4, i * 2.094, i * 6.283 / (umbel - 4)) + np.repeat(rng.uniform(0, 6.3, n), umbel) + rng.uniform(-0.25, 0.25, len(i))
+            tilt = np.repeat(rng.normal(0, 0.22, (n, 2)), umbel, 0)
+            flat = np.column_stack([np.cos(turn) * out, np.sin(turn) * out])
+            g = np.repeat(end, umbel, 0) + np.column_stack([flat[:, 0], (flat * tilt).sum(1) - 2.5 * out ** 2 + 0.03, flat[:, 1]])
+            discs(p, lod, g, radius * rng.uniform(0.75, 1.2, len(g)), PLAIN[color], sides=5, seed=seed, dish=-0.35)
+            k = np.flatnonzero(i >= 4)[::2]
+            ribbons(p, lod, np.repeat(end, umbel, 0)[k], turn[k], np.hypot(out[k], 0.03), 0.003, 0.03 / np.hypot(out[k], 0.03), PLAIN["rush"], segs=1, droop=0.0, tip=0.8, seed=seed + 3, ao0=0.8)
         else:
             # Further away two heads stand for five.
             m = 1 if umbel == 1 else 2
             g = np.repeat(end, m, 0) + np.column_stack([rng.normal(0, 0.05, n * m), rng.normal(0, 0.03, n * m), rng.normal(0, 0.05, n * m)]) * (m > 1)
-            discs(p, lod, g, radius * (1.15 if umbel == 1 else 1.55) * rng.uniform(0.8, 1.2, len(g)), PLAIN[color], sides=6 - lod, seed=seed)
+            discs(p, lod, g, (radius * 1.15 if umbel == 1 else radius * 2.4) * rng.uniform(0.8, 1.2, len(g)), PLAIN[color], sides=6 - lod, seed=seed)
         m = leaves if lod == 0 else 4
         b, a = spots(rng, m, 0.24)
         ribbons(p, lod, b, a, rng.uniform(0.14, 0.30, m), 0.022 * (1 + lod * 0.8), rng.uniform(0.4, 0.85, m), PLAIN["rush"], segs=2, droop=0.5, seed=seed + 2, ao0=0.35)
@@ -287,18 +296,24 @@ def heather():
 
 
 def dock():
+    """Rusty seed stalks over a few tired leaves: each stalk a spire of small spikes."""
     p = Plant(2)
     for lod in range(2):
         rng = np.random.default_rng(53)
         n = 4 - lod
-        b, a = spots(rng, n, 0.12)
-        l = rng.uniform(0.65, 1.0, n)
-        end = ribbons(p, lod, b, a, l, 0.012 * (1 + lod), 0.985, PLAIN["dock"], segs=2, droop=0.05, tip=0.8, seed=54)
-        m = n * (9 if lod == 0 else 4)
+        b, a = spots(rng, 4, 0.12)
+        b, a, l = b[:n], a[:n], rng.uniform(0.65, 1.0, 4)[:n]
+        end = ribbons(p, lod, b, a, l, 0.009 * (1 + 0.5 * lod), 0.985, PLAIN["dock"], segs=2 - lod, droop=0.05, tip=0.7, seed=54)
+        # The spire itself, seen from two sides, then spikes that leave the stalk steeply.
+        low = b + (end - b) * 0.48
+        for turn in range(2 - lod):
+            ribbons(p, lod, low, a + turn * 1.571, l * 0.56, 0.030 + 0.012 * lod, 0.995, PLAIN["dock"], segs=3 - lod, droop=0.03, tip=0.12, foot=0.25, twist=0.05, seed=55, ao0=0.7, sway=0.9)
+        m = n * (8 if lod == 0 else 3)
         k = np.arange(m) % n
-        t = rng.uniform(0.45, 1.0, m)[:, None]
-        ribbons(p, lod, b[k] * (1 - t) + end[k] * t, rng.uniform(0, 6.3, m), rng.uniform(0.08, 0.17, m), 0.030 * (1 + lod), 0.88, PLAIN["dock"], segs=1, droop=0.1, tip=0.35, seed=55, ao0=0.85, sway=0.9)
-        ribbons(p, lod, np.repeat(b[:1], 6, 0), np.arange(6) * 1.05, rng.uniform(0.22, 0.38, 6), 0.075, 0.55, np.where(np.arange(6) % 2, PLAIN["rush"], PLAIN["dock"]), segs=2, droop=0.6, seed=56, ao0=0.45)
+        t = (0.40 + 0.42 * (np.arange(m) // n) / max(m // n - 1, 1))[:, None] + rng.uniform(-0.03, 0.03, (m, 1))
+        ribbons(p, lod, b[k] * (1 - t) + end[k] * t, np.arange(m) * 2.4 + rng.uniform(-0.4, 0.4, m), rng.uniform(0.10, 0.19, m) * (1.25 - 0.7 * (t[:, 0] - 0.4)), 0.020 * (1 + 0.6 * lod), rng.uniform(0.86, 0.95, m), PLAIN["dock"], segs=2, droop=0.10, tip=0.15, foot=0.25, seed=56, ao0=0.75, sway=0.9)
+        m = 6 - 2 * lod
+        ribbons(p, lod, np.repeat(b[:1], m, 0), np.arange(m) * 6.283 / m, rng.uniform(0.20, 0.36, 6)[:m], 0.06, 0.55, np.where(np.arange(m) % 3, PLAIN["rush"], PLAIN["dock"]), segs=3 - lod, droop=0.6, foot=0.35, seed=57, ao0=0.45)
     return p
 
 
@@ -363,8 +378,8 @@ PLANTS = {
     "gorse": lambda: [shrub(7, 1.45, 1.10, "gorse", (120, 50, 20), 0.60, rough=0.4, extra=("bare", 0.05))], "fern": lambda: [bracken(), bracken(9)], "stump": lambda: [stump()],
     "hedge_low": lambda: [hedge(11, 2.0, 0.55, 0.92, [("box", 1.0)], (210, 72, 26), 0.34)], "hedge": lambda: [hedge(12, 3.0, 0.85, 1.72, [("box", 0.80), ("beech", 0.20)], (400, 140, 48), 0.46)],
     "hedge_field": lambda: [hedge(13, 3.0, 1.35, 1.75, [("hawthorn", 0.72), ("bare", 0.20), ("oak", 0.08)], (330, 124, 46), 0.72, ragged=1.0)],
-    "reed": lambda: [reed()], "cattail": lambda: [cattail()], "rush": lambda: [rush()], "tussock": lambda: [tussock()], "flower_white": lambda: [flower("white", 0.62, 8, 0.022, 71, umbel=5)],
-    "flower_yellow": lambda: [flower("yellow", 0.70, 9, 0.018, 81, umbel=5)], "flower_violet": lambda: [flower("violet", 0.55, 8, 0.028, 91)], "heather": lambda: [heather()], "dock": lambda: [dock()], "maize": lambda: [maize()],
+    "reed": lambda: [reed()], "cattail": lambda: [cattail()], "rush": lambda: [rush()], "tussock": lambda: [tussock()], "flower_white": lambda: [flower("white", 0.62, 7, 0.0145, 71, umbel=11)],
+    "flower_yellow": lambda: [flower("yellow", 0.70, 7, 0.0125, 81, umbel=11)], "flower_violet": lambda: [flower("violet", 0.55, 8, 0.028, 91)], "heather": lambda: [heather()], "dock": lambda: [dock()], "maize": lambda: [maize()],
 }
 ROCKS = {"boulder_a": lambda: [boulder(1, (1.0, 0.72, 0.85), 9)], "boulder_b": lambda: [boulder(2, (1.0, 0.55, 0.70), 12, 0.08)], "boulder_c": lambda: [boulder(3, (0.85, 1.05, 0.80), 8, 0.12)]}
 PLANTS_ALL = {**PLANTS, **ROCKS}

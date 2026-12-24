@@ -111,6 +111,17 @@ func test_doors_and_spots() -> void:
 	check(inside < 8, "doors lead outside: %d do not" % inside)
 
 
+## A colour that was not a number is stored as black, and whole heaps stood there like holes.
+func test_nothing_built_is_black() -> void:
+	for key: StringName in world.kit.meshes:
+		var mesh := world.kit.meshes[key]
+		var black := 0
+		for surface in mesh.get_surface_count():
+			for tint: Color in mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]:
+				black += int(tint.r + tint.g + tint.b < 0.02)
+		check_eq(black, 0, "%s has points without colour" % key)
+
+
 func test_queries_are_quick() -> void:
 	var started := TestCase.work_clock()
 	var sum := 0.0

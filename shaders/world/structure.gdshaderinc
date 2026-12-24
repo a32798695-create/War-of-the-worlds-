@@ -366,9 +366,10 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 		f.metallic = 0.35 * (1.0 - smoothstep(0.5, 0.9, s.roughness));
 	}
 	// Weather: grime and moss near the ground, streaks from above, lichen on roofs.
-	bool wall = abs(wn.y) < 0.5;
+	// `above` is only known for what stands upright: the flanks of heaps get none of the grime of walls.
+	float wall = smoothstep(0.40, 0.20, abs(wn.y));
 	if (code < 34 || code == 36) {
-		if (wall && layer != S_IVY) {
+		if (wall > 0.0 && layer != S_IVY) {
 			if (mural) {
 				// Sun and rain have thinned the paint, joints and bare spots show through.
 				int ad = (int(seed * 255.0 + 0.5) / 7) & 3;
@@ -379,7 +380,7 @@ Face shade_face(int code, vec2 uv, vec4 tint, float par, ivec4 look, float seed,
 			}
 			// Splashes and moss at the foot.
 			float foot = smoothstep(1.15, 0.0, above + (mid.g - 0.5) * 0.9);
-			f.albedo *= mix(vec3(1.0), vec3(0.46, 0.49, 0.38), foot * 0.85) * (1.0 - 0.30 * smoothstep(0.30, 0.0, above));
+			f.albedo *= mix(vec3(1.0), vec3(0.46, 0.49, 0.38), foot * 0.85 * wall) * (1.0 - 0.30 * wall * smoothstep(0.30, 0.0, above));
 			float streak = smoothstep(0.55, 0.85, big.b * 0.55 + mid.a * 0.45);
 			f.albedo *= 1.0 - (layer == S_RENDER ? 0.10 : 0.18) * streak;
 			if (soaked > 0.01) {

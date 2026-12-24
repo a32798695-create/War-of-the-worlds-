@@ -2,6 +2,8 @@
 vegetable rows. Metres, front toward -Z, like props.py."""
 import numpy as np
 
+from kernel import UP, unit
+
 Z_ = np.array([0.0, 0.0, 1.0])
 WOOD = "timber"
 # Many tints are above one: the plain layers are darker than the thing they stand for.
@@ -189,53 +191,160 @@ def molehills(k):
             k.lathe([(r * 1.25, -0.03), (r * 0.85, r * 0.42), (r * 0.35, r * 0.68), (0, r * 0.72)], {0: 9, 1: 6}.get(k.lod, 4), "gravel", tint=(0.34, 0.25, 0.17))
 
 
-def leaves(k, x, z, r, h, tint, rng, n=6):
-    """A rosette of broad leaves."""
-    turn = rng.uniform(0, 6.28)
+def blade(k, foot, turn, spine, wide, tint, rib=(1.5, 1.35, 1.0), cup=0.3, sides=(1, -1), dark=0.4):
+    """One leaf. `spine` is its middle line as (outward, up) from the foot, `wide` half its width at
+    each point of it. Its rims stand up by `cup`; it is dark at the foot and paler along the rib
+    (factors or colours from the foot to the tip; None: no rib, half the triangles)."""
+    d, s = np.array([np.sin(turn), 0, np.cos(turn)]), np.array([np.cos(turn), 0, -np.sin(turn)])
+    p = np.array([np.asarray(foot, float) + d * r + UP * h for r, h in spine])
+    tint, n, rows = np.asarray(tint, float), len(p), []
     for i in range(n):
-        a = turn + i / n * 2 * np.pi
-        d, s = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)])
-        c = np.array(tint) * rng.uniform(0.75, 1.25)
-        p = np.array([x, 0, z])
-        q = [p + d * r * 0.08, p + d * r * 0.6 + s * r * 0.42 + (0, h * 0.8, 0), p + d * r * (1.0 + rng.uniform(-0.1, 0.1)) + (0, h, 0), p + d * r * 0.6 - s * r * 0.42 + (0, h * 0.8, 0)]
-        k.face(q, "plaster", tint=c, nrm=[(0, 1, 0)] * 4)
-        k.face(q[::-1], "plaster", tint=c * 0.8, nrm=[(0, 1, 0)] * 4)
+        up = unit(np.cross(p[min(i + 1, n - 1)] - p[max(i - 1, 0)], s))
+        shade = dark + (1 - dark) * (i / (n - 1)) ** 0.7
+        pale = tint if rib is None else tint * rib[min(i, len(rib) - 1)] if np.ndim(rib[0]) == 0 else np.asarray(rib[min(i, len(rib) - 1)], float)
+        row = [(p[i], up, pale, shade)]
+        if wide[i] > 0:
+            rim = [(p[i] + s * wide[i] * e + up * cup * wide[i], unit(up - s * e * cup * 1.3), tint, shade) for e in (-1, 1)]
+            row = [rim[0], rim[1]] if rib is None else [rim[0], row[0], rim[1]]
+        rows.append(row)
+    for low, high in zip(rows, rows[1:]):
+        for j in range(max(len(low), len(high)) - 1):
+            q = [low[min(j, len(low) - 1)], high[min(j, len(high) - 1)], high[min(j + 1, len(high) - 1)], low[min(j + 1, len(low) - 1)]]
+            q = q[:3] if len(low) == 1 else [q[0], q[1], q[3]] if len(high) == 1 else q
+            for side in sides:
+                # Light comes through a leaf: its lower side is not black.
+                k.face([e[0] for e in q][::side], "plaster", nrm=[unit(e[1] * side + UP * 0.6) for e in q][::side], tint=[e[2] * (1.0 if side > 0 else 1.15) for e in q][::side],
+                       ao=[e[3] for e in q][::side], uv=[(0.9 + e[0][0] * 0.12, 1.9 + (e[0][1] + e[0][2]) * 0.12) for e in q][::side])
+
+
+def cabbage(k, rng, size, hues):
+    """Loose leaves flat on the soil, others closing round a firm head."""
+    outer, inner, heart = (np.array(c) * rng.uniform(0.85, 1.15) for c in hues)
+    turn = rng.uniform(0, 6.28)
+    if k.lod >= 2:
+        k.lathe([(0.27 * size, 0.05), (0.13 * size, 0.19 * size), (0, 0.2 * size)], 5, "plaster", tint=(outer + inner) * 0.55)
+        return
+    n = (6, 5)[k.lod]
+    for i in range(n):
+        a, r, h = turn + (i + rng.uniform(-0.2, 0.2)) / n * 6.283, size * rng.uniform(0.27, 0.34), size * rng.uniform(0.03, 0.12)
+        tint = outer * rng.uniform(0.75, 1.3) if rng.random() < 0.93 else np.array([0.62, 0.66, 0.27])
+        if k.lod == 0:
+            blade(k, (0, 0.02, 0), a, [(0.03, 0), (r * 0.62, h + 0.05), (r, h)], (0.03, 0.125 * size, 0.055 * size), tint)
+        else:
+            blade(k, (0, 0.02, 0), a, [(0.02, 0), (r * 0.62, h + 0.05), (r, h)], (0, 0.13 * size, 0), tint, None)
+    if k.lod == 0:
+        for i in range(4):
+            a, r = turn + 0.5 + i * 1.571 + rng.uniform(-0.2, 0.2), size * rng.uniform(0.13, 0.165)
+            blade(k, (0, 0.02, 0), a, [(0.05, 0), (r, 0.12 * size), (r * rng.uniform(0.7, 1.15), 0.215 * size)], (0.05, 0.115 * size, 0.05 * size), inner * rng.uniform(0.85, 1.15), cup=0.45, dark=0.5, sides=(-1,) if i % 2 else (1, -1))
+        k.lathe([(0.118 * size, 0.09 * size), (0.075 * size, 0.185 * size), (0, 0.205 * size)], 7, "plaster", tint=heart)
+    else:
+        k.lathe([(0.13 * size, 0.03), (0.11 * size, 0.15 * size), (0, 0.205 * size)], 5, "plaster", tint=(heart + inner) * 0.5)
+
+
+def leek(k, rng, size, hues):
+    """A pale shaft with straps in a fan, the outer ones bent over."""
+    green, pale = np.array(hues[0]) * rng.uniform(0.85, 1.15), np.array(hues[1])
+    turn, n = rng.uniform(-0.5, 0.5) + 1.571, (7, 5, 3)[min(k.lod, 2)]
+    if k.lod < 2:
+        k.lathe([(0.018, 0.0), (0.020, 0.13 * size)], 4 if k.lod == 0 else 3, "plaster", tint=pale)
+    for i in range(n):
+        lean = (i / (n - 1) - 0.5) * 2
+        r, h = size * (0.05 + 0.27 * abs(lean) * rng.uniform(0.8, 1.2)), size * (0.52 - 0.24 * abs(lean) ** 1.5) * rng.uniform(0.85, 1.15)
+        a = turn + (0 if lean >= 0 else np.pi) + rng.uniform(-0.25, 0.25)
+        # The highest point lies before the tip.
+        bent = h * (1.0 - 0.45 * abs(lean))
+        spine, wide = ([(0.0, 0.10 * size), (r * 0.42, h * 0.78), (r * 0.80, h), (r * 1.25, bent)], (0.018, 0.024, 0.019, 0)) if k.lod == 0 else ([(0.0, 0.05 * size), (r * 0.60, h), (r * 1.2, bent)], (0, 0.026 + 0.014 * k.lod, 0))
+        blade(k, (0, 0, 0), a, spine, wide, green * rng.uniform(0.8, 1.2), None, cup=0.5, dark=0.55)
+
+
+def chard(k, rng, size, hues):
+    """Upright leaves, dark and glossy, on stalks as bright as sweets."""
+    green, stalk = np.array(hues[0]) * rng.uniform(0.85, 1.2), np.array(hues[1 + rng.integers(len(hues) - 1)])
+    turn, n = rng.uniform(0, 6.28), (6, 5, 3)[min(k.lod, 2)]
+    for i in range(n):
+        a, lean, tint = turn + i * 2.4, rng.uniform(0.35, 1.0), green * rng.uniform(0.75, 1.35)
+        r, h = size * 0.22 * lean, size * (0.46 - 0.16 * lean) * rng.uniform(0.85, 1.15)
+        if k.lod < 2:
+            blade(k, (0, 0, 0), a, [(0.012, 0), (r * 0.5, h * 0.48)], (0.013, 0.008), stalk, None, cup=0.0, dark=0.6)
+        spine = [(r * 0.42, h * 0.38), (r * 0.80, h * 0.80), (r * 1.3, h)]
+        if k.lod == 0:
+            blade(k, (0, 0, 0), a, spine, (0.022, 0.078 * size, 0.03 * size), tint, (stalk * 0.9, tint + stalk * 0.22, tint * 1.2), cup=0.35, dark=0.6)
+        else:
+            blade(k, (0, 0, 0), a, spine, (0, 0.085 * size + 0.02 * k.lod, 0), tint * 1.1, None, cup=0.35, dark=0.6)
+
+
+# How a kind stands in its row: distance, how far from the line, builder, colours (times that of plaster).
+ROWS = dict(cabbage=(0.50, 0.03, cabbage, ((0.17, 0.38, 0.29), (0.31, 0.60, 0.38), (0.55, 0.90, 0.50))),
+            red_cabbage=(0.50, 0.03, cabbage, ((0.19, 0.20, 0.33), (0.30, 0.17, 0.36), (0.42, 0.20, 0.46))),
+            leek=(0.27, 0.02, leek, ((0.21, 0.44, 0.36), (1.25, 1.45, 1.35))),
+            chard=(0.40, 0.03, chard, ((0.11, 0.33, 0.10), (0.95, 0.08, 0.16), (1.25, 0.90, 0.12), (1.35, 1.45, 1.45), (0.95, 0.10, 0.40))))
 
 
 def veg_row(k, kind="cabbage"):
-    """Four metres of vegetables."""
-    rng = np.random.default_rng(len(kind))
-    step, r, h, tint = dict(cabbage=(0.5, 0.27, 0.17, (0.42, 0.72, 0.46)), leek=(0.28, 0.20, 0.42, (0.36, 0.62, 0.34)), chard=(0.42, 0.24, 0.36, (0.30, 0.58, 0.16)))[kind]
-    step *= {0: 1.0, 1: 1.3}.get(k.lod, 2.0)
-    x = -1.9
-    while x < 2.0:
-        z = rng.normal(0, 0.03)
-        leaves(k, x, z, r * (1.0 if k.lod == 0 else 1.25), h * rng.uniform(0.8, 1.15), tint, rng, {0: 7, 1: 4}.get(k.lod, 3))
-        if kind == "cabbage" and k.lod < 2:
-            with k.at(x, 0.05, z):
-                k.lathe([(0.10, 0.0), (0.11, 0.06), (0.05, 0.13), (0, 0.14)], 6 if k.lod == 0 else 4, "plaster", tint=(0.62, 0.95, 0.55))
-        x += step
+    """Four metres of vegetables. The plants stand in the same places at every level."""
+    step, off, build, hues = ROWS[kind]
+    if k.lod >= 3:
+        h, w = {cabbage: (0.16, 0.27), leek: (0.40, 0.12), chard: (0.34, 0.18)}[build]
+        for s in (-1, 1):
+            k.face([(-1.95, 0.02, s * w), (1.95, 0.02, s * w), (1.95, h, 0), (-1.95, h, 0)][::s], "plaster", tint=np.array(hues[0]) * 0.95)
+        return
+    with k.shadeless():
+        for i, x in enumerate(np.arange(-1.9, 1.95, step)):
+            rng = np.random.default_rng([len(kind), i])
+            with k.at(x + rng.normal(0, 0.02), 0.0, rng.normal(0, off)):
+                build(k, rng, rng.uniform(0.82, 1.12), hues)
 
 
 def bean_poles(k):
-    """Crossed canes with the last runner beans."""
-    rng = np.random.default_rng(8)
-    for i in range(7 if k.lod < 2 else 4):
-        x = -1.8 + 3.6 * i / (6 if k.lod < 2 else 3)
-        for s in (-1, 1):
-            k.tube([(x, -0.1, s * 0.42), (x + 0.03, 2.1, -s * 0.06)], 0.013, 3, WOOD)
-            for j in range({0: 9, 1: 4}.get(k.lod, 3)):
-                t = rng.uniform(0.05, 0.95)
-                with k.at(x + rng.normal(0, 0.10), 2.0 * t, s * 0.42 * (1 - t) - s * 0.05 * t, rng.uniform(0, 6)):
-                    c = np.array([0.34, 0.50, 0.14]) if rng.random() < 0.6 else np.array([0.85, 0.70, 0.18])
-                    w = 0.16 if k.lod == 0 else 0.24
-                    q = [(-w * 0.5, 0, 0), (w * 0.5, 0.02, 0.05), (w * 0.35, w * 1.3, 0.05), (-w * 0.35, w * 1.2, 0)]
-                    k.face(q, "plaster", tint=c)
-                    k.face(q[::-1], "plaster", tint=c * 0.8)
+    """Crossed canes with runner beans late in the year: tufts of leaves and single ones hang from
+    them, thicker towards the top, some turned, with the last pods between."""
+    GREEN, GOLD = np.array([0.18, 0.41, 0.11]), np.array([0.95, 0.80, 0.18])
+    if k.lod >= 3:
+        for x in np.linspace(-1.8, 1.8, 7):
+            for s in (-1, 1):
+                k.face([(x - 0.10, 0.1, 0), (x + 0.13, 0.1, 0), (x + 0.21, 1.5, 0), (x, 2.12, 0), (x - 0.20, 1.6, 0)][::s], "ivy", tint=(1.6, 1.8, 1.1), nrm=[(0, 0.6, s * 0.8)] * 5)
+        return
+    for i in range(14):
+        x, s = -1.8 + 3.6 * (i // 2) / 6, 1 if i % 2 else -1
+        rng = np.random.default_rng([8, i])
+        foot, top = np.array([x, -0.1, s * 0.42]), np.array([x + 0.03, 2.1, -s * 0.06])
+        if k.lod < 2:
+            k.tube([foot, top], 0.013, 3, WOOD)
+        turned = rng.uniform(-0.25, 0.55)
+        with k.shadeless():
+            # Tufts: ragged pieces of the leaf layer round the cane, one over the other like tiles.
+            n = (6, 4, 2)[k.lod]
+            for j in range(n):
+                t = 0.10 + 0.86 * (j + rng.uniform(0.1, 0.9)) / n
+                a, size = j * 2.4 + rng.uniform(-0.5, 0.5) + i, rng.uniform(0.13, 0.21) * (1.0, 1.25, 1.9)[k.lod] * (0.75 + 0.35 * t)
+                d = np.array([np.sin(a), 0, np.cos(a)])
+                u, o = np.cross(UP, d), unit(d + UP * 0.45)
+                v, c = np.cross(o, u), foot + (top - foot) * t + d * size * 0.32
+                m = (6, 5, 4)[k.lod]
+                rim = [c + (u * np.cos(q) * 0.85 + v * np.sin(q) * 1.15) * size * rng.uniform(0.62, 1.12) for q in (np.arange(m) + rng.uniform(-0.25, 0.25, m)) / m * 6.283]
+                g = np.clip(turned + rng.normal(0, 0.2) + (0.5 - t) * 0.6, 0, 1)
+                c0 = (np.array([1.35, 1.95, 1.0]) * (1 - g) + np.array([2.0, 1.75, 0.7]) * g)
+                shade = [np.clip(0.8 + 0.35 * ((p - c) @ v) / size, 0.4, 1.0) for p in rim]
+                k.face(rim, "ivy", nrm=[unit(o + (p - c) / size * 0.5) for p in rim], tint=c0, ao=shade)
+                k.face(rim[::-1], "ivy", nrm=[unit(UP * 0.45 - o)] * m, tint=c0 * 0.8, ao=[e * 0.7 for e in shade[::-1]])
+            for j in range((8, 4, 1)[k.lod]):
+                t, a = rng.uniform(0.08, 1.0), rng.uniform(0, 6.283)
+                long = rng.uniform(0.10, 0.15) * (1.0, 1.4, 2.2)[k.lod]
+                at = foot + (top - foot) * t + np.array([np.sin(a), 0, np.cos(a)]) * rng.uniform(0.02, 0.09)
+                g = np.clip(turned + rng.normal(0.05, 0.4) + (0.5 - t) * 0.7, 0, 1)
+                blade(k, at, a, [(0, 0.02), (long * 0.42, 0.015 - long * 0.10), (long * 0.80, -long * rng.uniform(0.45, 0.85))], (0, long * 0.46, 0), (GREEN * (1 - g) + GOLD * g) * rng.uniform(0.75, 1.25), (1.2, 1.25, 1.0) if k.lod == 0 else None, cup=-0.25, dark=0.75)
+            for j in range(rng.integers(0, 3) if k.lod == 0 else 0):
+                t, a = rng.uniform(0.35, 0.95), rng.uniform(0, 6.283)
+                d = np.array([np.sin(a), 0, np.cos(a)])
+                at = foot + (top - foot) * t + d * 0.10
+                k.tube([at, at + d * 0.02 - UP * 0.10, at + d * 0.01 - UP * rng.uniform(0.17, 0.25)], (0.006, 0.010, 0.004), 3, "plaster", tint=(0.36, 0.60, 0.18) if rng.random() < 0.6 else (0.80, 0.62, 0.36))
     k.tube([(-1.95, 2.02, 0), (1.95, 2.02, 0)], 0.012, 3, WOOD)
 
 
 def compost_bin(k):
+    if k.lod >= 3:
+        k.box(-0.58, 0.58, 0, 0.92, -0.5, 0.5, WOOD, skip="b")
+        return
     for x in (-0.55, 0.55):
         for z in (-0.5, 0.5):
             k.box(x - 0.04, x + 0.04, -0.1, 0.95, z - 0.04, z + 0.04, WOOD, skip="b")
@@ -251,6 +360,9 @@ def compost_bin(k):
 
 def scarecrow(k):
     """Crossed poles in an old coat and hat."""
+    if k.lod >= 3:
+        k.lathe([(0.34, 0.62), (0.2, 1.4), (0, 1.8)], 3, "canvas", tint=(0.42, 0.36, 0.28))
+        return
     k.tube([(0, -0.3, 0), (0, 1.75, 0)], 0.03, 4, WOOD)
     k.tube([(-0.75, 1.42, 0), (0.75, 1.36, 0)], 0.022, 4, WOOD)
     n = 8 if k.lod == 0 else 5
@@ -266,6 +378,9 @@ def scarecrow(k):
 
 
 def cold_frame(k):
+    if k.lod >= 3:
+        k.box(-0.7, 0.7, 0, 0.33, -0.46, 0.46, WOOD, skip="b")
+        return
     k.face([(-0.7, 0.0, -0.45), (-0.7, 0.0, 0.45), (-0.7, 0.42, 0.45), (-0.7, 0.24, -0.45)], WOOD)
     k.face([(0.7, 0.0, 0.45), (0.7, 0.0, -0.45), (0.7, 0.24, -0.45), (0.7, 0.42, 0.45)], WOOD)
     k.box(-0.7, 0.7, 0, 0.24, -0.47, -0.45, WOOD)
@@ -276,6 +391,8 @@ def cold_frame(k):
 
 
 def wheelbarrow(k):
+    if k.lod >= 3:
+        return
     k.face([(-0.28, 0.32, -0.5), (0.28, 0.32, -0.5), (0.22, 0.30, 0.35), (-0.22, 0.30, 0.35)][::-1], "galvanised")
     for s in (-1, 1):
         q = [(s * 0.26, 0.30, -0.45), (s * 0.20, 0.30, 0.32), (s * 0.30, 0.62, 0.42), (s * 0.40, 0.58, -0.62)]
@@ -292,7 +409,7 @@ def wheelbarrow(k):
 def allotment(k, beds, back):
     """One gardener's plot, 7 x 10 m: strips of soil planted in rows, his things at the far
     end (+Z). One model, so that a field of them is a handful of pictures to draw."""
-    n = {0: 10, 1: 5}.get(k.lod, 2)
+    n = {0: 10, 1: 5, 2: 2}.get(k.lod, 1)
     rng = np.random.default_rng(len(back) + 7)
     for i, row in enumerate(beds):
         x = -2.3 + i * 2.3
@@ -315,10 +432,10 @@ def allotment(k, beds, back):
             what(k)
 
 
-CABBAGE, LEEK, CHARD = (lambda k: veg_row(k, "cabbage")), (lambda k: veg_row(k, "leek")), (lambda k: veg_row(k, "chard"))
+CABBAGE, RED, LEEK, CHARD = (lambda k, kind=kind: veg_row(k, kind) for kind in ("cabbage", "red_cabbage", "leek", "chard"))
 PLOTS = dict(
     allotment_a=lambda k: allotment(k, [(CABBAGE, CHARD), (bean_poles, bean_poles), (LEEK, CABBAGE)], [(compost_bin, 2.4, 3.9, 0.1), (cold_frame, -2.2, 3.8, 0.0)]),
-    allotment_b=lambda k: allotment(k, [(LEEK, None), (CABBAGE, CABBAGE), (CHARD, LEEK)], [(scarecrow, -2.3, 1.2, 0.3), (wheelbarrow, 0.2, 3.9, 1.9), (compost_bin, -2.5, 4.1, 0.0)]),
+    allotment_b=lambda k: allotment(k, [(LEEK, None), (CABBAGE, RED), (CHARD, LEEK)], [(scarecrow, -2.3, 1.2, 0.3), (wheelbarrow, 0.2, 3.9, 1.9), (compost_bin, -2.5, 4.1, 0.0)]),
     allotment_c=lambda k: allotment(k, [(bean_poles, None), (None, CHARD), (CABBAGE, LEEK)], [(cold_frame, 1.8, 3.8, 0.05), (wheelbarrow, -1.0, 3.6, 0.4)]))
 
 LEISURE = dict(goal=goal, swings=swings, slide=slide, climbing_dome=climbing_dome, roundabout=roundabout, picnic_table=picnic_table, bandstand=bandstand, stall=stall, molehills=molehills,

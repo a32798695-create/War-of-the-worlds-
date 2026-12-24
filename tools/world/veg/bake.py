@@ -81,7 +81,8 @@ def bake_plants():
             continue
         for v, p in enumerate(make()):
             last = len([q for q in p.parts if q]) - 1
-            out["%s_%d:0" % (name, v)] = [p.single(1)]
+            # Shrubs go without their finest level, herbs have only two to begin with.
+            out["%s_%d:0" % (name, v)] = [p.single(1 if last > 1 else 0)]
             out["%s_%d:1" % (name, v)] = [p.single(last)]
     for k, name in enumerate(HEDGES):
         out[name + "_0:2"] = [far_hedge(name, ((k * 2) / COLS, 13 / ROWS))]

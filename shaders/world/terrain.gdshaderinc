@@ -67,6 +67,12 @@ void fragment() {
 	vec3 dpy = dFdy(world_pos);
 	vec3 n = normalize(up);
 	float steep = length(n.xz) / max(n.y, 0.05);
+	// Where a bank or a ledge breaks off within one cell the triangle knows better than the
+	// smooth normal how it lies.
+	vec3 facet = cross(dpx, dpy);
+	facet *= facet.y < 0.0 ? -1.0 : 1.0;
+	float fall = length(facet.xz) / max(facet.y, 1e-12);
+	float cliff = clamp(steep, fall * 0.6, fall * 1.7);
 	vec2 mapuv = (xz + terrain_params.x) / (terrain_params.x * 2.0);
 	vec4 fine = texture(macro_noise, xz / 47.0);
 	float blend_far = smoothstep(detail_start, detail_end, dist);
@@ -85,7 +91,7 @@ void fragment() {
 		n = normalize(mix(n, m, blend_far));
 		shade = mix(1.0, r.b, blend_far);
 		// The map is coarse: a wall that rises from a pond is not water.
-		open_water = smoothstep(0.35, 0.65, r.r) * smoothstep(0.45, 0.20, steep) * blend_far;
+		open_water = smoothstep(0.35, 0.65, r.r) * smoothstep(0.45, 0.20, cliff) * blend_far;
 	}
 	// What is green in the picture from above is grass or leaves (see wet_ground).
 	vec3 albedo = far * mix(1.0, mix(0.66, 0.88, smoothstep(-0.02, 0.01, far.g - far.r)), wet);
@@ -153,17 +159,15 @@ void fragment() {
 			wb = hurt.x;
 			offset = vec2(0.0);
 		}
-		// Steep ground is seen from the side. One projection, chosen by the slope. Where a bank
-		// breaks off within one cell the triangle knows better than the smooth normal how it lies.
-		vec3 facet = abs(cross(dpx, dpy));
-		float fall = length(facet.xz) / max(facet.y, 1e-12);
+		// Steep ground is seen from the side. One projection, chosen by the slope.
 		vec2 uv = xz;
 		vec2 dx = dpx.xz;
 		vec2 dy = dpy.xz;
 		float cs = 1.0;
 		float sn = 0.0;
-		if (clamp(steep, fall * 0.6, fall * 1.7) > 0.80 + 0.35 * (fine.g - 0.5)) {
-			bool side = facet.x > facet.z * 1.8 || (facet.z <= facet.x * 1.8 && abs(n.x) > abs(n.z));
+		if (cliff > 0.80 + 0.35 * (fine.g - 0.5)) {
+			vec2 aside = abs(facet.xz);
+			bool side = aside.x > aside.y * 1.8 || (aside.y <= aside.x * 1.8 && abs(n.x) > abs(n.z));
 			uv = side ? vec2(world_pos.z, -world_pos.y) : vec2(world_pos.x, -world_pos.y);
 			dx = side ? vec2(dpx.z, -dpx.y) : vec2(dpx.x, -dpx.y);
 			dy = side ? vec2(dpy.z, -dpy.y) : vec2(dpy.x, -dpy.y);
@@ -205,7 +209,7 @@ void fragment() {
 			trodden = hit.g;
 		}
 		float low = (1.0 - mixed.a) * 0.30 + (1.0 - fine.g) * 0.42 + (1.0 - slow.a) * 0.30;
-		low *= smoothstep(0.16, 0.03, steep) * smoothstep(0.65, 0.25, aux.r * 0.8 + 0.2 * float(main_id == 2));
+		low *= smoothstep(0.16, 0.03, cliff) * smoothstep(0.65, 0.25, aux.r * 0.8 + 0.2 * float(main_id == 2));
 		// Rain sinks into a lawn or a bed of leaves: water stands only in the deepest hollows, or it
 		// would mirror the pale horizon like ice.
 		bool litter = main_id == 2 || main_id == 3;
@@ -228,14 +232,16 @@ void fragment() {
 		n = normalize(n + vec3(bump.x, 0.0, bump.y) - n * dot(vec3(bump.x, 0.0, bump.y), n));
 	}
 	// Bare rock has a grain of its own when seen from afar.
-	float crag = smoothstep(0.55, 0.95, steep) * blend_far;
+	float crag = smoothstep(0.55, 0.95, cliff) * blend_far;
 	if (crag > 0.01) {
+		// What looks level to the smooth normal but hangs steep is lit as it hangs.
+		n = normalize(mix(n, normalize(facet), crag * smoothstep(0.15, 0.60, cliff - steep)));
 		vec2 beds = vec2(xz.x - xz.y * 0.3, world_pos.y * 2.2);
 		vec4 grain = texture(macro_noise, beds / 47.0);
 		vec4 chips = texture(macro_noise, beds.yx / 9.0);
 		// The map is painted from above and would smear down a wall, so walls have their own
 		// colour, dark in the joints between the beds.
-		albedo = mix(albedo, mix(vec3(0.140, 0.132, 0.120), vec3(0.262, 0.236, 0.198), chips.r * 0.6 + grain.r * 0.4), smoothstep(0.62, 1.0, steep) * blend_far);
+		albedo = mix(albedo, mix(vec3(0.140, 0.132, 0.120), vec3(0.262, 0.236, 0.198), chips.r * 0.6 + grain.r * 0.4), smoothstep(0.62, 1.0, cliff) * blend_far);
 		albedo *= mix(1.0, (0.60 + 0.95 * grain.g * (0.5 + grain.b)) * (0.80 + 0.40 * chips.g), crag);
 		n = normalize(n + vec3(grain.r - 0.5, 0.0, grain.a - 0.5) * 0.8 * crag);
 	}

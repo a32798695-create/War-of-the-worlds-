@@ -62,8 +62,18 @@ So a new bend does not reshuffle the valley.
   under a sill and whole shop fronts behind their sign came out up to black.
 - `WorldLamps`: ten real lights serve the lamps closest to the player, in the streets and at the fair.
   All others only glow. Power failure, a fallen post and a burnt-out house put them out.
+- A corner without a colour is stored as black. `bake()` in `kernel.py` stops at a place, direction or colour
+  that is not a number, and `test_world_places.gd` looks for black corners in the finished library.
+- Dirt at the foot of walls belongs to upright faces only: the height above the ground is not known for others
+  (`above` in `structure_body.gdshaderinc`).
+- Heaps throw the shadow of their own second level drawn in by a few centimetres (`core()` in `s12_far.py`).
 - Changing one model: `kit/build.py <group> <names>`, then `rebuild.sh models`. `build.py <group> --pack`
   only writes the library again.
+
+## Ground and herbs
+- Rock faces go by the slope of the triangle that is drawn, at every distance. The smoothed direction smears
+  ledges, and even puddles, down cliffs and quarry walls (`cliff` in `terrain.gdshaderinc`).
+- Herbs have two levels: the fine one up to `plant_near`, the coarse one up to `plant`.
 
 ## Conventions
 - Map x, z in -4096..4096. Height sample (row, col) sits at x = -4096 + 2 col, z = -4096 + 2 row.
