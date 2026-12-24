@@ -74,6 +74,17 @@ func test_a_run_that_died_is_told_with_its_last_words() -> void:
 	check(text.contains("No errors."), "this run is not blamed for it")
 
 
+## The likeliest case on a phone nobody has tried: no numbers yet, but the name of the part and the last lines.
+func test_a_run_that_died_at_once_is_told_too() -> void:
+	_report().enter("Loading")
+	_write_log("godot2026-12-22T18.00.00.log", ["Godot Engine", "Vulkan 1.1 - Forward Mobile"])
+	_write_log("godot.log", ["Godot Engine"])
+	var text := _report().text()
+	check(text.contains("The run before"), "it is not passed over")
+	check(text.contains("Part of the game: Loading"), "where it was")
+	check(text.contains("Vulkan 1.1 - Forward Mobile"), "its last lines")
+
+
 func test_the_page_shows_it_and_lets_go() -> void:
 	var page := LastRunPage.new()
 	add_child(page)

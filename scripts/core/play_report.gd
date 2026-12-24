@@ -41,7 +41,8 @@ func _ready() -> void:
 		ease_off()
 	Events.game_phase_changed.connect(func(phase: int, _previous: int) -> void:
 		if phase == Game.Phase.LOADING:
-			_loading_since = Time.get_ticks_msec())
+			_loading_since = Time.get_ticks_msec()
+		enter(NAMES[phase]))
 	Events.session_ready.connect(func() -> void:
 		_run["loading"] = (Time.get_ticks_msec() - _loading_since) / 1000.0)
 
@@ -72,7 +73,13 @@ func _notification(what: int) -> void:
 func open() -> void:
 	_last = SavedSession.fetch(path)
 	ended_badly = _last.has("closed") and not _last["closed"]
-	_run = {"started": Time.get_datetime_string_from_system(false, true), "closed": false, "parts": {}}
+	_run = {"started": Time.get_datetime_string_from_system(false, true), "closed": false, "part": "Start", "parts": {}}
+	keep(false)
+
+
+## Written down at once: a phone that cannot cope dies while something loads, long before the first numbers.
+func enter(part: String) -> void:
+	_run["part"] = part
 	keep(false)
 
 
@@ -123,11 +130,11 @@ func text() -> String:
 	var lines := _device()
 	lines.append("")
 	lines.append_array(_table("This run", _run, _log(true)))
-	if not (_last.get("parts", {}) as Dictionary).is_empty():
+	if ended_badly or not (_last.get("parts", {}) as Dictionary).is_empty():
 		lines.append("")
 		lines.append_array(_table("The run before", _last, _log(false)))
 		if ended_badly:
-			lines.append("It stopped by itself. The last lines:")
+			lines.append("It stopped by itself. Part of the game: %s. The last lines:" % _last.get("part", "unknown"))
 			lines.append_array(_log(false).slice(-8))
 	return "\n".join(lines)
 
@@ -149,8 +156,9 @@ static func _table(title: String, run: Dictionary, messages: PackedStringArray) 
 	var lines: PackedStringArray = ["%s, %s" % [title, run.get("started", "")]]
 	if run.has("loading"):
 		lines[0] += ", loaded in %.1f s" % run["loading"]
-	lines.append("part       min   fps  late hitch worst  size   gpu   cpu video  free")
 	var parts: Dictionary = run.get("parts", {})
+	if not parts.is_empty():
+		lines.append("part       min   fps  late hitch worst  size   gpu   cpu video  free")
 	for part: String in parts:
 		var p: Dictionary = parts[part]
 		var frames := maxf(p["frames"], 1.0)
