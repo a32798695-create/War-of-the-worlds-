@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/harrow_layers_detail.png-9baa7971e8f50fa341fc
 
 compress/mode=2
 compress/high_quality=true
-compress/high_quality_mode=0
+compress/high_quality_mode=1
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
