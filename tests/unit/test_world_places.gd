@@ -26,6 +26,19 @@ func test_sites() -> void:
 	check(Vector2(start.x - green.x, start.z - green.z).length() > 200.0 and Vector2(start.x - green.x, start.z - green.z).length() < 350.0, "the first view lies 200 to 350 m from the green")
 
 
+## Whoever was caught wakes up at one of these places (PlayerExposure).
+func test_nobody_wakes_up_in_a_wall() -> void:
+	for kind: StringName in [&"shelter", &"viewpoint", &"evacuation", &"player_start"]:
+		for site in world.get_sites(kind):
+			var at := site.position
+			var list := world.get_blockers(at, 1.0)
+			for o in range(0, list.size(), 6):
+				var d := Vector2(at.x - list[o], at.z - list[o + 1]).rotated(list[o + 4])
+				check(absf(d.x) > list[o + 2] + 0.35 or absf(d.y) > list[o + 3] + 0.35, "%s (%s) at (%.0f, %.0f) stands in something solid" % [site.name, kind, at.x, at.z])
+			var floor_ := world.get_floor_height(at.x, at.z)
+			check(world.get_water_depth(at.x, at.z) < 0.4 or floor_ > world.get_height(at.x, at.z) + 0.5, "%s (%s) lies under water" % [site.name, kind])
+
+
 func test_everyone_can_leave_by_road() -> void:
 	var goals := world.get_sites(&"evacuation")
 	for info in world.get_settlements():

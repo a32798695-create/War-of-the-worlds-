@@ -651,6 +651,15 @@ def settle(P, net, todo, h, paved, occ, deep, land, A, meta, rng):
     meta["settlements"] = out
 
 
+def clear_spot(g):
+    """Where somebody can stand in an open building, as close to its middle as may be."""
+    u, v = np.meshgrid(np.arange(-g["w"] / 2 + 1, g["w"] / 2 - 0.9, 0.25), np.arange(-g["d"] / 2 + 1, g["d"] / 2 - 0.9, 0.25))
+    u, v = np.append(0.0, u), np.append(0.0, v)
+    ok = np.all([(np.abs(u - a) > hw + 0.6) | (np.abs(v - c) > hd + 0.6) for a, c, hw, hd, *_ in g["boxes"]], 0) if g["boxes"] else np.ones(len(u), bool)
+    i = np.where(ok, np.hypot(u, v), 1e9).argmin()
+    return float(u[i]), float(v[i])
+
+
 def sites(P, h, meta):
     out = []
 
@@ -680,7 +689,9 @@ def sites(P, h, meta):
         if t == "carousel":
             add("carousel", "Carousel", b["x"], b["z"], g["w"] / 2, b["yaw"])
         if g["open"] and t not in ("filling_station",):
-            add("shelter", dict(barn_a="Barn", dutch_barn="Hay Barn", nissen="Shed", workshop="Workshop", bus_shelter="Bus Shelter", boathouse="Boathouse", bandstand="Bandstand", big_top="Big Tent", dodgems="Dodgems", hangar="Hangar", sawmill="Sawmill").get(t, "Ruin"), b["x"], b["z"], max(g["w"], g["d"]) / 2, b["yaw"])
+            u, v = clear_spot(g)
+            sx, sz = b["x"] + u * np.cos(b["yaw"]) + v * np.sin(b["yaw"]), b["z"] - u * np.sin(b["yaw"]) + v * np.cos(b["yaw"])
+            add("shelter", dict(barn_a="Barn", dutch_barn="Hay Barn", nissen="Shed", workshop="Workshop", bus_shelter="Bus Shelter", boathouse="Boathouse", bandstand="Bandstand", big_top="Big Tent", dodgems="Dodgems", hangar="Hangar", sawmill="Sawmill").get(t, "Ruin"), sx, sz, max(g["w"], g["d"]) / 2, b["yaw"])
         if t in ("shop_f", "filling_station", "surgery", "fire_station", "warehouse_a", "warehouse_b", "farmhouse_a", "farmhouse_b", "pub_a", "pub_b") or t.startswith("shop_"):
             add("supply", dict(shop_f="General Store", filling_station="Filling Station", surgery="Surgery", fire_station="Fire Station", warehouse_a="Warehouse", warehouse_b="Warehouse", pub_a="Inn", pub_b="Inn").get(t, "Shop" if t.startswith("shop") else "Farmhouse"),
                 front[0], front[1], 3, b["yaw"])

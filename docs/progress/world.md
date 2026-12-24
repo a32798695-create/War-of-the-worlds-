@@ -73,6 +73,9 @@ So a new bend does not reshuffle the valley.
 ## Ground and herbs
 - Rock faces go by the slope of the triangle that is drawn, at every distance. The smoothed direction smears
   ledges, and even puddles, down cliffs and quarry walls (`cliff` in `terrain.gdshaderinc`).
+- Beyond `detail_start` rock wears the same layer as underfoot, four times as large. It is laid on from the side
+  from a slope of 27 degrees on, so that its beds follow the hillside; other ground only from 39 degrees.
+- Boulders lie on slopes up to 37 degrees (`rock()` in `veg_rules.gd`).
 - Herbs have two levels: the fine one up to `plant_near`, the coarse one up to `plant`.
 
 ## Conventions
@@ -82,6 +85,9 @@ So a new bend does not reshuffle the valley.
 - `get_floor_height` knows one height for each point: the deck, where there is one. Whoever walks below a
   bridge (Works Link, South Road, Corrow Trunk Road) must ask `get_height`.
 - A model's front faces -Z. Yaw turns about +Y.
+- Shelters, viewpoints, ways out and the start are places where a caught player may wake up: free of walls and
+  water (`test_world_places.gd`) and reachable on foot. Viewpoints stand in `design_places.py`; after a change there
+  `s8_tables.py` and `pack.gd -- tables tables` are enough.
 
 ## Measured on 23 December, MEDIUM, on a busy desktop processor with software graphics
 | What | Number | Budget |

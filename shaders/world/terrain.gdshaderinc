@@ -55,6 +55,24 @@ void vertex() {
 	NORMAL = (VIEW_MATRIX * vec4(up, 0.0)).xyz;
 }
 
+// Steep ground is seen from the side. One projection, chosen by the slope: where the axes of its
+// pictures point to.
+void lay(bool wall, vec3 facet, vec3 n, out vec3 along, out vec3 down) {
+	along = vec3(1.0, 0.0, 0.0);
+	down = vec3(0.0, 0.0, 1.0);
+	if (wall) {
+		vec2 aside = abs(facet.xz);
+		if (aside.x > aside.y * 1.8 || (aside.y <= aside.x * 1.8 && abs(n.x) > abs(n.z))) {
+			along = vec3(0.0, 0.0, 1.0);
+		}
+		down = vec3(0.0, -1.0, 0.0);
+	}
+}
+
+vec2 on(vec3 v, vec3 along, vec3 down) {
+	return vec2(dot(v, along), dot(v, down));
+}
+
 void fragment() {
 	vec2 xz = world_pos.xz;
 #ifdef HOLES
@@ -159,19 +177,17 @@ void fragment() {
 			wb = hurt.x;
 			offset = vec2(0.0);
 		}
-		// Steep ground is seen from the side. One projection, chosen by the slope.
-		vec2 uv = xz;
-		vec2 dx = dpx.xz;
-		vec2 dy = dpy.xz;
+		// The beds of rock follow the hillside long before other ground turns into a wall.
+		bool wall = cliff > (ia == 9 || ia == 10 ? 0.50 : 0.80) + 0.35 * (fine.g - 0.5);
+		vec3 along;
+		vec3 down;
+		lay(wall, facet, n, along, down);
+		vec2 uv = on(world_pos, along, down);
+		vec2 dx = on(dpx, along, down);
+		vec2 dy = on(dpy, along, down);
 		float cs = 1.0;
 		float sn = 0.0;
-		if (cliff > 0.80 + 0.35 * (fine.g - 0.5)) {
-			vec2 aside = abs(facet.xz);
-			bool side = aside.x > aside.y * 1.8 || (aside.y <= aside.x * 1.8 && abs(n.x) > abs(n.z));
-			uv = side ? vec2(world_pos.z, -world_pos.y) : vec2(world_pos.x, -world_pos.y);
-			dx = side ? vec2(dpx.z, -dpx.y) : vec2(dpx.x, -dpx.y);
-			dy = side ? vec2(dpy.z, -dpy.y) : vec2(dpy.x, -dpy.y);
-		} else if (is_row_crop(ia)) {
+		if (!wall && is_row_crop(ia)) {
 			cs = cos(aux.b * 3.14159265);
 			sn = sin(aux.b * 3.14159265);
 		}
@@ -229,21 +245,31 @@ void fragment() {
 		// The hollows between blades are dark in the colours already.
 		shade *= mix(min(0.42 + 0.70 * r.w, 1.0), 1.0, blend_far);
 		bump *= 1.0 - blend_far;
-		n = normalize(n + vec3(bump.x, 0.0, bump.y) - n * dot(vec3(bump.x, 0.0, bump.y), n));
+		vec3 tilt = along * bump.x + down * bump.y;
+		n = normalize(n + tilt - n * dot(tilt, n));
 	}
-	// Bare rock has a grain of its own when seen from afar.
+	// Bare rock from afar: the slabs underfoot, four times as large.
 	float crag = smoothstep(0.55, 0.95, cliff) * blend_far;
 	if (crag > 0.01) {
 		// What looks level to the smooth normal but hangs steep is lit as it hangs.
 		n = normalize(mix(n, normalize(facet), crag * smoothstep(0.15, 0.60, cliff - steep)));
-		vec2 beds = vec2(xz.x - xz.y * 0.3, world_pos.y * 2.2);
-		vec4 grain = texture(macro_noise, beds / 47.0);
-		vec4 chips = texture(macro_noise, beds.yx / 9.0);
-		// The map is painted from above and would smear down a wall, so walls have their own
-		// colour, dark in the joints between the beds.
-		albedo = mix(albedo, mix(vec3(0.140, 0.132, 0.120), vec3(0.262, 0.236, 0.198), chips.r * 0.6 + grain.r * 0.4), smoothstep(0.62, 1.0, cliff) * blend_far);
-		albedo *= mix(1.0, (0.60 + 0.95 * grain.g * (0.5 + grain.b)) * (0.80 + 0.40 * chips.g), crag);
-		n = normalize(n + vec3(grain.r - 0.5, 0.0, grain.a - 0.5) * 0.8 * crag);
+		vec3 along;
+		vec3 down;
+		lay(cliff > 0.50 + 0.35 * (fine.g - 0.5), facet, n, along, down);
+		vec2 uv = on(world_pos, along, down);
+		vec2 dx = on(dpx, along, down);
+		vec2 dy = on(dpy, along, down);
+		vec4 slab = ground_colour(9, uv * 0.25, dx * 0.25, dy * 0.25);
+		vec4 face = ground_relief(9, uv * 0.25, dx * 0.25, dy * 0.25);
+		vec4 grain = texture(macro_noise, uv / 61.0);
+		// The map is painted from above and would smear down a wall, so walls have their own colour.
+		albedo = mix(albedo, mix(vec3(0.150, 0.142, 0.130), vec3(0.235, 0.212, 0.180), grain.r), smoothstep(0.62, 1.0, cliff) * blend_far);
+		// Against the mean of the layer, with dark joints.
+		vec3 vein = slab.rgb / vec3(0.232, 0.212, 0.179) * (0.55 + 0.9 * slab.a) * (0.70 + 0.60 * grain.g);
+		albedo *= mix(vec3(1.0), vein, crag);
+		shade *= mix(1.0, face.w, crag * 0.7);
+		vec3 tilt = (along * face.y + down * face.z) * (1.6 * crag);
+		n = normalize(n + tilt - n * dot(tilt, n));
 	}
 	if (open_water > 0.0) {
 		albedo = mix(albedo, vec3(0.030, 0.036, 0.026), open_water);

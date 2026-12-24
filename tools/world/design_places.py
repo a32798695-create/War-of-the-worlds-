@@ -41,11 +41,12 @@ WOODS = [
     (640, 60, 70, 120, 0.1, "b", 0.5), (2380, 1050, 160, 100, 0.3, "b", 0.55), (3150, 1080, 170, 90, 0.2, "b", 0.5),
 ]
 
-# Viewpoints: name, x, z, look at x, z
+# Viewpoints: name, x, z, look at x, z. Open ground with a wide view that can be reached on foot;
+# the map names them, and whoever was caught may wake up there.
 VIEWPOINTS = [
-    ("Chapel Rise", -218, 408, 20, 600), ("Gaunt Shoulder", 760, -2960, 200, -2400), ("Dam Crest", 452, -2052, 640, -1500),
-    ("Skarrow Keep", -640, 1330, 20, 640), ("Hanger Top", 3560, 1760, 2400, 1900), ("Harl Edge", -2560, -2960, -1500, -1500),
-    ("Quarry Lip", -2330, -1905, -2300, -1700), ("Moor Edge", 3080, -1300, 2300, -400), ("Works Bank", 2380, 640, 2760, 230),
+    ("Chapel Rise", -218, 408, 20, 600), ("Gaunt Shoulder", 802, -2774, 550, -2230), ("Dam Crest", 452, -2052, 640, -1500),
+    ("Skarrow Rise", -612, 1368, -644, 1334), ("Hanger Top", 3320, 2102, 2740, 1947), ("Harl Edge", -2398, -3116, -2100, -2600),
+    ("Quarry Lip", -2426, -1863, -2300, -1700), ("Moor Edge", 3218, -1450, 2800, -1030), ("Works Bank", 2320, 454, 2720, 250),
 ]
 # Name plates: strips 64 and up of signs.webp, in this order. Places last.
 STREET_SIGNS = [

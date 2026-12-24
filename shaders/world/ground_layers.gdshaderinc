@@ -13,8 +13,9 @@ const float LAYER_TILE[16] = { 2.6, 3.0, 2.6, 2.4, 2.8, 3.0, 1.8, 2.6, 2.6, 5.0,
 // How far a layer stands proud when layers meet.
 const float LAYER_RISE[16] = { 0.9, 1.0, 0.7, 0.5, 0.45, 0.35, 0.7, 0.8, 0.8, 1.2, 1.2, 0.35, 0.7, 1.1, 0.8, 0.9 };
 
-// Fallen leaves and needles lie in the shade nearly everywhere: lighter than life.
-const float LAYER_GAIN[16] = { 1.0, 1.0, 1.30, 1.70, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };
+// Fallen leaves and needles lie in the shade nearly everywhere: lighter than life. Pale rock in
+// the sun would pass for snow.
+const float LAYER_GAIN[16] = { 1.0, 1.0, 1.30, 1.70, 1.0, 1.0, 1.0, 1.0, 1.0, 0.86, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };
 
 struct Ground {
 	vec3 albedo;

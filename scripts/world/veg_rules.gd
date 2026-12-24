@@ -108,4 +108,8 @@ func rock(x: float, z: float, a: float, b: float) -> int:
 			share = 0.008
 		WorldData.Land.MIXED, WorldData.Land.CONIFER, WorldData.Land.BROADLEAF:
 			share = 0.05 if data.ground(x, z) > 160.0 else 0.006
-	return int(b * 2.99) if a < share else -1
+	if a >= share:
+		return -1
+	# Nothing comes to rest on a wall.
+	var fall := Vector2(data.ground(x + 1.5, z) - data.ground(x - 1.5, z), data.ground(x, z + 1.5) - data.ground(x, z - 1.5)) / 3.0
+	return int(b * 2.99) if fall.length() < 0.75 else -1
