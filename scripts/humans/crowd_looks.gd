@@ -114,17 +114,39 @@ func _wish(cast: CivCast, b: int, work: String) -> float:
 func _paint(cast: CivCast, i: int, colors: Image, rng: RandomNumberGenerator) -> void:
 	var own: Dictionary = cast.body_colors[body[i]]
 	var face: Dictionary = cast.head_colors[head[i]]
+	var skin := _from(face.get("skin", SKINS[cast.head_races[head[i]]]), rng, 0.05)
 	colors.set_pixel(0, i, NEUTRAL)
-	colors.set_pixel(ACCENT, i, _from(own.get("accent", HATS), rng, 0.08))
-	colors.set_pixel(TOP, i, _from(own.get("top", TOPS), rng, 0.12))
-	colors.set_pixel(UNDER, i, _from(own.get("under", UNDERS), rng, 0.12))
-	colors.set_pixel(LEGS, i, _from(own.get("legs", TROUSERS), rng, 0.12))
-	colors.set_pixel(SHOES, i, _from(own.get("shoes", BOOTS), rng, 0.1))
-	colors.set_pixel(SKIN, i, _from(face.get("skin", SKINS[cast.head_races[head[i]]]), rng, 0.05))
+	colors.set_pixel(SKIN, i, skin)
+	colors.set_pixel(ACCENT, i, _cloth(own.get("accent", HATS), skin, rng, 0.08))
+	colors.set_pixel(TOP, i, _cloth(own.get("top", TOPS), skin, rng, 0.12))
+	colors.set_pixel(UNDER, i, _cloth(own.get("under", UNDERS), skin, rng, 0.12))
+	colors.set_pixel(LEGS, i, _cloth(own.get("legs", TROUSERS), skin, rng, 0.12))
+	colors.set_pixel(SHOES, i, _cloth(own.get("shoes", BOOTS), skin, rng, 0.1))
 	var hair := _from(face.get("hair", HAIRS if cast.head_races[head[i]] == "caucasian" else HAIRS.slice(0, 3)), rng, 0.12)
 	hair = hair.lerp(Color(GREY), clampf((age[i] - 44.0 + rng.randf_range(-8.0, 8.0)) / 24.0, 0.0, 0.95))
 	colors.set_pixel(HAIR, i, hair)
 	colors.set_pixel(HAT, i, _from(face.get("hat", HATS), rng, 0.12))
+
+
+## Nobody wears the colour of their own skin: from a few metres away that would look like nothing at all. Of a list
+## that has no other colour the least alike is worn, darkened.
+static func _cloth(list: Variant, skin: Color, rng: RandomNumberGenerator, spread: float) -> Color:
+	var first := _from(list, rng, spread)
+	if not is_like_skin(first, skin):
+		return first
+	var best := first
+	for pick: Variant in list:
+		var color: Color = pick if pick is Color else Color(pick as String)
+		if not is_like_skin(color, skin):
+			return color
+		if absf(color.v - skin.v) > absf(best.v - skin.v):
+			best = color
+	return best.darkened(0.55)
+
+
+static func is_like_skin(cloth: Color, skin: Color, strict := 1.0) -> bool:
+	var hue := absf(cloth.h - skin.h)
+	return minf(hue, 1.0 - hue) < 0.065 * strict and absf(cloth.s - skin.s) < 0.24 * strict and absf(cloth.v - skin.v) < 0.3 * strict
 
 
 static func _from(list: Variant, rng: RandomNumberGenerator, spread: float) -> Color:

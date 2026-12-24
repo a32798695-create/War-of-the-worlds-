@@ -85,7 +85,10 @@
 - **What the player knows is not the truth.** Compass and map show machines where
   they were last seen or heard (`UiKnowledge`), and forget them after 150 s. The
   player owns it, so Continue brings it back.
-- **The map does not stop the world**, and the beam makes the player put it away.
+- **The map does not stop the world**, and the beam makes the player put it away. While its sheet covers
+  the screen the valley behind it is not drawn (`UiMap._hide_world`): 107 draws instead of 594.
+- **Names on the map look for a free place** beside or upon their sign, the ways out and the big places
+  first; what finds none is left out until the player looks closer (`UiMapMarks._write`).
   Pause, settings and photo mode do stop it. Capture and results do not, because
   the session goes on without the player.
 - Capture is not the end: the player may go on from the last safe place, or stop.

@@ -27,5 +27,5 @@ void fragment() {
 	COVER((strand.a * (1.0 + level * 0.25) - 0.5) / max(fwidth(strand.a), 0.08) + 0.5)
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = 0.55;
-	SPECULAR = 0.4;
+	SPECULAR = 0.2;
 }

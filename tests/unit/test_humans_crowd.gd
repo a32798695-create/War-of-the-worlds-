@@ -24,6 +24,19 @@ func test_everybody_is_counted() -> void:
 	_check_sum("after a shout")
 
 
+## Brown trousers on brown legs look like bare legs.
+func test_nobody_wears_the_colour_of_their_skin() -> void:
+	await _start()
+	var looks := people.looks
+	var colors := looks.palette.get_image()
+	var alike := 0
+	for i in looks.body.size():
+		for zone: int in [CrowdLooks.TOP, CrowdLooks.UNDER, CrowdLooks.LEGS, CrowdLooks.SHOES, CrowdLooks.ACCENT]:
+			if CrowdLooks.is_like_skin(colors.get_pixel(zone, i), colors.get_pixel(CrowdLooks.SKIN, i), 0.92):
+				alike += 1
+	check(alike == 0, "%d pieces of clothing look like skin" % alike)
+
+
 func test_nobody_in_walls_or_water() -> void:
 	await _start()
 	var bad := 0

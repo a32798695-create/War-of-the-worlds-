@@ -370,7 +370,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
 | `tools/common/growth.sh ...` | Plays with the picture on and notes the memory and the graphics programs built. Both have to level off. |
 | `tools/common/cost.sh ...` | Which part of a picture costs how much: draws the same moment again and again, each time without one part. |
-| `tools/common/memory.sh ...` | What fills the video memory, biggest first. |
+| `tools/common/memory.sh ...` | What fills the video memory, biggest first; `--at=x,z` says where. |
 | `tools/common/listen.sh --chapter=storm --phase=3 --stand=180 --seconds=20 --out=/abs/file.wav` | Records what the player hears there and prints, second by second, how loud it is, how loud on a phone's own speaker, and what happened. `--bus=Machines` for one channel. |
 | `tools/common/storyboard.sh /abs/dir` | Plays the whole story by itself and keeps a picture every few seconds. |
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s. |

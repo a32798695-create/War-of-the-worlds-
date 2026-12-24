@@ -29,5 +29,5 @@ void fragment() {
 	ALBEDO = shade;
 	NORMAL = normalize(NORMAL);
 	ROUGHNESS = 0.85;
-	SPECULAR = 0.25;
+	SPECULAR = 0.15;
 }

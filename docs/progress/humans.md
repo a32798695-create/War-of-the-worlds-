@@ -35,7 +35,10 @@ repository; without them the finished files in `models/`, `textures/` and
   and hands before anything else sees them. Adults from 20 to 75 only.
 - Pictures hold light and shade around one half; colours come from a row per person
   (top, second colour, trousers, shoes, skin, hair, hat, accent). 18 outfits and
-  20 heads give far more people than that.
+  20 heads give far more people than that. Nobody wears the colour of their own skin
+  (`CrowdLooks.is_like_skin`): brown trousers looked like bare legs from a few metres away.
+- Cloth and hair have little gloss (`SPECULAR` 0.15 to 0.2). At the engine's usual value a low sun behind
+  somebody drew them round with white wire.
 - Decisions are filed by time in a ring of slots of 0.05 s, at most 26 are taken per
   step; the graphics setting changes how many are detailed, never how many exist.
 - The three crowd figures share one mesh per level. Where a point lies on each outfit
@@ -57,21 +60,23 @@ repository; without them the finished files in `models/`, `textures/` and
     tools/humans/look.sh [--stage] --shots=/abs/shots.json --out=/abs/dir
 
 `find` picks a scene by itself (`chat`, `walk`, `sit`, `flee`, `leave`, `up`, `help`,
-`busy`, ...), `lineup` puts chosen outfits and heads in a row, `levels` draws one moment
+`busy`, ...), `lineup` puts chosen outfits and heads in a row (`way` turns it, for instance against the light), `levels` draws one moment
 with each level of detail, `share` prints what the people add to the picture. `tests/unit/test_humans_valley.gd`
 prints how many people are out in the village at each stage of the story.
 
-## Measured (23 December, MEDIUM, shadows included)
+## Measured (24 December, 3600 people, MEDIUM, shadows included)
 
 | | Fennick, afternoon | Invasion, people running | Limit |
 |---|---|---|---|
-| Draws | 41 | 38 | 90 |
-| Triangles | 38 k | 50 k | 90 k |
-| Processor time per picture | 0.28 ms | 0.47 to 0.89 ms | 1.4 ms |
+| Draws | 18 and 44 | 34 and 43 | 90 |
+| Triangles | 30 k and 70 k | 59 k and 60 k | 90 k |
+| People within 120 m, in sight | 180, 59 and 143, 30 | 90, 20 and 102, 30 | |
 
-One view each. The time is that of the main thread at 30 pictures a second, averaged over
-a minute, on the shared computer. The agents are 0.05 to 0.12 ms of it with sixty people
-in panic round the player. LOW and HIGH were not measured.
+Two views each. The whole game's work for a phone's picture (95 of 100 stay below) went from
+2.3 to 2.5 ms in the afternoon and from 3.3 to 3.5 ms in the invasion when the valley grew from
+2400 to 3600 people; the budget is 4 ms. In the first minute of the invasion no decision was late.
+The crowd alone took 0.28 ms in the afternoon and 0.47 to 0.89 ms in a panic with 2400 people and
+was not measured by itself since; nor were LOW and HIGH.
 
 ## Next
 

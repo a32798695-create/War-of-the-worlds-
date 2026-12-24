@@ -37,7 +37,8 @@ void fragment() {
 	lowp float wet = wetness * (1.0 - look.z * 0.6);
 	ROUGHNESS = mix(look.y, look.y * 0.55, wet);
 	ALBEDO *= 1.0 - 0.3 * wet * (1.0 - look.z);
-	SPECULAR = 0.35;
+	// Dry cloth has no gloss at its edge: a light behind somebody would draw them round with white wire.
+	SPECULAR = mix(0.15, 0.27, max(look.z, wet));
 	AO = open;
 	AO_LIGHT_AFFECT = 0.25;
 	// Blood under the skin: light leaks a little round the edge. The engine gives it to the whole side

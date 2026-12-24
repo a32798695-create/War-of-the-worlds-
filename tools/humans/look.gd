@@ -10,6 +10,7 @@ extends "res://tests/harness/shot.gd"
 ##   past     true: a walker from the side, not from the front
 ##   levels   the same moment with several levels of detail: ["fine", "plain", "near", "middle", "far"]
 ##   share    true: also print what the people add to the picture, shadows included
+##   way      degrees by which a "lineup" and its camera are turned round the place: 180 looks south, into the sun
 ##   people   numbers of the outfits and heads for "lineup": [[outfit, head], ...] (default: one of each)
 
 const MODES := {"chat": CrowdState.Mode.CHAT, "walk": CrowdState.Mode.WALK, "stand": CrowdState.Mode.STAND, "sit": CrowdState.Mode.SIT,
@@ -57,7 +58,13 @@ func _wait_for_ground(people: CrowdPopulation, shot: Dictionary) -> void:
 func _count_share(people: CrowdPopulation) -> void:
 	people.set_process(false)
 	ViewPoint.draw(true)
+	# The world goes on changing its levels of detail for a moment.
 	var with_all := await _count()
+	for n in 12:
+		var before := with_all
+		with_all = await _count()
+		if with_all == before:
+			break
 	people.visible = false
 	var without := await _count()
 	people.visible = true
@@ -213,22 +220,24 @@ func _line_up(people: CrowdPopulation, shot: Dictionary) -> void:
 	var center := _vector(shot.get("at", [0, 0, 30]))
 	var columns := int(shot.get("columns", wanted.size()))
 	var gap := float(shot.get("gap", 0.75))
+	var way := Basis(Vector3.UP, deg_to_rad(float(shot.get("way", 0.0))))
 	for n in wanted.size():
 		var i := n * 3
 		@warning_ignore("integer_division")
 		var row := n / columns
-		var at := center + Vector3((n % columns - (columns - 1) * 0.5) * gap, 0.0, -row * gap * 1.6)
+		var at := center + way * Vector3((n % columns - (columns - 1) * 0.5) * gap, 0.0, -row * gap * 1.6)
 		at.y = Game.world.get_floor_height(at.x, at.z)
 		# Someone who is on show already must change clothes there too.
 		people.avatars.drop(i)
 		people.looks.dress(cast, i, int(wanted[n][0]), int(wanted[n][1]), people.crowd.rng)
-		people.crowd.place(i, at, PI + deg_to_rad(float(shot.get("turn", 0.0))))
+		people.crowd.place(i, at, PI + deg_to_rad(float(shot.get("turn", 0.0)) + float(shot.get("way", 0.0))))
 		var clip := cast.clip(StringName(shot.get("clip", "idle")))
 		people.crowd.play(i, clip, float(shot.get("rate", 1.0)) / people.crowd.clip_seconds[clip])
 		people.crowd.mode[i] = CrowdState.Mode.STAND
 		people.crowd.wake_in(i, 50.0)
 	people.looks.commit()
 	var away := float(shot.get("away", 4.0))
-	shot["cam"] = [center.x, center.y + float(shot.get("up", 1.5)), center.z + away]
+	var eye := center + way * Vector3(0.0, 0.0, away)
+	shot["cam"] = [eye.x, eye.y + float(shot.get("up", 1.5)), eye.z]
 	shot["look"] = [center.x, center.y + float(shot.get("up", 1.5)) - float(shot.get("down", 0.55)), center.z]
 	shot["ground"] = true
