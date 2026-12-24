@@ -44,6 +44,12 @@ vec2 hash22(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
+// The random number of a hedge's colour. It changes gently from place to place: with one for
+// every piece the hedge would fall into its pieces.
+float hedge_tone(vec2 at) {
+	return 0.5 + 0.28 * sin(at.x * 0.043 + 2.0 * sin(at.y * 0.017)) + 0.22 * sin(at.y * 0.051 + 1.7 * sin(at.x * 0.021));
+}
+
 // Whether a light is on at night in room 0..15 of a house (tools/world/kit/panes.py), `seed` its
 // random number 0..255, `share` how many rooms of this kind are lit. The same from near and afar.
 float at_home(int room, float seed, float share) {

@@ -7,8 +7,9 @@ extends RefCounted
 ## Presets of Settings.gfx(&"view_distance") that the tables below belong to.
 const VIEW: Array[float] = [0.5, 0.75, 1.0, 1.4]
 
-## Objects drawn on their own at full detail.
+## Objects drawn on their own at full detail; or as the lighter twins some of them have.
 var object_near := 30.0
+var light_twins := false
 ## Merged cells: the finer level ends, and all of them end.
 var cell_mid := 64.0
 var cell_reach := 150.0
@@ -50,6 +51,7 @@ static func current() -> WorldLevels:
 	var l := WorldLevels.new()
 	var v := float(Settings.gfx(&"view_distance"))
 	l.object_near = _at(v, 18.0, 30.0, 42.0, 60.0)
+	l.light_twins = v <= VIEW[0]
 	l.cell_mid = _at(v, 44.0, 64.0, 100.0, 190.0)
 	l.cell_reach = _at(v, 110.0, 150.0, 230.0, 380.0)
 	l.fence_shadow = _at(v, 0.0, 72.0, 110.0, 160.0)

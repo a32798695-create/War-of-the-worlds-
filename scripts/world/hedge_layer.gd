@@ -98,7 +98,14 @@ func build(key: int) -> Variant:
 		high = maxf(high, y)
 		out.at.append(Vector3(x + c * half, y + 1.0, z - s * half))
 		out.kind.append(kind)
-		out.rows.append_array(PackedFloat32Array([c * l, 0, s, x, 0, 1, 0, 0, -s * l, 0, c, z, ScatterLayer.roll(int(x * 8.0), int(z * 8.0), 3), 0.0, crushed.get(i, 0.0), kind]))
+		# Both sides and both ends fit together any way round: turned and mirrored at random, the
+		# same sprigs do not come back every three metres.
+		var way := int(ScatterLayer.roll(int(x * 8.0), int(z * 8.0), 5) * 4.0)
+		var f := 1.0 if way & 1 else -1.0
+		var g := 1.0 if way & 2 else -1.0
+		var from_end := 0.0 if way & 1 else half * 2.0
+		out.rows.append_array(PackedFloat32Array([f * c * l, 0, g * s, x + c * from_end, 0, 1, 0, 0, -f * s * l, 0, g * c, z - s * from_end,
+				ScatterLayer.roll(int(x * 8.0), int(z * 8.0), 3), 0.0, crushed.get(i, 0.0), kind]))
 	if not out.at.is_empty():
 		out.box = AABB(Vector3(from.x - 3.0, low - 2.0, from.y - 3.0), Vector3(cell + 6.0, high - low + 7.0, cell + 6.0))
 	return out

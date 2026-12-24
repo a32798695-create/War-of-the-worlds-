@@ -4,7 +4,8 @@ small cut-out rasteriser used for previews and for the far-distance images.
 Vertex layout shared by all foliage shaders:
   UV      leaves: place in the atlas. bark: metres around / along the branch
   UV2.x   what it is made of: 0-3 bark layer, 8-31 plain colour (PLAIN), 100 + cell for
-          leaves (cells 0-15 single sprays, 16-31 clumps of the same kind)
+          leaves (cells 0-15 single sprays, 16-31 clumps of the same kind); 132 + kind: the
+          closed walls of leaves of a hedge
   UV2.y   phase of the branch it hangs on (0..1)
   COLOR   r light reaching it, g random per card, b how freely it swings, a 1 for leaves
 """

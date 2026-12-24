@@ -11,7 +11,12 @@ const FALLEN := "_fallen"
 ## Drawn by WorldSpans instead.
 const RESIDENT: Array[String] = ["pylon"]
 
+## Added to the name of a model: the same without its finest level.
+const LIGHT := "_light"
+
 var meshes: Dictionary[StringName, ArrayMesh] = {}
+## On the lowest preset the models that have one are drawn as their lighter twin.
+var light := false
 var names: Array[String] = []
 var building_kinds := 0
 ## Per object kind: names of its models; the seed of an object picks one.
@@ -84,7 +89,9 @@ static func dress_of(wall: int, seed_: int) -> int:
 
 
 func mesh_for(kind: int, seed_: int) -> ArrayMesh:
-	return meshes.get(StringName(model_name(kind, seed_))) as ArrayMesh
+	var name := model_name(kind, seed_)
+	var twin := StringName(name + LIGHT)
+	return meshes.get(twin if light and meshes.has(twin) else StringName(name)) as ArrayMesh
 
 
 ## Level ("mid", "far", "mid_lace", "far_lace") -> arrays of a model, for merging; "mid_12" is

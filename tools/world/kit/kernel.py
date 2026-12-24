@@ -463,10 +463,15 @@ def tints(m):
     return c.astype(np.uint8)
 
 
-def to_surface(m, material=0):
+def to_surface(m, material=0, first=0):
+    """first: the finest level to keep, for the lighter model of the lowest preset."""
     import sys
     sys.path.insert(0, __file__.rsplit("/kit/", 1)[0])
     import meshpack
+    if first:
+        use, at = np.unique(np.concatenate([np.ravel(l) for l in m["lists"][first:]]), return_inverse=True)
+        cut = np.cumsum([np.size(l) for l in m["lists"][first:]])[:-1]
+        m = dict(m, lists=np.split(at.reshape(-1).astype(np.int32), cut), errors=m["errors"][first:], **{k: m[k][use] for k in ("P", "N", "UV", "U2", "C")})
     # A level that saves nothing over the one before is left out.
     coarser, last = [], len(m["lists"][0])
     for e, l in zip(m["errors"], m["lists"][1:]):

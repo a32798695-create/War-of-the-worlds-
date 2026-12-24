@@ -55,6 +55,9 @@ So a new bend does not reshuffle the valley.
   the walls and are moved another 9 cm away from the sun (`caster.gdshader`), so that a wall never lies in its own
   shadow. `s12_far.py` measures each building against its real model for six positions of the sun: 1 % of
   its sunlit surface is wrongly dark, 1.7 % wrongly lit.
+- Doors and window frames set back into a wall lie about where the shape that throws the shadow has its face,
+  and would wear a jagged shadow of it. `structure_body.gdshaderinc` looks up the sun 13 cm outside the wall
+  (`LIGHT_VERTEX`).
 - Every pane has the number of its room (`kit/panes.py`), the same at every level: the lamps that burn in
   a house are the same ones from near and far. Greenhouses stay dark.
 - The shade of a model (`occlude()` in `kernel.py`) is stored in the corners of its faces, but measured all over
@@ -69,6 +72,8 @@ So a new bend does not reshuffle the valley.
 - Heaps throw the shadow of their own second level drawn in by a few centimetres (`core()` in `s12_far.py`).
 - Changing one model: `kit/build.py <group> <names>`, then `rebuild.sh models`. `build.py <group> --pack`
   only writes the library again.
+- A garden plot is one model with hundreds of leaves. For the lowest preset the library also holds it without
+  its finest level (`LIGHT` in `kit/props.py`, `WorldKit.light`): 7,000 triangles less, three times over with shadows.
 
 ## Ground and herbs
 - Rock faces go by the slope of the triangle that is drawn, at every distance. The smoothed direction smears
@@ -77,6 +82,16 @@ So a new bend does not reshuffle the valley.
   from a slope of 27 degrees on, so that its beds follow the hillside; other ground only from 39 degrees.
 - Boulders lie on slopes up to 37 degrees (`rock()` in `veg_rules.gd`).
 - Herbs have two levels: the fine one up to `plant_near`, the coarse one up to `plant`.
+
+## Hedges and leaves
+- Leaf cards are mostly holes: scattered over a plain body they never close, and the hedge looks like a painted
+  box. So the body itself wears a picture of dense leaves (`WALLS` in `veg/clumps.py`, code 132 + kind in UV2.x),
+  seamless on all sides, and the cards are sprigs that begin inside it. Both ends have sprigs of their own.
+- Pieces are turned and mirrored at random (`HedgeLayer.build`), and their colour changes gently along the hedge
+  (`hedge_tone()` in `world_common.gdshaderinc`), the same near and far.
+- After a change to leaves: `veg/clumps.py` (`walls`: only those two pictures), `shrink.py foliage_albedo
+  foliage_normal`, `veg/bake.py plants`, `veg/bake.py impostors` for the distance, `tools/common/import.sh`.
+  Cells 24 and 25 of the atlas are free.
 
 ## Conventions
 - Map x, z in -4096..4096. Height sample (row, col) sits at x = -4096 + 2 col, z = -4096 + 2 row.

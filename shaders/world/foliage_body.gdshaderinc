@@ -14,7 +14,11 @@ uniform vec4 band = vec4(-2.0, -1.0, 60.0, 64.0);
 uniform float plant_end = 44.0;
 
 varying flat float code;
+#ifdef HEDGE
+varying vec2 seed;
+#else
 varying flat vec2 seed;
+#endif
 varying flat vec2 fade;
 varying vec3 crown_n;
 
@@ -38,7 +42,7 @@ void vertex() {
 	}
 	vec3 root = vec3(at.x, terrain_shown(at.xz) + (scar_count > 0 ? scar_height(at.xz) : 0.0), at.z);
 	w = root + vec3(0.0, up, 0.0);
-	seed.x = fract(seed.x * 0.35 + 0.30);
+	seed.x = hedge_tone(at.xz);
 	w = plant_sway(w, root, 2.4, COLOR.b, UV2.y, flutter, seed.x);
 	if (scar_count > 0 && scar_mask(root.xz) > 0.7) {
 		w = root;
@@ -95,9 +99,11 @@ void fragment() {
 	Leaf l;
 	if (leaf) {
 		l = leaf_part(code, UV, COLOR, seed.x, cover);
-		// Cards seen from the edge would show as slivers.
-		float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW));
-		cover *= code > 115.5 ? smoothstep(0.10, 0.32, facing) : smoothstep(0.02, 0.12, facing);
+		if (code < 131.5) {
+			// Cards seen from the edge would show as slivers.
+			float facing = abs(dot(normalize(cross(dFdx(VERTEX), dFdy(VERTEX))), VIEW));
+			cover *= code > 115.5 ? smoothstep(0.10, 0.32, facing) : smoothstep(0.02, 0.12, facing);
+		}
 	} else if (code < 4.0) {
 		l = bark_part(code, UV, COLOR, seed.x);
 	} else {

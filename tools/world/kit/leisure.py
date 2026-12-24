@@ -296,13 +296,17 @@ def veg_row(k, kind="cabbage"):
 
 
 def bean_poles(k):
-    """Crossed canes with runner beans late in the year: tufts of leaves and single ones hang from
-    them, thicker towards the top, some turned, with the last pods between."""
-    GREEN, GOLD = np.array([0.18, 0.41, 0.11]), np.array([0.95, 0.80, 0.18])
+    """Crossed canes with runner beans late in the year: leaves of three hang from them all the way
+    up, closer together towards the top, some turned, with the last pods between."""
+    GREEN, GOLD = np.array([0.15, 0.36, 0.09]), np.array([0.92, 0.74, 0.16])
     if k.lod >= 3:
+        rng = np.random.default_rng(8)
         for x in np.linspace(-1.8, 1.8, 7):
-            for s in (-1, 1):
-                k.face([(x - 0.10, 0.1, 0), (x + 0.13, 0.1, 0), (x + 0.21, 1.5, 0), (x, 2.12, 0), (x - 0.20, 1.6, 0)][::s], "ivy", tint=(1.6, 1.8, 1.1), nrm=[(0, 0.6, s * 0.8)] * 5)
+            for y, w, h in ((0.62, 0.13, 0.55), (1.55, 0.19, 0.56)):
+                x0, g = x + rng.uniform(-0.05, 0.05), rng.uniform(0.05, 0.5)
+                q = [(x0 + 0.03, y - h, 0), (x0 + w * rng.uniform(0.8, 1.2), y + rng.uniform(-0.2, 0.2), 0), (x0, y + h, 0), (x0 - w * rng.uniform(0.8, 1.2), y + rng.uniform(-0.2, 0.2), 0)]
+                for s in (-1, 1):
+                    k.face(q[::s], "plaster", tint=(GREEN * (1 - g) + GOLD * g) * 0.9, nrm=[(0, 0.6, s * 0.8)] * 4)
         return
     for i in range(14):
         x, s = -1.8 + 3.6 * (i // 2) / 6, 1 if i % 2 else -1
@@ -310,29 +314,23 @@ def bean_poles(k):
         foot, top = np.array([x, -0.1, s * 0.42]), np.array([x + 0.03, 2.1, -s * 0.06])
         if k.lod < 2:
             k.tube([foot, top], 0.013, 3, WOOD)
-        turned = rng.uniform(-0.25, 0.55)
+        else:
+            q = [foot - (0.018, 0, 0), foot + (0.018, 0, 0), top + (0.018, 0, 0), top - (0.018, 0, 0)]
+            k.face(q, WOOD); k.face(q[::-1], WOOD)
+        turned = rng.uniform(-0.30, 0.45)
         with k.shadeless():
-            # Tufts: ragged pieces of the leaf layer round the cane, one over the other like tiles.
-            n = (6, 4, 2)[k.lod]
+            n = (13, 8, 3)[k.lod]
             for j in range(n):
-                t = 0.10 + 0.86 * (j + rng.uniform(0.1, 0.9)) / n
-                a, size = j * 2.4 + rng.uniform(-0.5, 0.5) + i, rng.uniform(0.13, 0.21) * (1.0, 1.25, 1.9)[k.lod] * (0.75 + 0.35 * t)
-                d = np.array([np.sin(a), 0, np.cos(a)])
-                u, o = np.cross(UP, d), unit(d + UP * 0.45)
-                v, c = np.cross(o, u), foot + (top - foot) * t + d * size * 0.32
-                m = (6, 5, 4)[k.lod]
-                rim = [c + (u * np.cos(q) * 0.85 + v * np.sin(q) * 1.15) * size * rng.uniform(0.62, 1.12) for q in (np.arange(m) + rng.uniform(-0.25, 0.25, m)) / m * 6.283]
-                g = np.clip(turned + rng.normal(0, 0.2) + (0.5 - t) * 0.6, 0, 1)
-                c0 = (np.array([1.35, 1.95, 1.0]) * (1 - g) + np.array([2.0, 1.75, 0.7]) * g)
-                shade = [np.clip(0.8 + 0.35 * ((p - c) @ v) / size, 0.4, 1.0) for p in rim]
-                k.face(rim, "ivy", nrm=[unit(o + (p - c) / size * 0.5) for p in rim], tint=c0, ao=shade)
-                k.face(rim[::-1], "ivy", nrm=[unit(UP * 0.45 - o)] * m, tint=c0 * 0.8, ao=[e * 0.7 for e in shade[::-1]])
-            for j in range((8, 4, 1)[k.lod]):
-                t, a = rng.uniform(0.08, 1.0), rng.uniform(0, 6.283)
-                long = rng.uniform(0.10, 0.15) * (1.0, 1.4, 2.2)[k.lod]
-                at = foot + (top - foot) * t + np.array([np.sin(a), 0, np.cos(a)]) * rng.uniform(0.02, 0.09)
-                g = np.clip(turned + rng.normal(0.05, 0.4) + (0.5 - t) * 0.7, 0, 1)
-                blade(k, at, a, [(0, 0.02), (long * 0.42, 0.015 - long * 0.10), (long * 0.80, -long * rng.uniform(0.45, 0.85))], (0, long * 0.46, 0), (GREEN * (1 - g) + GOLD * g) * rng.uniform(0.75, 1.25), (1.2, 1.25, 1.0) if k.lod == 0 else None, cup=-0.25, dark=0.75)
+                # All round the cane, one above the other.
+                t = 0.08 + 0.92 * ((j + rng.uniform(0.2, 0.8)) / n) ** 0.85
+                a, long = j * 2.4 + rng.uniform(-0.5, 0.5) + i, rng.uniform(0.15, 0.21) * (1.0, 1.25, 2.3)[k.lod] * (0.80 + 0.25 * t)
+                at = foot + (top - foot) * t + np.array([np.sin(a), 0, np.cos(a)]) * rng.uniform(0.03, 0.10)
+                g = np.clip(turned + rng.normal(0, 0.25) + (0.5 - t) * 0.6, 0, 1)
+                hang, light = rng.uniform(0.35, 0.75), rng.uniform(0.75, 1.25) * (0.7 + 0.35 * t)
+                for part, (turn, size) in enumerate(((0.0, 1.0), (1.25, 0.86), (-1.25, 0.86))[:3 if k.lod < 2 else 1]):
+                    # The last leaf of the three points ahead, its neighbours to the sides.
+                    l, w = long * size, long * size * 0.40
+                    blade(k, at, a + turn, [(0.01, 0.01), (l * 0.42, 0.02 - l * hang * 0.30), (l * 0.86, -l * hang)], (0, w, 0), (GREEN * (1 - g) + GOLD * g) * light * rng.uniform(0.88, 1.12), (1.1, 1.3, 1.05) if k.lod == 0 and part == 0 else None, cup=-0.30, dark=0.6)
             for j in range(rng.integers(0, 3) if k.lod == 0 else 0):
                 t, a = rng.uniform(0.35, 0.95), rng.uniform(0, 6.283)
                 d = np.array([np.sin(a), 0, np.cos(a)])
@@ -359,22 +357,73 @@ def compost_bin(k):
 
 
 def scarecrow(k):
-    """Crossed poles in an old coat and hat."""
+    """Crossed poles in a worn coat, a stuffed sack for a head, a felt hat; straw comes out of
+    everything. It looks to the front (-Z)."""
+    COAT, FELT, SACK, SCARF = (0.21, 0.27, 0.36), (0.30, 0.22, 0.15), (1.15, 0.98, 0.68), (0.95, 0.17, 0.12)
     if k.lod >= 3:
-        k.lathe([(0.34, 0.62), (0.2, 1.4), (0, 1.8)], 3, "canvas", tint=(0.42, 0.36, 0.28))
+        k.lathe([(0.27, 0.62), (0.2, 1.4), (0, 1.55)], 4, "canvas", tint=COAT)
+        k.lathe([(0.1, 1.5), (0.12, 1.75), (0, 1.95)], 3, "canvas", tint=FELT)
         return
-    k.tube([(0, -0.3, 0), (0, 1.75, 0)], 0.03, 4, WOOD)
-    k.tube([(-0.75, 1.42, 0), (0.75, 1.36, 0)], 0.022, 4, WOOD)
-    n = 8 if k.lod == 0 else 5
-    coat = (0.42, 0.36, 0.28)
-    k.lathe([(0.34, 0.62), (0.24, 1.05), (0.22, 1.40), (0.07, 1.5)], n, "canvas", tint=coat)
-    k.lathe([(0.0, 0.64), (0.34, 0.62)], n, "SOOT")
+    rng = np.random.default_rng(4)
+    k.tube([(0, -0.3, 0), (0, 1.6, 0)], 0.03, 4, WOOD)
+    n = (12, 7, 5)[k.lod]
+
+    def shell(rows, code, tint, a0=0.0, a1=2 * np.pi, ragged=0.0):
+        """Rings (y, half width, half depth) one above the other, open where a0 and a1 leave it."""
+        a = np.linspace(a0, a1, n + 1)
+        ring = [np.stack([np.sin(a) * w, y + (ragged * rng.uniform(-1, 1, n + 1) if q == 0 else 0 * a), -np.cos(a) * d], 1) for q, (y, w, d) in enumerate(rows)]
+        for lo, hi in zip(ring, ring[1:]):
+            for i in range(n):
+                q = [lo[i], hi[i], hi[i + 1], lo[i + 1]]
+                m = [unit(np.array([p[0], 0.12, p[2] * 1.6])) for p in q]
+                k.face(q, code, tint=tint, nrm=m)
+                if k.lod < 2:
+                    k.face(q[::-1], code, tint=np.array(tint) * 0.45, nrm=[-e for e in m[::-1]])
+    # The coat hangs open a hand wide in front; under it an old jumper.
+    shell([(0.62, 0.30, 0.21), (0.92, 0.23, 0.16), (1.22, 0.24, 0.155), (1.40, 0.215, 0.12), (1.50, 0.08, 0.07)], "canvas", COAT, 0.34, 2 * np.pi - 0.22, 0.045)
+    k.lathe([(0.17, 0.74), (0.15, 1.1), (0.14, 1.40), (0.05, 1.52)], n // 2, "canvas", tint=(0.50, 0.38, 0.20))
     for s in (-1, 1):
-        k.beam((s * 0.18, 1.40, 0), (s * 0.70, 1.33, 0), 0.15, 0.17, "canvas", tint=coat)
-        k.beam((s * 0.70, 1.33, 0), (s * 0.80, 1.31, 0), 0.10, 0.07, "straw")
-    with k.at(0, 1.62, 0):
-        k.lathe([(0.0, -0.13), (0.11, -0.06), (0.12, 0.04), (0.0, 0.14)], n, "canvas", tint=(1.2, 1.05, 0.75))
-        k.lathe([(0.26, 0.07), (0.12, 0.10), (0.11, 0.24), (0.0, 0.26)], n, "straw", tint=(0.8, 0.7, 0.5))
+        # Sleeves sag along the cross pole.
+        arm = [np.array(q) * (s, 1, 1) for q in ((0.15, 1.405, 0), (0.42, 1.375, 0.01), (0.69, 1.33, 0.0))]
+        k.tube(arm, (0.085, 0.078, 0.090), 6 if k.lod == 0 else 4, "canvas", tint=COAT)
+        k.tube([arm[2] - (s * 0.05, 0, 0), arm[2] + (s * 0.13, -0.012, 0)], 0.02, 3, WOOD)
+        if k.lod == 0:
+            # Pocket flaps, laid on the round of the coat.
+            q = [(s * a, y, -0.168 * np.sqrt(1 - (a / 0.237) ** 2) - 0.004) for a, y in ((0.075, 0.90), (0.075, 0.965), (0.175, 0.965), (0.175, 0.90))]
+            k.face(q[::s], "canvas", tint=np.array(COAT) * 1.35)
+    # A patch, two buttons, the scarf.
+    if k.lod == 0:
+        k.face([(0.10, 1.04, 0.172), (0.21, 1.06, 0.150), (0.20, 1.17, 0.148), (0.09, 1.15, 0.168)], "canvas", tint=(0.85, 0.55, 0.28))
+        for y in (1.02, 1.18):
+            k.box(0.085, 0.115, y, y + 0.03, -0.165, -0.150, "RUBBER", skip="f")
+    k.lathe([(0.085, 1.45), (0.115, 1.49), (0.105, 1.54), (0.07, 1.56)], n // 2, "canvas", tint=SCARF)
+    for x, y, w in ((-0.05, 1.17, 0.07), (0.035, 1.24, 0.065)):
+        q = [(x - w / 2, y, -0.19), (x - w / 2 + 0.01, 1.50, -0.105), (x + w / 2, 1.50, -0.105), (x + w / 2, y + 0.02, -0.19)]
+        k.face(q, "canvas", tint=SCARF); k.face(q[::-1], "canvas", tint=(0.5, 0.09, 0.07))
+    # Straw at the cuffs, the hem and under the hat.
+    if k.lod == 0:
+        with k.shadeless():
+            tufts = [((s * 0.70, 1.33, 0.0), (s, -0.25, 0.0), 7, 0.15) for s in (-1, 1)] + [((0.0, 1.66, 0.0), (0, -0.1, 0), 9, 0.15), ((0.0, 0.70, 0.0), (0, -1.0, 0), 10, 0.17)]
+            for at, to, many, long in tufts:
+                for j in range(many):
+                    a = j / many * 2 * np.pi + rng.uniform(-0.3, 0.3)
+                    side = np.array([0.0, np.sin(a), np.cos(a)]) * 0.06 if to[0] else np.array([np.sin(a), 0, np.cos(a)]) * (0.10 if at[1] > 1 else 0.15)
+                    p = np.array(at) + side
+                    d = unit(np.array(to) + side * (9 if at[1] > 1 else 2.0) + rng.normal(0, 0.12, 3)) * long * rng.uniform(0.7, 1.25)
+                    e = unit(np.cross(d, rng.normal(0, 1, 3))) * 0.007
+                    q = [p - e, p + e, p + d]
+                    for f in (q, q[::-1]):
+                        k.face(f, "plaster", tint=(1.0, 0.80, 0.40), nrm=[unit(side + UP * 0.05)] * 3)
+    with k.at(0, 1.64, 0, 0.12, -0.10, 0.05):
+        k.lathe([(0.05, -0.13), (0.105, -0.08), (0.122, 0.0), (0.112, 0.08)], n - 3, "canvas", tint=SACK)
+        if k.lod == 0:
+            for x in (-0.043, 0.043):
+                k.box(x - 0.014, x + 0.014, -0.005, 0.023, -0.128, -0.105, "RUBBER", skip="f")
+            for x, y in ((-0.045, -0.052), (-0.015, -0.062), (0.015, -0.062), (0.045, -0.052)):
+                k.box(x - 0.012, x + 0.012, y - 0.004, y + 0.004, -0.122, -0.095, "RUBBER", skip="f")
+        # The brim has an underside too, and hangs a little at the sides.
+        k.lathe([(0.10, 0.075), (0.255, 0.045), (0.262, 0.060), (0.130, 0.095), (0.115, 0.215), (0.085, 0.245), (0.0, 0.225)], n, "canvas", tint=FELT)
+        k.lathe([(0.134, 0.088), (0.128, 0.128)], n, "canvas", tint=(0.42, 0.08, 0.06))
 
 
 def cold_frame(k):
@@ -385,7 +434,8 @@ def cold_frame(k):
     k.face([(0.7, 0.0, 0.45), (0.7, 0.0, -0.45), (0.7, 0.24, -0.45), (0.7, 0.42, 0.45)], WOOD)
     k.box(-0.7, 0.7, 0, 0.24, -0.47, -0.45, WOOD)
     k.box(-0.7, 0.7, 0, 0.42, 0.45, 0.47, WOOD)
-    k.face([(0.68, 0.24, -0.45), (-0.68, 0.24, -0.45), (-0.68, 0.42, 0.45), (0.68, 0.42, 0.45)], "GLASS")
+    # Misted from inside, like the panes of a greenhouse.
+    k.face([(0.68, 0.24, -0.45), (-0.68, 0.24, -0.45), (-0.68, 0.42, 0.45), (0.68, 0.42, 0.45)], "GLASS", uv=[(1.36, 0.92), (0, 0.92), (0, 0), (1.36, 0)], tint=(1.36 / 6, 0.92 / 6, 0.0), par=4)
     for x in (-0.68, 0.0, 0.68):
         k.beam((x, 0.25, -0.46), (x, 0.43, 0.46), 0.04, 0.03, "TRIM", caps=False)
 

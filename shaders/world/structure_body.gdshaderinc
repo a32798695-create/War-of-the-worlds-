@@ -111,6 +111,9 @@ void fragment() {
 	f.emission *= v_state.z * steady * vec3(1.15, 0.92, 0.66);
 	finish_face(f, code, v_state.y, UV, dux, duy, v_state.x, pane_seed(v_tint.a, v_state.x), steady, world_pos, wn, above);
 	NORMAL = tilt_normal(n, dpx, dpy, dux, duy, f.slope);
+	// Doors and window frames set back into a wall lie about where the plain shape that throws the
+	// shadow has its face (STEP in s12_far.py). They look for the sun from just outside the wall.
+	LIGHT_VERTEX = VERTEX + n * 0.13;
 	ALBEDO = f.albedo;
 	EMISSION = min(f.emission, vec3(2.0));
 	ROUGHNESS = f.roughness;

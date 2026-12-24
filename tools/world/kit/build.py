@@ -35,7 +35,10 @@ def main():
         print(f"{name:18s} tris {m['count']}  size {hi[0] - lo[0]:.1f} x {hi[1]:.1f} x {hi[2] - lo[2]:.1f}  {time.time() - t:.1f} s", flush=True)
     done = {k: v for k, v in done.items() if k in module.ALL}
     pickle.dump(done, open(store, "wb"))
-    meshpack.write("kit_" + group, {k: [to_surface(v)] for k, v in done.items()}, f"res://models/world/kit/{group}.res")
+    meshes = {k: [to_surface(v)] for k, v in done.items()}
+    # Without their finest level, for the lowest preset (WorldKit.light).
+    meshes.update({k + "_light": [to_surface(done[k], first=1)] for k in getattr(module, "LIGHT", ()) if k in done})
+    meshpack.write("kit_" + group, meshes, f"res://models/world/kit/{group}.res")
 
 
 if __name__ == "__main__":

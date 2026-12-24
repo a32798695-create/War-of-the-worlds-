@@ -1,7 +1,7 @@
 // Leaves, bark and stalks: what all plant shaders share.
 //
 //   UV2.x   0-3 bark layer, 8-23 plain colour, 100 + cell: leaf card (cells 0-15 single
-//           sprays, 16-31 clumps of the same kinds)
+//           sprays, 16-31 clumps of the same kinds); 132 + kind: a hedge's wall of leaves
 //   UV2.y   phase of the branch
 //   COLOR   r light in the crown, g random per card, b how freely it swings, a leaf card
 #ifndef FOLIAGE
@@ -33,8 +33,13 @@ struct Leaf {
 // Colour of one plant among its neighbours. seed is random per plant; evergreens vary less.
 vec3 plant_tint(float seed, float cell) {
 	bool evergreen = cell == 7.0 || cell == 8.0 || cell == 11.0;
+#ifdef HEDGE
+	float a = seed;
+	float b = 1.0 - seed;
+#else
 	float a = fract(seed * 13.7);
 	float b = fract(seed * 91.3);
+#endif
 	vec3 hue = mix(vec3(0.74, 0.94, 0.70), vec3(1.22, 0.98, 0.78), a);
 	return mix(vec3(1.0), hue, evergreen ? 0.25 : 1.0) * (evergreen ? 0.86 + 0.28 * b : 0.80 + 0.36 * b);
 }

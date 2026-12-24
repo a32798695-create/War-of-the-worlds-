@@ -3,12 +3,13 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform;
 
+#define HEDGE
 #include "picture.gdshaderinc"
 
 const vec3 SIZE[3] = { vec3(3.0, 2.12, 0.62), vec3(3.0, 1.86, 0.44), vec3(2.0, 1.02, 0.30) };
 
 varying flat vec2 fade;
-varying flat vec3 tint;
+varying vec3 tint;
 
 void vertex() {
 	int kind = int(INSTANCE_CUSTOM.w + 0.5);
@@ -22,7 +23,7 @@ void vertex() {
 	if (fade.x <= 0.0 || fade.y >= 1.0 || (scar_count > 0 && scar_mask(at.xz) > 0.7)) {
 		w = vec3(0.0, -1e5, 0.0);
 	}
-	tint = picture_tint(fract(INSTANCE_CUSTOM.x * 0.35 + 0.30), kind != 0) * mix(1.0, 0.1, INSTANCE_CUSTOM.y);
+	tint = picture_tint(hedge_tone(at.xz), kind != 0) * mix(1.0, 0.1, INSTANCE_CUSTOM.y);
 	UV = vec2((float(kind) + UV.x) * 2.0, 13.0 + UV.y) / ATLAS;
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz + vec3(0.0, 0.35, 0.0)), 0.0)).xyz;

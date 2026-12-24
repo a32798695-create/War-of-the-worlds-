@@ -135,6 +135,43 @@ func test_nothing_built_is_black() -> void:
 		check_eq(black, 0, "%s has points without colour" % key)
 
 
+## A hedge of cards over a plain body is a painted box: its body must wear leaves too.
+func test_hedges_are_made_of_leaves() -> void:
+	var plants := load("res://models/world/veg/plants.res") as WorldMeshLibrary
+	for name: String in ["hedge_low_0:0", "hedge_0:0", "hedge_field_0:0", "hedge_low_0:1", "hedge_0:1", "hedge_field_0:1"]:
+		var mesh := plants.mesh(StringName(name))
+		check(mesh != null, "there is a %s" % name)
+		if mesh == null:
+			continue
+		var arrays := mesh.surface_get_arrays(0)
+		var codes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var plain := 0
+		var walls := AABB()
+		var leafy := 0
+		for i in codes.size():
+			plain += int(codes[i].x > 7.5 and codes[i].x < 99.5)
+			if codes[i].x > 131.5:
+				walls = AABB(places[i], Vector3.ZERO) if leafy == 0 else walls.expand(places[i])
+				leafy += 1
+		check_eq(plain, 0, "%s has corners in a plain colour" % name)
+		check(walls.size.x > 1.9 and walls.size.y > 0.75 and walls.size.z > 0.35, "the leaves of %s are a closed body: %s" % [name, walls.size])
+
+
+func test_weak_phones_get_lighter_plots() -> void:
+	for name: String in ["allotment_a", "allotment_b", "allotment_c"]:
+		var kind := world.kit.names.find(name)
+		var before := world.kit.light
+		world.kit.light = false
+		var full := world.kit.mesh_for(kind, 0)
+		world.kit.light = true
+		var twin := world.kit.mesh_for(kind, 0)
+		world.kit.light = before
+		var share := float(twin.surface_get_array_index_len(0)) / full.surface_get_array_index_len(0)
+		check(share < 0.45, "%s has a lighter twin: %.0f %% of its triangles" % [name, share * 100.0])
+		check(twin.get_aabb().size.distance_to(full.get_aabb().size) < 0.6, "%s and its twin are equally large" % name)
+
+
 func test_queries_are_quick() -> void:
 	var started := TestCase.work_clock()
 	var sum := 0.0

@@ -508,6 +508,8 @@ ALL = dict(bin_wheeled=bin_wheeled, gate_small=gate_small, lamp_street=lamp_stre
            post_box=post_box, hay_feeder=hay_feeder, plough_tool=plough_tool, platform=platform, lychgate=lychgate, pole_wood=pole_wood, pylon=pylon)
 ALL.update(LEISURE)
 ALL.update(YARD)
+# Hundreds of leaves in one model.
+LIGHT = ("allotment_a", "allotment_b", "allotment_c")
 OPTIONS = dict(goal=dict(errors=(0.045, 0.14)), bandstand=dict(errors=(0.035, 0.12)), allotment_a=dict(errors=(0.03, 0.10)), allotment_b=dict(errors=(0.03, 0.10)), allotment_c=dict(errors=(0.03, 0.10)), pylon=dict(errors=(0.07, 0.25)), container=dict(errors=(0.035, 0.12)), container_stack=dict(errors=(0.035, 0.12)), container_pair=dict(errors=(0.035, 0.12)), beam_row=dict(errors=(0.03, 0.14)), pipe_row=dict(errors=(0.03, 0.10)), coil_row=dict(errors=(0.03, 0.10)), semi_flat=dict(errors=(0.04, 0.14)), semi_box=dict(errors=(0.04, 0.14)), spoil_heap=dict(errors=(0.07, 0.22)), platform=dict(errors=(0.03, 0.1)), lychgate=dict(errors=(0.035, 0.11)), coal_heap=dict(errors=(0.05, 0.15)), gravel_heap=dict(errors=(0.05, 0.15)))
 ALL.update({f"sign_street_{i}": lambda k, i=i: sign_street(k, i) for i in range(len(STREET_SIGNS))})
 ALL.update({f"sign_arm_{p * 3 + l}": lambda k, p=p, l=l: sign_arm(k, p, l) for p in range(len(FINGER_SIGNS)) for l in range(3)})

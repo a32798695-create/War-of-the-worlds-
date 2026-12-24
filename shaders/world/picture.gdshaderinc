@@ -15,8 +15,15 @@ const vec2 ATLAS = vec2(8.0, 16.0);
 
 // Colour of one plant among its neighbours; the same as plant_tint() for the near models.
 vec3 picture_tint(float seed, bool evergreen) {
-	vec3 hue = mix(vec3(0.74, 0.94, 0.70), vec3(1.22, 0.98, 0.78), fract(seed * 13.7));
-	return mix(vec3(1.0), hue, evergreen ? 0.25 : 1.0) * (evergreen ? 0.86 : 0.80) * (1.0 + (evergreen ? 0.33 : 0.45) * fract(seed * 91.3));
+#ifdef HEDGE
+	float a = seed;
+	float b = 1.0 - seed;
+#else
+	float a = fract(seed * 13.7);
+	float b = fract(seed * 91.3);
+#endif
+	vec3 hue = mix(vec3(0.74, 0.94, 0.70), vec3(1.22, 0.98, 0.78), a);
+	return mix(vec3(1.0), hue, evergreen ? 0.25 : 1.0) * (evergreen ? 0.86 : 0.80) * (1.0 + (evergreen ? 0.33 : 0.45) * b);
 }
 
 // Reads the atlas a little sharper than the screen would need: the edge of a crown is made of

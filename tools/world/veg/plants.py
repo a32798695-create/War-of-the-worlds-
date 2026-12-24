@@ -66,6 +66,46 @@ def spots(rng, n, radius, power=0.5):
 
 # --- Shrubs -----------------------------------------------------------------------------------------
 
+def blooms(plant, lod, at, out, radius, color, seed=4):
+    """Open roses: a whorl of five petals and a smaller, steeper one in it."""
+    rng = np.random.default_rng(seed)
+    P, N, A, R, T = [], [], [], [], []
+    for c, d, r in zip(at, unit(out), np.broadcast_to(radius, (len(at),))):
+        x = unit(np.cross(d, [0.3, 0.1, 1.0]))
+        z = np.cross(d, x)
+        for count, long, wide, rise, turn in ((5, 1.0, 0.62, 0.28, 0.0), (4, 0.55, 0.40, 0.55, 0.6)):
+            for a in turn + np.arange(count) / count * 2 * np.pi + rng.normal(0, 0.12, count):
+                e, f = x * np.cos(a) + z * np.sin(a), z * np.cos(a) - x * np.sin(a)
+                T += [[len(P), len(P) + 1, len(P) + 2], [len(P), len(P) + 2, len(P) + 3]]
+                P += [c, c + (e * long * 0.62 - f * wide + d * rise * 0.6) * r, c + (e * long + d * rise) * r, c + (e * long * 0.62 + f * wide + d * rise * 0.6) * r]
+                N += [d, unit(d - f * 0.5), unit(d + e * 0.4), unit(d + f * 0.5)]
+                A += [0.35, 0.85, 1.0, 0.85]
+                R += [rng.random()] * 4
+    n = len(P)
+    plant.add(lod, np.array(P), np.array(N) + UP * 0.35, np.full((n, 2), 0.5), PLAIN[color], 0.3, A, R, 0.6, 0, np.array(T))
+
+
+def heads(plant, lod, at, out, radius, color, count, seed=4):
+    """Round heads of many small flowers, like a hydrangea's."""
+    rng = np.random.default_rng(seed)
+    k = np.arange(count)
+    up = 1 - (k + 0.5) / count * 0.95
+    a = k * 2.399963
+    dome = np.stack([np.sqrt(1 - up ** 2) * np.cos(a), up, np.sqrt(1 - up ** 2) * np.sin(a)], 1)
+    P, N, A, R = [], [], [], []
+    for c, d, r in zip(at, unit(out), np.broadcast_to(radius, (len(at),))):
+        x = unit(np.cross(d, [0.3, 0.1, 1.0]))
+        n = unit(dome @ np.array([x, d, np.cross(d, x)]) + rng.normal(0, 0.12, (count, 3)))
+        e = unit(np.cross(n, rng.normal(0, 1, (count, 3))))
+        f, s = np.cross(n, e), r * 1.9 / np.sqrt(count)
+        P.append(((c + n * r * 0.8)[:, None] + np.stack([e, f, -e, -f], 1) * s).reshape(-1, 3))
+        N.append(np.repeat(n + UP * 0.35, 4, 0))
+        A.append(np.repeat(0.45 + 0.55 * up, 4))
+        R.append(np.repeat(rng.random(count), 4))
+    m = len(at) * count
+    plant.add(lod, np.concatenate(P), np.concatenate(N), np.full((m * 4, 2), 0.5), PLAIN[color], 0.3, np.concatenate(A), np.concatenate(R), 0.6, 0, (np.array([[0, 1, 2], [0, 2, 3]])[None] + (np.arange(m) * 4)[:, None, None]).reshape(-1, 3))
+
+
 def shrub(seed, height, radius, cell, counts, size, extra=None, stems=5, shape=0.55, low=0.46, flat_bottom=0.12, flowers=None, rough=0.35, crown=0.6):
     """A leafy mound on several stems."""
     rng = np.random.default_rng(seed)
@@ -106,8 +146,9 @@ def shrub(seed, height, radius, cell, counts, size, extra=None, stems=5, shape=0
         w = unit(rng.normal(0, 1, (count, 3)))
         w[:, 1] = np.abs(w[:, 1]) * 0.9 + 0.1
         q = c + unit(w) * np.array([radius, height * 0.60, radius]) * rng.uniform(0.86, 1.04, (count, 1))
-        discs(p, 0, q, rad * rng.uniform(0.7, 1.2, count), PLAIN[color], normal=w + UP * 0.3, sides=7, sway=0.6)
-        discs(p, 1, q[: count // 2], rad * 1.4, PLAIN[color], normal=w[: count // 2] + UP * 0.3, sides=4, sway=0.6)
+        for lod, few in ((0, count), (1, count * 2 // 3)):
+            (blooms if color == "red" else heads)(p, lod, q[:few], w[:few] + UP * 0.3, rad * rng.uniform(0.8, 1.2, few), color, **({} if color == "red" else dict(count=12)))
+        discs(p, 2, q[: count // 3], rad * 1.5, PLAIN[color], normal=w[: count // 3] + UP * 0.3, sides=5, sway=0.6)
     return p
 
 
@@ -150,53 +191,97 @@ def stump():
 
 # --- Hedges: pieces along +X, bent over the ground by hedge.gdshader ------------------------------------
 
-def hedge(seed, length, width, height, cells, counts, size, ragged=0.0, bottom=0.05, core=0.62):
-    """cells: [(name, share), ...]. counts: cards per level."""
+def leaf_wall(p, lod, kind, length, tile, high, half, top, light):
+    """The body of a hedge, dressed in the picture of dense leaves (clumps.py): both sides, the rounded
+    shoulders, the top and the two ends. `high`: heights of its edges, `half`: half the width there,
+    `top`: how tall it is along x, `light`: how much of it gets to each edge."""
+    cell = CELLS.index({"box": "fern", "hawthorn": "bare"}[kind]) + CLUMP
+    cu, cv = cell % 4 / 4, cell // 4 / 8
+    nx = round(length / tile)
+    X = np.linspace(0, length, nx + 1)
+    P, N, UV, A, T = [], [], [], [], []
+
+    def quad(pts, nrm, u, v, ao):
+        T.append([[0, 1, 2], [0, 2, 3]] + np.full((2, 3), len(P)))
+        P.extend(pts); N.extend(nrm); A.extend(ao)
+        UV.extend((cu + 0.001 + 0.248 * a, cv + 0.1245 - 0.124 * b) for a, b in zip(u, v))
+    # The same at both ends of a piece.
+    swell = lambda x, i: 1 + 0.06 * np.sin(x / length * 2 * np.pi + i * 1.9) + 0.04 * np.sin(x / length * 4 * np.pi + i * 4.0)
+    at = lambda x, i, s: (x, high[i] * top(x) if i else -0.1, s * half[i] * swell(x, i))
+    up = [0.30, 0.35, 0.80, 2.2] if len(high) == 4 else [0.30, 0.30, 0.35, 0.80, 2.2]
+    v = [(min(a % tile, tile), min(a % tile + (b - a), tile)) for a, b in zip(high, high[1:])]
+    for i in range(len(high) - 1):
+        lo, hi = np.array(v[i]) / tile
+        for a in range(nx):
+            # Now and then the picture is turned round, so that it does not repeat.
+            u = (0, 1, 1, 0) if (a * 7 + i * 3) % 5 < 3 else (1, 0, 0, 1)
+            for s in (-1, 1):
+                quad([at(X[a], i, s), at(X[a + 1], i, s), at(X[a + 1], i + 1, s), at(X[a], i + 1, s)], [(0, up[i], s)] * 2 + [(0, up[i + 1], s)] * 2, u, (lo, lo, hi, hi), [light[i]] * 2 + [light[i + 1]] * 2)
+        for x, s in ((0.0, -1), (length, 1)):
+            a, b = half[i] / tile, half[i + 1] / tile
+            quad([at(x, i, -1), at(x, i, 1), at(x, i + 1, 1), at(x, i + 1, -1)], [(s, 0.3, 0)] * 4, (0.5 - a, 0.5 + a, 0.5 + b, 0.5 - b), (lo, lo, hi, hi), [light[i]] * 2 + [light[i + 1]] * 2)
+    k = min(2 * half[-1] / tile, 1)
+    for a in range(nx):
+        quad([at(X[a], -1, 1), at(X[a + 1], -1, 1), at(X[a + 1], -1, -1), at(X[a], -1, -1)], [(0, 1, 0.15)] * 2 + [(0, 1, -0.15)] * 2, (0, 1, 1, 0), (0, 0, k, k), [light[-1]] * 4)
+    P = np.array(P, float)
+    p.add(lod, P, N, UV, 132 + CELLS.index(kind), 0.0, A, 0.0667, hedge_swing(P[:, 1], high[-1]), 1, np.concatenate(T))
+
+
+def hedge_swing(y, height):
+    return 0.12 + 0.33 * np.clip(y / height, 0, 1)
+
+
+def hedge(seed, length, width, height, cells, counts, size, tile, ragged=0.0):
+    """A wall of leaves and the sprigs that stand out of it. cells: [(name, share), ...], the first is
+    what the wall is made of. counts: sprigs per level, `size` their length."""
     rng = np.random.default_rng(seed)
     p = Plant(3)
     names, share = [c[0] for c in cells], np.array([c[1] for c in cells], float)
-    n = max(counts)
-    hw = width / 2
-    area = np.array([height, height, width])
-    face = rng.choice(3, n, p=area / area.sum())
-    x = (np.arange(n) * 0.6180339 % 1.0) * length
-    u = rng.random(n)
-    top = height * (1 + ragged * 0.18 * np.sin(x / length * 2 * np.pi * 2 + 1.0))
-    y = np.where(face == 2, top, bottom + (top - bottom) * u)
-    side = np.where(face == 0, -1.0, 1.0)
-    z = np.where(face == 2, (u - 0.5) * width, side * hw)
-    nrm = np.stack([np.zeros(n), np.where(face == 2, 1.0, 0.18), np.where(face == 2, (u - 0.5) * 0.9, side)], 1)
-    nrm = unit(nrm)
-    at = np.stack([x, y, z], 1) + nrm * (rng.normal(-0.02, 0.03 + ragged * 0.13, n))[:, None]
-    axis = unit(nrm * 0.55 + UP * np.where(face == 2, 0.5, 0.75)[:, None] + rng.normal(0, 0.45, (n, 3)))
+    n, hw = max(counts), width / 2
+    top = lambda x: 1 + (0.02 + 0.09 * ragged) * np.sin(np.asarray(x) / length * 4 * np.pi + 1.0)
+    form = lambda t: hw * np.interp(t, [0, 0.5, 0.90, 0.985], [0.68, 0.80, 0.70, 0.40])
+    high = [0.0] + [tile * k for k in range(1, 9) if tile * k < 0.78 * height] + [0.90 * height, 0.985 * height]
+    # Even over the sides and the top, whose edges need them most.
+    q1, q2, q3 = [(np.arange(n) * a + b) % 1 for a, b in ((0.8191725, 0.3), (0.6710436, 0.7), (0.5497005, 0.1))]
+    area = np.array([height, height, width * (3.0 - 1.2 * ragged)])
+    face = np.searchsorted(np.cumsum(area / area.sum()), q3)
+    x, side = q1 * length, np.where(face == 0, -1.0, 1.0)
+    y = np.where(face == 2, 0.97, 0.10 + 0.80 * q2) * height * top(x)
+    z = np.where(face == 2, (q2 - 0.5) * 1.3 * hw, side * form(y / height))
+    nrm = unit(np.stack([np.zeros(n), np.where(face == 2, 1.0, 0.18), np.where(face == 2, (q2 - 0.5) * 1.6, side)], 1))
+    lean = np.where(face == 2, 0.6, 0.34 + 0.35 * ragged)[:, None]
+    axis = unit(nrm * lean + UP * 0.75 + rng.normal(0, 0.28 + 0.14 * ragged, (n, 3)))
+    ref = unit(nrm + UP * 0.2 + rng.normal(0, 0.25, (n, 3)))
+    long = size * rng.uniform(0.75, 1.2, n) * np.where(face == 2, 0.8, 1.0)
+    # Twigs begin inside the wall.
+    sunk = np.where(face == 2, 0.42, 0.24)
     if ragged:
-        shoots = (face == 2) & (rng.random(n) < 0.35 * ragged)
-        at[shoots, 1] += rng.uniform(0.05, 0.45, shoots.sum()) * ragged
-    ref = unit(nrm + rng.normal(0, 0.30, (n, 3)))
+        shoots = (face == 2) & (rng.random(n) < 0.5 * ragged)
+        sunk[shoots] = 0.12
+        long[shoots] *= 1.35
     cell = np.array([CELLS.index(names[i]) for i in rng.choice(len(names), n, p=share / share.sum())])
     if ragged:
         cell = np.where((y < 0.55) & (rng.random(n) < 0.45), CELLS.index("bramble"), cell)
-    ao = np.clip(0.52 + 0.48 * np.clip(at[:, 1] / height, 0, 1) ** 0.7, 0, 1)
+    # The two ends, which show wherever a hedge stops: one sprig over the other, first of all.
+    m = 2 * int(np.ceil(height / size))
+    e, s = np.arange(m) // 2, np.where(np.arange(m) % 2, 1.0, -1.0)
+    first = lambda a, b: np.concatenate([b, a])
+    x, y, z = first(x, np.where(s > 0, length, 0.0)), first(y, (0.12 + 0.80 * e / max(m // 2 - 1, 1)) * height), first(z, np.where((e + (s > 0)) % 2, 0.24, -0.24) * hw)
+    nrm = first(nrm, unit(np.stack([s, np.full(m, 0.2), np.zeros(m)], 1)))
+    axis, ref = first(axis, unit(np.stack([s * 0.30, np.full(m, 0.8), -0.5 * z[:m] / hw], 1))), first(ref, nrm[:m] + rng.normal(0, 0.15, (m, 3)))
+    long, sunk, cell = first(long, np.full(m, max(size, 1.5 * width * 0.62))), first(sunk, np.full(m, 0.30)), first(cell, np.full(m, CELLS.index(names[0])))
+    ao = 0.62 + 0.38 * np.clip(y / height, 0, 1) ** 0.8
     for lod, count in enumerate(counts):
-        q = slice(0, count)
-        s = size * (1.0, 1.75, 2.6)[lod] * rng.uniform(0.75, 1.2, count)
-        b = at[q] - axis[q] * s[:, None] * 0.5
+        q = slice(0, count + m)
+        s = long[q] * np.where(np.arange(count + m) < m, 1.0, (1.0, 1.0, 1.35)[lod])
+        b = np.stack([x, y, z], 1)[q] - axis[q] * (s * sunk[q])[:, None]
         b[:, 1] = np.maximum(b[:, 1], 0.0)
-        # Thin twigs seen from afar would close to a brown sheet.
-        kind = np.where((cell[q] == CELLS.index("bare")) & (lod > 0), CELLS.index(names[0]), cell[q])
-        p.cards(lod, b, axis[q], ref[q], s, s, kind + (CLUMP if lod else 0), ao[q], 0.15 + 0.35 * np.clip(b[:, 1] / height, 0, 1), (x[q] * 0.37) % 1, np.random.default_rng(3), folded=False, crown=0.0)
+        p.cards(lod, b, axis[q], ref[q], s, s, cell[q] + CLUMP, ao[q], hedge_swing(b[:, 1], height), (x[q] * 0.37) % 1, np.random.default_rng(3), folded=False, crown=0.0)
         # Outward normals: the sheet should read as one leafy wall.
         part = list(p.parts[lod][-1])
         part[1] = unit(np.repeat(nrm[q], 4, 0) + part[1] * 0.35 + UP * 0.25).astype(np.float32)
         p.parts[lod][-1] = tuple(part)
-        # Dark inside.
-        k, h2 = hw * core, height * (0.90 if not ragged else 0.78)
-        X = np.array([0, length])
-        P = np.array([[a, yy, zz] for a in X for yy, zz in ((-0.1, -k), (h2, -k * 0.85), (h2, k * 0.85), (-0.1, k))])
-        T = np.array([[0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7]])
-        flat = P[T].reshape(-1, 3)
-        N = np.repeat(unit(np.cross(P[T][:, 1] - P[T][:, 0], P[T][:, 2] - P[T][:, 0])), 3, 0)
-        p.add(lod, flat, N, flat[:, :2], PLAIN["shade"], 0, 1.0, 0.5, 0, 0, np.arange(30).reshape(-1, 3)[:, [0, 2, 1]])
+        leaf_wall(p, lod, names[0], length, tile, high, [form(h / height) for h in high], top, 0.42 + 0.42 * np.array(high) / height)
     return p
 
 
@@ -376,8 +461,8 @@ PLANTS = {
     "shrub_rose": lambda: [shrub(3, 1.25, 0.75, "hawthorn", (72, 30, 12), 0.48, extra=("bare", 0.2), flowers=("red", 12, 0.05), low=0.5)], "shrub_wild": lambda: [shrub(4, 2.5, 1.45, "hawthorn", (130, 52, 20), 0.72, extra=("bare", 0.22), stems=7, rough=0.55)],
     "shrub_box": lambda: [shrub(5, 1.0, 0.55, "box", (96, 36, 14), 0.34, rough=0.05, shape=0.2)], "bramble": lambda: [shrub(6, 1.05, 1.45, "bramble", (120, 50, 20), 0.66, rough=0.5, stems=4, extra=("bare", 0.08))],
     "gorse": lambda: [shrub(7, 1.45, 1.10, "gorse", (120, 50, 20), 0.60, rough=0.4, extra=("bare", 0.05))], "fern": lambda: [bracken(), bracken(9)], "stump": lambda: [stump()],
-    "hedge_low": lambda: [hedge(11, 2.0, 0.55, 0.92, [("box", 1.0)], (210, 72, 26), 0.34)], "hedge": lambda: [hedge(12, 3.0, 0.85, 1.72, [("box", 0.80), ("beech", 0.20)], (400, 140, 48), 0.46)],
-    "hedge_field": lambda: [hedge(13, 3.0, 1.35, 1.75, [("hawthorn", 0.72), ("bare", 0.20), ("oak", 0.08)], (330, 124, 46), 0.72, ragged=1.0)],
+    "hedge_low": lambda: [hedge(11, 2.0, 0.55, 0.92, [("box", 1.0)], (60, 40, 16), 0.42, 2 / 3)], "hedge": lambda: [hedge(12, 3.0, 0.85, 1.72, [("box", 1.0)], (110, 76, 28), 0.52, 0.75)],
+    "hedge_field": lambda: [hedge(13, 3.0, 1.35, 1.75, [("hawthorn", 0.90), ("oak", 0.10)], (100, 72, 28), 0.85, 1.0, ragged=1.0)],
     "reed": lambda: [reed()], "cattail": lambda: [cattail()], "rush": lambda: [rush()], "tussock": lambda: [tussock()], "flower_white": lambda: [flower("white", 0.62, 7, 0.0145, 71, umbel=11)],
     "flower_yellow": lambda: [flower("yellow", 0.70, 7, 0.0125, 81, umbel=11)], "flower_violet": lambda: [flower("violet", 0.55, 8, 0.028, 91)], "heather": lambda: [heather()], "dock": lambda: [dock()], "maize": lambda: [maize()],
 }

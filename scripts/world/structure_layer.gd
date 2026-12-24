@@ -69,6 +69,7 @@ func _init(p_world: ValleyWorld) -> void:
 
 func apply_settings() -> void:
 	near_reach = world.levels.object_near
+	world.kit.light = world.levels.light_twins
 	mid_reach = world.levels.cell_mid
 	reach = world.levels.cell_reach
 	_last = Vector3(INF, 0, INF)

@@ -28,7 +28,7 @@ FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container"
               "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone",
              "bandstand", "stall", "goal", "allotment_a", "allotment_b", "allotment_c"}
 # These are many things in one.
-MORE = {"semi_box": (260, 60), "semi_flat": (260, 60), "spoil_heap": (280, 70), "coil_row": (300, 264), "billet_row": (260, 180), "allotment_a": (1200, 160), "allotment_b": (1200, 160), "allotment_c": (1200, 160), "bandstand": (500, 240), "stall": (330, 240)}
+MORE = {"semi_box": (260, 60), "semi_flat": (260, 60), "spoil_heap": (280, 70), "coil_row": (300, 264), "billet_row": (260, 180), "allotment_a": (1300, 160), "allotment_b": (1300, 160), "allotment_c": (1200, 160), "bandstand": (500, 240), "stall": (330, 240)}
 # Things of the country that are props, not buildings: gone beyond 100 m unless named here.
 COUNTRY_PROPS = {"light_string", "awning", "tent", "jetty", "rowing_boat", "sail_boat", "village_pump", "phone_box", "notice_board", "cafe_table", "flower_tub", "pumpkins", "road_works", "beehives", "orchard_set", "hop_row", "stooks", "windsock", "floodlight"}
 MORE.update({n: (260, 90) for n in COUNTRY_PROPS})
