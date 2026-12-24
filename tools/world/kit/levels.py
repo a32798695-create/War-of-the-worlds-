@@ -19,10 +19,10 @@ import meshpack
 from common import cache_path, log, write_pack
 from kernel import CHOICE, CODE, codes
 
-GROUPS = "homes shops farm industry ruins vehicles props country runs".split()
+GROUPS = "homes shops farm industry ruins vehicles props country runs fallen".split()
 # Triangles allowed at each level; the finest level that fits is taken.
-MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "country": 1500, "runs": 140}
-FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "country": 420, "runs": 40}
+MID = {"homes": 1500, "shops": 2000, "farm": 1300, "industry": 2200, "ruins": 2100, "vehicles": 360, "props": 260, "country": 1500, "runs": 140, "fallen": 6000}
+FAR = {"homes": 210, "shops": 320, "farm": 180, "industry": 600, "ruins": 720, "vehicles": 160, "props": 130, "country": 420, "runs": 40, "fallen": 1200}
 # Props that can still be made out beyond 100 m.
 FAR_PROPS = {"lamp_street", "lamp_old", "bale_round", "bale_square", "container", "muck_heap", "coal_heap", "gravel_heap", "scrap_heap", "platform", "gate_field", "sign_road", "hay_feeder", "log_pile", "pipe_stack", "beam_stack", "container_stack", "container_pair", "semi_box", "semi_flat", "spoil_heap", "stone_blocks", "beam_row", "pipe_row", "coil_row", "billet_row",
               "lychgate", "steel_coils", "post_box", "crates", "barrels", "gravestone",

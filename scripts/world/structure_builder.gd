@@ -12,6 +12,8 @@ const NOBODY := 0xffff
 ## Flags.
 const FOLLOWS_GROUND := 1
 const DEAD := 2
+## Stays in sight while the house it is made of sinks into it.
+const RUIN := 4
 ## Fences that throw a shadow worth drawing: [half thickness is ignored], height from the kit.
 const SHADY: Array[String] = ["panel", "wall_stone", "wall_low", "wall_brick", "wall_field", "hedge", "hedge_low", "hedge_field"]
 const HEDGE_HEIGHT: Dictionary[String, float] = {"hedge": 1.75, "hedge_low": 0.95, "hedge_field": 2.0}
@@ -113,6 +115,14 @@ func place_of(row: int) -> Transform3D:
 	return Transform3D(Vector3(x[o], x[o + 4], x[o + 8]), Vector3(x[o + 1], x[o + 5], x[o + 9]), Vector3(x[o + 2], x[o + 6], x[o + 10]), Vector3(x[o + 3], x[o + 7], x[o + 11]))
 
 
+## Whether a point lies within the walls of a building.
+func covers(x: float, z: float, row: int) -> bool:
+	var size: PackedFloat32Array = world.data.tables["kind_size"]
+	var k := (world.data.tables["object_kind"] as PackedInt32Array)[row] * 4
+	var at := place_of(row).affine_inverse() * Vector3(x, 0.0, z)
+	return absf(at.x) < size[k] * 0.5 + 0.2 and absf(at.z) < size[k + 1] * 0.5 + 0.2
+
+
 func build(key: int) -> Payload:
 	var out := Payload.new()
 	var damage := world.damage.cell(wide(key))
@@ -120,8 +130,15 @@ func build(key: int) -> Payload:
 	var solid := Pool.new()
 	var lace := Pool.new()
 	out.rows = rows_of.get(key, PackedInt32Array())
-	_objects(out, damage, origin, solid)
-	_runs(key, damage, origin, solid, lace, out)
+	var shade := PackedVector3Array()
+	_objects(out, damage, origin, solid, shade)
+	_runs(key, damage, origin, solid, lace, shade)
+	if not shade.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = shade
+		out.strips = ArrayMesh.new()
+		out.strips.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	out.solid = solid.to_mesh()
 	out.lace = lace.to_mesh()
 	var span := world.height_span(Vector2(origin.x, origin.z), CELL)
@@ -133,27 +150,36 @@ func build(key: int) -> Payload:
 	var low := minf(out.box.position.y, span.x) - 4.0 if out.box.position.y > 0.5 else span.x - 4.0
 	var high := maxf(out.box.end.y, span.y + 4.0)
 	out.box = AABB(Vector3(out.box.position.x - 1.0, low, out.box.position.z - 1.0), Vector3(out.box.size.x + 2.0, high - low, out.box.size.z + 2.0))
-	_occluder(origin, out)
+	_occluder(origin, out, damage.fallen.keys())
 	return out
 
 
-func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, solid: Pool) -> void:
+## shade collects triangles that only throw a shadow.
+func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, solid: Pool, shade: PackedVector3Array) -> void:
 	var kinds: PackedInt32Array = world.data.tables["object_kind"]
 	var look: PackedByteArray = world.data.tables["object_look"]
 	var kit := world.kit
 	for row in out.rows:
 		var kind := kinds[row]
 		var place := place_of(row)
-		out.spots.append(Vector4(place.origin.x, place.origin.y, place.origin.z, kit.radius[kind]))
+		var fallen := damage.fallen.has(row)
+		# A ruin has no finer level: nobody is ever close enough for one.
+		out.spots.append(Vector4(place.origin.x, place.origin.y, place.origin.z, -1e6 if fallen else kit.radius[kind]))
 		var who := row
 		if damage.toppled.has(row):
 			place = damage.toppled[row]
 			who |= DEAD << 16
 		place.origin -= origin
 		var turn := Transform3D(place.basis.inverse().transposed(), Vector3.ZERO)
-		var levels: Dictionary = kit.part(kit.model_name(kind, look[row * 5 + 4]))
+		var levels: Dictionary = kit.part(kit.model_name(kind, look[row * 5 + 4]) + (WorldKit.FALLEN if fallen else ""))
 		if not levels.has("mid"):
 			continue
+		if fallen:
+			who |= (DEAD | RUIN) << 16
+			var rough: Dictionary = levels["far"]
+			var points := place * (rough["pos"] as PackedVector3Array)
+			for i: int in rough["idx"] as PackedInt32Array:
+				shade.append(points[i])
 		var mid: Dictionary = levels["mid"]
 		var base := solid.add(mid, place, turn, who, solid.near)
 		for wall in 2 if levels.has("mid_00") else 0:
@@ -171,12 +197,11 @@ func _objects(out: Payload, damage: WorldDamage.CellDamage, origin: Vector3, sol
 			solid.add(far, place, turn, who, solid.far)
 
 
-func _runs(key: int, damage: WorldDamage.CellDamage, origin: Vector3, solid: Pool, lace: Pool, out: Payload) -> void:
+func _runs(key: int, damage: WorldDamage.CellDamage, origin: Vector3, solid: Pool, lace: Pool, shade: PackedVector3Array) -> void:
 	var t := world.data.tables
 	var data: PackedFloat32Array = t["run_data"]
 	var start: PackedInt32Array = t["run_start"]
 	var kit := world.kit
-	var shade := PackedVector3Array()
 	for i in range(start[wide(key)], start[wide(key) + 1]):
 		var o := i * 5
 		if cell_of(data[o + 1], data[o + 2]) != key:
@@ -205,16 +230,11 @@ func _runs(key: int, damage: WorldDamage.CellDamage, origin: Vector3, solid: Poo
 		for pair: Array in [["mid", solid, solid.near], ["far", solid, solid.far], ["mid_lace", lace, lace.near], ["far_lace", lace, lace.far]]:
 			if levels.has(pair[0]):
 				(pair[1] as Pool).add(levels[pair[0]], place, turn, who, pair[2])
-	if not shade.is_empty():
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = shade
-		out.strips = ArrayMesh.new()
-		out.strips.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 
 ## Slightly shrunken boxes, so nothing beside or above a roof is ever hidden by mistake.
-func _occluder(origin: Vector3, out: Payload) -> void:
+## What has fallen hides nothing.
+func _occluder(origin: Vector3, out: Payload, fallen: Array[int]) -> void:
 	var list := world.ground.blockers(Vector3(origin.x + CELL * 0.5, 0, origin.z + CELL * 0.5), CELL * 0.5)
 	for o in range(0, list.size(), 6):
 		if list[o] < origin.x or list[o] >= origin.x + CELL or list[o + 1] < origin.z or list[o + 1] >= origin.z + CELL:
@@ -222,6 +242,8 @@ func _occluder(origin: Vector3, out: Payload) -> void:
 		var base := world.data.ground(list[o], list[o + 1])
 		var tall := list[o + 5] - base
 		if list[o + 2] < 2.2 or list[o + 3] < 2.2 or tall < 3.5:
+			continue
+		if fallen.any(func(row: int) -> bool: return covers(list[o], list[o + 1], row)):
 			continue
 		var c := cos(list[o + 4])
 		var s := sin(list[o + 4])

@@ -104,12 +104,25 @@ through `open_ground / set_crater / close_ground`.
 ### Player (what other systems may rely on)
 `Game.player` is a `CharacterBody3D` in group `player`. It implements
 `get_detectability() -> float` (0 hidden .. 1 obvious; from stance, movement, light,
-cover, flashlight), `expose(amount: float, source: Node3D)` (beam or near-miss
-exposure; the player owns the meter, recovery, and emits `Events.player_captured`
-at 1.0), and `get_eye_position() -> Vector3`. Machines call these; always guard with
-`has_method`. Shouting emits `Events.player_rallied` and calls
+cover, flashlight; exactly 0 while the light has taken the player),
+`expose(amount: float, source: Node3D)` (beam or near-miss exposure; the player owns the
+meter, recovery, and emits `Events.player_captured` at 1.0), and
+`get_eye_position() -> Vector3`. Machines call these; always guard with `has_method`.
+Shouting emits `Events.player_rallied` and calls
 `Game.population.rally()`. Flares emit `Events.player_flare_landed`; machines turn
 to look at them.
+
+### Houses that burn
+The ray reports `Game.world.apply_impact(at, radius, strength, &"beam")`. A building takes
+fire there, burns through, stands for 6 to 22 seconds more (`WorldImpacts.STANDS`) and comes
+down: `WorldImpacts.bring_down(row)`. The ruin `<model>_fallen`, made from the same model by
+`tools/world/kit/fallen.py`, takes its place, the old house sinks into it for two seconds
+(`StructureLayer.fall`), and everything that asks how high it stands there gets the new
+answer: collision, line of sight, the machines' map, far tiles and shadows (`object_top`).
+`WorldMemory` keeps it in the saved day. `Events.building_fell(place, size)` tells the others;
+dust, crumbs and sparks are the machine team's (`MachineFx.collapse`). Models without a ruin
+(halls, towers, churches) stay up and smoulder. Where nobody is left a machine turns the ray
+on a house at some of its stops (`HarrowBrain.RAZES`).
 
 ### Menu backdrop
 The machine team delivers `scenes/tripod/harrow_display.tscn`: the full model on its
@@ -229,6 +242,15 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
 - **Level changes**: dither them in the shader over a few metres.
 - **Range of light**: a pixel can be at most 2.0 bright. Glow starts at about 0.9. A thing
   looks bright because its surroundings are dark, not because its energy is 40.
+- **Things that glow**: the engine multiplies the `EMISSION` of a shaded material by the
+  exposure of the picture, but not the `ALBEDO` of an unshaded one. The eye opens wide in the
+  storm, so a lamp that is right at noon turns white at night. `EMISSION * min(0.62 * EXPOSURE,
+  1.0)` holds one brightness. Fire covers what is behind it (`blend_premul_alpha`): added
+  light alone is pale by day.
+- **Sun shadows**: two zones at LOW and MEDIUM, four at HIGH and ULTRA, always fading into
+  each other. The finest one reaches at least 8 m: where it ended closer, a line walked along
+  with the player and walls the sun only brushes were covered in scales. One plain sample per
+  point up to HIGH, or the shade gets grain.
 - **Edges**: 4x MSAA, no TAA. Nothing may rely on moving noise to look smooth. Thin things
   (wires, rails, bars, twigs, grass) keep at least one pixel of width and fade out with
   distance instead. Foliage is cut hard with `CUT()` from `shaders/world/coverage.gdshaderinc`,

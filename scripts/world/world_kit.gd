@@ -6,6 +6,8 @@ extends RefCounted
 const DIR := "res://models/world/kit/"
 const LIBRARIES: Array[String] = ["homes", "shops", "farm", "industry", "ruins", "vehicles", "props", "country"]
 const VARIANTS: Dictionary[String, Array] = {"car": ["car_a", "car_b", "car_c"]}
+## Added to the name of a house: its ruin (tools/world/kit/fallen.py), only as loose arrays.
+const FALLEN := "_fallen"
 ## Drawn by WorldSpans instead.
 const RESIDENT: Array[String] = ["pylon"]
 
@@ -69,6 +71,11 @@ func load_all(data: WorldData) -> void:
 func model_name(kind: int, seed_: int) -> String:
 	var list := variants[kind]
 	return "" if list.is_empty() else list[seed_ % list.size()]
+
+
+## Whether there is a ruin for this kind of building.
+func can_fall(kind: int) -> bool:
+	return not variants[kind].is_empty() and _packed.has(variants[kind][0] + FALLEN)
 
 
 ## Which of its four dresses a side wall without openings wears; the shader has the same.

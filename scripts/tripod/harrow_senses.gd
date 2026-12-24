@@ -100,6 +100,8 @@ func _look_for_player(dt: float, eye: Vector3, facing: float, lamps: HarrowLamps
 func _clarity(eye: Vector3, facing: float, lamps: HarrowLamps, distance: float) -> float:
 	var target: Vector3 = Game.player.call(&"get_eye_position") if Game.player.has_method(&"get_eye_position") else Game.player.global_position + Vector3.UP * 1.6
 	var shows: float = Game.player.call(&"get_detectability")
+	if shows <= 0.0:  # taken: there is nobody left to see
+		return 0.0
 	var reach := _config.sight_range * keenness * lerpf(0.30, 1.0, shows)
 	var seen := clampf(1.0 - distance / reach, 0.0, 1.0) * lerpf(0.45, 1.0, shows)
 	# The slits look forward, the rest of the machine only feels what is close.

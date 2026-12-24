@@ -36,6 +36,7 @@ func _ready() -> void:
 	Events.player_flare_landed.connect(func(at: Vector3, _duration: float) -> void: _spread_noise(at, 1.3))
 	Events.player_rallied.connect(func(at: Vector3, _radius: float) -> void: _spread_noise(at, 0.7))
 	Events.player_captured.connect(func(_by: Node3D) -> void: _on_player_captured())
+	Events.building_fell.connect(fx.collapse)
 
 
 func _exit_tree() -> void:

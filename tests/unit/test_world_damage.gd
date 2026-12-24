@@ -42,6 +42,63 @@ func test_state_survives_saving() -> void:
 	await get_tree().process_frame
 
 
+## A house under the ray: it burns through, stands a while, comes down, and from then on it is
+## a ruin for everybody: drawn, felt, seen over, saved.
+func test_a_house_that_burns_through_comes_down() -> void:
+	var row := 7350  # a terraced house in the town
+	var t := world.data.tables
+	check(world.kit.can_fall((t["object_kind"] as PackedInt32Array)[row]), "there is a ruin for this kind")
+	var place := WorldImpacts.transform_at(t["object_xform"], row * 12)
+	var key := WorldImpacts.key_at(place.origin.x, place.origin.z)
+	check(await go(place.origin.x + 14.0, place.origin.z + 14.0), "the street is ready")
+	var box := StructureBuilder.cell_of(place.origin.x, place.origin.z)
+	var over := place.origin + Vector3.UP * 4.6
+	var through := place.basis.z.normalized() * 10.0
+	check(not world.has_line_of_sight(over - through, over + through), "it hides what is behind it")
+	var roof := felt(place.origin.x, place.origin.z)
+	var said: Array[Vector3] = []
+	var listen := func(_place: Transform3D, size: Vector3) -> void: said.append(size)
+	Events.building_fell.connect(listen)
+	for i in 9:
+		world.apply_impact(place.origin + place.basis.x * (i % 3 - 1.0) + Vector3.UP * 3.0, 2.6, 0.8, &"beam")
+	check_near(world.damage.cell(key).burnt.get(row, 0.0), 1.0, 0.001, "it has burnt through")
+	check(said.is_empty() and not world.damage.cell(key).fallen.has(row), "and still stands")
+	world.impacts.follow(place.origin, WorldImpacts.STANDS.y + 1.0)
+	check_eq(said.size(), 1, "then it comes down once")
+	check(world.damage.cell(key).fallen.has(row), "and is known to have fallen")
+	await wait_physics(2)
+	check(felt(place.origin.x, place.origin.z) < roof - 2.0, "nothing solid is left where its roof was")
+	check(world.has_line_of_sight(over - through, over + through), "one sees over it")
+	world.impacts.bring_down(row)
+	Events.building_fell.disconnect(listen)
+	check_eq(said.size(), 1, "it does not fall twice")
+	var ruin: StructureBuilder.Payload = world.structures.build(box)
+	var at := ruin.rows.find(row)
+	check(at >= 0 and ruin.spots[at].w < -1000.0, "the ruin is part of its cell and never drawn alone")
+	check(ruin.strips != null, "and throws a shadow")
+	for i in 400:
+		await get_tree().process_frame
+		if not world.structures._singles.has(row) and world.structures._stale.is_empty():
+			break
+	check(not world.structures._singles.has(row), "the sinking house is gone in the end")
+	var state := world.save_state()
+	check((state["fallen"] as PackedInt32Array).has(row), "a saved game knows")
+	var other := await load_world()
+	other.load_state(bytes_to_var(var_to_bytes(state)) as Dictionary)
+	check(other.damage.cell(key).fallen.has(row), "and brings the ruin back")
+	check(other.has_line_of_sight(over - through, over + through), "as low as it was")
+	# A game saved before houses could fall: one that had burnt through falls soon.
+	state.erase("fallen")
+	var older := await load_world()
+	older.load_state(state)
+	check(not older.damage.cell(key).fallen.has(row), "an older game has it standing")
+	older.impacts.follow(place.origin, WorldImpacts.STANDS.y + 1.0)
+	check(older.damage.cell(key).fallen.has(row), "but not for long")
+	other.queue_free()
+	older.queue_free()
+	await get_tree().process_frame
+
+
 func test_lists_do_not_grow_without_end() -> void:
 	for i in 3000:
 		world.memory.note_tree(i, Vector3(1, 0, 0))

@@ -6,6 +6,8 @@ extends Node
 
 const TALL: Array[String] = ["lamp_street", "lamp_old", "sign_street", "sign_road", "sign_arm", "sign_bus", "pole_wood"]
 const VEHICLES: Array[String] = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat"]
+## Seconds a house stands after it has burnt through.
+const STANDS := Vector2(6.0, 22.0)
 ## Fence kinds of stone: broken down but not flattened.
 const STONE: Array[String] = ["wall_stone", "wall_low", "wall_brick", "wall_field"]
 
@@ -13,6 +15,8 @@ var world: ValleyWorld
 var fires: WorldFires
 
 var _buildings: Dictionary[int, PackedInt32Array] = {}
+## Houses that have burnt through -> seconds until they come down.
+var _doomed: Dictionary[int, float] = {}
 var _rng := RandomNumberGenerator.new()
 
 
@@ -39,6 +43,10 @@ func apply(position: Vector3, radius: float, strength: float, kind: StringName) 
 
 func follow(focus: Vector3, delta: float) -> void:
 	fires.follow(focus, delta)
+	for row: int in _doomed.keys():
+		_doomed[row] -= delta
+		if _doomed[row] <= 0.0:
+			bring_down(row)
 
 
 # --- The four kinds ----------------------------------------------------------------------------------
@@ -250,10 +258,52 @@ func _burn_building(row: int, amount: float) -> void:
 	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.burnt[row] = now)
 	world.state_map.set_burnt(row, now)
 	world.memory.note_burnt(row, now)
+	var kind := (t["object_kind"] as PackedInt32Array)[row]
+	if now >= 1.0:
+		doom(row)
 	if now >= 0.3:
-		var k := (t["object_kind"] as PackedInt32Array)[row] * 4
+		var k := kind * 4
 		var spread := Vector3(minf(size[k], 16.0) * 0.32, 1.2, minf(size[k + 1], 16.0) * 0.32)
 		fires.add(place.origin + Vector3.UP * minf(size[k + 2] * 0.72, 9.0), spread, 90.0 * now, 240.0)
+
+
+## It has burnt through and will not stand much longer.
+func doom(row: int) -> void:
+	if world.kit.can_fall((world.data.tables["object_kind"] as PackedInt32Array)[row]):
+		_doomed[row] = _rng.randf_range(STANDS.x, STANDS.y)
+
+
+## The roof falls in and takes most of the walls with it.
+func bring_down(row: int) -> void:
+	_doomed.erase(row)
+	var place := transform_at(world.data.tables["object_xform"], row * 12)
+	if world.damage.cell(key_at(place.origin.x, place.origin.z)).fallen.has(row):
+		return
+	var bulk := ruin(row)
+	world.structures.fall(row, place, bulk.y)
+	fires.sink(place.origin, maxf(bulk.x, bulk.z) * 0.5)
+	Sfx.play_3d(&"house_collapse", place.origin + Vector3.UP * bulk.y * 0.4, clampf(bulk.x * bulk.y * bulk.z / 130.0 - 7.0, -7.0, 0.0))
+	Events.camera_shake.emit(place.origin, 0.55, 130.0, 1.6)
+	Events.ground_impact.emit(place.origin, maxf(bulk.x, bulk.z), 0.8)
+	Events.building_fell.emit(place, bulk)
+
+
+## From now on this house is a ruin, for everyone who asks. Returns what it measured: width,
+## height, depth.
+func ruin(row: int) -> Vector3:
+	var t := world.data.tables
+	var place := transform_at(t["object_xform"], row * 12)
+	var size: PackedFloat32Array = t["kind_size"]
+	var k := (t["object_kind"] as PackedInt32Array)[row] * 4
+	var bulk := Vector3(size[k], size[k + 2], size[k + 1])
+	var key := key_at(place.origin.x, place.origin.z)
+	var left := place.origin.y + minf(bulk.y * 0.36, 2.8)
+	world.damage.write(key, func(c: WorldDamage.CellDamage) -> void: c.fallen[row] = true)
+	world.memory.note_fallen(row)
+	world.state_map.set_top(row, left - 0.9)
+	world.ground.lower(place.origin, maxf(bulk.x, bulk.z), world.structures.builder.covers.bind(row), left)
+	world.bodies.lower(key)
+	return bulk
 
 
 func _burn_objects(position: Vector3, radius: float) -> void:

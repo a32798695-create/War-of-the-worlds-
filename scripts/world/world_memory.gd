@@ -23,6 +23,8 @@ var _trees: Dictionary[int, int] = {}
 var _fences: Dictionary[int, int] = {}
 ## Building or vehicle -> how badly it has burnt, 0..255.
 var _burnt: Dictionary[int, int] = {}
+## Buildings that have come down.
+var _fallen: Dictionary[int, int] = {}
 var _moved: Dictionary[int, Transform3D] = {}
 ## x, z, radius, burn in whole 1/255 + press as the fraction.
 var _marks := PackedVector4Array()
@@ -47,6 +49,10 @@ func note_fence(row: int, flat: float) -> void:
 
 func note_burnt(row: int, amount: float) -> void:
 	_note(_burnt, row, int(amount * 255.0), BUILDINGS)
+
+
+func note_fallen(row: int) -> void:
+	_note(_fallen, row, 1, BUILDINGS)
 
 
 func note_moved(row: int, to: Transform3D) -> void:
@@ -92,6 +98,7 @@ func save() -> Dictionary:
 		"trees": PackedInt32Array(_trees.keys().slice(-TREES)), "tree_state": PackedInt32Array(_trees.values().slice(-TREES)),
 		"fences": PackedInt32Array(_fences.keys().slice(-FENCES)), "fence_state": PackedByteArray(_fences.values().slice(-FENCES)),
 		"burnt": PackedInt32Array(_burnt.keys().slice(-BUILDINGS)), "burnt_state": PackedByteArray(_burnt.values().slice(-BUILDINGS)),
+		"fallen": PackedInt32Array(_fallen.keys().slice(-BUILDINGS)),
 		"moved": PackedInt32Array(_moved.keys().slice(-OBJECTS)), "moved_to": moved,
 		"marks": _marks.slice(-MARKS), "fires": world.impacts.fires.save(FIRES),
 	}
@@ -152,6 +159,14 @@ func _restore_objects(state: Dictionary, stale: Dictionary[int, bool]) -> void:
 		world.damage.write(WorldImpacts.key_at(xform[row * 12 + 3], xform[row * 12 + 11]), func(c: WorldDamage.CellDamage) -> void: c.burnt[row] = amount)
 		world.state_map.set_burnt(row, amount)
 		note_burnt(row, amount)
+	# Sessions saved by the first versions know nothing of fallen houses.
+	var fallen: PackedInt32Array = state.get("fallen", PackedInt32Array())
+	for row in fallen:
+		world.impacts.ruin(row)
+		stale[WorldImpacts.key_at(xform[row * 12 + 3], xform[row * 12 + 11])] = true
+	for i in burnt.size():
+		if burnt_state[i] == 255 and kinds[burnt[i]] < world.kit.building_kinds and not fallen.has(burnt[i]):
+			world.impacts.doom(burnt[i])
 	var moved: PackedInt32Array = state["moved"]
 	var to: PackedFloat32Array = state["moved_to"]
 	for i in moved.size():

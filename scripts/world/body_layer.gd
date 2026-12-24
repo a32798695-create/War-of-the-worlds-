@@ -232,6 +232,20 @@ func _on_ground_changed(position: Vector3, radius: float) -> void:
 			_dirty[key] = area.merge(_dirty[key]) if _dirty.has(key) else area
 
 
+## A building has come down: its boxes end where its walls end now (WorldGround.lower).
+func lower(key: int) -> void:
+	var c: Cell = cells.get(key)
+	if c == null:
+		return
+	var p := Payload.new()
+	var at := corner(key)
+	p.ground_at = Vector3(at.x + cell * 0.5, 0, at.y + cell * 0.5)
+	_collect_buildings(at, p)
+	for i in mini(p.solid, c.shapes.size()):
+		PhysicsServer3D.shape_set_data(c.shapes[i], p.halves[i])
+		PhysicsServer3D.body_set_shape_transform(c.bodies[0], i + 1, p.boxes[i])
+
+
 ## Fences or trees of a cell have been knocked down: gather the rest again.
 func renew(key: int) -> void:
 	if cells.has(key):

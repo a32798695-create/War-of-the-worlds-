@@ -2,8 +2,10 @@ extends Node
 ## Plays the whole game headless at high speed and checks that it holds together.
 ## Use through tools/common/soak.sh.
 ##
-## Options: --minutes=12 (game time after the invasion starts), --speed=20,
-## --chapter=storm. Prints a line per game minute and a verdict.
+## Options: --minutes=12 (game time after the invasion starts), --speed=20, --chapter=storm,
+## --watch to hear what every machine decides. Prints a line per game minute and a verdict.
+## A machine lives in steps of 0.03 s times the speed: houses burn as they do for a player only at
+## a speed of 4 or less. The player stands where the day begins and goes on after being taken.
 
 var _minutes := 12.0
 var _speed := 20.0
@@ -14,6 +16,8 @@ var _wait_seconds := 0.0
 var _rise_seconds := 0.0
 var _footfalls := 0
 var _shots := 0
+var _houses := 0
+var _taken := 0
 var _spawned := 0
 var _last_positions: Dictionary[Node3D, Vector3] = {}
 var _still_time: Dictionary[Node3D, float] = {}
@@ -36,7 +40,15 @@ func _ready() -> void:
 			_strike_places[at] = _strike_places.get(at, 0) + 1)
 	Events.machine_footfall.connect(func(_m: Node3D, _p: Vector3, _s: float) -> void: _footfalls += 1)
 	Events.machine_weapon_fired.connect(func(_m: Node3D, _o: Vector3, _t: Vector3) -> void: _shots += 1)
+	Events.building_fell.connect(func(_p: Transform3D, _size: Vector3) -> void: _houses += 1)
 	Events.machine_spawned.connect(func(_m: Node3D) -> void: _spawned += 1)
+	Events.player_captured.connect(func(_by: Node3D) -> void:
+		_taken += 1
+		await get_tree().create_timer(8.0, false).timeout
+		_go_on())
+	if OS.get_cmdline_user_args().has("--watch"):
+		Events.machine_state_changed.connect(_tell)
+		Events.building_fell.connect(func(place: Transform3D, size: Vector3) -> void: print("SOAK   a house comes down at %s, %s" % [place.origin.round(), size.round()]))
 	Game.chapter = StringName(chapter)
 	_run.call_deferred()
 
@@ -77,6 +89,31 @@ func _run() -> void:
 	_verdict()
 
 
+## Press the button on the page, as nobody sits in front of it.
+func _go_on() -> void:
+	for entry: UiEntry in get_tree().root.find_children("*", "UiEntry", true, false):
+		if entry.is_visible_in_tree() and entry.caption.begins_with("Go on from"):
+			entry.pressed.emit()
+			return
+	_problem("no way to go on after being taken")
+
+
+func _tell(node: Node3D, state: StringName) -> void:
+	var machine := node as Harrow
+	if machine == null or machine.brain == null:
+		return
+	var brain := machine.brain
+	var at := machine.global_position
+	var prey := brain._prey() if state in [&"stalk", &"hunt", &"charge", &"fire", &"recover"] else Vector3.INF
+	print("SOAK   %s %-11s at (%.0f, %.0f)  people %d  prey %s, %.0f m away%s  ray at %s  taken %d" % [machine.name, state, at.x, at.z, brain.senses.people_count,
+		prey.round() if prey != Vector3.INF else "none", at.distance_to(prey) if prey != Vector3.INF else 0.0, " (a house)" if not brain._house.is_empty() else "",
+		brain.weapon.impact.round(), brain.weapon.taken])
+	if brain._hunts_player and Game.player is PlayerBody:
+		var player := Game.player as PlayerBody
+		print("SOAK     the player at %s: burnt %.2f, taken %d times, under a roof %s, seen %s" % [player.global_position.round(), player.exposure.ratio,
+			player.exposure.times_taken, Game.world.is_sheltered(player.get_eye_position()), brain.senses.spotted])
+
+
 func _watch_machines(delta: float) -> void:
 	for machine: Node3D in Game.machines.get_machines():
 		var at := machine.global_position
@@ -103,9 +140,9 @@ func _check_population() -> void:
 
 
 func _report(clock: float) -> void:
-	print("SOAK %4.0f s  phase %-10s machines %d  active %4d  evacuated %4d  captured %4d  steps %d  shots %d  fps %d  mem %d MB  nodes %d" % [
+	print("SOAK %4.0f s  phase %-10s machines %d  active %4d  evacuated %4d  captured %4d  steps %d  shots %d  houses down %d  player taken %d  fps %d  mem %d MB  nodes %d" % [
 		clock, Game.Phase.keys()[Game.phase], Game.machines.get_machines().size(), Game.population.get_active_count(),
-		Game.population.get_evacuated_count(), Game.population.get_captured_count(), _footfalls, _shots,
+		Game.population.get_evacuated_count(), Game.population.get_captured_count(), _footfalls, _shots, _houses, _taken,
 		Engine.get_frames_per_second(), OS.get_static_memory_usage() / 1048576, get_tree().get_node_count()])
 
 

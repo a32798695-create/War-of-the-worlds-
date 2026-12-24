@@ -224,6 +224,32 @@ func footfall(at: Vector3, strength: float, surface: WorldProvider.Surface, wate
 		chunk(at + out * _rng.randf_range(1.0, 3.6) + Vector3.UP * 0.2, (out * _rng.randf_range(1.5, 6.0) + Vector3.UP * _rng.randf_range(3.0, 8.0)) * strength, 0.08 + 0.26 * pow(_rng.randf(), 2.5), tone, at.y, _rng.randf_range(4.0, 7.0))
 
 
+## A house comes down: dust is pressed out of every opening and rolls away over the ground,
+## a brown cloud stands up over the heap, and pieces of the roof jump about.
+func collapse(place: Transform3D, size: Vector3) -> void:
+	var some := share() * clampf(sqrt(size.x * size.z) / 9.0, 0.4, 1.6)
+	var wet := Game.weather.get_rain() if Game.weather else 0.0
+	var low := place.origin.y
+	var rim := func(a: float, y: float) -> Vector3: return place * Vector3(cos(a) * size.x * 0.52, y, sin(a) * size.z * 0.52)
+	for k in int(ceilf(24.0 * some)):
+		var a := TAU * k / ceilf(24.0 * some) + _rng.randf_range(-0.15, 0.15)
+		var from: Vector3 = rim.call(a, _rng.randf_range(0.4, size.y * 0.3))
+		var out := (from - place.origin).slide(Vector3.UP).normalized()
+		puff(dust, from, out * _rng.randf_range(4.0, 9.5) + Vector3.UP * _rng.randf_range(0.2, 1.6), low - 0.4, _rng.randf_range(1.5, 2.3), 0.0, lerpf(1.0, 0.6, wet))
+	# The heart of the house goes last and highest.
+	for k in int(ceilf(11.0 * some)):
+		var from: Vector3 = rim.call(_rng.randf() * TAU, 0.0)
+		from = from.lerp(place.origin, _rng.randf_range(0.3, 0.9)) + Vector3.UP * size.y * _rng.randf_range(0.1, 0.6)
+		puff(burnt if k % 3 == 0 else pit_dust, from, Vector3(_rng.randfn(), _rng.randf_range(1.5, 5.5), _rng.randfn()), low - 0.4, _rng.randf_range(1.4, 2.2), 0.0, 0.9, 0.5 if k % 3 == 0 else 0.0)
+	for k in int(46.0 * some):
+		var from: Vector3 = rim.call(_rng.randf() * TAU, _rng.randf_range(0.2, 0.8) * size.y)
+		var out := (from - place.origin).slide(Vector3.UP).normalized()
+		chunk(from, out * _rng.randf_range(0.5, 4.5) + Vector3.UP * _rng.randf_range(-1.0, 4.0), 0.10 + 0.5 * pow(_rng.randf(), 2.5), Color(0.20, 0.13, 0.10) if k % 2 else Color(0.09, 0.075, 0.065), low, _rng.randf_range(6.0, 10.0), 0.18)
+	for k in int(34.0 * some):
+		var from: Vector3 = rim.call(_rng.randf() * TAU, _rng.randf_range(0.2, 0.7) * size.y)
+		spark(from.lerp(place.origin + Vector3.UP * 2.0, 0.5), Vector3(_rng.randfn(), _rng.randf_range(2.0, 9.0), _rng.randfn()), 0.045, Color(1.0, 0.42, 0.12) * _rng.randf_range(0.5, 1.4), _rng.randf_range(1.2, 3.2), -0.6, 0.9, 0.03)
+
+
 func _splash(at: Vector3, strength: float, water: float, some: float) -> void:
 	var top := at.y + water
 	for k in int(ceilf(8.0 * some)):

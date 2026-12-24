@@ -123,6 +123,57 @@ func test_a_hidden_player_is_left_alone() -> void:
 	check(prey.exposed == 0.0, "no ray on somebody who hides")
 
 
+## While the player decides how to go on, the machine must not fire at the empty spot.
+func test_a_player_who_has_been_taken_is_gone() -> void:
+	director.get_nav().finish_build()
+	_put_player(Vector3(0.0, 0.0, 60.0))
+	prey.shows = 0.0
+	var machine := director.spawn_machine(Vector3(0.0, 0.0, 0.0), PI) as Harrow
+	var shots := 0
+	var surest := 0.0
+	for k in 60:
+		simulate(machine, 0.5)
+		surest = maxf(surest, machine.brain.senses.suspicion)
+		if machine.brain.weapon.is_busy() and machine.brain._house.is_empty():
+			shots += 1
+	check(surest == 0.0 and not machine.brain.senses.spotted, "there is nobody to see (%.2f)" % surest)
+	check(shots == 0 and prey.exposed == 0.0, "and nothing to shoot at")
+
+
+## Where nobody is left it turns the ray on the houses now and then, and goes on searching.
+func test_an_empty_village_is_burnt() -> void:
+	director.get_nav().finish_build()
+	var info := stage.get_settlements()[0]
+	var machine := director.spawn_machine(Vector3(info.center.x - 70.0, 0.0, info.center.z - 40.0), PI) as Harrow
+	machine.brain.haunts.place = 0
+	machine.brain._enter(HarrowBrain.State.SEARCH)
+	var on_house := 0
+	var shots := 0
+	var was_firing := false
+	var states: Array[StringName] = []
+	var note := func(_machine: Node3D, state: StringName) -> void: states.append(state)
+	Events.machine_state_changed.connect(note)
+	for k in 1600:
+		simulate(machine, 0.1)
+		var firing := machine.brain.weapon.phase == HarrowWeapon.Phase.FIRE
+		if firing:
+			var at := machine.brain.weapon.impact
+			var walls := stage.get_blockers(at, 30.0)
+			for i in range(0, walls.size(), 6):
+				if HarrowFooting.distance_to_box(at.x, at.z, walls, i) < 1.0:
+					on_house += 1
+					break
+		elif was_firing:
+			shots += 1
+			if shots >= 2:
+				break
+		was_firing = firing
+	Events.machine_state_changed.disconnect(note)
+	check(shots >= 1, "it has fired %d times: %s" % [shots, states])
+	check(on_house > 12 * shots, "the ray lay on houses for %.1f s" % (on_house * 0.1))
+	check(states.has(&"search") or shots >= 2, "and the search goes on: %s" % [states])
+
+
 func test_two_machines_come_back_as_they_were() -> void:
 	director.get_nav().finish_build()
 	var a := director.spawn_machine(Vector3(-200.0, 0.0, -100.0), 0.4) as Harrow

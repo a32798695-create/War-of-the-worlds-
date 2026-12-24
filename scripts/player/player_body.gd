@@ -82,6 +82,8 @@ func _ready() -> void:
 
 ## 0 hidden .. 1 obvious: what a searching machine can make of the player.
 func get_detectability() -> float:
+	if exposure.is_taken:
+		return 0.0
 	var world := Game.world
 	var seen: float = [0.42, 0.55, 0.72, 1.0, 0.36, 0.30][pace]
 	if crouched and pace == Pace.STILL:

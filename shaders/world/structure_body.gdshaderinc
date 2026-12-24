@@ -66,7 +66,8 @@ void vertex() {
 		v_state.x = hash12(floor(MODEL_MATRIX[3].xz * 4.0 + 0.5));
 	}
 #else
-		gone = (q.a & 1) != 0;
+		// A ruin stays in sight while its house, drawn alone, sinks into it.
+		gone = (q.a & 1) != 0 && (flags & 4) == 0;
 	} else {
 		v_state.x = CUSTOM0.a;
 	}

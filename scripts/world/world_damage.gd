@@ -8,6 +8,8 @@ class CellDamage:
 	var toppled: Dictionary[int, Transform3D] = {}
 	## Building row -> burnt 0..1.
 	var burnt: Dictionary[int, float] = {}
+	## Rows of buildings that have come down after burning through.
+	var fallen: Dictionary[int, bool] = {}
 	## Fence piece row -> crushed 0..1.
 	var crushed: Dictionary[int, float] = {}
 	## Tree number in its cell -> fall direction (x, z) and burn (y).
@@ -25,6 +27,7 @@ func cell(key: int) -> CellDamage:
 		var c := _cells[key]
 		out.toppled = c.toppled.duplicate()
 		out.burnt = c.burnt.duplicate()
+		out.fallen = c.fallen.duplicate()
 		out.crushed = c.crushed.duplicate()
 		out.trees = c.trees.duplicate()
 	_lock.unlock()

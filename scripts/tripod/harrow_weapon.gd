@@ -62,6 +62,11 @@ func is_busy() -> bool:
 	return phase == Phase.CHARGE or phase == Phase.FIRE
 
 
+## How far the ray still is from where it should go, on the ground.
+func get_gap() -> float:
+	return Vector2(target.x - _spot.x, target.z - _spot.z).length()
+
+
 ## Seconds until it can fire again.
 func get_wait() -> float:
 	return _config.cooldown_seconds - time if phase == Phase.COOL else 0.0

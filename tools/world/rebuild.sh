@@ -4,7 +4,7 @@
 #   tools/world/rebuild.sh places    design_places.py, s5 or anything later (5 min)
 #   tools/world/rebuild.sh maps      s6 or anything later: covers of the ground, tables, trees (4 min)
 #   tools/world/rebuild.sh paving    only the look of carriageways and pavements (1 min)
-#   tools/world/rebuild.sh models    kit/build.py made some models again (1 min)
+#   tools/world/rebuild.sh models    kit/build.py made some models again: ruins, levels (2 min)
 # One stage after the other; JOBS=4 runs those that do not need each other side by side.
 # FONTS names a folder with the fonts of docs/credits/world.md; without it the map in the
 # player's hand stays as it is. Needs the scratch files of an earlier run in tools/world/_cache.
@@ -41,6 +41,7 @@ if [ "$1" = roads ] || [ "$1" = places ] || [ "$1" = maps ]; then
   pack trees_table
 fi
 if [ "$1" = paving ]; then stage s7_meshes; meet; stage s9_ground_meshes; meet; fi
+if [ "$1" = models ]; then run fallen $PYTHON tools/world/kit/fallen.py; meet; fi
 if [ "$1" != paving ]; then
   run levels $PYTHON tools/world/kit/levels.py; meet
   stage s12_far; meet

@@ -38,7 +38,8 @@ func setup(p_data: WorldData, p_scars: WorldScars) -> void:
 	var t := data.tables
 	_tile_index = t["tile_index"]
 	_tile_data = t["tile_data"]
-	_blockers = t["blockers"]
+	# A copy of its own: lower() writes into it while workers read, so it must never move.
+	_blockers = (t["blockers"] as PackedFloat32Array).duplicate()
 	_blocker_start = t["blocker_start"]
 	_blocker_items = t["blocker_items"]
 	_deck_points = t["deck_points"]
@@ -155,6 +156,16 @@ func blockers(center: Vector3, radius: float) -> PackedFloat32Array:
 				if absf(_blockers[o] - center.x) < reach and absf(_blockers[o + 1] - center.z) < reach:
 					out.append_array(_blockers.slice(o, o + 6))
 	return out
+
+
+## What is left of a building hides less: every box it is made of now ends at this height.
+func lower(center: Vector3, radius: float, belongs: Callable, top: float) -> void:
+	for r in range(maxi(int((center.z - radius + WorldData.HALF) / CELL), 0), mini(int((center.z + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
+		for c in range(maxi(int((center.x - radius + WorldData.HALF) / CELL), 0), mini(int((center.x + radius + WorldData.HALF) / CELL), CELLS - 1) + 1):
+			for k in range(_blocker_start[r * CELLS + c], _blocker_start[r * CELLS + c + 1]):
+				var o := _blocker_items[k] * 6
+				if _blockers[o + 5] > top and belongs.call(_blockers[o], _blockers[o + 1]):
+					_blockers[o + 5] = top
 
 
 ## Terrain first (cheap), then every box along the way.

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=95 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=99 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -52,15 +52,18 @@
 [ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s48"]
 [ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s49"]
 [ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s50"]
-[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s51"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s52"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s53"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s54"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s55"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s56"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s57"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s58"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s59"]
+[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_1.ogg" id="s51"]
+[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_2.ogg" id="s52"]
+[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_3.ogg" id="s53"]
+[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s54"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s55"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s56"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s57"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s58"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s59"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s60"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s61"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s62"]
 
 [sub_resource type="Resource" id="wind_calm"]
 script = ExtResource("entry")
@@ -396,9 +399,23 @@ pitch_jitter = 0.08
 muffled = true
 caption = "[glass breaks]"
 
+[sub_resource type="Resource" id="house_collapse"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s51"), ExtResource("s52"), ExtResource("s53")])
+volume_db = 5.0
+bus = &"Effects"
+unit_size = 45.0
+max_distance = 1100.0
+travel_delay = true
+distance_cutoff_hz = 2800.0
+max_voices = 3
+priority = 7
+pitch_jitter = 0.08
+caption = "[a house comes down]"
+
 [sub_resource type="Resource" id="radio_static"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s51")])
+streams = Array[AudioStream]([ExtResource("s54")])
 volume_db = -4.0
 bus = &"Effects"
 unit_size = 3.0
@@ -408,7 +425,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="radio_calm"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s52"), ExtResource("s53"), ExtResource("s54")])
+streams = Array[AudioStream]([ExtResource("s55"), ExtResource("s56"), ExtResource("s57")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -417,7 +434,7 @@ pitch_jitter = 0.03
 
 [sub_resource type="Resource" id="radio_broken"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s55"), ExtResource("s56"), ExtResource("s57")])
+streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59"), ExtResource("s60")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -426,7 +443,7 @@ pitch_jitter = 0.04
 
 [sub_resource type="Resource" id="radio_lost"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59")])
+streams = Array[AudioStream]([ExtResource("s61"), ExtResource("s62")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -464,6 +481,7 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"ground_tremor": SubResource("ground_tremor"),
 &"tree_break": SubResource("tree_break"),
 &"glass_break": SubResource("glass_break"),
+&"house_collapse": SubResource("house_collapse"),
 &"radio_static": SubResource("radio_static"),
 &"radio_calm": SubResource("radio_calm"),
 &"radio_broken": SubResource("radio_broken"),

@@ -60,6 +60,17 @@ func add(position: Vector3, spread: Vector3, life: float, ash: float) -> void:
 	_wait = 0.0
 
 
+## A house has come down: what burnt under its roof burns on in the heap.
+func sink(place: Vector3, reach: float) -> void:
+	for fire in fires:
+		if Vector2(fire.position.x - place.x, fire.position.z - place.z).length() < reach:
+			fire.position.y = place.y + 0.9
+			fire.life = maxf(fire.life, fire.age + 50.0)
+			for e in _emitters:
+				if e.fire == fire:
+					e.root.position = fire.position
+
+
 ## Position, spread, age, life and ash of the last `limit` fires.
 func save(limit: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()

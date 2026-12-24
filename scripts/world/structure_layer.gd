@@ -11,6 +11,8 @@ extends WorldLayer
 const FINE := 1e6
 const COARSE := 1e-6
 const NEAR_SLACK := 4.0
+## Seconds a house takes to come down.
+const FALL_SECONDS := 1.9
 ## Too small for their shadow to be missed.
 const NO_SHADOW: Array[String] = ["gate_small", "sign_street", "sign_arm", "washing_line", "sign_bus", "litter_bin"]
 
@@ -262,6 +264,25 @@ func move(row: int, from: Transform3D, to: Transform3D, seconds: float, hop: flo
 	world.state_map.set_moved(row)
 	RenderingServer.instance_geometry_set_cast_shadows_setting(s.rid, RenderingServer.SHADOW_CASTING_SETTING_ON)
 	RenderingServer.instance_geometry_set_shader_parameter(s.rid, &"self_", Vector4(row, 1.0, 0, 0))
+
+
+## A house comes down: it sinks and leans while its ruin, which WorldDamage already asks for,
+## appears around it. A little narrower than its own walls, so the two never flicker.
+func fall(row: int, place: Transform3D, height: float) -> void:
+	var key := StructureBuilder.cell_of(place.origin.x, place.origin.z)
+	if not cells.has(key):
+		return
+	var s := _single(row, key)
+	if s != null:
+		var lean := Basis(Vector3.FORWARD.rotated(Vector3.UP, row * 2.4), 0.13)
+		s.from = place.scaled_local(Vector3(0.965, 1.0, 0.965))
+		s.to = Transform3D(lean * s.from.basis, place.origin + Vector3.DOWN * height * 1.04)
+		s.time = 0.0
+		s.length = FALL_SECONDS
+		s.hop = 0.0
+		s.pinned = true
+		RenderingServer.instance_geometry_set_shader_parameter(s.rid, &"self_", Vector4(row, 1.0, 0, 0))
+	renew(key)
 
 
 ## Something in the cell has changed for good: merge it again.

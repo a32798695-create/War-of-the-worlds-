@@ -6,7 +6,8 @@ extends RefCounted
 ##   state        does                                      leaves for
 ##   AWAKEN       stands, looks around                      TRAVEL
 ##   TRAVEL       walks to a place where people live        SEARCH on arrival
-##   SEARCH       visits a few points there, lamps sweeping TRAVEL when done
+##   SEARCH       visits a few points there, lamps sweeping TRAVEL when done, or CHARGE:
+##                where nobody is left it burns a house down now and then
 ##   INVESTIGATE  goes to a noise or a shape, looks closer  what it did before
 ##   STALK        follows people it sees                    CHARGE, INVESTIGATE
 ##   HUNT         runs after the player                     CHARGE, INVESTIGATE
@@ -29,6 +30,8 @@ const HORN_SECONDS := 5.0
 const HORN_PAUSE := 50.0
 ## Decisions per second.
 const THINK_EVERY := 0.2
+## Share of the stops of a search at which it turns the ray on a house.
+const RAZES := 0.45
 
 var state := State.AWAKEN
 ## Seconds in this state.
@@ -53,6 +56,8 @@ var _interest := Vector3.INF
 var _after_horn := State.TRAVEL
 var _last_horn := -1000.0
 var _hunts_player := false
+## The house it is burning down: the two ends of its longer side, on the ground.
+var _house := PackedVector3Array()
 var _told_spotted := false
 var _next_shot := 0.0
 # Personality.
@@ -124,11 +129,15 @@ func _enter(next: State) -> void:
 	state = next
 	time = 0.0
 	_rest = 0.0
+	if not is_attacking() and next != State.SEARCH:
+		_house.clear()
 	match next:
 		State.TRAVEL:
 			_set_out()
 		State.SEARCH:
-			_stops_left = _rng.randi_range(3, 5)
+			if _house.is_empty():
+				_stops_left = _rng.randi_range(3, 5)
+			_house.clear()  # and on with the search it broke off
 			pilot.stop()
 		State.INVESTIGATE:
 			pilot.go(Vector2(_interest.x, _interest.z), 8.0 * _pace, 38.0)
@@ -251,7 +260,38 @@ func _go_on() -> void:
 				_enter(State.TRAVEL)
 				return
 			_stops_left -= 1
+			if _rng.randf() < RAZES and _choose_house():
+				_hunts_player = false
+				_enter(State.CHARGE)
+				return
 			pilot.go(haunts.search_point(_walk.body), 4.6 * _pace, 12.0)
+
+
+## A house worth burning within reach of the ray, the more in front of the bell the better.
+func _choose_house() -> bool:
+	if not weapon.is_ready() or _clock < _next_shot:
+		return false
+	var walls := _walk.footing.get_blockers()
+	var ahead := HarrowLocomotion.direction(_walk.face_yaw)
+	var best := INF
+	for i in range(0, walls.size(), 6):
+		var at := Vector3(walls[i], 0.0, walls[i + 1])
+		at.y = Game.world.get_height(at.x, at.z)
+		var tall := walls[i + 5] - at.y
+		var wide := maxf(walls[i + 2], walls[i + 3])
+		var way := Vector2(at.x, at.z) - _walk.body
+		var d := way.length()
+		# Neither sheds nor halls nor what burnt down before, and nobody beside it unawares.
+		if tall < 4.5 or tall > 14.0 or minf(walls[i + 2], walls[i + 3]) < 2.2 or wide > 11.0 or d < 34.0 or d > 98.0:
+			continue
+		if Game.player and Game.player.global_position.distance_to(at) < wide + 16.0:
+			continue
+		var worth := absf(way.angle_to(ahead)) * 20.0 + absf(d - 60.0) * 0.4 + _rng.randf_range(0.0, 25.0)
+		if worth < best:
+			best = worth
+			var along := (Vector3.RIGHT if walls[i + 2] > walls[i + 3] else Vector3.BACK).rotated(Vector3.UP, walls[i + 4]) * wide * 0.85
+			_house = PackedVector3Array([at - along, at + along])
+	return best < INF
 
 
 ## True once the machine has stood here long enough. One foot shifts meanwhile.
@@ -290,6 +330,8 @@ func _chase() -> void:
 func _prey() -> Vector3:
 	if _hunts_player:
 		return senses.player_at
+	if not _house.is_empty():
+		return _house[0] if state != State.FIRE else weapon.target
 	if senses.people_at != Vector3.INF:
 		_interest = senses.people_at
 	return _interest
@@ -299,6 +341,11 @@ func _guide_ray() -> void:
 	if _hunts_player:
 		if senses.unseen_for < 1.0:
 			weapon.target = senses.player_at
+		return
+	if not _house.is_empty():
+		# From one end of the house to the other and back.
+		if weapon.get_gap() < 1.5:
+			weapon.target = _house[1] if weapon.target.is_equal_approx(_house[0]) else _house[0]
 		return
 	# From one person to the next, as long as there are any near the ray.
 	var next := Vector3.INF

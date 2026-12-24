@@ -1,8 +1,8 @@
-"""Things that give way: trees and windows. All synthesised.
+"""Things that give way: trees, windows and burnt-out houses. All synthesised.
 
-  make_breakage.py [tree] [glass]     writes audio/breakage/*.ogg
+  make_breakage.py [tree] [glass] [house]     writes audio/breakage/*.ogg
 
-Each sound is a story of single small events (fibres, shards) that come
+Each sound is a story of single small events (fibres, shards, stones) that come
 thick at the moment of breaking and thin out afterwards, over a few large ones.
 """
 import sys
@@ -104,7 +104,53 @@ def glass(seed):
     return fade(level(out, -20, -2), 0.001, 0.25)
 
 
-JOBS = {"tree": ("tree_break", tree, 5), "glass": ("glass_break", glass, 5)}
+def stone(rng, size):
+    """A brick or a lump of wall lands on others: a dull knock, some grit. size 0..1."""
+    n = seconds(0.10 + 0.22 * size)
+    t = np.arange(n) / SR
+    base = rng.uniform(320, 950) * (1.25 - 0.95 * size)
+    knock = sum(mode(base * k * rng.uniform(0.92, 1.08), 0.010 + 0.030 * size, n / SR, g, rng.random() * 6, 0.12) for k, g in ((1.0, 1.0), (1.83, 0.55), (2.9, 0.25)))
+    grit = bandpass(rng.normal(size=n), 900, 5200) * np.exp(-t / (0.008 + 0.02 * size)) * rng.uniform(0.3, 0.9)
+    return (knock[:n] + grit) * (1 - np.exp(-t / 0.0006))
+
+
+def tile(rng):
+    """A roof tile breaks on something: short, bright, dry."""
+    n = seconds(0.09)
+    ring = sum(mode(rng.uniform(1100, 3400), rng.uniform(0.006, 0.020), 0.09, rng.uniform(0.3, 0.8), rng.random() * 6) for _ in range(3))
+    return ring[:n] + highpass(rng.normal(size=n), 2500) * np.exp(-np.arange(n) / SR / 0.004) * 0.5
+
+
+def house(seed):
+    rng = np.random.default_rng(seed)
+    n = seconds(rng.uniform(5.6, 6.4))
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    # The roof timbers crack, first one, then all of them.
+    gives = rng.uniform(0.55, 0.85)
+    for at in (0.05, gives * 0.55, gives * 0.82, gives, gives + 0.09, gives + 0.21):
+        add(out, crack(rng, rng.uniform(0.6, 1.0)), seconds(at), rng.uniform(0.35, 0.6) + 0.35 * (at >= gives))
+    sprinkle(out, rng, lambda: snap(rng, 0.7), lambda s: 5 + 70 * np.exp(-abs(s - gives) / 0.25), 0.05, gives + 1.0, lambda s: 0.22 + 0.25 * np.exp(-abs(s - gives) / 0.25))
+    # Then floors and walls go down in two or three waves: weight one feels, and the roar of stone.
+    waves = [gives + 0.18, gives + rng.uniform(0.65, 0.9), gives + rng.uniform(1.25, 1.7)]
+    roar = np.zeros(n)
+    for at, much in zip(waves, (1.0, 0.85, 0.5)):
+        add(out, thud(rng, rng.uniform(36, 52), 0.24, 1.2), seconds(at), 0.95 * much)
+        add(out, thud(rng, rng.uniform(62, 88), 0.13, 0.7), seconds(at + rng.uniform(0.05, 0.14)), 0.6 * much)
+        s = np.clip(t - at, 0, 9)
+        roar += much * (t > at) * (1 - np.exp(-s / 0.05)) * np.exp(-s / 0.55)
+    grain = 0.75 + 0.6 * lowpass(rng.normal(size=n), 24) * 22
+    out += (shaped_noise(n, seed + 3, slope(1.1, 45, 900)) * 0.55 + shaped_noise(n, seed + 5, slope(0.8, 300, 5200)) * 0.30) * roar * np.clip(grain, 0.25, 1.8)
+    peak = waves[1]
+    sprinkle(out, rng, lambda: stone(rng, rng.random() ** 1.6), lambda s: 90 * np.exp(-((s - peak) / 0.62) ** 2) + 16 * np.exp(-max(s - peak, 0) / 1.0), waves[0], n / SR - 0.4, lambda s: 0.34 * np.exp(-max(s - peak - 0.3, 0) / 1.2))
+    sprinkle(out, rng, lambda: tile(rng), lambda s: 60 * np.exp(-((s - peak - 0.15) / 0.5) ** 2) + 7 * np.exp(-max(s - peak, 0) / 1.3), waves[0], n / SR - 0.35, lambda s: 0.17 * np.exp(-max(s - peak - 0.4, 0) / 1.4))
+    sprinkle(out, rng, lambda: shard(rng, 2100, 7800, rng.uniform(0.012, 0.06)), lambda s: 30 * np.exp(-((s - waves[0] - 0.1) / 0.2) ** 2), waves[0], waves[0] + 0.7, lambda s: 0.12)
+    # Dust and small stuff trickle for a while.
+    out += shaped_noise(n, seed + 11, slope(0.5, 1500, 8000)) * (t > peak) * np.exp(-np.clip(t - peak, 0, 9) / 1.1) * 0.05
+    return fade(level(soft_clip(out, 1.0), -16, -1.2), 0.004, 0.9)
+
+
+JOBS = {"tree": ("tree_break", tree, 5), "glass": ("glass_break", glass, 5), "house": ("house_collapse", house, 3)}
 
 if __name__ == "__main__":
     for key, (name, make, count) in JOBS.items():

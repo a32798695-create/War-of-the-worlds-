@@ -20,6 +20,9 @@ signal chunk_loaded(coord: Vector2i)
 signal chunk_unloaded(coord: Vector2i)
 ## Something heavy hit the ground or a structure (machine foot, debris, strike).
 signal ground_impact(position: Vector3, radius: float, strength: float)
+## A house that has burnt through comes down. place: the middle of its floor; size: width,
+## height and depth of what it was.
+signal building_fell(place: Transform3D, size: Vector3)
 
 # --- Emergence timeline (see EmergenceEvent.Phase) ------------------------------
 signal emergence_started(event: EmergenceEvent)
