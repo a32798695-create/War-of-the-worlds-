@@ -9,11 +9,20 @@ const KIND_STYLE: Dictionary[int, StringName] = {
 
 ## A sawmill is no village, metres.
 const SMALL := 100.0
+## Where a name may stand: from its sign, in its own size. The first free place wins.
+const BESIDE: Array[Vector2] = [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
+const UPON: Array[Vector2] = [Vector2(0, 0), Vector2(0, 1), Vector2(0, -1), Vector2(0, 2), Vector2(0, -2), Vector2(0, 3)]
 
 var knowledge: UiKnowledge
 var roads: Array[PackedVector3Array] = []
 var centre := Vector2.ZERO
 var metres_per_pixel := 1.6
+## Words and buttons that lie on the sheet. No name goes underneath.
+var covered: Array[Rect2] = []
+
+## What is taken already, and the names waiting to be written: style, middle, text, colour.
+var _taken: Array[Rect2] = []
+var _names: Array[Array] = []
 
 
 func _init() -> void:
@@ -25,27 +34,42 @@ func at(world: Vector3) -> Vector2:
 	return size * 0.5 + (Vector2(world.x, world.z) - centre) / metres_per_pixel
 
 
+## Signs first, then all names over them: the engine draws what belongs together in one go. Who comes first
+## gets the best place, so the order says what matters.
 func _draw() -> void:
 	var paper := UiStyle.color(&"paper")
+	_taken.assign(covered)
+	_names.clear()
 	for road in roads:
 		var line := PackedVector2Array()
 		for point: Vector3 in road:
 			line.append(at(point))
 		draw_polyline(line, Color(paper, 0.42), clampf(5.0 / metres_per_pixel, 1.4, 5.0), true)
-	for place: SettlementInfo in Game.world.get_settlements():
-		_draw_place(place)
-	for kind: StringName in [&"shelter", &"viewpoint", &"landmark"]:
-		for site: SiteInfo in Game.world.get_sites(kind):
-			if not _is_named(site):
-				_draw_note(site)
-	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
-		way_out(self, at(site.position), 1.0)
-		UiStyle.draw_text(self, &"label", at(site.position) + Vector2(30, 0), site.name, UiStyle.color(&"accent"))
-	for gauge: Node in get_tree().get_nodes_in_group(&"gauge"):
-		reading(self, at((gauge as Node3D).global_position), 1.0, bool(gauge.call(&"is_done")))
 	for event: EmergenceEvent in Emergence.active:
 		if event.strikes_done > 0 or event.phase == EmergenceEvent.Phase.COMPLETE:
 			pit(self, at(event.position()), maxf(event.site.radius / metres_per_pixel, 17.0))
+	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
+		way_out(self, at(site.position), 1.0)
+		_take(at(site.position), 20.0)
+	for gauge: Node in get_tree().get_nodes_in_group(&"gauge"):
+		var here := at((gauge as Node3D).global_position)
+		reading(self, here, 1.0, bool(gauge.call(&"is_done")))
+		_take(here, 16.0)
+	if Game.player:
+		_take(at(Game.player.global_position), 22.0)
+	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
+		_write(&"label", at(site.position), 24.0, site.name, UiStyle.color(&"accent"), BESIDE, true)
+	var places := Game.world.get_settlements()
+	for large: bool in [true, false]:
+		for place: SettlementInfo in places:
+			if (place.radius >= SMALL and KIND_STYLE.has(place.kind)) == large:
+				_draw_place(place, large)
+	for kind: StringName in [&"landmark", &"viewpoint", &"shelter"]:
+		for site: SiteInfo in Game.world.get_sites(kind):
+			if metres_per_pixel <= 2.6 and not site.name.is_empty() and not _is_named(site, places):
+				_draw_note(site)
+	for name_: Array in _names:
+		UiStyle.draw_text(self, name_[0], name_[1], name_[2], name_[3])
 	if knowledge:
 		for machine: Node3D in knowledge.machines:
 			_draw_machine(machine)
@@ -54,36 +78,58 @@ func _draw() -> void:
 		you(self, at(body.global_position), body.view.yaw if body else 0.0)
 
 
-func _draw_place(place: SettlementInfo) -> void:
+func _take(here: Vector2, reach: float) -> void:
+	_taken.append(Rect2(here - Vector2(reach, reach), Vector2(reach, reach) * 2.0))
+
+
+## Find a free place for a name beside or upon its sign. One that must be there is written in any case, if need be
+## a little farther away.
+func _write(style: StringName, here: Vector2, reach: float, content: String, tint: Color, places: Array[Vector2], must := false) -> void:
+	var sheet := Rect2(Vector2.ZERO, size)
+	if not sheet.has_point(here):
+		return
+	var box := Vector2(UiStyle.text_width(style, content), UiStyle.font_size(style) * 1.06)
+	var step := box * 0.5 + Vector2(reach, reach) if places == BESIDE else box
+	var chosen := Rect2()
+	for side: Vector2 in places + places.map(func(near: Vector2) -> Vector2: return near * 1.8) if must else places:
+		var rect := Rect2(here + side * step - box * 0.5, box)
+		if must and not chosen.has_area():
+			chosen = rect
+		if sheet.encloses(rect) and _taken.all(func(other: Rect2) -> bool: return not other.intersects(rect)):
+			chosen = rect
+			break
+	if chosen.has_area():
+		_taken.append(chosen)
+		_names.append([style, chosen.position + Vector2(0.0, box.y * 0.5), content, tint])
+
+
+func _draw_place(place: SettlementInfo, large: bool) -> void:
 	var here := at(place.center)
 	var paper := UiStyle.color(&"paper")
-	if not Rect2(Vector2.ZERO, size).grow(200.0).has_point(here):
+	if not Rect2(Vector2.ZERO, size).grow(place.radius / metres_per_pixel).has_point(here):
 		return
 	draw_arc(here, maxf(place.radius / metres_per_pixel, 5.0), 0.0, TAU, 40, Color(paper, 0.16), 1.0, true)
-	var style: StringName = KIND_STYLE.get(place.kind, &"small")
-	if place.radius < SMALL:
-		style = &"small"
-	if style == &"small" and metres_per_pixel > 3.2:
+	if not large and metres_per_pixel > 3.2:
 		draw_circle(here, 2.5, Color(paper, 0.6))
 		return
-	UiStyle.draw_text(self, style, here + Vector2(-300, 0), place.name, Color(paper, 0.92 if style != &"small" else 0.7), HORIZONTAL_ALIGNMENT_CENTER, 600.0)
+	_write(KIND_STYLE[place.kind] if large else &"small", here, 0.0, place.name, Color(paper, 0.92 if large else 0.7), UPON, large)
 
 
-## Does a settlement of the same name stand there already?
-func _is_named(site: SiteInfo) -> bool:
-	for place: SettlementInfo in Game.world.get_settlements():
-		if place.name == site.name:
+## Does a settlement with this name stand there already? The Forest Sawmill has a site called Sawmill.
+func _is_named(site: SiteInfo, places: Array[SettlementInfo]) -> bool:
+	for place in places:
+		if place.name.ends_with(site.name) and place.center.distance_to(site.position) < place.radius + 60.0:
 			return true
 	return false
 
 
 func _draw_note(site: SiteInfo) -> void:
-	if metres_per_pixel > 2.6 or site.name.is_empty():
-		return
 	var here := at(site.position)
+	if not Rect2(Vector2.ZERO, size).has_point(here):
+		return
 	var tint := UiStyle.color(&"paper", 0.55)
 	draw_rect(Rect2(here - Vector2(5, 5), Vector2(10, 10)), tint, site.kind == &"shelter", 2.0 if site.kind != &"shelter" else -1.0)
-	UiStyle.draw_text(self, &"small", here + Vector2(16, 0), site.name, tint)
+	_write(&"small", here, 14.0, site.name, tint, BESIDE)
 
 
 func _draw_machine(machine: Node3D) -> void:

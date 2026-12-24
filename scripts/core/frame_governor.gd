@@ -46,7 +46,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not Settings.gfx(&"auto_resolution") or Game.phase == Game.Phase.LOADING:
+	# Behind the map there is no 3D picture, so its times say nothing.
+	if not Settings.gfx(&"auto_resolution") or Game.phase == Game.Phase.LOADING or get_viewport().disable_3d:
 		return
 	var viewport := get_viewport().get_viewport_rid()
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(viewport)

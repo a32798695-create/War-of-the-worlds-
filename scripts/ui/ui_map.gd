@@ -22,6 +22,8 @@ var _dragging := false
 ## Fingers on the sheet by number, for pulling and pinching.
 var _fingers: Dictionary[int, Vector2] = {}
 var _signs: VBoxContainer
+## Everything that is written or can be pressed on top of the sheet.
+var _on_top: Array[Control] = []
 
 
 func setup(knowledge: UiKnowledge, objective: UiObjective) -> void:
@@ -47,7 +49,8 @@ func _ready() -> void:
 	var page := UiStyle.column(&"s")
 	page.custom_minimum_size.x = 640.0
 	across.add_child(page)
-	page.add_child(UiHeader.make("Corrow Valley", cancel))
+	var header := UiHeader.make("Corrow Valley", cancel)
+	page.add_child(header)
 	_place = UiStyle.text("", &"UiBody", true)
 	page.add_child(_place)
 	_clock_text = UiStyle.text("", &"UiStrong")
@@ -58,7 +61,8 @@ func _ready() -> void:
 	var push := UiStyle.gap(0)
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(push)
-	page.add_child(UiMapMarks.Legend.new())
+	var legend := UiMapMarks.Legend.new()
+	page.add_child(legend)
 	page.add_child(UiHints.make([[&"map", "Close"], [&"ui_accept", "Where am I"], [&"zoom_in", "Closer"], [&"zoom_out", "Wider"]]))
 	var middle := UiStyle.gap(0)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -69,6 +73,9 @@ func _ready() -> void:
 	_signs.add_child(UiSignButton.make(&"here", "Where am I", _find_me))
 	_signs.add_child(UiSignButton.make(&"plus", "Closer", func() -> void: _zoom(0.66, size * 0.5)))
 	_signs.add_child(UiSignButton.make(&"minus", "Wider", func() -> void: _zoom(1.52, size * 0.5)))
+	_on_top = [header, _place, _clock_text, _goal, legend]
+	for button in _signs.get_children():
+		_on_top.append(button as Control)
 
 
 func _first_focus() -> Control:
@@ -95,6 +102,17 @@ func _opened() -> void:
 
 func _closed() -> void:
 	Sfx.play_ui(&"map_close")
+	_hide_world(false)
+
+
+func _exit_tree() -> void:
+	_hide_world(false)
+
+
+## The sheet covers the whole screen. While it does, the phone need not draw the valley behind it.
+func _hide_world(hidden: bool) -> void:
+	if is_inside_tree() and get_viewport().disable_3d != hidden:
+		get_viewport().disable_3d = hidden
 
 
 func cancel() -> void:
@@ -105,6 +123,7 @@ func _process(delta: float) -> void:
 	super(delta)
 	if not is_open:
 		return
+	_hide_world(modulate.a > 0.99 and not is_covered)
 	var paint := _sheet.material as ShaderMaterial
 	if _survey and _survey.advance():
 		paint.set_shader_parameter(&"survey", _survey.texture)
@@ -124,6 +143,9 @@ func _process(delta: float) -> void:
 	paint.set_shader_parameter(&"sheet_size", size)
 	_marks.centre = middle
 	_marks.metres_per_pixel = _scale
+	_marks.covered.clear()
+	for each in _on_top:
+		_marks.covered.append(Rect2(each.global_position - _marks.global_position, each.size))
 	_marks.queue_redraw()
 	if Game.player:
 		_place.text = UiPause.whereabouts(Game.player.global_position)

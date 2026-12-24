@@ -180,7 +180,9 @@ func test_map_does_not_stop_the_world() -> void:
 	check(hud().stack.depth() == 1 and not get_tree().paused, "the map is open and time runs")
 	check(not player.can_move, "nobody walks while reading it")
 	check(_focus() != null, "it has the focus")
+	check(get_viewport().disable_3d, "nobody draws the valley behind the sheet")
 	await tap(&"map")
+	check(not get_viewport().disable_3d, "it is there again at once")
 	await _settle()
 	check(hud().stack.depth() == 0 and player.can_move, "the same key closes it")
 	await tap(&"map")
@@ -189,6 +191,31 @@ func test_map_does_not_stop_the_world() -> void:
 		player.expose(0.2, null)
 		await seconds(0.1)
 	check_eq(hud().stack.depth(), 0, "the beam makes the player put it away")
+
+
+func test_names_on_the_map_leave_each_other_room() -> void:
+	await start(&"free_roam")
+	await tap(&"map")
+	await _settle()
+	var map := hud().stack.top() as UiMap
+	var marks := map.find_children("*", "UiMapMarks", true, false)[0] as UiMapMarks
+	for zoom: float in [0.6, 1.0, 1.6, 2.6, 4.0, 6.0]:
+		for middle: Vector2 in [Vector2(-200, 430), Vector2(1000, -600), Vector2(2700, 200)]:
+			map.set(&"_goal_scale", zoom)
+			map.set(&"_scale", zoom)
+			map.set(&"_centre", middle)
+			for frame in 3:
+				await get_tree().process_frame
+			var names: Array[Array] = marks.get(&"_names")
+			var boxes: Array[Rect2] = []
+			for name_ in names:
+				var high := UiStyle.font_size(name_[0])
+				boxes.append(Rect2(name_[1] - Vector2(0, high * 0.5), Vector2(UiStyle.text_width(name_[0], name_[2]), high)))
+			for i in boxes.size():
+				for k in i:
+					check(not boxes[i].intersects(boxes[k]), "%s lies on %s at %.1f metres per pixel" % [names[i][2], names[k][2], zoom])
+	await tap(&"map")
+	await _settle()
 
 
 func test_photo_mode_gives_everything_back() -> void:

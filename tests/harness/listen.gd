@@ -6,6 +6,7 @@ extends Node
 ##   --chapter=invasion   Game.chapter to start in (default prologue)
 ##   --phase=3 --at=0.2   phase of the first event to jump to, and how far into it
 ##   --stand=90           put the player this many metres from --by=event or --by=machine
+##   --place=14,1318      or put them here
 ##   --advance=5          seconds to play before recording
 ##   --seconds=30         how long to record
 ##   --bus=Thunder        record one bus alone, after its effects (default Master)
@@ -52,6 +53,9 @@ func _run() -> void:
 			await get_tree().process_frame
 	if _options.has("stand"):
 		ViewPoint.stand(float(_options["stand"]), _options.get("by", "event"))
+	if _options.has("place"):
+		var place := (_options["place"] as String).split_floats(",")
+		(Game.player as PlayerBody).place(Vector3(place[0], Game.world.get_height(place[0], place[1]) + 0.1, place[1]), 0.0)
 	await get_tree().create_timer(float(_options.get("advance", "5"))).timeout
 	var record := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(maxi(AudioServer.get_bus_index(_options.get("bus", "Master")), 0), record)
