@@ -83,6 +83,13 @@ func test_the_page_shows_it_and_lets_go() -> void:
 	check("\n".join(shown).contains(String(ProjectSettings.get_setting("application/config/version"))), "the report is on it")
 	var buttons := page.find_children("*", "Button", true, false)
 	check_eq(buttons.size(), 2, "copy and go on")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var screen := get_viewport().get_visible_rect().size
+	check(page.size.is_equal_approx(screen), "fills the screen, %s of %s" % [page.size, screen])
+	var pages := page.find_children("*", "ScrollContainer", true, false)[0] as Control
+	check(pages.size.y > screen.y * 0.35, "there is room to read it, %d" % int(pages.size.y))
+	check(page.get_global_rect().encloses((buttons[1] as Button).get_global_rect()), "the buttons are on the screen")
 	var left := [false]
 	page.finished.connect(func() -> void: left[0] = true)
 	(buttons[1] as Button).pressed.emit()

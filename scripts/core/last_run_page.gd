@@ -13,7 +13,8 @@ var _copy: Button
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Already in the tree: anchors alone would keep the size it has now, which is none.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if ResourceLoader.exists(THEME):
 		theme = load(THEME)
 	var back := ColorRect.new()

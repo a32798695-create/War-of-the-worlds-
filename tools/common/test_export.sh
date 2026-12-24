@@ -30,7 +30,7 @@ try() {
   export XDG_DATA_HOME="$out/home/$part"
   rm -rf "$XDG_DATA_HOME"
   if [ "$part" = died ]; then
-    chapter= frames=40
+    chapter= frames=400
     SCREEN=800x360 "$ROOT/tools/common/heavy.sh" "$ROOT/tools/common/on_display.sh" timeout -s KILL 12 "$game" \
       --rendering-method mobile --audio-driver Dummy --resolution 800x360 -- --quality=0 >"$log" 2>&1
   fi
