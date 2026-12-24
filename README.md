@@ -89,6 +89,7 @@ update that is signed with the same key as the first install, so keep one key.
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s |
 | `tools/common/perf.sh` | Time and memory per picture, against what a phone can take |
 | `PHONE=1 tools/common/shot.sh ...` | Pictures in a phone's screen shape, with their cost |
+| `tools/phone_chip/run.sh tools/common/shot.sh ...` | The same pictures as a phone's graphics chip would draw them, with its short numbers and limits |
 | `tools/common/listen.sh --chapter=storm --phase=3 --out=/file.wav` | Records what the player hears and prints how loud it is, also on a phone's speaker |
 | `tools/common/storyboard.sh /folder` | A picture every few seconds of a story that plays itself |
 | `tools/common/memory.sh` | What fills the graphics memory, largest first |

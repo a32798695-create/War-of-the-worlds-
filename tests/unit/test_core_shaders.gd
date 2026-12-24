@@ -14,12 +14,16 @@ const BANNED: Dictionary[String, String] = {
 	"ALPHA_ANTIALIASING_EDGE": "makes the engine break the rules of Vulkan, use COVER() of coverage.gdshaderinc",
 	"alpha_to_coverage_and_one": "needs something many phones lack, use CUT() or COVER()",
 }
+## What a phone must not work out in 16 bits (mediump, lowp): places, sizes in texels, times and random numbers.
+const EXACT: Array[String] = ["VERTEX", "MODEL_MATRIX", "INV_VIEW_MATRIX", "FRAGCOORD", "textureSize", "TIME", "dFdx", "dFdy", "fwidth",
+	"floor(", "fract(", "sin(", "hash", "noise("]
 ## The only shaders that may hand their edges to the samples of a pixel. Whatever stands behind
 ## these is solid and already drawn; between leaves the same thing leaves a rim of sky.
 const SOFT: Array[String] = ["civ_hair.gdshader", "spray.gdshader"]
 
 var _include := RegEx.create_from_string("#include\\s+\"([^\"]+)\"")
 var _comment := RegEx.create_from_string("//[^\\n]*|/\\*[\\s\\S]*?\\*/")
+var _short := RegEx.create_from_string("[^;{}]*\\b(?:mediump|lowp)\\b[^;{}]*;")
 var _varying := RegEx.create_from_string("varying\\s+(?:(?:flat|smooth|lowp|mediump|highp)\\s+)*(\\w+)\\s+\\w+\\s*(?:\\[(\\d+)\\])?\\s*;")
 
 
@@ -81,3 +85,15 @@ func test_only_hair_has_soft_edges() -> void:
 	for path in _game_shaders():
 		var soft := _text(path).contains("alpha_to_coverage;") or _text(path).contains("alpha_to_coverage,")
 		check(not soft or path.get_file() in SOFT, "%s mixes its edges with what is behind them, use CUT()" % path)
+
+
+## A computer ignores the words mediump and lowp and calculates exactly, so this fault never shows here: on a
+## phone the people caught by the beam stood there as grey cut-outs instead of breaking up.
+func test_short_numbers_are_for_colours_and_directions() -> void:
+	for path in _game_shaders():
+		for match_ in _short.search_all(_text(path)):
+			var line := match_.get_string(0).strip_edges()
+			for word in EXACT:
+				check(not line.contains(word), "%s: too few figures on a phone: %s" % [path, line])
+			check(not (line.contains("varying") and line.contains("mediump")),
+				"%s: hand it over as a lowp colour or in full: %s" % [path, line])

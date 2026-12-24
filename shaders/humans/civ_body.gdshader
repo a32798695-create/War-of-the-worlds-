@@ -39,6 +39,8 @@ void fragment() {
 	ALBEDO *= 1.0 - 0.3 * wet * (1.0 - look.z);
 	// Dry cloth has no gloss at its edge: a light behind somebody would draw them round with white wire.
 	SPECULAR = mix(0.15, 0.27, max(look.z, wet));
+	// Seen along its surface, skin would mirror the bright sky: a pale line along the jaw of a dark face in the shade.
+	SPECULAR *= smoothstep(0.0, 0.5, dot(NORMAL, VIEW));
 	AO = open;
 	AO_LIGHT_AFFECT = 0.25;
 	// Blood under the skin: light leaks a little round the edge. The engine gives it to the whole side

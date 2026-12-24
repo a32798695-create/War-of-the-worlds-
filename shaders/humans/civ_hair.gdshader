@@ -20,10 +20,10 @@ void fragment() {
 	lowp vec4 strand = texture(hair_layers, vec3(UV, layer));
 	ALBEDO = strand.rgb * tint;
 	// Smaller copies of the picture lose thin strands; win them back.
-	mediump float size = float(textureSize(hair_layers, 0).x);
-	mediump vec2 dx = dFdx(UV * size);
-	mediump vec2 dy = dFdy(UV * size);
-	mediump float level = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+	float size = float(textureSize(hair_layers, 0).x);
+	vec2 dx = dFdx(UV * size);
+	vec2 dy = dFdy(UV * size);
+	float level = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 	COVER((strand.a * (1.0 + level * 0.25) - 0.5) / max(fwidth(strand.a), 0.08) + 0.5)
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = 0.55;

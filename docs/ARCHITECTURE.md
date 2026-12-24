@@ -280,7 +280,14 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
   compressed `Image` into a `.res`. HDR pictures stay uncompressed and small.
 - Pixel shaders: aim for at most 8 texture reads and no loops with more than 4 steps on
   anything that can fill the screen. Vertex work is cheap in comparison: move what varies
-  slowly there. Mark what need not be exact `mediump` or `lowp`.
+  slowly there.
+- **Short numbers.** `mediump` and `lowp` are real on a phone: 16 bits, about three figures,
+  65504 at most. A computer ignores the words. Mark colours and unit directions with them,
+  never a place, a time, a size in texels or a random number: the people caught by the beam
+  stood there as grey cut-outs, because every speck of them got the same number.
+  `test_core_shaders.gd` looks for the obvious cases, `tools/phone_chip/run.sh` shows the rest.
+- **What a pass does not ask to keep is gone**, because phones draw in tiles. The engine asks
+  for the right things; a pass of our own must too.
 - No `discard` on solid things; foliage only.
 - At most 12 slots from the vertex to the pixel stage. Every `varying` takes a whole one,
   however small, and a matrix one per column: pack small values into one `vec4`.
@@ -374,6 +381,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/listen.sh --chapter=storm --phase=3 --stand=180 --seconds=20 --out=/abs/file.wav` | Records what the player hears there and prints, second by second, how loud it is, how loud on a phone's own speaker, and what happened. `--bus=Machines` for one channel. |
 | `tools/common/storyboard.sh /abs/dir` | Plays the whole story by itself and keeps a picture every few seconds. |
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s. |
+| `tools/phone_chip/run.sh <cmd>` | Runs any of these as if the computer had a phone's graphics chip: 16-bit numbers where a shader allows them, a phone's limits and picture formats, pictures that are lost unless they are kept. Compare the pictures with those without it. `PHONE_CHIP_NAME="Mali-G57 MC2"` names the chip, `CHECK=1` adds Vulkan's own checker. |
 | `tools/common/sheet.sh out.png a.png b.png` | Contact sheet, cheaper to review. |
 | `tools/common/package_android.sh [out.apk]` | Builds an Android package of what is committed and checks it (signature, texture formats, size by kind). |
 | `tools/common/test_export.sh [menu\|chapter ...]` | Exports the game for this computer and plays it for a moment: finds what only fails outside the editor. |

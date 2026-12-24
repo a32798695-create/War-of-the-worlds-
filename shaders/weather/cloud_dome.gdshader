@@ -322,7 +322,10 @@ void blit() {
 	float t = shell_distance(mu, eye_altitude, low);
 	float t_end = min(shell_distance(mu, eye_altitude, high), t + 26000.0);
 	vec2 pixel = uv * dome_size;
-	float dither = fract(sin(dot(floor(pixel), vec2(12.9898, 78.233))) * 43758.5453);
+	// Without a sine: phone chips lose the figures of a large angle, and the clouds would show stripes.
+	vec3 grain = fract(vec3(floor(pixel).xyx) * 0.1031);
+	grain += dot(grain, grain.yzx + 33.33);
+	float dither = fract((grain.x + grain.y) * grain.z);
 	t += (0.35 + 0.3 * dither) * max(20.0, t * step_growth);
 
 	float nu = dot(dir, key_direction);
