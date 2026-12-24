@@ -139,3 +139,4 @@ func test_relief_pictures_are_packed_finely() -> void:
 		var settings := ConfigFile.new()
 		check_eq(settings.load(file), OK, "import settings of " + path)
 		check(bool(settings.get_value("params", "compress/high_quality", false)), path + " uses the finer compression")
+		check_eq(settings.get_value("params", "compress/high_quality_mode", 0), 1, path + " has the finest grid on phones")

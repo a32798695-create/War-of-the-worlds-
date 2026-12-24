@@ -35,6 +35,7 @@ source_file="res://%s"
 
 compress/mode=2
 compress/high_quality=%s
+compress/high_quality_mode=%d
 compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/channel_pack=%d
@@ -105,8 +106,10 @@ def picture(path, tiles, size, quality):
         image.save(full, "WEBP", lossless=True, exact=True, method=3)
     with open(full + ".import", "w") as handle:
         # Pictures kept without loss hold four unrelated things in one texel. Plain compression would show there as
-        # squares on the cloth, the finer kind takes the same memory.
-        handle.write(IMPORT % (path, "false" if quality else "true", 0, columns, rows))
+        # squares on the cloth, the finer kind takes the same memory. Mode 1 is the finest grid: left to itself, the
+        # engine takes a coarse one for hair.
+        fine = not quality
+        handle.write(IMPORT % (path, "true" if fine else "false", int(fine), 0, columns, rows))
     print("%s %d layers of %d, %.1f MB" % (path, len(tiles), size, os.path.getsize(full) / 1e6))
 
 

@@ -281,7 +281,9 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
 - **Relief pictures need `compress/high_quality`.** They hold four unrelated things in one texel (two
   slopes, roughness or openness, depth). Plain compression puts the sixteen texels of a block on one
   line through all four: squares on the clothes wherever light brushes them. The finer kind (ASTC 4x4,
-  BC7 on computers) takes the same memory as any other picture with four channels.
+  BC7 on computers) takes the same memory as any other picture with four channels. Set
+  `compress/high_quality_mode` to 1 (4x4) as well: left to itself, the engine may choose a grid of 6x6,
+  with four times the error on hair.
 - Pixel shaders: aim for at most 8 texture reads and no loops with more than 4 steps on
   anything that can fill the screen. Vertex work is cheap in comparison: move what varies
   slowly there.

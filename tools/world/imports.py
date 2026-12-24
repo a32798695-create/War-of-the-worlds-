@@ -18,6 +18,7 @@ source_file="res://{path}"
 
 compress/mode=2
 compress/high_quality={hq}
+compress/high_quality_mode={grid}
 compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/channel_pack=0
@@ -51,6 +52,7 @@ source_file="res://{path}"
 
 compress/mode=2
 compress/high_quality={hq}
+compress/high_quality_mode={grid}
 compress/normal_map={normal}
 compress/channel_pack=0
 mipmaps/generate=true
@@ -65,8 +67,9 @@ detect_3d/compress_to=0
 
 # Relief pictures hold four things that have nothing to do with each other: two slopes, roughness, depth. Plain
 # compression puts the sixteen texels of a block on one line through all four, which shows as squares wherever the light
-# brushes a surface. The finer kind takes the same memory: BC7 on computers, ASTC 4x4 on phones.
-FINE = dict(hq="true")
+# brushes a surface. The finer kind takes the same memory: BC7 on computers, ASTC on phones, there with the finest
+# grid of 4x4, which the engine does not always take by itself.
+FINE = dict(hq="true", grid=1)
 
 FILES = {
     "resources/world/height.webp": IMAGE, "resources/world/water.webp": IMAGE, "resources/world/ground_ids.webp": IMAGE, "resources/world/aux_map.webp": IMAGE,
@@ -86,7 +89,7 @@ def write(path, spec, force=False, **extra):
     if os.path.exists(target) and not force:
         return
     text, args = spec if isinstance(spec, tuple) else (spec, {})
-    open(target, "w").write(text.format(**{"path": path, "hq": "false", "border": "false", "normal": 0, "cover": "false", "h": 4, "v": 4, **args, **extra}))
+    open(target, "w").write(text.format(**{"path": path, "hq": "false", "grid": 0, "border": "false", "normal": 0, "cover": "false", "h": 4, "v": 4, **args, **extra}))
     print("import settings:", path)
 
 
