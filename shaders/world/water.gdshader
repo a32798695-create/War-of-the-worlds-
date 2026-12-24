@@ -56,6 +56,15 @@ vec2 drops(vec2 p, float t) {
 	return g;
 }
 
+// White water: a web of thin threads where two fields of noise meet, and sheets where it breaks.
+// The more often it breaks (0..1), the wider the sheets.
+float froth(vec2 uv, vec2 dx, vec2 dy, float breaks) {
+	vec4 n = textureGrad(macro_noise, uv, dx, dy);
+	float threads = smoothstep(0.17, 0.02, abs(n.a - n.g)) * smoothstep(0.25, 0.75, n.b + breaks * 0.4);
+	float sheet = smoothstep(1.02 - 0.80 * breaks, 1.22 - 0.72 * breaks, n.r * 0.68 + n.a * 0.32);
+	return max(threads * min(breaks * 1.3, 0.75), sheet * min(0.35 + breaks, 1.0));
+}
+
 void fragment() {
 	vec2 xz = world_pos.xz;
 	vec2 dx = dFdx(xz);
@@ -68,7 +77,8 @@ void fragment() {
 	float p1 = fract(cycle);
 	float p2 = fract(cycle + 0.5);
 	float w2 = abs(p1 - 0.5) * 2.0;
-	vec2 carry = current * 4.5;
+	// Not too far at once: between the middle and the bank it would be drawn out into rays.
+	vec2 carry = current * min(4.5, 3.6 / max(speed, 0.1));
 	vec2 fine = mix(ripple((xz - carry * p1) / 3.1, dx / 3.1, dy / 3.1), ripple((xz - carry * p2) / 3.1 + 0.43, dx / 3.1, dy / 3.1), w2);
 	vec2 drift = wind_direction * wind_phase * 0.35;
 	vec2 swell = ripple((xz - drift) / 13.0, dx / 13.0, dy / 13.0) * 1.6;
@@ -106,11 +116,14 @@ void fragment() {
 	float line = (ray.z < 0.0 ? skyline.x : skyline.z) * aim.y + (ray.x > 0.0 ? skyline.y : skyline.w) * aim.x;
 	float bank = smoothstep(line + 0.05, line - 0.05, ray.y + (patches.g - 0.5) * 0.10);
 
-	// Foam where the water shoals and in rapids.
+	// Foam where the water shoals and in rapids, carried along like the ripples.
 	float shore = 1.0 - smoothstep(0.02, 0.16 + 0.10 * patches.r, depth);
-	float bubbles = texture(macro_noise, (xz - carry * (w2 < 0.5 ? p1 : p2)) / 2.6).a;
-	float foam = smoothstep(0.62, 0.90, bubbles + shore * 0.16 * (0.3 + min(speed, 1.0)) + rapid * 0.13) * clamp(rapid * 0.7 + shore * (0.25 + 0.5 * wind + min(speed, 1.2) * 0.4), 0.0, 1.0);
-	foam *= smoothstep(140.0, 40.0, dist) * edge;
+	float breaks = clamp(rapid * 0.62 + shore * (0.16 + 0.30 * wind + min(speed, 1.2) * 0.25), 0.0, 1.0);
+	float foam = 0.0;
+	if (breaks > 0.02) {
+		foam = mix(froth((xz - carry * p1) / 8.7, dx / 8.7, dy / 8.7, breaks), froth((xz - carry * p2) / 8.7 + 0.31, dx / 8.7, dy / 8.7, breaks), w2);
+		foam *= smoothstep(140.0, 40.0, dist) * edge;
+	}
 
 	float through = dot(pass, vec3(0.30, 0.45, 0.25));
 	vec3 body = murk * (1.0 - pass) * (1.0 - fresnel);
