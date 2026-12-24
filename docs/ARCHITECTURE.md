@@ -367,7 +367,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/test.sh [filter]` | Headless unit tests, 60 Hz fixed step. |
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
 | `tools/common/playthrough.sh` | An automatic player plays the story from the first gauge to the road out with real inputs and names every place where it got stuck. |
-| `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. |
+| `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. `--parts` lists what every part of the game takes, `--parts=World` the same inside one of them. |
 | `tools/common/growth.sh ...` | Plays with the picture on and notes the memory and the graphics programs built. Both have to level off. |
 | `tools/common/cost.sh ...` | Which part of a picture costs how much: draws the same moment again and again, each time without one part. |
 | `tools/common/memory.sh ...` | What fills the video memory, biggest first; `--at=x,z` says where. |

@@ -39,8 +39,8 @@ repository; without them the finished files in `models/`, `textures/` and
   (`CrowdLooks.is_like_skin`): brown trousers looked like bare legs from a few metres away.
 - Cloth and hair have little gloss (`SPECULAR` 0.15 to 0.2). At the engine's usual value a low sun behind
   somebody drew them round with white wire.
-- Decisions are filed by time in a ring of slots of 0.05 s, at most 26 are taken per
-  step; the graphics setting changes how many are detailed, never how many exist.
+- Decisions are filed by time in a ring of slots of 0.05 s. Ten are taken per step, up to 26 when
+  somebody has to wait; the graphics setting changes how many are detailed, never how many exist.
 - The three crowd figures share one mesh per level. Where a point lies on each outfit
   and head stands in one small float picture, read with `texelFetch`.
 - Clip phases follow the metres walked, so feet do not slide (checked in a test).
@@ -73,8 +73,10 @@ prints how many people are out in the village at each stage of the story.
 | People within 120 m, in sight | 180, 59 and 143, 30 | 90, 20 and 102, 30 | |
 
 Two views each. The whole game's work for a phone's picture (95 of 100 stay below) went from
-2.3 to 2.5 ms in the afternoon and from 3.3 to 3.5 ms in the invasion when the valley grew from
-2400 to 3600 people; the budget is 4 ms. In the first minute of the invasion no decision was late.
+2.3 to 2.5 ms in the afternoon and from 3.4 to 3.7 ms in the invasion when the valley grew from
+2400 to 3600 people (taking turns with the older state on the same day, for the machine it is measured on is
+not always equally fast); the budget is 4 ms.
+In the first minute of the invasion no decision was late.
 The crowd alone took 0.28 ms in the afternoon and 0.47 to 0.89 ms in a panic with 2400 people and
 was not measured by itself since; nor were LOW and HIGH.
 

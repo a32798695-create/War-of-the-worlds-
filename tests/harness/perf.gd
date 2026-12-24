@@ -11,6 +11,7 @@ extends Node
 ##
 ## Options: --chapter=invasion --seconds=30 --speed=20 (metres per second)
 ##          --quality=0..3 (default 1, Medium)
+##          --parts: also what every part of the game takes of it, --parts=Sfx: the same for the parts of one
 
 const WARMUP_FRAMES := 60
 const SCRIPT_BUDGET_MS := 4.0
@@ -37,9 +38,91 @@ class Marker:
 		physics_at = TestCase.work_clock()
 
 
+## What lies between this one and the marker before it, frame by frame.
+class Between:
+	extends Node
+	static var clock := 0
+	var part := ""
+	var process_ms := PackedFloat32Array()
+	var physics_ms := PackedFloat32Array()
+
+	func _init(of: String) -> void:
+		part = of
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _process(_delta: float) -> void:
+		var now := TestCase.work_clock()
+		process_ms.append((now - clock) / 1000.0)
+		clock = now
+
+	func _physics_process(_delta: float) -> void:
+		var now := TestCase.work_clock()
+		physics_ms.append((now - clock) / 1000.0)
+		clock = now
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_run.call_deferred()
+
+
+## Markers in the tree: nodes of equal rank work in the order of the tree, parents before their children.
+func _mark_parts(session: Node, of: String) -> Array[Between]:
+	var marks: Array[Between] = []
+	var nodes := get_tree().root.get_children() + session.get_children()
+	if of != "":
+		var whole := get_tree().root.find_child(of, true, false)
+		var before := Between.new("(before it)")
+		whole.get_parent().add_child(before)
+		whole.get_parent().move_child(before, whole.get_index())
+		var own := Between.new("%s itself" % of)
+		nodes = whole.get_children()
+		whole.add_child(own)
+		whole.move_child(own, 0)
+		marks.append(own)
+	for node: Node in nodes:
+		if node == session:
+			continue
+		var before := Between.new("(between)")
+		var after := Between.new("%s %s" % [node.name, node.get_class()])
+		node.add_sibling(after)
+		node.get_parent().add_child(before)
+		node.get_parent().move_child(before, node.get_index())
+		marks.append(after)
+	return marks
+
+
+func _ready_parts(marks: Array[Between]) -> void:
+	for mark in marks:
+		mark.process_ms.clear()
+		mark.physics_ms.clear()
+
+
+func _print_parts(marks: Array[Between]) -> void:
+	marks.sort_custom(func(a: Between, b: Between) -> bool: return _cost(a) > _cost(b))
+	for mark in marks:
+		if _cost(mark) >= 0.01:
+			print("PERF part %-28s %.2f ms a phone frame: process mean %.2f p95 %.2f, physics mean %.2f p95 %.2f" % [mark.part, _cost(mark),
+				_mean(mark.process_ms), _top(mark.process_ms), _mean(mark.physics_ms), _top(mark.physics_ms)])
+
+
+func _cost(mark: Between) -> float:
+	return _mean(mark.process_ms) + 2.0 * _mean(mark.physics_ms)
+
+
+func _mean(values: PackedFloat32Array) -> float:
+	var total := 0.0
+	for v in values:
+		total += v
+	return total / maxi(values.size(), 1)
+
+
+func _top(values: PackedFloat32Array) -> float:
+	if values.is_empty():
+		return 0.0
+	var sorted := values.duplicate()
+	sorted.sort()
+	return sorted[int(sorted.size() * 0.95)]
 
 
 func _run() -> void:
@@ -64,6 +147,9 @@ func _run() -> void:
 	var last := Marker.new(false)
 	get_tree().root.add_child(first)
 	get_tree().root.add_child(last)
+	var marks: Array[Between] = []
+	if options.has("parts"):
+		marks = _mark_parts(session, options["parts"] if options["parts"] != "--parts" else "")
 	var frame_ms := PackedFloat32Array()
 	var process_ms := PackedFloat32Array()
 	var physics_ms := PackedFloat32Array()
@@ -76,6 +162,8 @@ func _run() -> void:
 		rider.global_position = at
 		await get_tree().process_frame
 		var now := TestCase.work_clock()
+		if i == WARMUP_FRAMES:
+			_ready_parts(marks)
 		if i >= WARMUP_FRAMES:
 			frame_ms.append((now - previous) / 1000.0)
 			process_ms.append(maxi(last.process_at - first.process_at, 0) / 1000.0)
@@ -88,6 +176,7 @@ func _run() -> void:
 	for i in process_ms.size():
 		phone_ms.append(process_ms[i] + physics_ms[i] * 2.0)
 	_print_stats("phone frame", phone_ms)
+	_print_parts(marks)
 	phone_ms.sort()
 	var usual := phone_ms[int(phone_ms.size() * 0.95)]
 	print("PERF %s: 95 of 100 phone frames stay under %.2f ms, budget %.1f ms" % [

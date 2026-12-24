@@ -19,8 +19,9 @@ extends Resource
 @export var shadow_until := 55.0
 
 @export_group("Thinking")
-## Most decisions per physics step.
+## Most decisions per physics step, and how many are enough as long as nobody waits.
 @export var decisions := 26
+@export var usual_decisions := 10
 ## Share of the people who are at home at any moment of a calm afternoon.
 @export_range(0.0, 1.0) var indoors := 0.55
 ## People off the pavement nearer to the player than this are led round houses and fences, at most so many at once.

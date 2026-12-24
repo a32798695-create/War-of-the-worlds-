@@ -27,6 +27,7 @@ var _changed := false
 var _threat_wait := 0.0
 var _second := 0.0
 var _panic_at := Vector3.INF
+var _panic_radius := 0.0
 var _panic := 0.0
 var _panic_time := -1.0
 
@@ -144,7 +145,9 @@ func _process(delta: float) -> void:
 	if camera != null:
 		crowd.eye = camera.global_position
 		crowd.gaze = -camera.global_basis.z
-	crowd.advance(delta, int(tuning.decisions * clampf(delta * 60.0, 1.0, 4.0)))
+	# What comes all at once is spread over a few pictures; whoever waits longer gets more turns.
+	var most := mini(tuning.decisions, tuning.usual_decisions + 6 * crowd.ticks_behind())
+	crowd.advance(delta, int(most * clampf(delta * 60.0, 1.0, 4.0)))
 	drawing.update(delta, camera)
 	dissolve.update()
 	avatars.update(delta, camera.global_position if camera != null else Vector3.ZERO)
@@ -242,18 +245,30 @@ func _middle_of(c: int) -> Vector3:
 func get_panic_at(at: Vector3, radius := 120.0) -> float:
 	if not _ready_to_run:
 		return 0.0
-	# The sound asks every picture; the answer changes slowly.
-	if crowd.now - _panic_time < 0.25 and at.distance_squared_to(_panic_at) < 100.0:
+	# The sound asks ten times a second; the answer changes slowly.
+	if crowd.now - _panic_time < 0.25 and at.distance_squared_to(_panic_at) < 100.0 and radius == _panic_radius:
 		return _panic
 	_panic_time = crowd.now
 	_panic_at = at
+	_panic_radius = radius
 	var sum := 0.0
 	var count := 0
-	for i in crowd.people_in(at, radius):
-		sum += crowd.fear[i]
-		count += 1
-		if count >= 160:
-			break
+	if radius < 60.0:
+		for i in crowd.people_in(at, radius):
+			sum += crowd.fear[i]
+			count += 1
+	else:
+		# Of a wide circle a few from every cell will do: neighbours are about equally afraid.
+		var fear := crowd.fear
+		var next := crowd.cell_next
+		for cell in CrowdState.cells_in(at.x, at.z, radius - CrowdState.CELL * 0.5):
+			var i := crowd.cell_head[cell]
+			var asked := 0
+			while i >= 0 and asked < 3:
+				sum += fear[i]
+				asked += 1
+				i = next[i]
+			count += asked
 	_panic = clampf(sum / maxf(count, 1.0), 0.0, 1.0)
 	return _panic
 

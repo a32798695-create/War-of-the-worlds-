@@ -143,6 +143,11 @@ func advance(delta: float, limit: int) -> void:
 		_tick += 1
 
 
+## Steps of the clock for which somebody still waits for a turn.
+func ticks_behind() -> int:
+	return int(now / TICK) - _tick
+
+
 ## What a person does next. Behaviour lives in the classes built on this one.
 func decide(_i: int) -> void:
 	pass
@@ -333,18 +338,26 @@ static func cells_in(x: float, z: float, radius: float) -> PackedInt32Array:
 	return out
 
 
-## Everybody within a circle who is on the map (also those inside a house).
+## Everybody within a circle who is on the map (also those inside a house). Asked some hundred times a second, so
+## it works out by itself what where() says.
 func people_in(at: Vector3, radius: float) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var limit := radius * radius
+	var rows := record
+	var next := cell_next
+	var x := at.x
+	var z := at.z
 	# Somebody on a long stretch is filed under its end, at most half a cell away from where they are.
-	for cell in cells_in(at.x, at.z, radius + 14.0):
+	for cell in cells_in(x, z, radius + 14.0):
 		var i := cell_head[cell]
 		while i >= 0:
-			var p := where(i)
-			var dx := p.x - at.x
-			var dz := p.z - at.z
+			var k := i * REC
+			var f := clampf((now - rows[k + T0]) / rows[k + SPAN], 0.0, 1.0)
+			var from_x := rows[k]
+			var from_z := rows[k + 2]
+			var dx := from_x + (rows[k + 4] - from_x) * f - x
+			var dz := from_z + (rows[k + 6] - from_z) * f - z
 			if dx * dx + dz * dz <= limit:
 				out.append(i)
-			i = cell_next[i]
+			i = next[i]
 	return out
