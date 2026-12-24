@@ -280,6 +280,10 @@ func _exit_tree() -> void:
 	for layer: ViewLayer in [terrain, far_trees, grass]:
 		if layer != null:
 			layer.release()
+	# The menu has no valley: its mist and the shade under its machine must not follow these
+	# heights, nor should they keep their 32 MB.
+	RenderingServer.global_shader_parameter_set(&"terrain_params", Vector4(WorldData.HALF, 0.0, 1.0, 0.0))
+	RenderingServer.global_shader_parameter_set(&"terrain_heightmap", null)
 
 
 ## Lowest and highest ground in a square cell that starts at a corner.
