@@ -154,7 +154,9 @@ func dress_object(_instance: GeometryInstance3D, _id: int, _wrecked := false) ->
 
 ## Somebody is about to enter: draw this shell, which has doorways, instead of the closed
 ## house, in the same finish, and let people through its walls: from now on whoever opened it
-## provides what is solid inside. It still hides what is behind it, and it gives shelter.
+## provides what is solid inside. It still hides what is behind it, and it gives shelter. The
+## shell throws the shadow of the house: leave the panes out of it (and draw glass of your own that
+## throws none), and the sun shines in through the windows.
 ## False when the house is not in place, burns or has come down.
 func open_building(_id: int, _shell: Mesh) -> bool:
 	return false
@@ -183,7 +185,8 @@ func close_ground(_id: int) -> void:
 
 ## Heavy impact: flatten trees and fences, leave a dent or scorch mark.
 ## kind is &"foot", &"beam", &"strike", &"emergence", or &"bump" for a car that runs into light
-## fences, signs and bins.
+## fences, signs and bins. Strengths go from 0 to 1; a foot above 1 also treads down the house
+## that stands there, if it is one that can fall.
 func apply_impact(_position: Vector3, _radius: float, _strength: float, _kind: StringName) -> void:
 	pass
 

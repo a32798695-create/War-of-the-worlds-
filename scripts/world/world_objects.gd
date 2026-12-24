@@ -309,6 +309,7 @@ func open(row: int, shell: Mesh) -> bool:
 		return false
 	_open[row] = shell
 	world.structures.open(row, key, shell)
+	world.state_map.set_moved(row, true)
 	_let_through(row, key, true)
 	world.ground.shelter(row, Rect2(it.place.origin.x, it.place.origin.z, it.size.x * 0.5, it.size.z * 0.5), it.place.basis.get_euler().y, it.place.origin.y + it.size.y)
 	return true
@@ -321,6 +322,7 @@ func shut(row: int) -> void:
 	var at := world.structures.builder.place_of(row).origin
 	var key := StructureBuilder.cell_of(at.x, at.z)
 	world.structures.close(row)
+	world.state_map.set_moved(row, false)
 	_let_through(row, key, false)
 	world.ground.unshelter(row)
 

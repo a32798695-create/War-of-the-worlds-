@@ -57,7 +57,7 @@ func test_a_house_that_burns_through_comes_down() -> void:
 	check(not world.has_line_of_sight(over - through, over + through), "it hides what is behind it")
 	var roof := felt(place.origin.x, place.origin.z)
 	var said: Array[Vector3] = []
-	var listen := func(_place: Transform3D, size: Vector3) -> void: said.append(size)
+	var listen := func(_place: Transform3D, size: Vector3, _burnt: float) -> void: said.append(size)
 	Events.building_fell.connect(listen)
 	for i in 9:
 		world.apply_impact(place.origin + place.basis.x * (i % 3 - 1.0) + Vector3.UP * 3.0, 2.6, 0.8, &"beam")

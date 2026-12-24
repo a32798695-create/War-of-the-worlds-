@@ -255,7 +255,8 @@ func _single(row: int, key: int, shell: Mesh = null) -> Single:
 	RenderingServer.instance_geometry_set_material_override(s.rid, world.materials.structure_single.get_rid())
 	RenderingServer.instance_geometry_set_shader_parameter(s.rid, &"self_", Vector4(row, 0.0 if hurt == null else 1.0, 0, 0))
 	var name := world.kit.names[kind]
-	var shady := kind >= world.kit.building_kinds and not NO_SHADOW.has(name) and (hurt != null or not WorldFarTown.HAS.has(name))
+	# An opened house throws its own shadow, with holes where the sun shines in.
+	var shady := shell != null or kind >= world.kit.building_kinds and not NO_SHADOW.has(name) and (hurt != null or not WorldFarTown.HAS.has(name))
 	RenderingServer.instance_geometry_set_cast_shadows_setting(s.rid, RenderingServer.SHADOW_CASTING_SETTING_ON if shady else RenderingServer.SHADOW_CASTING_SETTING_OFF)
 	_singles[row] = s
 	world.state_map.set_alone(row, true)

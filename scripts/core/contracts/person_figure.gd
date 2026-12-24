@@ -12,7 +12,8 @@ func play(_clip: StringName, _blend := 0.25, _rate := 1.0, _begin := -1.0) -> vo
 
 
 ## Hold one moment of a clip: share 0 .. 1 of its length. &"drive" is made for this: 0 the wheel
-## turned all the way to the left, 0.5 straight, 1 to the right.
+## turned all the way to the left, 0.5 straight, 1 to the right. Somebody at the wheel stands
+## PlayerBody.SEAT_HEIGHT below the DriverSeat.
 func hold(_clip: StringName, _share: float, _blend := 0.25) -> void:
 	pass
 

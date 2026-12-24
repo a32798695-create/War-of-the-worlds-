@@ -20,9 +20,9 @@ signal chunk_loaded(coord: Vector2i)
 signal chunk_unloaded(coord: Vector2i)
 ## Something heavy hit the ground or a structure (machine foot, debris, strike).
 signal ground_impact(position: Vector3, radius: float, strength: float)
-## A house that has burnt through comes down. place: the middle of its floor; size: width,
-## height and depth of what it was.
-signal building_fell(place: Transform3D, size: Vector3)
+## A house that has burnt through or was trodden down comes down. place: the middle of its
+## floor; size: width, height and depth of what it was; burnt: 0..1.
+signal building_fell(place: Transform3D, size: Vector3, burnt: float)
 ## A house, a car or anything else that stands in the world burns (0..1), was knocked over or
 ## has come down. id: WorldObject.id.
 signal object_hurt(id: int, burnt: float, wrecked: bool)

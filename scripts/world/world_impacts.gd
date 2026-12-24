@@ -62,7 +62,12 @@ func follow(focus: Vector3, delta: float) -> void:
 
 # --- The four kinds ----------------------------------------------------------------------------------
 
+## Above strength 1 it is a foot that does not look for free ground: a house under it comes down.
 func _foot(position: Vector3, radius: float, strength: float) -> void:
+	if strength > 1.0:
+		var row := _building_at(position, radius * 0.6)
+		if row >= 0 and world.kit.can_fall((world.data.tables["object_kind"] as PackedInt32Array)[row]):
+			bring_down(row)
 	_mark(position, radius, 0.0, clampf(strength, 0.0, 1.0))
 	_fell(position, radius + 0.9, 0.0)
 	_crush_runs(position, radius + 0.4)
@@ -319,7 +324,7 @@ func doom(row: int) -> void:
 		_doomed[row] = _rng.randf_range(STANDS.x, STANDS.y)
 
 
-## The roof falls in and takes most of the walls with it.
+## The roof falls in and takes most of the walls with it: burnt through or trodden down.
 func bring_down(row: int) -> void:
 	_doomed.erase(row)
 	var place := transform_at(world.data.tables["object_xform"], row * 12)
@@ -333,8 +338,9 @@ func bring_down(row: int) -> void:
 	Sfx.play_3d(&"house_collapse", place.origin + Vector3.UP * bulk.y * 0.4, clampf(bulk.x * bulk.y * bulk.z / 130.0 - 7.0, -7.0, 0.0))
 	Events.camera_shake.emit(place.origin, 0.55, 130.0, 1.6)
 	Events.ground_impact.emit(place.origin, maxf(bulk.x, bulk.z), 0.8)
-	Events.building_fell.emit(place, bulk)
-	Events.object_hurt.emit(row, 1.0, true)
+	var burnt: float = world.damage.of(key_at(place.origin.x, place.origin.z), row).burnt
+	Events.building_fell.emit(place, bulk, burnt)
+	Events.object_hurt.emit(row, burnt, true)
 
 
 ## From now on this house is a ruin, for everyone who asks. Returns what it measured: width,

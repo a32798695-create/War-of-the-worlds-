@@ -53,9 +53,9 @@ func set_burnt(row: int, amount: float) -> void:
 	_objects_dirty = true
 
 
-## It no longer stands where the ready-made tiles have it.
-func set_moved(row: int) -> void:
-	_objects[row * 4 + 1] = _objects[row * 4 + 1] | 128
+## It no longer stands where the ready-made tiles have it, or (false) it does again.
+func set_moved(row: int, moved := true) -> void:
+	_objects[row * 4 + 1] = _objects[row * 4 + 1] | 128 if moved else _objects[row * 4 + 1] & 127
 	_objects_dirty = true
 
 

@@ -139,8 +139,8 @@ func has_footing() -> bool:
 	return is_on_floor() or _carry > 0.0
 
 
-## Sit down on something that moves. The seat's origin is where the hips rest, its -Z looks
-## ahead; see docs/UPDATE_2.md for the measures of a driver's place.
+## Sit down: in a car (a DriverSeat) or on any chair (a node whose origin is where the hips rest
+## and whose -Z looks ahead).
 func sit_down(on: Node3D) -> void:
 	seat = on
 	velocity = Vector3.ZERO

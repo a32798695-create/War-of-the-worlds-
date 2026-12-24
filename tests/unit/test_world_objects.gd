@@ -148,6 +148,23 @@ func test_a_burning_house_is_not_opened_and_a_falling_one_closes() -> void:
 	Events.object_hurt.disconnect(note)
 
 
+func test_only_a_heavy_foot_treads_down_a_house() -> void:
+	check(await go(STREET.x, STREET.z), "the street is there")
+	var homes := world.find_objects(HOMES, STREET, 150.0).filter(func(it: WorldObject) -> bool: return it.is_sound())
+	var home: WorldObject = homes[homes.size() / 2]
+	var fell: Array[float] = []
+	var note := func(_place: Transform3D, _size: Vector3, burnt: float) -> void: fell.append(burnt)
+	Events.building_fell.connect(note)
+	world.apply_impact(home.place.origin, 4.2, 1.0, &"foot")
+	check(world.get_object(home.id).is_sound() and fell.is_empty(), "machines of their own accord step round it")
+	world.apply_impact(home.place.origin, 4.2, 2.0, &"foot")
+	check(world.get_object(home.id).wrecked, "the player's need not")
+	check_eq(fell, [0.0] as Array[float], "and it falls without having burnt")
+	Events.building_fell.disconnect(note)
+	await wait_physics(2)
+	check(felt(home.place.origin.x, home.place.origin.z) < home.place.origin.y + 3.2, "one can climb the heap")
+
+
 func test_a_car_breaks_light_things_only() -> void:
 	check(await go(STREET.x, STREET.z), "the street is there")
 	var bin := _nearest([&"bin_wheeled", &"litter_bin"], STREET)

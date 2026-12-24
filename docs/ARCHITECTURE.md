@@ -3,14 +3,17 @@
 Godot 4.8 stable, **made for phones** (the Mobile renderer, landscape, touch),
 GDScript (typed), Jolt. 1 unit = 1 metre, +Y up, -Z forward, +X east, +Z south.
 This file is the contract between teams. Section 5 says what a phone can take.
+[UPDATE_2.md](UPDATE_2.md) adds a second way to play, houses to enter and cars to drive.
 
 ## 1. What we are making
 
-An original first-person invasion game for phones. Something has been asleep under the
+An original invasion game for phones. Something has been asleep under the
 Corrow Valley for a very long time. One autumn afternoon the sky goes black,
 lightning hits the same patch of ground 26 times, and three minutes later the
-ground opens. The player cannot fight the machines. They explore, hide, watch,
-warn people, and get out.
+ground opens. It can be lived through in two ways:
+- **HUMAN**: as somebody on foot, seen from behind or through the eyes. They cannot fight the
+  machines. They explore, enter houses, drive, hide, watch, warn people, and get out.
+- **TRIPOD**: as one of the machines, fifty metres tall, in the same valley.
 
 **Originality rule (hard).** Everything is our own: title, machine, places,
 people, text, sound. No design, scene, prop, sound, line or name from any film,
@@ -77,10 +80,14 @@ stage world), so **every team can run the full game in its own worktree**.
 | `Game.weather` | `scenes/environment/atmosphere.tscn` | `WeatherProvider` |
 | `Game.population` | `scenes/humans/population.tscn` | `PopulationProvider` |
 | `Game.machines` | `scenes/tripod/machine_director.tscn` | `MachineProvider` |
-| `Game.player` | `scenes/player/player.tscn` (group `player`) | `CharacterBody3D` |
-| HUD | `scenes/ui/hud.tscn` | `CanvasLayer` |
-| Story | `scenes/main/story_director.tscn` | `Node` |
+| `Game.interiors` | `scenes/interiors/interiors.tscn` | `InteriorProvider` |
+| `Game.vehicles` | `scenes/vehicles/vehicles.tscn` | `VehicleProvider` |
+| `Game.player` (group `player`) | `scenes/player/player.tscn`, as a machine `scenes/tripod/machine_player.tscn` | `CharacterBody3D`, `MachinePlayer` |
+| HUD | `scenes/ui/hud.tscn`, as a machine `scenes/ui/machine_hud.tscn` | `CanvasLayer` |
+| Story | `scenes/main/story_director.tscn`, as a machine `scenes/tripod/machine_story.tscn` | `Node` |
 | Menu | `scenes/ui/main_menu.tscn` | any |
+
+`Game.mode` says which of the two it is, `Game.view` what the player sees through (`GameView`).
 
 Read the contract classes in `scripts/core/contracts/` first. Override what they
 declare, keep the signatures. Optional `prepare()` may await; the session waits
@@ -102,7 +109,8 @@ Reactions of people = human team. Terrain hole and lasting crater = world team,
 through `open_ground / set_crater / close_ground`.
 
 ### Player (what other systems may rely on)
-`Game.player` is a `CharacterBody3D` in group `player`. It implements
+`Game.player` is a `Node3D` in group `player`: a `CharacterBody3D` (`PlayerBody`), also while it
+sits in a car, or a `MachinePlayer`. Do not assume the first; ask with `is`. Both implement
 `get_detectability() -> float` (0 hidden .. 1 obvious; from stance, movement, light,
 cover, flashlight; exactly 0 while the light has taken the player),
 `expose(amount: float, source: Node3D)` (beam or near-miss exposure; the player owns the
@@ -112,17 +120,18 @@ Shouting emits `Events.player_rallied` and calls
 `Game.population.rally()`. Flares emit `Events.player_flare_landed`; machines turn
 to look at them.
 
-### Houses that burn
+### Houses that burn or are trodden down
 The ray reports `Game.world.apply_impact(at, radius, strength, &"beam")`. A building takes
 fire there, burns through, stands for 6 to 22 seconds more (`WorldImpacts.STANDS`) and comes
 down: `WorldImpacts.bring_down(row)`. The ruin `<model>_fallen`, made from the same model by
 `tools/world/kit/fallen.py`, takes its place, the old house sinks into it for two seconds
 (`StructureLayer.fall`), and everything that asks how high it stands there gets the new
 answer: collision, line of sight, the machines' map, far tiles and shadows (`object_top`).
-`WorldMemory` keeps it in the saved day. `Events.building_fell(place, size)` tells the others;
+`WorldMemory` keeps it in the saved day. `Events.building_fell(place, size, burnt)` tells the others;
 dust, crumbs and sparks are the machine team's (`MachineFx.collapse`). Models without a ruin
 (halls, towers, churches) stay up and smoulder. Where nobody is left a machine turns the ray
-on a house at some of its stops (`HarrowBrain.RAZES`).
+on a house at some of its stops (`HarrowBrain.RAZES`). A `&"foot"` stronger than 1, the player's,
+brings down the house it is set on.
 
 ### Menu backdrop
 The machine team delivers `scenes/tripod/harrow_display.tscn`: the full model on its
@@ -162,6 +171,7 @@ Shared ids any team may call (missing ids are harmless):
 
 Only create or edit files in your own area. Core files are the lead's. If you need
 a change elsewhere, message `main` with the exact change; do not work around it.
+This is the table of the first version; for update 2 the one in UPDATE_2.md section 3 holds.
 
 | Team | Owns |
 |---|---|
@@ -210,6 +220,9 @@ says when it is over; `perf.sh` does the same for scripts.
 | Draw calls | 320 | 500 | 900 | 2000 |
 | Triangles | 300 k | 550 k | 1.1 M | 3 M |
 | Video memory | 350 MB | 450 MB | 700 MB | 1200 MB |
+
+With houses, cars and the second way to play, video memory may reach 490 MB at MEDIUM and 370 MB
+at LOW; ordinary and video memory together stay under 970 MB. Everything else stays.
 
 Your share scales in the same proportion. Script time is per picture at 30 fps: one
 `_process` and two `_physics_process`. A phone is about three times slower than this
@@ -327,7 +340,10 @@ built as usual, `session_ready` is emitted, and then, in this order:
    finished one goes straight to `COMPLETE`: whoever opens the ground and raises the machine
    must then leave the same crater and the same standing machine as if it had been watched.
    The world therefore saves no craters;
-3. `population.load_state`, `machines.load_state`, player, story.
+3. `population.load_state`, `machines.load_state`, `interiors.load_state`,
+   `vehicles.load_state`, player, story.
+
+Each of the two ways to play keeps a file of its own.
 
 ### The test report
 `Game.report.text()` says on which device the game runs, how smooth each part of the
@@ -378,6 +394,7 @@ Commit the `.import` and `.uid` files Godot creates; never commit `.godot/`.
 | `tools/common/import.sh` | Import assets, register classes. Run after adding files. |
 | `tools/common/check.sh` | Load every script, shader, scene, resource. Must be clean. |
 | `tools/common/test.sh [filter]` | Headless unit tests, 60 Hz fixed step. |
+| `tools/common/test_all.sh [areas]` | All of them, area by area side by side: about two minutes. |
 | `tools/common/shot.sh ...` | Real renders of any scene or the whole game, with the phone renderer, and their cost against the budget. `PHONE=1` gives a phone's screen shape and touch controls. See `tests/harness/shot.gd`. `advance` fast-forwards without rendering; `run` evaluates an expression first. |
 | `tools/common/playthrough.sh` | An automatic player plays the story from the first gauge to the road out with real inputs and names every place where it got stuck. |
 | `tools/common/perf.sh ...` | Main-thread time while travelling, against the phone budget. `--parts` lists what every part of the game takes, `--parts=World` the same inside one of them. |

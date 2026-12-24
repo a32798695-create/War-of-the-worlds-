@@ -40,7 +40,7 @@ func _ready() -> void:
 			_strike_places[at] = _strike_places.get(at, 0) + 1)
 	Events.machine_footfall.connect(func(_m: Node3D, _p: Vector3, _s: float) -> void: _footfalls += 1)
 	Events.machine_weapon_fired.connect(func(_m: Node3D, _o: Vector3, _t: Vector3) -> void: _shots += 1)
-	Events.building_fell.connect(func(_p: Transform3D, _size: Vector3) -> void: _houses += 1)
+	Events.building_fell.connect(func(_p: Transform3D, _size: Vector3, _burnt: float) -> void: _houses += 1)
 	Events.machine_spawned.connect(func(_m: Node3D) -> void: _spawned += 1)
 	Events.player_captured.connect(func(_by: Node3D) -> void:
 		_taken += 1
@@ -48,7 +48,7 @@ func _ready() -> void:
 		_go_on())
 	if OS.get_cmdline_user_args().has("--watch"):
 		Events.machine_state_changed.connect(_tell)
-		Events.building_fell.connect(func(place: Transform3D, size: Vector3) -> void: print("SOAK   a house comes down at %s, %s" % [place.origin.round(), size.round()]))
+		Events.building_fell.connect(func(place: Transform3D, size: Vector3, _burnt: float) -> void: print("SOAK   a house comes down at %s, %s" % [place.origin.round(), size.round()]))
 	Game.chapter = StringName(chapter)
 	_run.call_deferred()
 

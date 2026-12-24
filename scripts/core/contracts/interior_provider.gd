@@ -5,6 +5,10 @@ extends Node3D
 ## A house stands closed as part of the world until the player comes near. Then its shell with
 ## open doorways takes its place (WorldProvider.open_building) and its rooms are set up inside.
 
+## The rooms of a house (WorldObject.id) are set up, or about to go.
+signal opened(building: int)
+signal closed(building: int)
+
 ## Called once by the session after the node enters the tree. May await. Report
 ## progress with Events.loading_progress (the session scales it). Others reach
 ## this node through Game only when it has finished.
@@ -46,6 +50,21 @@ func get_floor_height(_position: Vector3) -> float:
 ## wind and the sound of what goes on outside follow it.
 func get_openness(_position: Vector3) -> float:
 	return 1.0
+
+
+## The rooms of a house that is set up, one Dictionary for each: kind (see get_room), place
+## (Vector3: the middle of its floor), size (Vector2: along the house's x and z). Empty when it is
+## not set up.
+func get_rooms(_building: int) -> Array[Dictionary]:
+	return []
+
+
+## Where people can be in a house that is set up, one Dictionary for each place:
+##   kind: StringName    &"sit" (a chair, a sofa), &"stand", &"window", &"hide" (behind a bed)
+##   place: Transform3D  between the feet on the floor, looking to -Z; for &"sit" the feet of
+##                       whoever sits there
+func get_spots(_building: int) -> Array[Dictionary]:
+	return []
 
 
 ## Where somebody ends up who leaves the house a point is in by the shortest way: just outside
