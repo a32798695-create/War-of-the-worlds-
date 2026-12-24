@@ -20,9 +20,8 @@ var log_folder := "user://logs"
 
 ## The last run stopped in the middle of the game, without being closed or put away.
 var ended_badly := false
-## The graphics preset went one step down for it, and the player has been told.
+## The graphics preset went one step down for it.
 var eased := false
-var told := false
 
 var _run := {}
 var _last := {}

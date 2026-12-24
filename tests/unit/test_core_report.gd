@@ -87,11 +87,14 @@ func test_a_run_that_died_at_once_is_told_too() -> void:
 
 func test_the_page_shows_it_and_lets_go() -> void:
 	var page := LastRunPage.new()
+	Game.report.eased = true
 	add_child(page)
+	Game.report.eased = false
 	var shown := PackedStringArray()
 	for label: Label in page.find_children("*", "Label", true, false):
 		shown.append(label.text)
 	check("\n".join(shown).contains(String(ProjectSettings.get_setting("application/config/version"))), "the report is on it")
+	check("\n".join(shown).contains("one step lower"), "it says that the graphics changed")
 	var buttons := page.find_children("*", "Button", true, false)
 	check_eq(buttons.size(), 2, "copy and go on")
 	await get_tree().process_frame

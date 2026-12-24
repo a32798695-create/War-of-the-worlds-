@@ -33,6 +33,8 @@ func _ready() -> void:
 	edge.add_child(column)
 	column.add_child(_words("The last session stopped by itself", &"UiHeading"))
 	column.add_child(_words("This report says what happened. Nothing has been sent. Copy it and pass it on, so that it can be put right.", &"UiSmall"))
+	if Game.report.eased:
+		column.add_child(_words("Graphics are one step lower now, so that this phone has it easier. You can change them under Settings.", &"UiSmall"))
 	var pages := ScrollContainer.new()
 	pages.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pages.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
