@@ -5,8 +5,8 @@ import time
 
 import numpy as np
 
-from . import atlas, cast, heads, model, undershirt
-from .bodies import LEGS, SHOES, TOP, Wardrobe, tucked
+from . import atlas, cast, heads, model, sleeves, undershirt
+from .bodies import LEGS, SHOES, TOP, UNDER, Wardrobe, cut, tucked
 from .raster import linear_to_srgb
 
 CACHE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "_cache", "models")
@@ -38,28 +38,43 @@ def body(source, rig, number):
         for part in [p for p in parts if p.zone in (TOP, LEGS)]:
             if part.piece.verts[:, 1].min() < 0.3:
                 tucked(shoes[0].piece, part.piece, rig)
-    shirt = undershirt.sew([p for p in parts if p.zone not in (LEGS, SHOES)], spec["sit"], number)
+    shirt = undershirt.sew([p for p in parts if p.zone not in (LEGS, SHOES)], spec["sit"], spec.get("shirt", number))
     parts.append(shirt)
     for i, part in enumerate(parts):
-        over = [p.piece for p in parts if p is not part and p is not shirt and (p.zone < part.zone or part is shirt)]
+        over = [p.piece for p in parts if p is not part and p is not shirt and not part.outermost and (p.zone < part.zone or p.outermost or part is shirt)]
         if over:
-            away = model.hidden(part.piece, over)
+            # Vests have wide holes and move less than what is under them.
+            away = model.hidden(part.piece, over, margin=0.03 if part.zone in (TOP, UNDER) and any(p.outermost for p in parts) else 0.045)
             if away.any():
-                from .bodies import cut
                 if part is shirt and (~away).sum() < 12:
                     parts.remove(shirt)
                     break
                 part.piece = cut(part.piece, ~away)
-    parts.append(wardrobe.hands(spec["skin"], spec.get("forearms", False)))
-    return _finish(parts, BODY_SIZE, number, (0.0, 0.0), 1.0)
+                # The paint knows the triangles by their numbers before the cut.
+                part.numbers = np.where(~away)[0]
+    hands = wardrobe.hands(spec["skin"], spec.get("forearms", False))
+    for part in [p for p in parts if p.zone in (TOP, UNDER)]:
+        inside = sleeves.cuffs(part.piece, hands.piece, rig)
+        if inside is not None:
+            part.keep = np.zeros(len(part.piece.verts))
+            part.keep[np.concatenate([k for _, k, _ in sleeves.ends(part.piece, rig)])] = 1.0
+            parts.append(atlas.Part(inside, part.zone, rough=1.0, density=0.35, paint=sleeves.in_shadow, triangles=(40, 20)))
+    for part in parts:
+        part.straight = True
+    parts.append(hands)
+    out = _finish(parts, BODY_SIZE, number, (0.0, 0.0), 1.0)
+    if out["spot"] is None:
+        raise SystemExit("no room for a lining in the picture of " + spec["name"])
+    out["meshes"] = [model.lined(m, out["spot"]) for m in out["meshes"]]
+    return out
 
 
 def _finish(parts, size, layer, origin, scale):
     density = atlas.pack(parts, size)
     fine = [model.split(model.shrink(p, 0)) for p in parts]
     coarse = [model.split(model.shrink(p, 1)) for p in parts]
-    color, packed = model.bake(parts, size, fine)
-    return dict(meshes=[model.join(fine, layer, origin, scale), model.join(coarse, layer, origin, scale)], layer=layer, size=size, density=density,
+    color, packed, spot = model.bake(parts, size, fine)
+    return dict(meshes=[model.join(fine, layer, origin, scale), model.join(coarse, layer, origin, scale)], layer=layer, size=size, density=density, spot=spot,
                 color=np.round(linear_to_srgb(color) * 255).astype(np.uint8), packed=np.round(packed * 255).astype(np.uint8),
                 pieces=[(p.zone, p.zone2, p.piece, p.uv) for p in parts])
 
@@ -78,7 +93,9 @@ def _hair_picture(picture):
     light = picture[..., :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     solid = picture[..., 3] > 0.5
     middle = np.median(light[solid]) if solid.any() else 0.2
-    tone = np.clip(0.5 * (light / max(middle, 1e-4)) ** 0.8, 0, 1)
+    # Every style gets strands one can see: the smoothest had a third of the others' contrast and looked like felt.
+    spread = np.log(np.maximum(light[solid], 1e-4) / max(middle, 1e-4)).clip(-2, 2).std() if solid.any() else 1.0
+    tone = np.clip(0.5 * (light / max(middle, 1e-4)) ** np.clip(0.42 / max(spread, 1e-3), 0.8, 2.6), 0, 1)
     tone = np.where(picture[..., 3] > 0.05, tone, 0.42)
     pixels = np.stack([linear_to_srgb(tone)] * 3 + [picture[..., 3]], -1)
     image = Image.fromarray(np.round(pixels * 255).astype(np.uint8), "RGBA")
@@ -110,7 +127,8 @@ def run(jobs):
         start = time.time()
         spec = (cast.HEADS if kind == "head" else cast.BODIES)[number]
         result = (head if kind == "head" else body)(source, rig, number)
-        with open(path(kind, spec["name"]), "wb") as handle:
+        with open(path(kind, spec["name"]) + ".new", "wb") as handle:
             pickle.dump(light(result), handle, protocol=5)
+        os.replace(path(kind, spec["name"]) + ".new", path(kind, spec["name"]))
         print("%s %-14s %s triangles, %.0f texels per metre, %.1f s" % (
             kind, spec["name"], " / ".join(str(len(m["tris"])) for m in result["meshes"]), result["density"], time.time() - start), flush=True)

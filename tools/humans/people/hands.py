@@ -5,14 +5,18 @@ import json
 import numpy as np
 
 from .mocap import rotvec_to_matrix
+from .rig import rotation_between
 from .source import FOREARM, HAND, quads_to_tris
 
 FINGERS = {"thumb": 1, "index": 2, "middle": 3, "ring": 4, "pinky": 5}
 # Bend of the three joints in degrees: hanging loosely, and closed on top of that.
-LOOSE = {"thumb": (6, 10, 12), "index": (16, 24, 14), "middle": (22, 30, 18), "ring": (26, 34, 20), "pinky": (28, 36, 20)}
-CLOSED = {"thumb": (14, 30, 34), "index": (56, 62, 34), "middle": (54, 62, 36), "ring": (52, 60, 36), "pinky": (50, 58, 34)}
-# Fingers lie closer together than on the source model, degrees towards the middle finger.
-GATHER = {"thumb": 16, "index": 7, "middle": 0, "ring": -6, "pinky": -13}
+LOOSE = {"thumb": (0, 10, 16), "index": (15, 22, 12), "middle": (25, 36, 19), "ring": (30, 41, 22), "pinky": (31, 42, 22)}
+CLOSED = {"thumb": (0, 30, 42), "index": (57, 64, 36), "middle": (51, 56, 35), "ring": (48, 53, 34), "pinky": (47, 52, 32)}
+# Loose fingers lie closer together than on the source model, degrees towards the middle finger.
+GATHER = {"index": 9, "middle": 0, "ring": -6, "pinky": -13}
+# Where the thumb points: towards its own side of the hand, along the fingers, out of the palm. Loose it lies beside the
+# index finger, closed across the others.
+THUMB = {"loose": (0.30, 0.84, 0.42), "closed": (-0.20, 0.90, 0.45)}
 
 
 def finger_weights(source):
@@ -28,8 +32,8 @@ def finger_weights(source):
     return out
 
 
-def _bend(source, points, weights, shape, gather):
-    """Points of both hands with bent fingers."""
+def _bend(source, points, weights, shape, thumb, gather=1.0):
+    """Points of both hands with bent fingers. thumb: see THUMB; gather: share of GATHER."""
     out = points.copy()
     for side in "lr":
         at = lambda f, k: points[source.joint_cubes["joint-%s-finger-%d-%d" % (side, FINGERS[f], k)]].mean(0)
@@ -44,18 +48,16 @@ def _bend(source, points, weights, shape, gather):
         if tip @ palm < 0:
             palm = -palm
         for finger in FINGERS:
-            hinge = across if finger != "thumb" else _unit(across * 0.35 + ahead * 0.75 + palm * 0.55)
-            axis = _unit(np.cross(ahead, palm)) if finger != "thumb" else _unit(np.cross(_unit(at("thumb", 4) - at("thumb", 1)), palm + across * 0.4))
-            if finger != "thumb" and np.cross(axis, ahead) @ palm < 0:
-                axis = -axis
             if finger == "thumb":
-                inward = -across * 0.5 + palm * 0.6
-                if np.cross(axis, at("thumb", 4) - at("thumb", 2)) @ inward < 0:
+                now = _unit(at("thumb", 3) - at("thumb", 1))
+                turn = rotation_between(now, _unit(across * thumb[0] + ahead * thumb[1] + palm * thumb[2]))
+                axis = _unit(np.cross(now, turn.T @ (palm * 0.5 - across)))
+            else:
+                axis = _unit(np.cross(ahead, palm))
+                if np.cross(axis, ahead) @ palm < 0:
                     axis = -axis
-            turn, place = np.eye(3), at(finger, 1)
-            spread = np.radians(gather[finger])
-            swing = palm if np.cross(palm, across) @ ahead < 0 else -palm
-            turn = rotvec_to_matrix(swing * spread) if finger != "thumb" else rotvec_to_matrix(-swing * spread * 0.4)
+                swing = palm if np.cross(palm, across) @ ahead > 0 else -palm
+                turn = rotvec_to_matrix(swing * np.radians(GATHER[finger] * gather))
             total = {}
             joint = at(finger, 1)
             for k in (1, 2, 3):
@@ -80,9 +82,10 @@ def _unit(v):
 def posed(source, points):
     """(points with loose hands, finger closing deltas, index closing deltas)."""
     weights = finger_weights(source)
-    loose = _bend(source, points, weights, LOOSE, GATHER)
+    loose = _bend(source, points, weights, LOOSE, THUMB["loose"])
     shut = {f: tuple(a + b for a, b in zip(LOOSE[f], CLOSED[f])) for f in FINGERS}
-    closed = _bend(source, points, weights, shut, GATHER)
+    # Folded over, a finger comes together with the others by turning the other way.
+    closed = _bend(source, points, weights, shut, THUMB["closed"], -1.4)
     index = sum(weights[("index", k, s)] for k in (1, 2, 3) for s in "lr")
     share = np.clip(index * 1.6, 0, 1)[:, None]
     delta = closed - loose

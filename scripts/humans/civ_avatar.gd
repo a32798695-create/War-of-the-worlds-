@@ -4,8 +4,9 @@ extends AnimatableBody3D
 ## Which person it is and what that person does comes from the crowd; an avatar only shows it better.
 
 const BLEND := 0.35
-## How far the fingers and the index finger close: at rest, closed, pointing, flat.
-const HANDS: Array[Vector2] = [Vector2(0.45, 0.3), Vector2(0.95, 0.9), Vector2(1.0, 0.0), Vector2(0.08, 0.0)]
+## How far the fingers and the index finger close: at rest, closed, pointing, flat. Zero is a hand that hangs loosely,
+## less than zero stretches the fingers.
+const HANDS: Array[Vector2] = [Vector2(0.06, 0.04), Vector2(0.95, 0.95), Vector2(1.0, -0.4), Vector2(-0.35, -0.3)]
 
 var person := -1
 var level := 1

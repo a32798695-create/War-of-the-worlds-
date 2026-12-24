@@ -98,6 +98,7 @@ class Hair:
 
 def build(source, rig, spec):
     """Parts of one head. spec: macro, details, skin, eyes, brow, hair, beard, smile, ..."""
+    from . import undershirt  # not at the top: it needs the garments, and those need the skin from here
     macro, details = spec["macro"], dict(spec.get("details", {}))
     points = source.shaped_points(macro, details)
     race = max(macro["race"], key=macro["race"].get)
@@ -111,7 +112,7 @@ def build(source, rig, spec):
     used = np.unique(tris)
     number = np.full(len(points), -1)
     number[used] = np.arange(len(used))
-    verts, weights = move(points[used], table[used]), table[used]
+    verts, weights = undershirt.inside(move(points[used], table[used]), spec["sit"]), table[used]
     # Moving parts of the face, as deltas in metres.
     moves = {LID: ("eye-left-closure", "eye-right-closure"), MOUTH: ("mouth-open",), BROW: ("eyebrows-left-inner-up", "eyebrows-right-inner-up", "eyebrows-left-up", "eyebrows-right-up")}
     best, kind, delta = np.zeros(len(used)), np.zeros(len(used)), np.zeros((len(used), 3))
@@ -130,13 +131,31 @@ def build(source, rig, spec):
     face = Piece("skin", verts, number[tris], source.uvs, uvs, weights, skin_picture(source, spec["skin"]), None, 0.0, "face")
     hair = Hair(source, move, points, spec["hair"]) if spec.get("hair") else None
     centres = [rig.extra["l-eye"], rig.extra["r-eye"]]
-    eyes, centres = eye_pieces(source, move, points, spec.get("eyes", "brown"))
-    look = Look(source, face, points, move, hair, spec, eyes, used, lips)
+    if hair is not None:
+        face.verts = ears_in(face.verts, hair, centres[0][1])
+    eyes, centres = eye_pieces(source, move, points, spec.get("eyes", "brown"), lid_rims(face, centres))
+    look = Look(source, face, points, move, hair, spec, eyes, used, lips, mouth)
     keep = face_keep(face, eyes, centres, look, kind)
     parts = [Part(face, SKIN, HAIR, 0.55, 1.9, look.paint, (1180, 640), keep, (kind, delta))]
     for eye in eyes:
         parts.append(Part(eye, PLAIN, PLAIN, 0.12, 3.0, None, (48, 16)))
     return parts, hair, dict(points=points, move=move, look=look)
+
+
+def ears_in(verts, hair, eye_y):
+    """Ears that long hair covers lie flat against the head. Standing out, they come through the hair as soon as that has
+    fewer triangles."""
+    side, up = np.abs(verts[:, 0]), verts[:, 1] - eye_y
+    level = (up > -0.065) & (up < 0.03)
+    wide = np.percentile(side[level], 99.5)
+    ear = np.where(level & (side > wide - 0.017))[0]
+    some = ear[::max(len(ear) // 60, 1)]
+    if hair.covers(verts[some], np.sign(verts[some, :1]) * np.array([[1.0, 0.0, 0.0]]), 0.05).mean() < 0.7:
+        return verts
+    flat = verts.copy()
+    near = np.clip((0.03 - up) / 0.012, 0, 1) * np.clip((up + 0.065) / 0.012, 0, 1)
+    flat[:, 0] -= np.sign(verts[:, 0]) * np.maximum(side - (wide - 0.019), 0) * 0.8 * near
+    return flat
 
 
 def lip_line(verts, opening):
@@ -149,6 +168,10 @@ def lip_line(verts, opening):
     pairs = near[cKDTree(verts[near]).query_pairs(0.0022, output_type="ndarray")]
     touching = np.zeros(len(verts), bool)
     touching[pairs[np.abs(down[pairs[:, 0]] - down[pairs[:, 1]]) > 0.35 * down.max()]] = True
+    # Here and there both lips move alike; the line runs on through those points.
+    line = verts[touching][np.argsort(verts[touching, 0])]
+    beside = [verts[near, i] - np.interp(verts[near, 0], line[:, 0], line[:, i]) for i in (1, 2)]
+    touching[near[(np.hypot(*beside) < 0.0013) & (np.abs(verts[near, 0]) < line[-1, 0])]] = True
     return middle, touching & (verts[:, 2] > middle[2] - 0.004 - 0.45 * np.abs(verts[:, 0]))
 
 
@@ -170,8 +193,17 @@ def face_keep(face, eyes, centres, look, kind):
     return keep
 
 
-def eye_pieces(source, move, points, colour):
-    """Two smooth caps with the iris in the middle of the uv square, so that a shift of the uv is a glance."""
+def lid_rims(face, centres):
+    """Places round the opening of each eye, where the lids end."""
+    edges = np.sort(np.concatenate([face.tris[:, [0, 1]], face.tris[:, [1, 2]], face.tris[:, [2, 0]]]), axis=1)
+    edges, count = np.unique(edges, axis=0, return_counts=True)
+    rim = face.verts[np.unique(edges[count == 1])]
+    return [rim[np.linalg.norm(rim - c, axis=1) < 0.03] for c in centres]
+
+
+def eye_pieces(source, move, points, colour, rims):
+    """Two smooth caps with the iris in the middle of the uv square, so that a shift of the uv is a glance. The outermost
+    ring leaves the ball and ends behind the lids: at the corners an eye is wider than its ball."""
     item = source.item("eyes_high-poly")
     weights = item.bone_weights(source.point_weights)
     verts = move(item.fit(points), weights)
@@ -212,6 +244,14 @@ def eye_pieces(source, move, points, colour):
 
         hits, ways = look(polar)
         cap = np.array([np.array(h[0]) if h[0] is not None else centre + w * radius for h, w in zip(hits, ways)])
+        rim = min(rims, key=lambda r: np.linalg.norm(r.mean(0) - centre))
+        around = np.arctan2(rim[:, 1] - centre[1], rim[:, 0] - centre[0])
+        for i in range(len(cap) - segments, len(cap)):
+            a = np.arctan2(cap[i, 1] - centre[1], cap[i, 0] - centre[0])
+            off = np.abs((around - a + np.pi) % (2 * np.pi) - np.pi)
+            close = np.exp(-(off / 0.2) ** 2) + 1e-9
+            edge = (rim * close[:, None]).sum(0) / close.sum()
+            cap[i] = edge + np.array([np.cos(a) * 0.0034, np.sin(a) * 0.0034, -0.0022])
         colours = np.full((len(disc), 3), 0.36, np.float32)
         for i, hit in enumerate(look(disc)[0]):
             if hit[0] is None:
@@ -226,6 +266,9 @@ def eye_pieces(source, move, points, colour):
         grey = (painted @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
         painted = painted + (grey - painted) * (0.4 if "brown" in colour else 0.2)
         painted = np.clip(painted * 1.15, 0, 0.44) * (1.0 - 0.45 * shade[..., None])
+        # The corners: flesh in the shade of the lids.
+        corner = np.clip((np.linalg.norm(disc, axis=1).reshape(size, size) - 0.80) / 0.16, 0, 1)[..., None]
+        painted = painted + (np.array([0.13, 0.062, 0.05], np.float32) - painted) * corner
         out.append(Piece("eyes", cap, tris, polar * 0.5 + 0.5, tris, np.repeat(head[None], len(cap), 0), painted.astype(np.float32), None, 0.0, "eye"))
         centres.append(cap[0])
     return out, centres
@@ -234,8 +277,8 @@ def eye_pieces(source, move, points, colour):
 class Look:
     """Paints brows, lashes, beard and covered scalp into the skin."""
 
-    def __init__(self, source, face, points, move, hair, spec, eyes, used, lips):
-        self.face, self.hair, self.spec = face, hair, spec
+    def __init__(self, source, face, points, move, hair, spec, eyes, used, lips, inside):
+        self.face, self.hair, self.spec, self.inside = face, hair, spec, inside
         table = source.point_weights
         at = lambda name: move(points[source.joint_cubes["joint-" + name]].mean(0)[None], table[used][face.verts[:, 1].argmax()][None])[0]
         self.mouth, self.touching = lips
@@ -346,6 +389,14 @@ class Look:
             rgb = rgb * (1 - edge[:, None] * np.array([0.42, 0.46, 0.48]))
         return rgb
 
+    def _mouth(self, point, t):
+        """How dark it is between the lips and behind them, and what lies inside the mouth."""
+        side, up = np.abs(point[:, 0]), np.abs(point[:, 1] - self.mouth[1])
+        behind = self.mouth[2] - 0.45 * side - point[:, 2]
+        line = np.clip((behind - 0.0002) / 0.0028, 0, 1) * np.clip((0.030 - side) / 0.004, 0, 1) * np.clip((0.0085 - up) / 0.004, 0, 1)
+        within = self.inside[t]
+        return np.where(within, np.clip(0.62 + behind / 0.05, 0.62, 0.9), 0.8 * line), within
+
     def _strands(self, point):
         """Short strokes downwards, each as wide as a texel: anything finer would turn into wood grain."""
         dice = lambda n: np.modf(np.abs(np.sin(n * 12.9898 + 4.1) * 43758.5453))[0]
@@ -378,6 +429,9 @@ class Look:
         rgb = rgb * (1 - 0.72 * lash[:, None])
         # Where hair takes over, the skin below only gives grain.
         rgb = self._lively(rgb, point, mask, grow)
+        dark, within = self._mouth(point, t)
+        rgb = rgb * (1 - dark[:, None] * np.array([0.90, 0.95, 0.95]))
+        mask = np.where(within, 0, mask)
         hairy = np.repeat((0.24 + 0.10 * grain + 0.16 * self._strands(point))[:, None], 3, 1)
         rgb = rgb * (1 - mask[:, None]) + hairy * mask[:, None]
         return rgb.astype(np.float32), mask.astype(np.float32)

@@ -43,12 +43,14 @@ class Wardrobe:
     _raw = {}
 
     def __init__(self, source, rig, macro, details=None):
-        self.source = source
+        self.source, self.rig = source, rig
         points = source.shaped_points(macro, details or {})
         self.points, self.finger, self.index = hands.posed(source, points)
         self.move = rig.conform(source, self.points)
 
-    def get(self, name):
+    def get(self, name, end=None):
+        """A garment; end: where its sleeves end, see sleeves.hemmed."""
+        from . import sleeves
         item_name, wanted = GARMENTS[name]
         source = self.source
         if item_name not in Wardrobe._raw:
@@ -60,9 +62,8 @@ class Wardrobe:
         item, picture, normal, (order, label) = Wardrobe._raw[item_name]
         weights = item.bone_weights(source.point_weights)
         whole = Piece("cloth", self.move(item.fit(self.points), weights), item.tris, item.uvs, item.tri_uvs, weights, picture, normal, 0.0, name)
-        if wanted is None:
-            return whole
-        return cut(whole, np.isin(label[item.tris[:, 0]], order[list(wanted)]))
+        part = whole if wanted is None else cut(whole, np.isin(label[item.tris[:, 0]], order[list(wanted)]))
+        return sleeves.hemmed(part, self.rig, end)
 
     def shoes(self, name):
         source = self.source
@@ -102,8 +103,10 @@ def cut(piece, keep, name=None):
     used = np.unique(piece.tris[keep])
     number = np.full(len(piece.verts), -1)
     number[used] = np.arange(len(used))
-    return Piece(piece.kind, piece.verts[used], number[piece.tris[keep]], piece.uvs, piece.tri_uvs[keep], piece.weights[used],
-                 piece.picture, piece.normal, piece.cutoff, name or piece.name)
+    out = Piece(piece.kind, piece.verts[used], number[piece.tris[keep]], piece.uvs, piece.tri_uvs[keep], piece.weights[used],
+                piece.picture, piece.normal, piece.cutoff, name or piece.name)
+    out.fade = piece.fade
+    return out
 
 
 def tucked(shoe, over, rig, room=0.005):

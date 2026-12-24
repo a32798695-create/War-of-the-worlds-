@@ -112,6 +112,26 @@ def settle_arms(take, elbow=1.0, out=7.0):
     return take
 
 
+def settle_wrists(rig, take, lively=0.7):
+    """In every recording both hands stay bent outwards at the wrist by 25 to 40 degrees, like a penguin's. Take out what
+    is constant, so that hands hang on from the forearm, and keep how they move."""
+    for side in "lr":
+        fore, hand = B["lowerarm_" + side], B["hand_" + side]
+        along = rig.tails[hand] - rig.heads[hand]
+        along /= np.linalg.norm(along)
+        rel = np.einsum("tji,tjk->tik", take.turns[:, fore], take.turns[:, hand])
+        way = rel @ along
+        axis = np.cross(along, way)
+        size = np.linalg.norm(axis, axis=1, keepdims=True)
+        bend = axis / np.maximum(size, 1e-9) * np.arctan2(size, (way @ along)[:, None])
+        twist = rotvec_to_matrix(-bend) @ rel
+        calm = (bend - np.median(bend, axis=0)) * lively
+        far = np.linalg.norm(calm, axis=1, keepdims=True)
+        calm *= np.minimum(1.0, np.radians(35.0) / np.maximum(far, 1e-9))
+        take.turns[:, hand] = take.turns[:, fore] @ rotvec_to_matrix(calm) @ twist
+    return take
+
+
 def clear_coats(rig, take, loop, seconds):
     """Hands swing past a coat, not through it: where one would come too close, its arm turns out at the shoulder."""
     joints = pose_matrices(rig, take.turns, take.pelvis)
@@ -171,6 +191,7 @@ def cycle(rig, retarget, name, source, shortest, longest, how):
     take = motion.face_forward(motion.Take(*retarget(*mocap.load(source))), True)
     motion.level_heads(take)
     settle_arms(take)
+    settle_wrists(rig, take)
     tweak(rig, take, how)
     stretch = motion.true_pace(rig, take)
     a, b, cost = motion.find_cycle(rig, take, shortest, longest)
@@ -219,6 +240,7 @@ def stand(rig, retarget, name, source, first, seconds, blend, kind, how):
         take = motion.crossfade(take, count)
     take = motion.face_forward(take, False)
     settle_arms(take, 0.6 if name.startswith("idle") else 1.0)
+    settle_wrists(rig, take)
     level_gaze(take)
     take, _ = motion.plant(rig, take, kind == "loop", speed=0.25)
     frames = int(round(seconds * STAND_RATE))

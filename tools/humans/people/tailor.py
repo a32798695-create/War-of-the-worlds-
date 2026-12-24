@@ -9,6 +9,7 @@ from .source import vertex_normals
 
 # Zone of what is special about an outfit: scarf, vest, apron, tie. Zone 7 is the hat, which belongs to the head.
 ACCENT = 8
+SLEEVE = [B[n] for n in ("upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r")]
 TRUNK = [B[n] for n in ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "clavicle_l", "clavicle_r")]
 
 
@@ -34,14 +35,127 @@ def puffed(piece, out, name=None):
     return Piece(piece.kind, piece.verts + outward(piece) * out, piece.tris, piece.uvs, piece.tri_uvs, piece.weights, piece.picture, piece.normal, piece.cutoff, name or piece.name)
 
 
-def vest(over, out=0.014, hem=0.90, neck=1.425):
-    """A sleeveless layer over whatever covers the trunk (one or two pieces)."""
-    share = trunk_share(over)
-    mid = over.verts[over.tris].mean(1)
-    keep = (share[over.tris].min(1) > 0.5) & (mid[:, 1] > hem) & (mid[:, 1] < neck) & (np.abs(mid[:, 0]) < 0.205)
-    piece = puffed(cut(over, keep, "vest"), out)
+def vest(over, rig, out=0.014, hem=0.90, hole=0.072, cover=None, deep=0.0):
+    """A sleeveless layer over whatever covers the trunk, with smooth holes for the arms and the neck. cover: a thicker
+    garment it has to go over as well; deep: how much further down the holes reach under the arms."""
+    v = over.verts
+    far = (0.85 - over.weights[:, SLEEVE].sum(1)) * 0.2
+    for side in "lr":
+        # Round the arm, from just above the shoulder joint on: there the edge crosses the top of the shoulder.
+        joint, elbow = rig.heads[B["upperarm_" + side]] + (0.012 if side == "l" else -0.012, 0.02, 0.0), rig.heads[B["lowerarm_" + side]]
+        along = np.clip((v - joint) @ (elbow - joint) / ((elbow - joint) @ (elbow - joint)), 0, 1)[:, None]
+        off = v - joint - along * (elbow - joint)
+        away = np.linalg.norm(off, axis=1)
+        far = np.minimum(far, away - hole - deep * np.clip(-off[:, 1] / np.maximum(away, 1e-6), 0, 1) ** 2)
+    piece = sliced(over, far, "vest")
+    v = piece.verts
+    low = np.where(v[:, 2] > 0.0, 1.355, 1.40)  # how far down the hole for the neck goes in front and at the back
+    piece = sliced(piece, np.maximum(np.hypot(v[:, 0], v[:, 2]) - 0.112, low - v[:, 1]))
+    piece = cropped(piece, hem)
+    piece = draped(puffed(piece, out)) if cover is None else laid_over(piece, cover, out)
     piece.picture = piece.normal = None
     return piece
+
+
+def laid_over(piece, cover, room=0.006, reach=0.12):
+    """A plain garment made wide enough to go over another one, without its lapels and pockets."""
+    import bpy  # noqa: F401  (makes mathutils importable)
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(cover.verts.tolist(), cover.tris.tolist())
+    normals = vertex_normals(piece.verts, piece.tris)
+    _, same = np.unique(np.round(piece.verts, 4), axis=0, return_inverse=True)
+    same = same.reshape(-1)
+    t = same[piece.tris]
+    most = np.full(same.max() + 1, -1.0)
+    for i, (p, n) in enumerate(zip(piece.verts, normals)):
+        start, off = p - n * 0.04, 0.0
+        while True:
+            hit = tree.ray_cast(Vector(start + n * off), Vector(n), reach + 0.04 - off)
+            if hit[0] is None:
+                break
+            off += hit[3] + 1e-4
+            most[same[i]] = max(most[same[i]], off - 0.04)
+    known = most > -0.9
+    far = np.where(known, most, np.median(most[known]))
+    least = np.where(known, most, -1.0)
+    for k in range(24):
+        total, count = np.zeros(len(far)), np.zeros(len(far))
+        for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)):
+            np.add.at(total, t[:, a], far[t[:, b]])
+            np.add.at(count, t[:, a], 1)
+        # First it spans the gaps, in the end it is smooth and still outside.
+        far = np.maximum(0.3 * far + 0.7 * total / np.maximum(count, 1), least) if k < 22 else 0.5 * far + 0.5 * total / np.maximum(count, 1)
+    verts = piece.verts + normals * (np.maximum(far, 0.0) + room)[same][:, None]
+    near = np.array([np.argpartition(((cover.verts - p) ** 2).sum(1), 8)[:8] for p in verts])
+    return Piece(piece.kind, verts, piece.tris, piece.uvs, piece.tri_uvs, cover.weights[near].mean(1), None, None, piece.cutoff, piece.name)
+
+
+def draped(piece, from_y=1.30, slope=0.07):
+    """Stiff cloth hangs down from the chest, the shoulder blades and the armpits and does not follow the body back in."""
+    v = piece.verts.copy()
+    low = v[:, 1] < from_y
+    middle = 0.5 * (v[low, 2].min() + v[low, 2].max())
+    turn, far = np.arctan2(v[:, 0], v[:, 2] - middle), np.hypot(v[:, 0], v[:, 2] - middle)
+    more = np.zeros(len(v))
+    for i in np.where(low)[0]:
+        above = low & (v[:, 1] > v[i, 1]) & (np.abs((turn - turn[i] + np.pi) % (2 * np.pi) - np.pi) < 0.16)
+        if above.any():
+            more[i] = max(0.0, (far[above] - slope * (v[above, 1] - v[i, 1])).max() - far[i])
+    _, same = np.unique(np.round(v, 4), axis=0, return_inverse=True)
+    t = same.reshape(-1)[piece.tris]
+    for _ in range(8):
+        total, count = np.zeros(len(v)), np.zeros(len(v))
+        first = np.zeros(len(v))
+        np.maximum.at(first, same.reshape(-1), more)
+        for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)):
+            np.add.at(total, t[:, a], first[t[:, b]])
+            np.add.at(count, t[:, a], 1)
+        more = (0.4 * first + 0.6 * total / np.maximum(count, 1))[same.reshape(-1)]
+    wide = 1 + more / np.maximum(far, 1e-6)
+    v[:, 0] *= wide
+    v[:, 2] = middle + (v[:, 2] - middle) * wide
+    out = Piece(piece.kind, v, piece.tris, piece.uvs, piece.tri_uvs, piece.weights, piece.picture, piece.normal, piece.cutoff, piece.name)
+    out.fade = piece.fade
+    return out
+
+
+def follow(piece, under, from_y=1.03, full_y=0.94):
+    """The skirt of a jacket moves with the trousers under it, which came through it at every step."""
+    weights = piece.weights.copy()
+    k = np.where((weights[:, SLEEVE].sum(1) <= 0.5) & (piece.verts[:, 1] < from_y))[0]
+    near = np.array([np.argpartition(((under.verts - p) ** 2).sum(1), 9)[:9] for p in piece.verts[k]])
+    share = np.clip((from_y - piece.verts[k, 1]) / (from_y - full_y), 0, 1)[:, None]
+    weights[k] = weights[k] * (1 - share) + under.weights[near].mean(1) * share
+    out = Piece(piece.kind, piece.verts, piece.tris, piece.uvs, piece.tri_uvs, weights, piece.picture, piece.normal, piece.cutoff, piece.name)
+    out.fade = piece.fade
+    return out
+
+
+def tucked_under(piece, over, back=0.015, rounds=3, below=9.0):
+    """Trousers with room under a jacket: pressed in wherever it lies over them, fading out below its hem."""
+    import bpy  # noqa: F401  (makes mathutils importable)
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(over.verts.tolist(), over.tris.tolist())
+    normals = vertex_normals(piece.verts, piece.tris)
+    covered = np.array([tree.ray_cast(Vector(p - n * 0.006), Vector(n), 0.08)[0] is not None for p, n in zip(piece.verts, normals)])
+    _, same = np.unique(np.round(piece.verts, 4), axis=0, return_inverse=True)
+    same = same.reshape(-1)
+    t = same[piece.tris]
+    covered &= piece.verts[:, 1] < below
+    share = np.zeros(same.max() + 1)
+    np.maximum.at(share, same, covered.astype(float))
+    full = share > 0
+    for _ in range(rounds):
+        total, count = np.zeros(len(share)), np.zeros(len(share))
+        for a, b in ((0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)):
+            np.add.at(total, t[:, a], share[t[:, b]])
+            np.add.at(count, t[:, a], 1)
+        share = np.where(full, 1.0, total / np.maximum(count, 1))
+    out = Piece(piece.kind, piece.verts - normals * (back * share[same])[:, None], piece.tris, piece.uvs, piece.tri_uvs, piece.weights, piece.picture, piece.normal, piece.cutoff, piece.name)
+    out.fade = piece.fade
+    return out
 
 
 def _border(tris, verts):
@@ -54,16 +168,109 @@ def _border(tris, verts):
     return e[first[count == 1]]
 
 
+def sliced(piece, far, name=None):
+    """The part of a piece where `far` (a number per point) is above zero. Triangles across the border are cut through,
+    so that the edge runs as smoothly as the numbers do."""
+    far = np.where(np.abs(far) < 1e-6, 1e-6, far)
+    here = far[piece.tris] > 0
+    count = here.sum(1)
+    tris, tri_uvs = [piece.tris[count == 3]], [piece.tri_uvs[count == 3]]
+    points, places = {}, {}
+
+    def between(a, b, share_of, number, first):
+        """The new point on the edge from a to b; both triangles at the edge get the same one."""
+        key = (min(a, b), max(a, b))
+        if key not in number:
+            number[key] = (first + len(number), share_of if a == key[0] else 1 - share_of)
+        return number[key][0]
+
+    for t in np.where((count == 1) | (count == 2))[0]:
+        k = int(np.where(here[t] == (count[t] == 1))[0][0])  # the corner that is alone on its side
+        (a, b, c), (ua, ub, uc) = np.roll(piece.tris[t], -k), np.roll(piece.tri_uvs[t], -k)
+        s, r = far[a] / (far[a] - far[b]), far[a] / (far[a] - far[c])
+        p, q = between(a, b, s, points, len(piece.verts)), between(a, c, r, points, len(piece.verts))
+        up, uq = between(ua, ub, s, places, len(piece.uvs)), between(ua, uc, r, places, len(piece.uvs))
+        if count[t] == 1:
+            tris.append([[a, p, q]]), tri_uvs.append([[ua, up, uq]])
+        else:
+            tris.append([[p, b, c], [p, c, q]]), tri_uvs.append([[up, ub, uc], [up, uc, uq]])
+
+    def mixed(values, number):
+        if not number:
+            return values
+        edge, share_of = np.array(list(number)), np.array([s for _, s in number.values()])[:, None]
+        return np.concatenate([values, values[edge[:, 0]] * (1 - share_of) + values[edge[:, 1]] * share_of])
+
+    whole = Piece(piece.kind, mixed(piece.verts, points), np.concatenate(tris), mixed(piece.uvs, places), np.concatenate(tri_uvs), mixed(piece.weights, points),
+                  piece.picture, piece.normal, piece.cutoff, name or piece.name)
+    whole.fade = piece.fade
+    return cut(whole, np.ones(len(whole.tris), bool))
+
+
 def cropped(piece, height, above=True, name=None):
-    """What lies above (or below) a height, with a straight edge there."""
-    mid = piece.verts[piece.tris][:, :, 1].mean(1)
-    out = cut(piece, mid > height if above else mid < height, name)
-    rim = np.unique(_border(out.tris, out.verts))
-    v = out.verts
-    near = np.zeros(len(v), bool)
-    near[rim] = np.abs(v[rim, 1] - height) < 0.075
-    over = v[:, 1] < height if above else v[:, 1] > height
-    v[near | over, 1] = height
+    """What lies above (or below) a height, with a straight edge there. Sleeves hang down as far and stay whole."""
+    sleeve = piece.weights[:, SLEEVE].sum(1) > 0.5
+    out = sliced(piece, np.where(sleeve, 1.0, (piece.verts[:, 1] - height) * (1 if above else -1)), name)
+    edge = (np.abs(out.verts[:, 1] - height) < 1e-5) & (out.weights[:, SLEEVE].sum(1) <= 0.5)
+    out.verts[edge, 1] = height
+    return out
+
+
+def hung(piece, under, to_y=0.905, from_y=1.17, room=0.009):
+    """A top whose hem hangs down over the waistband of what is worn under it, and that without the waistband, which
+    would come through at the back. The women's shirts ended a finger's width above it."""
+    body = piece.weights[:, SLEEVE].sum(1) <= 0.5
+    middle = np.array([0.0, 0.0, 0.5 * (piece.verts[body, 2].min() + piece.verts[body, 2].max())])
+    turn = np.arctan2(piece.verts[:, 0], piece.verts[:, 2] - middle[2])
+    fine = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+    apart = lambda a: np.abs((turn - a + np.pi) % (2 * np.pi) - np.pi)
+    hem = np.array([piece.verts[body & (apart(a) < 0.12), 1].min() for a in fine])
+    for _ in range(3):
+        hem = 0.5 * hem + 0.25 * (np.roll(hem, 1) + np.roll(hem, -1))
+    lowest = np.interp(turn, fine, hem, period=2 * np.pi)
+    t = np.where(body, np.clip((from_y - piece.verts[:, 1]) / (from_y - lowest), 0, 1), 0.0)
+    verts, weights = piece.verts.copy(), piece.weights.copy()
+    # The curve of the hem stays, a little flatter.
+    verts[:, 1] -= t * (lowest - to_y - 0.4 * (lowest - hem.mean()))
+    levels = np.linspace(verts[body, 1].min(), 1.01, 14)
+    rings = []
+    for y in levels:
+        ring = around([under], y, fine, middle)
+        for _ in range(10):
+            ring = np.maximum(ring, 0.5 * (np.roll(ring, 1) + np.roll(ring, -1)))
+        rings.append(ring)
+    rings = np.array(rings)
+    row = np.clip((verts[:, 1] - levels[0]) / (levels[1] - levels[0]), 0, len(levels) - 1.001)
+    column = (turn + np.pi) / (2 * np.pi) * 72
+    r, c = row.astype(int), np.floor(column).astype(int) % 72
+    fr, fc = row - r, column - np.floor(column)
+    least = (rings[r, c] * (1 - fc) + rings[r, (c + 1) % 72] * fc) * (1 - fr) + (rings[r + 1, c] * (1 - fc) + rings[r + 1, (c + 1) % 72] * fc) * fr
+    far = np.hypot(verts[:, 0], verts[:, 2] - middle[2])
+    low = body & (verts[:, 1] < levels[-1]) & (least > 0.05)
+    wide = np.where(low, np.maximum(far, least + room), far) / np.maximum(far, 1e-6)
+    verts[:, 0] *= wide
+    verts[:, 2] = middle[2] + (verts[:, 2] - middle[2]) * wide
+    # It moves with the cloth it lies on.
+    k = np.where(low)[0]
+    near = np.array([np.argpartition(((under.verts - p) ** 2).sum(1), 4)[:4] for p in verts[k]])
+    share = np.clip((1.0 - verts[k, 1]) / 0.07, 0, 1)[:, None]
+    weights[k] = weights[k] * (1 - share) + under.weights[near].mean(1) * share
+    top = Piece(piece.kind, verts, piece.tris, piece.uvs, piece.tri_uvs, weights, piece.picture, piece.normal, piece.cutoff, piece.name)
+    return top, cropped(under, to_y + 0.04, False)
+
+
+def evened(piece, size=2.5):
+    """The same cloth without its weave (pinstripes, twill), so that what is sewn on looks like it. Buttons stay."""
+    from scipy.ndimage import gaussian_filter
+
+    from .raster import uv_raster
+    side = piece.picture.shape[0]
+    inside = (uv_raster(piece.uvs, piece.tri_uvs, side)[0] >= 0).astype(np.float32)[..., None]
+    share = np.maximum(gaussian_filter(inside, (size, size, 0)), 1e-4)
+    soft = lambda picture: np.where(inside > 0, gaussian_filter(picture * inside, (size, size, 0)) / share, picture).astype(np.float32)
+    out = Piece(piece.kind, piece.verts, piece.tris, piece.uvs, piece.tri_uvs, piece.weights, soft(piece.picture), None, piece.cutoff, piece.name)
+    if piece.normal is not None:
+        out.normal = soft(piece.normal)
     return out
 
 
@@ -118,7 +325,8 @@ def _straight(piece, from_y, hip_y, flare, under, most=0.75, height=0.24):
 # numbers let the fewest legs come through in all the ways people stand, walk and run.
 def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
     """A coat out of a jacket: cut it at from_y and sew on one panel that goes round hips and legs down to to_y. In
-    front it is open as far as the jacket is; where the jacket is closed, its left side laps over the right."""
+    front it is open as far as the jacket is. Where the jacket is closed it is one tube, with the edge of the left side
+    standing out over the right: two loose sides gaped with every step."""
     piece = _straight(piece, from_y, from_y + (to_y - from_y) / rows, flare / rows, under)
     top = cropped(piece, from_y, True)
     body = cut(piece, trunk_share(piece)[piece.tris].min(1) > 0.5)  # without the sleeves
@@ -130,7 +338,7 @@ def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
     turn = np.arctan2(place[:, 0], place[:, 2] - middle[2])
     left, right = turn[turn > 0].min(), -turn[turn < 0].max()
     is_open = left + right > 0.3
-    angle = np.linspace(left, 2 * np.pi - right, 42) if is_open else np.linspace(-0.24, 2 * np.pi + 0.17, 46)
+    angle = np.linspace(left, 2 * np.pi - right, 42) if is_open else np.linspace(-0.24, 2 * np.pi - 0.24, 46)
     fine = np.linspace(-np.pi, np.pi, 72, endpoint=False)
 
     def seen(ring):
@@ -141,6 +349,13 @@ def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
     heights, far = [from_y + 0.012, from_y], []
     for y in heights:
         far.append(seen(around([body], y, fine, middle)) + 0.002)
+    # The cut edge lies right under them: its points come from lower down, some from the lining, and stood out or
+    # drew a dark bar over the seam.
+    flat = np.where((np.abs(top.verts[:, 1] - from_y) < 1e-4) & (top.weights[:, SLEEVE].sum(1) <= 0.5))[0]
+    turn = np.arctan2(top.verts[flat, 0], top.verts[flat, 2] - middle[2])
+    at = np.interp(turn, angle, far[1], period=2 * np.pi) - 0.0015
+    top.verts[flat] = np.stack([np.sin(turn) * at, np.full(len(flat), from_y), np.cos(turn) * at + middle[2]], 1)
+    place = top.verts[rim]
     last = np.zeros(72)
     for r in range(1, rows + 1):
         t = r / rows
@@ -155,7 +370,7 @@ def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
         far.append(np.maximum(seen(last), far[1]) * (1 + 0.016 * t * np.sin(7 * angle + 1.3)))
     y, far = np.repeat(np.array(heights)[:, None], len(angle), 1), np.array(far)
     if not is_open:
-        far = far + 0.006 * np.clip((0.55 - angle) / 0.3, 0, 1)
+        far = far + 0.006 * np.clip((0.55 - angle) / 0.3, 0, 1) * np.clip((from_y - y) / 0.1, 0, 1)
     places = np.stack([np.sin(angle) * far, y, np.cos(angle) * far + middle[2]], -1)
 
     near = np.argsort(np.linalg.norm(places[1][:, None] - place[None], axis=2), axis=1)[:, :3]
@@ -165,13 +380,17 @@ def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
     stay = np.clip((from_y - y) / 0.12, 0, 1)[..., None]
     weights = (seam[None] * (1 - stay) + _weights(y.shape, pelvis=1.0) * stay) * (1 - share[..., None])
     weights += _weights(y.shape, thigh_l=share * side, thigh_r=share * (1 - side))
-    skirt = facing_out(grid_piece(places, weights, "coat_skirt"), middle + (0, 0.5 * (from_y + to_y), 0))
+    skirt = facing_out(grid_piece(places, weights, "coat_skirt", closed=not is_open), middle + (0, 0.5 * (from_y + to_y), 0))
 
     uv = np.stack([np.broadcast_to(angle * 0.19, y.shape), y], -1).reshape(-1, 2)
+    if not is_open:
+        uv = np.concatenate([uv, np.stack([np.full(len(y), angle[-1] * 0.19 + 0.01), y[:, 0]], 1)])
     out = Piece(top.kind, np.concatenate([top.verts, skirt.verts]), np.concatenate([top.tris, skirt.tris + len(top.verts)]),
-                np.concatenate([top.uvs, uv]), np.concatenate([top.tri_uvs, skirt.tris + len(top.uvs)]),
+                np.concatenate([top.uvs, uv]), np.concatenate([top.tri_uvs, skirt.tri_uvs + len(top.uvs)]),
                 np.concatenate([top.weights, skirt.weights]), top.picture, None, top.cutoff, piece.name + "_long")
     out.fresh_from = len(top.tris)
+    # Else pockets of the jacket end at the seam as if cut through.
+    out.fade = (from_y, 0.08)
     return out
 
 
@@ -392,6 +611,11 @@ def _done(tone, mask=None):
     return np.repeat(tone[:, None], 3, 1).astype(np.float32), (np.zeros(len(tone)) if mask is None else np.clip(mask, 0, 1)).astype(np.float32)
 
 
+def _band(off, half):
+    """1 up to `half` metres from the middle of a band, with an edge as soft as the picture is fine."""
+    return np.clip((half - off) / 0.0025 + 0.5, 0, 1)
+
+
 def cloth(piece, kind="plain", strength=0.7, scale=1.0, soft=None):
     """Paint function: the folds of the source picture (when there is one) under a pattern of our own. The mask
     leads to the second colour of the part."""
@@ -408,7 +632,7 @@ def cloth(piece, kind="plain", strength=0.7, scale=1.0, soft=None):
             u, v = np.where(new, uv[:, 0] / scale, u), np.where(new, uv[:, 1] / scale, v)
         mask = None
         if kind == "plaid":
-            wide = lambda x, p, w: (np.abs((x / p) % 1.0 - 0.5) < w).astype(float)
+            wide = lambda x, p, w: _band(np.abs((x / p) % 1.0 - 0.5) * p, w * p)
             mask = 0.5 * wide(u, 0.075, 0.19) + 0.5 * wide(v, 0.075, 0.19)
             tone = tone * (1 - 0.28 * wide(u + 0.0375, 0.075, 0.03) - 0.28 * wide(v + 0.0375, 0.075, 0.03))
         elif kind == "tweed":
@@ -431,7 +655,7 @@ def cloth(piece, kind="plain", strength=0.7, scale=1.0, soft=None):
             edge = np.minimum(np.minimum(p, 1 - p), np.minimum(q, 1 - q))
             tone = tone * np.where(edge < 0.05, 0.6, 0.86 + 0.5 * edge)
         elif kind == "stripes":
-            mask = (np.abs((point[:, 1] / 0.05) % 1.0 - 0.5) < 0.22).astype(float)
+            mask = _band(np.abs((point[:, 1] / 0.05) % 1.0 - 0.5) * 0.05, 0.011)
         elif kind == "fleece":
             tone = tone * (1.0 + 0.12 * grain(point, 0.0055) + 0.10 * grain(point, 0.016, 5))
         elif kind == "wax":
@@ -443,10 +667,10 @@ def cloth(piece, kind="plain", strength=0.7, scale=1.0, soft=None):
 def hi_vis(rgb, point, n, uv, t, b):
     """Bright cloth, grey bands that throw light back."""
     x, y = np.abs(point[:, 0]), point[:, 1]
-    band = ((y > 0.985) & (y < 1.035)) | ((y > 1.13) & (y < 1.18)) | ((x > 0.088) & (x < 0.132) & (y >= 1.18))
-    zip_line = (x < 0.006) & (point[:, 2] > 0)
-    tone = np.where(band, 0.5 * (1 + 0.08 * grain(point, 0.006)), 0.5)
-    return _done(np.where(zip_line, 0.12, tone), band.astype(float))
+    band = np.maximum(np.maximum(_band(np.abs(y - 1.01), 0.025), _band(np.abs(y - 1.155), 0.025)), _band(np.abs(x - 0.11), 0.022) * (y >= 1.155))
+    zip_line = _band(x, 0.004) * (point[:, 2] > 0)
+    tone = 0.5 * (1 + 0.08 * band * grain(point, 0.006))
+    return _done(tone + (0.12 - tone) * zip_line, band * (1 - zip_line))
 
 
 def rubber(rgb, point, n, uv, t, b):
@@ -455,4 +679,4 @@ def rubber(rgb, point, n, uv, t, b):
 
 def fringe(rgb, point, n, uv, t, b):
     """Scarf: wide stripes across, the second colour in every other one."""
-    return _done(0.5 + 0.05 * grain(point, 0.004), ((point[:, 1] / 0.085) % 1.0 < 0.38).astype(float))
+    return _done(0.5 + 0.05 * grain(point, 0.004), _band(np.abs((point[:, 1] / 0.085 + 0.31) % 1.0 - 0.5) * 0.085, 0.19 * 0.085))

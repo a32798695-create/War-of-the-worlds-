@@ -21,6 +21,12 @@ class Part:
         self.paint = paint
         self.triangles, self.keep, self.morph, self.both_sides = triangles, keep, morph, both_sides
         self.uv = None
+        # Numbers of the triangles in the piece the paint was made for, once some of them are cut away.
+        self.numbers = None
+        # Worn over everything else.
+        self.outermost = False
+        # Patterns that go by the place on the body are painted onto the reduced mesh: its triangles bend them otherwise.
+        self.straight = False
 
 
 def islands(tri_uvs, count):
@@ -116,8 +122,9 @@ def pack(parts, size):
     return density
 
 
-def bake(parts, size, occlusion=None):
-    """Pictures of a packed figure: colour (linear, neutral), turned-up normal in figure space, openness, mask, coverage."""
+def bake(parts, size, occlusion=None, places=None):
+    """Pictures of a packed figure: colour (linear, neutral), turned-up normal in figure space, openness, mask, coverage.
+    places: for every texel its place on the reduced mesh, not a number where that has none."""
     color = np.zeros((size, size, 3), np.float32)
     normal = np.zeros((size, size, 3), np.float32)
     open_ = np.ones((size, size), np.float32)
@@ -133,15 +140,22 @@ def bake(parts, size, occlusion=None):
         t, b = ids[ys, xs], bary[ys, xs]
         old = (piece.uvs[piece.tri_uvs[t]] * b[..., None]).sum(1)
         point = (piece.verts[piece.tris[t]] * b[..., None]).sum(1)
+        if part.straight:
+            there = places[ys, xs]
+            point = np.where(np.isnan(there), point, there)
         smooth = vertex_normals(piece.verts, piece.tris)
         n = (smooth[piece.tris[t]] * b[..., None]).sum(1)
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         rgb = filtered(piece.picture, old, part, size)[:, :3] if piece.picture is not None else np.full((len(t), 3), 0.5, np.float32)
+        if piece.fade is not None:
+            left = np.clip((point[:, 1] - piece.fade[0]) / piece.fade[1], 0, 1)[:, None].astype(np.float32)
+            rgb = np.median(rgb, axis=0) * (1 - left) + rgb * left
         m = np.zeros(len(t), np.float32)
         if part.paint is not None:
-            rgb, m = part.paint(rgb, point, n, old, t, b)
+            rgb, m = part.paint(rgb, point, n, old, t if part.numbers is None else part.numbers[t], b)
         if piece.normal is not None:
-            n = detail_normal(piece, t, b, n, filtered(piece.normal, old, part, size))
+            fine = detail_normal(piece, t, b, n, filtered(piece.normal, old, part, size))
+            n = fine if piece.fade is None else n * (1 - left) + fine * left
         color[ys, xs], normal[ys, xs], mask[ys, xs] = rgb, n, m
         if occlusion is not None:
             open_[ys, xs] = (occlusion[k][piece.tris[t]] * b).sum(1)

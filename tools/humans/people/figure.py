@@ -13,6 +13,8 @@ class Piece:
         self.kind, self.name = kind, name
         self.verts, self.tris, self.uvs, self.tri_uvs, self.weights = verts, tris, uvs, tri_uvs, weights
         self.picture, self.normal, self.cutoff = picture, normal, cutoff
+        # (height, metres): towards this height its picture fades into plain cloth.
+        self.fade = None
 
     def surface(self, verts=None, color=(1, 1, 1)):
         gloss = {"skin": 0.12, "eyes": 0.6, "hair": 0.18}.get(self.kind, 0.08)

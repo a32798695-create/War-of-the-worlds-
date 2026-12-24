@@ -27,6 +27,11 @@ def _legs(piece, kind=None, triangles=(420, 150)):
     return Part(piece, LEGS, rough=0.9, density=0.8, paint=paint, triangles=triangles)
 
 
+def _below(piece, top):
+    """What a short top hangs over lies a little flatter under it."""
+    return tailor.tucked_under(piece, top, 0.008, 2)
+
+
 def _shoes(w, name, rough=0.55):
     return Part(w.shoes(name), SHOES, rough=rough, density=0.75, paint=dyed(), triangles=(250, 96))
 
@@ -44,34 +49,41 @@ def _denim_jacket(w):
 
 def _plaid_shirt(w):
     top = w.get("shirt")
-    return [Part(top, TOP, UNDER, 0.88, paint=cloth(top, "plaid", 0.35), triangles=(740, 260)), _legs(w.get("jeans"), None, (460, 170)), _shoes(w, "shoes01", 0.6)]
+    return [Part(top, TOP, UNDER, 0.88, paint=cloth(top, "plaid", 0.35), triangles=(740, 260)), _legs(_below(w.get("jeans"), top), None, (460, 170)), _shoes(w, "shoes01", 0.6)]
 
 
 def _suit(w):
-    return [Part(w.get("db_jacket"), TOP, rough=0.75, paint=dyed(), triangles=(720, 250)), Part(w.get("db_shirt"), UNDER, rough=0.8, paint=dyed(0.6), triangles=(190, 56)),
-            Part(w.get("db_tie"), ACCENT, rough=0.6, paint=dyed(0.8), triangles=(70, 20)), _legs(w.get("db_trousers"), "plain"), _shoes(w, "shoes04", 0.4)]
+    # The cuffs of the shirt show under both suits.
+    legs = w.get("db_trousers")
+    top = tailor.follow(w.get("db_jacket", 0.238), legs)
+    legs = tailor.tucked_under(legs, top)
+    return [Part(top, TOP, rough=0.75, paint=dyed(), triangles=(720, 250)), Part(w.get("db_shirt"), UNDER, rough=0.8, paint=dyed(0.6), triangles=(190, 56)),
+            Part(w.get("db_tie"), ACCENT, rough=0.6, paint=dyed(0.8), triangles=(70, 20)), _legs(legs, "plain"), _shoes(w, "shoes04", 0.4)]
 
 
 def _ladies_suit(w):
-    return [Part(w.get("ladies_jacket"), TOP, rough=0.75, paint=dyed(), triangles=(720, 250)), Part(w.get("ladies_shirt"), UNDER, rough=0.8, paint=dyed(0.6), triangles=(190, 56)),
-            _legs(w.get("ladies_trousers"), "plain"), _shoes(w, "shoes03", 0.5)]
+    legs = w.get("ladies_trousers")
+    top = tailor.follow(w.get("ladies_jacket", 0.238), legs)
+    legs = tailor.tucked_under(legs, top)
+    return [Part(top, TOP, rough=0.75, paint=dyed(), triangles=(720, 250)), Part(w.get("ladies_shirt"), UNDER, rough=0.8, paint=dyed(0.6), triangles=(190, 56)),
+            _legs(legs, "plain"), _shoes(w, "shoes03", 0.5)]
 
 
 def _jumper(w):
     top = w.get("jumper")
     top.picture = None
-    return [Part(top, TOP, rough=0.96, paint=cloth(top, "knit"), triangles=(740, 260)), _legs(w.get("jeans"), "cord", (460, 170)), _shoes(w, "shoes05", 0.6)]
+    return [Part(top, TOP, rough=0.96, paint=cloth(top, "knit"), triangles=(740, 260)), _legs(_below(w.get("jeans"), top), "cord", (460, 170)), _shoes(w, "shoes05", 0.6)]
 
 
 def _fleece(w):
     top = w.get("jumper")
     top.picture = None
-    return [Part(top, TOP, rough=1.0, paint=cloth(top, "fleece"), triangles=(740, 260)), _legs(w.get("slacks"), "plain", (460, 170)), _shoes(w, "shoes06", 0.7)]
+    return [Part(top, TOP, rough=1.0, paint=cloth(top, "fleece"), triangles=(740, 260)), _legs(_below(w.get("slacks"), top), "plain", (460, 170)), _shoes(w, "shoes06", 0.7)]
 
 
 def _blouse(w):
-    top = w.get("blouse")
-    return [Part(top, TOP, UNDER, 0.85, paint=cloth(top, "stripes", 0.35), triangles=(740, 260)), _legs(w.get("slacks"), None, (460, 170)), _shoes(w, "shoes02", 0.5)]
+    top, legs = tailor.hung(w.get("blouse"), w.get("slacks"))
+    return [Part(top, TOP, UNDER, 0.85, paint=cloth(top, "stripes", 0.35), triangles=(740, 260)), _legs(_below(legs, top), None, (460, 170)), _shoes(w, "shoes02", 0.5)]
 
 
 def _wax_jacket(w):
@@ -81,17 +93,25 @@ def _wax_jacket(w):
             _legs(legs, "cord"), Part(tailor.boots(legs), SHOES, rough=0.35, density=0.5, paint=tailor.rubber, triangles=(120, 48)), _shoes(w, "shoes04", 0.35)]
 
 
+def _vest(piece):
+    part = Part(piece, ACCENT, UNDER, 0.8, 0.8, paint=tailor.hi_vis, triangles=(300, 110))
+    part.outermost = True
+    return part
+
+
 def _hi_vis(w):
     top, front = w.get("field_jacket"), w.get("shirt_front")
-    return [Part(tailor.vest(top, 0.016), ACCENT, UNDER, 0.8, 0.8, paint=tailor.hi_vis, triangles=(300, 110)),
-            Part(top, TOP, rough=0.85, paint=dyed(0.8), triangles=(700, 230)), Part(front, UNDER, rough=0.85, paint=dyed(0.6), triangles=(150, 50)),
+    vest = tailor.vest(w.get("shirt"), w.rig, 0.013, 0.90, 0.080, top, 0.05)
+    top = tailor.tucked_under(top, vest, 0.014, 2, 1.36)
+    return [_vest(vest), Part(top, TOP, rough=0.85, paint=dyed(0.8), triangles=(700, 230)), Part(front, UNDER, rough=0.85, paint=dyed(0.6), triangles=(150, 50)),
             _legs(w.get("jeans"), "plain"), _shoes(w, "shoes06", 0.7)]
 
 
 def _hi_vis_lady(w):
-    top = w.get("blouse")
-    return [Part(tailor.vest(top, 0.02), ACCENT, UNDER, 0.8, 0.8, paint=tailor.hi_vis, triangles=(300, 110)),
-            Part(top, TOP, rough=0.95, paint=cloth(top, "fleece", 0.4), triangles=(700, 240)), _legs(w.get("slacks"), "plain", (460, 170)), _shoes(w, "shoes06", 0.7)]
+    top, legs = tailor.hung(w.get("blouse"), w.get("slacks"), 0.89)
+    vest = tailor.vest(top, w.rig, 0.02, 0.92)
+    legs, top = _below(legs, top), tailor.tucked_under(top, vest, 0.008, 2)
+    return [_vest(vest), Part(top, TOP, rough=0.95, paint=cloth(top, "fleece", 0.4), triangles=(700, 240)), _legs(legs, "plain", (460, 170)), _shoes(w, "shoes06", 0.7)]
 
 
 def _boiler_suit(w):
@@ -100,7 +120,7 @@ def _boiler_suit(w):
 
 
 def _long_coat(w):
-    top = tailor.lengthened(w.get("db_jacket"), 0.54, 0.035, 5, 1.0, (w.get("db_trousers"),))
+    top = tailor.lengthened(tailor.evened(w.get("db_jacket", 0.258)), 0.54, 0.035, 5, 1.0, (w.get("db_trousers"),))
     wrap, end = tailor.scarf(top)
     return [Part(wrap, ACCENT, UNDER, 0.95, 0.8, paint=tailor.fringe, triangles=(190, 70)), Part(end, ACCENT, UNDER, 0.95, 0.8, paint=tailor.fringe, triangles=(36, 14)),
             Part(top, TOP, rough=0.95, paint=cloth(top, "wool", 0.8), triangles=(820, 290)),
@@ -108,7 +128,7 @@ def _long_coat(w):
 
 
 def _long_coat_lady(w):
-    top = tailor.lengthened(w.get("ladies_jacket"), 0.48, 0.05, 5, 1.02, (w.get("ladies_trousers"),))
+    top = tailor.lengthened(tailor.evened(w.get("ladies_jacket", 0.258)), 0.48, 0.05, 5, 1.02, (w.get("ladies_trousers"),))
     wrap, end = tailor.scarf(top, 0.28)
     return [Part(wrap, ACCENT, UNDER, 0.95, 0.8, paint=tailor.fringe, triangles=(190, 70)), Part(end, ACCENT, UNDER, 0.95, 0.8, paint=tailor.fringe, triangles=(36, 14)),
             Part(top, TOP, rough=0.95, paint=cloth(top, "wool", 0.8), triangles=(820, 290)),
@@ -116,16 +136,17 @@ def _long_coat_lady(w):
 
 
 def _quilted(w):
-    top = tailor.puffed(w.get("blouse"), 0.014)
+    top, legs = tailor.hung(w.get("blouse"), w.get("slacks"), 0.88)
+    top = tailor.puffed(top, 0.014)
     top.picture = top.normal = None
-    return [Part(top, TOP, rough=0.55, paint=cloth(top, "quilt"), triangles=(780, 270)), _legs(w.get("slacks"), None, (430, 160)), _shoes(w, "shoes06", 0.6)]
+    return [Part(top, TOP, rough=0.55, paint=cloth(top, "quilt"), triangles=(780, 270)), _legs(legs, None, (430, 160)), _shoes(w, "shoes06", 0.6)]
 
 
 def _skirt(w):
-    top = w.get("blouse")
-    top.picture = None
     under = w.get("slacks")
-    skirt = tailor.long_skirt(under)
+    top, skirt = tailor.hung(w.get("blouse"), tailor.long_skirt(under))
+    skirt = _below(skirt, top)
+    top.picture = None
     return [Part(top, TOP, rough=0.96, paint=cloth(top, "knit"), triangles=(700, 250)), Part(skirt, LEGS, rough=0.92, density=0.8, paint=cloth(skirt, "tweed"), triangles=(520, 190)),
             Part(tailor.boots(under, 0.47), SHOES, rough=0.5, density=0.5, paint=cloth(skirt, "plain"), triangles=(120, 48)), _shoes(w, "shoes04", 0.45)]
 
@@ -151,7 +172,7 @@ BODIES = [
     dict(name="field_jacket", sit="mw", macro=_macro(1, 42, 0.55, 0.55), skin=MAN, make=_field_jacket, share=1.1, colors=dict(top=AUTUMN, legs=JEANS, shoes=LEATHER)),
     dict(name="plaid_shirt", sit="m", macro=_macro(1, 34, 0.45, 0.55), skin=MAN, make=_plaid_shirt, share=0.9,
          colors=dict(top=["#7a2f28", "#3a4a34", "#38445c", "#8a5a2c"], under=["#22252b", "#2c2a26", "#c2b493", "#30363f"], legs=JEANS, shoes=LEATHER)),
-    dict(name="suit", sit="m", macro=_macro(1, 50, 0.55, 0.5), skin=MAN, make=_suit, share=0.45,
+    dict(name="suit", sit="m", shirt=0, macro=_macro(1, 50, 0.55, 0.5), skin=MAN, make=_suit, share=0.45,
          colors=dict(top=["#2d3340", "#4a4038", "#3a3d42", "#33402f"], under=["#d8d4ca", "#b9c4d2"], legs=["#2d3340", "#33312e", "#3a3d42"], shoes=["#1e1b1a", "#3a2418"], accent=["#6a2430", "#28405c", "#4c5a34", "#7a5a24"])),
     dict(name="jumper", sit="m", macro=_macro(1, 60, 0.62, 0.45), skin=MAN, make=_jumper, share=1.0,
          colors=dict(top=["#7a3b2a", "#40543c", "#33455e", "#9a7a44", "#5a5650", "#b5a585"], legs=CORDS, shoes=LEATHER)),

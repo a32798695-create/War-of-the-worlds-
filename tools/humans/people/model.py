@@ -6,16 +6,19 @@ second colour zone, roughness), move (delta in tangent space + kind), bones, wei
 import numpy as np
 
 import bpy  # noqa: F401  (makes mathutils importable)
+from scipy.ndimage import distance_transform_edt
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from . import atlas
-from .raster import dilate, uv_raster
+from .raster import dilate, raster_ids, uv_raster
 from .reduce import reduce
 from .source import vertex_normals
 
 KINDS = 6
 EYE = 6
+SHOES, SKIN = 4, 5  # zones, see bodies.py
+LINING = 0.24  # tone of the inner side of clothes, 0.5 is the outside
 
 
 def hidden(piece, covers, reach=0.06, margin=0.045):
@@ -58,6 +61,11 @@ def shrink(part, level):
     v, t, uv, w, extra = reduce(piece.verts, piece.tris, uvs, corners, piece.weights, target, part.keep, np.concatenate(extras, 1),
                                 0.2 if level else 1.0)
     n = extra[:, :3] / np.maximum(np.linalg.norm(extra[:, :3], axis=1, keepdims=True), 1e-9)
+    # The point left over at a turned hem may bring along the way its inner side faced; that would light the cloth from behind.
+    own = vertex_normals(v, t)
+    trust = np.clip(((n * own).sum(1, keepdims=True) - 0.1) / 0.5, 0, 1)
+    n = own + (n - own) * trust
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
     kinds, moves = np.zeros(len(v)), np.zeros((len(v), 3))
     if part.morph is not None:
         table = extra[:, 3:].reshape(len(v), KINDS - 1, 3)
@@ -135,9 +143,18 @@ def join(meshes, layer, origin, scale):
 
 
 def bake(parts, size, meshes):
-    """(albedo RGB sRGB 8 bit, normal+openness+mask RGBA 8 bit) for the packed parts; meshes: split meshes of the finest level."""
+    """Albedo (linear), normal + openness + mask for the packed parts, and a place (u, v down) in them with cloth in shadow for
+    the inner side of clothes. meshes: split meshes of the finest level."""
     shade = atlas.openness([p.piece for p in parts])
-    color, normal, open_, mask, covered = atlas.bake(parts, size, shade)
+    places = np.full((size, size, 3), np.nan)
+    for p, m in zip(parts, meshes):
+        if p.straight:
+            ids, bary = uv_raster(m["uv"], m["tris"], size)
+            ys, xs = np.where(ids >= 0)
+            places[ys, xs] = (m["pos"][m["tris"][ids[ys, xs]]] * bary[ys, xs][..., None]).sum(1)
+    color, normal, open_, mask, covered = atlas.bake(parts, size, shade, places)
+    # A layer that shows for a moment while somebody runs is dark, but no hole.
+    open_ = np.maximum(open_, 0.18)
     flat = np.zeros((size, size, 3), np.float32)
     flat[..., 2] = 1.0
     for m in meshes:
@@ -156,10 +173,60 @@ def bake(parts, size, meshes):
         local[:, 2] = np.maximum(local[:, 2], 0.25)
         local /= np.linalg.norm(local, axis=1, keepdims=True)
         flat[ys, xs] = local
-        covered[ys, xs] = covered[ys, xs]
     flat = dilate(flat, covered, 8)
     packed = np.stack([flat[..., 0] * 0.5 + 0.5, flat[..., 1] * 0.5 + 0.5, open_, mask], -1)
-    return color, np.clip(packed, 0, 1)
+    room = distance_transform_edt(np.pad(~covered, 1, constant_values=False))[1:-1, 1:-1]
+    y, x = np.unravel_index(room.argmax(), room.shape)
+    patch = np.s_[max(y - 10, 0):y + 11, max(x - 10, 0):x + 11]
+    if room[y, x] > 20:
+        color[patch], packed[patch] = LINING, (0.5, 0.5, 0.45, 0.0)
+    return color, np.clip(packed, 0, 1), ((x + 0.5) / size, (y + 0.5) / size) if room[y, x] > 20 else None
+
+
+def lined(mesh, spot):
+    """Adds the inner side of the clothes wherever one can look into them, open coats and the holes of vests: the game only
+    draws fronts, and the far edge of an open jacket hung in the air. spot: place in the picture with cloth in shadow."""
+    pos, tris = mesh["pos"], mesh["tris"]
+    face = np.cross(pos[tris[:, 1]] - pos[tris[:, 0]], pos[tris[:, 2]] - pos[tris[:, 0]])
+    face *= np.sign(np.sign((face * mesh["nrm"][tris].sum(1)).sum(1)).sum())
+    seen, shown, (w, h), middle = np.zeros(len(tris), int), np.zeros(len(tris), int), (200, 420), np.array([0.0, 0.88, 0.0])
+    for pitch in np.radians((-10.0, 5.0, 20.0)):
+        for yaw in np.arange(0, 2 * np.pi, np.pi / 12):
+            ahead = np.array([np.sin(yaw) * np.cos(pitch), np.sin(pitch), np.cos(yaw) * np.cos(pitch)])  # towards the eye
+            right = np.array([np.cos(yaw), 0.0, -np.sin(yaw)])
+            q = pos - middle
+            xy = np.stack([w / 2 + q @ right * 220, h / 2 - q @ np.cross(ahead, right) * 220], 1)
+            ids, depth, bary = np.full((h, w), -1, np.int64), np.full((h, w), np.inf), np.zeros((h, w, 3))
+            raster_ids(xy, -(q @ ahead), np.ones(len(pos)), tris, w, h, ids, depth, bary, 0)
+            there, count = np.unique(ids[ids >= 0], return_counts=True)
+            back = face[there] @ ahead < 0
+            seen[there[back]] += count[back]
+            shown[there[~back]] += count[~back]
+    zone = mesh["look"][tris[:, 0], 1]
+    cloth = ~np.isin(zone, (SKIN, SHOES))
+    _, same = np.unique(np.round(pos, 4), axis=0, return_inverse=True)
+    same = same.reshape(-1)
+    # One triangle further than what shows at rest: clothes shift when people move.
+    around = np.isin(same[tris], same[tris[(seen > 6) & cloth]]).any(1) & cloth
+    # A collar that is folded over shows its other side outwards: that is no lining but looks like the cloth beside it.
+    centre, face = pos[tris].mean(1), face / np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-12)
+    folded = (face * centre * (1, 0, 1)).sum(1) < -0.35 * np.linalg.norm(centre * (1, 0, 1), axis=1)
+    lining = np.where(around & ~folded)[0]
+    corners, number = np.unique(tris[lining], return_inverse=True)
+    places = [np.tile(spot, (len(corners), 1))]
+    number = [number.reshape(-1, 3)]
+    for i in np.where(around & folded)[0]:
+        good = np.where((shown > 15) & (zone == zone[i]))[0]
+        beside = mesh["uv"][tris[good[np.argmin(np.linalg.norm(centre[good] - centre[i], axis=1) + 0.1 * (1 + face[good] @ face[i]))]]].mean(0) if len(good) else spot
+        number.append(np.arange(3)[None] + len(corners))
+        corners = np.concatenate([corners, tris[i]])
+        places.append(np.tile(beside, (3, 1)))
+    out = {k: (np.concatenate([v, v[corners]]) if k != "tris" else v) for k, v in mesh.items()}
+    out["nrm"][len(pos):] *= -1
+    out["move"][len(pos):] = 0
+    out["uv"][len(pos):] = np.concatenate(places)
+    out["tris"] = np.concatenate([tris, (np.concatenate(number) + len(pos))[:, ::-1]])
+    return out
 
 
 def few_bones(weights, count=4):
