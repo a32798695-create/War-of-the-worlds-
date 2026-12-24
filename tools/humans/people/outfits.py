@@ -140,7 +140,9 @@ def _raincoat(w):
 
 def _apron(w):
     top, legs = w.get("shirt"), w.get("jeans")
-    return [Part(tailor.apron(top, legs), ACCENT, rough=0.9, paint=cloth(top, "plain", 0.0), triangles=(210, 80)), Part(top, TOP, UNDER, 0.88, paint=cloth(top, "stripes", 0.35), triangles=(720, 250)),
+    front = tailor.apron(top, legs)
+    top, legs = tailor.pressed(top, front, 0.008), tailor.pressed(legs, front)
+    return [Part(front, ACCENT, rough=0.9, paint=cloth(top, "plain", 0.0), triangles=(260, 80)), Part(top, TOP, UNDER, 0.88, paint=cloth(top, "stripes", 0.35), triangles=(720, 250)),
             _legs(legs, "plain", (400, 150)), _shoes(w, "shoes01", 0.6)]
 
 

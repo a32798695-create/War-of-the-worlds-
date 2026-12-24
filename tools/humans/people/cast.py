@@ -62,7 +62,7 @@ HEADS = [
     dict(name="kwame", sit="m", macro=_macro(1, 31, AFRICAN, 0.48, 0.6), skin="young_african_male", hair="hair_afro01", beard=0.3,
          eyes="darkbrown", brow="eyebrow001", hat=hats.woolly(), colors=dict(hat=["#3c4a5c", "#6a2f2a", "#54583c"]),
          details={"head/head-oval": 0.4, "chin/chin-prominent": 0.3, "nose/nose-scale-horiz": 0.2}),
-    dict(name="omar", sit="m", macro=_macro(1, 52, SOUTH_ASIAN, 0.6, 0.5), skin="middleage_asian_male", hair="hair_short02", beard=0.8, moustache=0.4,
+    dict(name="omar", sit="m", macro=_macro(1, 52, SOUTH_ASIAN, 0.6, 0.5), skin="middleage_asian_male", hair="hair_short02", beard=0.8, moustache=0.8,
          eyes="brown", brow="eyebrow008", hat=hats.hard_hat, work="works", colors=dict(hat=["#e8e4d8", "#3a6aa8", "#e6b422"]),
          details={"nose/nose-hump": 0.4, "head/head-round": 0.3, "eyes/eye-bag": 0.4}),
     dict(name="joan", sit="w", macro=_macro(0, 68, CAUCASIAN, 0.58, 0.4), skin="old_caucasian_female", hair="hair_toigo_inverted_bob",

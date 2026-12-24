@@ -83,67 +83,95 @@ def around(pieces, height, angles, middle):
     return out
 
 
-def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
-    """A coat out of a jacket: cut it at from_y and sew on a skirt that goes round hips and legs down to to_y."""
-    lower = [piece, *under]
-    top = cropped(piece, from_y, True)
-    edges = _border(top.tris, top.verts)
-    a, b = top.verts[edges[:, 0]], top.verts[edges[:, 1]]
-    on_rim = (np.abs(a[:, 1] - from_y) < 1e-4) & (np.abs(b[:, 1] - from_y) < 1e-4) & (trunk_share(top)[edges[:, 0]] > 0.8)
-    hem = edges[on_rim]
-    used, number = np.unique(hem, return_inverse=True)
-    number = number.reshape(-1, 2)
-    start = top.verts[used]
-    middle = np.array([0.0, 0.0, 0.5 * (start[:, 2].min() + start[:, 2].max())])
-    angle = np.arctan2(start[:, 0], start[:, 2] - middle[2])
-    first_r = np.hypot(start[:, 0], start[:, 2] - middle[2])
+def _left(x, wide):
+    """Share of the left leg in what hangs over both: from one side to the other within `wide` metres."""
+    share = np.clip(0.5 + x / wide, 0, 1)
+    return share * share * (3 - 2 * share)
+
+
+def _straight(piece, from_y, hip_y, flare, under, most=0.75, height=0.24):
+    """A coat hangs from the shoulder blades to the hips and does not follow the small of the back as a jacket does."""
+    body = cut(piece, trunk_share(piece)[piece.tris].min(1) > 0.5)
+    middle = np.array([0.0, 0.0, 0.5 * (body.verts[:, 2].min() + body.verts[:, 2].max())])
     fine = np.linspace(-np.pi, np.pi, 72, endpoint=False)
-    legs = np.zeros((len(used), top.weights.shape[1]))
-    left = np.clip(0.5 + start[:, 0] / 0.17, 0, 1)
-    left = left * left * (3 - 2 * left)
-    legs[:, B["thigh_l"]], legs[:, B["thigh_r"]] = left, 1 - left
-    hips = np.zeros_like(legs)
-    hips[:, B["pelvis"]] = 1.0
-    n_old, verts, weights, tris = len(top.verts), [top.verts], [top.weights], [top.tris]
-    ring, last = [used], np.zeros(72)
+    levels = np.linspace(from_y - 0.03, from_y + height, 8)
+    rings = np.array([around([body], y, fine, middle) for y in levels])
+    hips = around([body, *under], hip_y, fine, middle) + 0.014 + flare
+    share = (levels[:, None] - hip_y) / (levels[-1] - hip_y)
+    room = np.where((rings > 0.01) & (rings[-1:] > 0.01), most * np.maximum(hips * (1 - share) + rings[-1:] * share - rings, 0.0), 0.0)
+    for _ in range(4):
+        room = 0.5 * room + 0.25 * (np.roll(room, 1, 1) + np.roll(room, -1, 1))
+    v = piece.verts.copy()
+    turn, y = np.arctan2(v[:, 0], v[:, 2] - middle[2]), v[:, 1]
+    row = np.clip((y - levels[0]) / (levels[1] - levels[0]), 0, len(levels) - 1.001)
+    column = (turn + np.pi) / (2 * np.pi) * 72
+    r, c = row.astype(int), column.astype(int) % 72
+    fr, fc = row - r, column - np.floor(column)
+    out = (room[r, c] * (1 - fc) + room[r, (c + 1) % 72] * fc) * (1 - fr) + (room[r + 1, c] * (1 - fc) + room[r + 1, (c + 1) % 72] * fc) * fr
+    out = np.where((y < levels[-1]) & (trunk_share(piece) > 0.5), out, 0.0)
+    v[:, 0] += np.sin(turn) * out
+    v[:, 2] += np.cos(turn) * out
+    return Piece(piece.kind, v, piece.tris, piece.uvs, piece.tri_uvs, piece.weights, piece.picture, piece.normal, piece.cutoff, piece.name)
+
+
+# How much of a leg's swing the cloth over it takes along (here and in long_skirt and apron) was found by trying: these
+# numbers let the fewest legs come through in all the ways people stand, walk and run.
+def lengthened(piece, to_y, flare=0.05, rows=4, from_y=1.0, under=()):
+    """A coat out of a jacket: cut it at from_y and sew on one panel that goes round hips and legs down to to_y. In
+    front it is open as far as the jacket is; where the jacket is closed, its left side laps over the right."""
+    piece = _straight(piece, from_y, from_y + (to_y - from_y) / rows, flare / rows, under)
+    top = cropped(piece, from_y, True)
+    body = cut(piece, trunk_share(piece)[piece.tris].min(1) > 0.5)  # without the sleeves
+    edges = _border(top.tris, top.verts)
+    rim = np.unique(edges[(np.abs(top.verts[edges][..., 1] - from_y) < 1e-4).all(1)])
+    rim = rim[trunk_share(top)[rim] > 0.5]
+    place = top.verts[rim]
+    middle = np.array([0.0, 0.0, 0.5 * (place[:, 2].min() + place[:, 2].max())])
+    turn = np.arctan2(place[:, 0], place[:, 2] - middle[2])
+    left, right = turn[turn > 0].min(), -turn[turn < 0].max()
+    is_open = left + right > 0.3
+    angle = np.linspace(left, 2 * np.pi - right, 42) if is_open else np.linspace(-0.24, 2 * np.pi + 0.17, 46)
+    fine = np.linspace(-np.pi, np.pi, 72, endpoint=False)
+
+    def seen(ring):
+        hit = ring > 0.01
+        return np.interp(angle, fine[hit], ring[hit], period=2 * np.pi)
+
+    # Two rings lie on the jacket, the second at the cut; from there it hangs.
+    heights, far = [from_y + 0.012, from_y], []
+    for y in heights:
+        far.append(seen(around([body], y, fine, middle)) + 0.002)
+    last = np.zeros(72)
     for r in range(1, rows + 1):
         t = r / rows
         y = from_y + (to_y - from_y) * t
-        reach = around(lower, y, fine, middle)
+        reach = around([body, *under], y, fine, middle)
         # Cloth hangs over hollows: every place is at least as far out as the mean of its neighbours, and never
         # farther in than the cloth above it.
         for _ in range(10):
             reach = np.maximum(reach, 0.5 * (np.roll(reach, 1) + np.roll(reach, -1)))
-        reach = np.maximum(reach + 0.014 + flare * t, last)
-        last = reach
-        want = np.interp(angle, np.append(fine, np.pi), np.append(reach, reach[0]))
-        # The front edges stay a little apart in depth, the way the jacket overlaps.
-        want = np.maximum(want, first_r * (1.0 - 0.0 * t))
-        v = np.stack([np.sin(angle) * want, np.full(len(used), y), np.cos(angle) * want + middle[2]], 1)
-        share = 0.72 * np.clip((0.93 - y) / 0.25, 0, 1)
-        stay = np.clip((from_y - y) / 0.12, 0, 1)
-        verts.append(v)
-        weights.append((top.weights[used] * (1 - stay) + hips * stay) * (1 - share) + legs * share)
-        ring.append(n_old + (r - 1) * len(used) + np.arange(len(used)))
-    for r in range(rows):
-        up, down = ring[r], ring[r + 1]
-        i, k = number[:, 0], number[:, 1]
-        tris.append(np.stack([up[k], up[i], down[i]], 1))
-        tris.append(np.stack([up[k], down[i], down[k]], 1))
-    tris, verts = np.concatenate(tris), np.concatenate(verts)
-    # Cloth picture of the new part: round the body and down, a seam where the angle wraps.
-    first = len(top.tris)
-    fresh = tris[first:]
-    turn = np.arctan2(verts[:, 0], verts[:, 2] - middle[2])
-    uv = np.stack([turn * 0.19, verts[:, 1]], 1)
-    here = turn[fresh]
-    wraps = here.max(1) - here.min(1) > np.pi
-    index = fresh.copy()
-    index[wraps] = np.where(here[wraps] < 0, fresh[wraps] + len(verts), fresh[wraps])
-    base = len(top.uvs)
-    out = Piece(top.kind, verts, tris, np.concatenate([top.uvs, uv, uv + (2 * np.pi * 0.19, 0)]), np.concatenate([top.tri_uvs, index + base]),
-                np.concatenate(weights), top.picture, None, top.cutoff, piece.name + "_long")
-    out.fresh_from = first
+        last = np.maximum(reach + 0.014 + flare * t, last)
+        heights.append(y)
+        far.append(np.maximum(seen(last), far[1]) * (1 + 0.016 * t * np.sin(7 * angle + 1.3)))
+    y, far = np.repeat(np.array(heights)[:, None], len(angle), 1), np.array(far)
+    if not is_open:
+        far = far + 0.006 * np.clip((0.55 - angle) / 0.3, 0, 1)
+    places = np.stack([np.sin(angle) * far, y, np.cos(angle) * far + middle[2]], -1)
+
+    near = np.argsort(np.linalg.norm(places[1][:, None] - place[None], axis=2), axis=1)[:, :3]
+    seam = top.weights[rim][near].mean(1)
+    side = _left(places[..., 0], 0.30)
+    share = 0.9 * np.clip((1.0 - y) / 0.2, 0, 1)
+    stay = np.clip((from_y - y) / 0.12, 0, 1)[..., None]
+    weights = (seam[None] * (1 - stay) + _weights(y.shape, pelvis=1.0) * stay) * (1 - share[..., None])
+    weights += _weights(y.shape, thigh_l=share * side, thigh_r=share * (1 - side))
+    skirt = facing_out(grid_piece(places, weights, "coat_skirt"), middle + (0, 0.5 * (from_y + to_y), 0))
+
+    uv = np.stack([np.broadcast_to(angle * 0.19, y.shape), y], -1).reshape(-1, 2)
+    out = Piece(top.kind, np.concatenate([top.verts, skirt.verts]), np.concatenate([top.tris, skirt.tris + len(top.verts)]),
+                np.concatenate([top.uvs, uv]), np.concatenate([top.tri_uvs, skirt.tris + len(top.uvs)]),
+                np.concatenate([top.weights, skirt.weights]), top.picture, None, top.cutoff, piece.name + "_long")
+    out.fresh_from = len(top.tris)
     return out
 
 
@@ -185,7 +213,7 @@ def _weights(shape, **shares):
     return out
 
 
-def long_skirt(trousers, to_y=0.36, waist=1.0, flare=0.075):
+def long_skirt(trousers, to_y=0.36, waist=1.0, flare=0.115):
     """Falls from the hips of the trousers it is cut after, in soft folds down over the boots."""
     angles = np.linspace(-np.pi, np.pi, 44, endpoint=False)
     heights = np.array([waist, 0.955, 0.905, 0.84, 0.76, 0.66, 0.55, 0.45, to_y])
@@ -197,14 +225,13 @@ def long_skirt(trousers, to_y=0.36, waist=1.0, flare=0.075):
         reach = around([trousers], max(y, 0.5), angles, middle)
         for _ in range(14):
             reach = np.maximum(reach, 0.5 * (np.roll(reach, 1) + np.roll(reach, -1)))
-        last = np.maximum(reach + 0.004 + flare * t, last)
+        last = np.maximum(reach + 0.004 + flare * t ** 1.6, last)
         far = last * (1 + t * (0.035 * np.sin(8 * angles + 0.8) + 0.02 * np.sin(5 * angles)))
         places[r] = np.stack([np.sin(angles) * far, np.full(len(angles), y), np.cos(angles) * far + middle[2]], 1)
     x, y = places[..., 0], places[..., 1]
-    left = np.clip(0.5 + x / 0.17, 0, 1)
-    left = left * left * (3 - 2 * left)
-    legs = 0.72 * np.clip((0.93 - y) / 0.25, 0, 1)
-    low = 0.5 * np.clip((0.55 - y) / 0.15, 0, 1)
+    left = _left(x, 0.2 + 0.1 * np.clip((0.7 - y) / 0.34, 0, 1))
+    legs = 0.8 * np.clip((0.98 - y) / 0.2, 0, 1)
+    low = np.clip((0.82 - y) / 0.2, 0, 1)
     weights = _weights(x.shape, pelvis=1 - legs, thigh_l=legs * (1 - low) * left, thigh_r=legs * (1 - low) * (1 - left),
                        calf_l=legs * low * left, calf_r=legs * low * (1 - left))
     return facing_out(grid_piece(places, weights, "long_skirt", closed=True), middle + (0, 0.7, 0))
@@ -280,21 +307,38 @@ def apron(top, trousers, low=0.52, waist=1.0, bib=1.27):
     for r in range(rows):
         x = np.linspace(-half[r], half[r], cols)
         z = front(x, np.full(cols, y[r]))
-        # Cloth spans from thigh to thigh instead of dipping between them.
-        for _ in range(4):
+        # Cloth spans from thigh to thigh instead of dipping between them, and its edges do not wrap round the legs.
+        for _ in range(14):
             z[1:-1] = np.maximum(z[1:-1], 0.5 * (z[:-2] + z[2:]))
-        places[r] = np.stack([x, np.full(cols, y[r]), z + 0.013], 1)
+        z = np.maximum(z, z.max() - 0.06)
+        places[r] = np.stack([x, np.full(cols, y[r]), z + 0.013 + 0.009 * np.clip((1.06 - y[r]) / 0.1, 0, 1)], 1)
     for r in range(1, rows):
         places[r, :, 2] = np.maximum(places[r, :, 2], places[r - 1, :, 2] - 0.02)
     w = _weights((rows, cols))
-    left = np.clip(0.5 + places[..., 0] / 0.2, 0, 1)
-    leg = np.clip((0.92 - places[..., 1]) / 0.2, 0, 1) * 0.75
+    left = _left(places[..., 0], 0.14)
+    leg = 0.9 * np.clip((0.97 - places[..., 1]) / 0.2, 0, 1)
     chest = np.clip((places[..., 1] - 1.0) / 0.25, 0, 1)
     w[..., B["thigh_l"]], w[..., B["thigh_r"]] = leg * left, leg * (1 - left)
     w[..., B["pelvis"]] = (1 - leg) * np.clip(1 - chest * 3, 0, 1)
     w[..., B["spine_03"]] = (1 - leg) * chest * np.clip(chest * 3, 0, 1)
     w[..., B["spine_02"]] = np.clip(1 - w.sum(-1), 0, 1)
     return facing_out(grid_piece(places, w, "apron"), np.array([0, 1.0, -0.5]))
+
+
+def pressed(piece, over, back=0.016):
+    """Cloth under an apron, pressed against the body: it needs room to move, and nobody sees that it is flatter."""
+    import bpy  # noqa: F401  (makes mathutils importable)
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    tree = BVHTree.FromPolygons(over.verts.tolist(), over.tris.tolist())
+    rim = over.verts[np.unique(_border(over.tris, over.verts))]
+    normals, verts = vertex_normals(piece.verts, piece.tris), piece.verts.copy()
+    for i, (p, n) in enumerate(zip(piece.verts, normals)):
+        hit = tree.ray_cast(Vector(p), Vector((0, 0, 1.0)), 0.12)
+        if n[2] > 0.0 and hit[0] is not None:
+            inside = np.sqrt(((rim - np.array(hit[0])) ** 2).sum(1).min())
+            verts[i] -= n * back * np.clip((inside - 0.005) / 0.04, 0, 1)
+    return Piece(piece.kind, verts, piece.tris, piece.uvs, piece.tri_uvs, piece.weights, piece.picture, piece.normal, piece.cutoff, piece.name)
 
 
 def hood(size=1.0):

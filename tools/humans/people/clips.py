@@ -20,6 +20,11 @@ CYCLE_FRAMES, STAND_RATE = 32, 20.0
 SPINE = ("spine_01", "spine_02", "spine_03")
 # Direction of our upper arms in rest, filled by build().
 ARMS = {}
+# Half width and half depth of the widest coat round the hips with half a hand added, and how far its middle lies
+# before the pelvis; between which heights over the pelvis.
+COAT, COAT_AHEAD, COAT_HEIGHTS = (0.272, 0.215), 0.015, (-0.45, 0.14)
+# Here the hands are meant to be close to the body.
+HANDS_ON = ("arms_crossed", "pockets", "work", "sit", "cower", "help_up", "stumble", "shield")
 
 
 class Clip:
@@ -107,6 +112,45 @@ def settle_arms(take, elbow=1.0, out=7.0):
     return take
 
 
+def clear_coats(rig, take, loop, seconds):
+    """Hands swing past a coat, not through it: where one would come too close, its arm turns out at the shoulder."""
+    joints = pose_matrices(rig, take.turns, take.pelvis)
+    chest, pelvis = take.turns[:, B["spine_03"]], joints[:, B["pelvis"]]
+    yaw = np.arctan2(take.turns[:, 0, 0, 2], take.turns[:, 0, 2, 2])
+    level = rotvec_to_matrix(np.array([0, -1.0, 0]) * yaw[:, None])
+    tries = np.radians(np.arange(0.0, 27.0, 1.0))
+    for side, sign in (("l", 1.0), ("r", -1.0)):
+        bones = [B[n + side] for n in ("upperarm_", "lowerarm_", "hand_")]
+        shoulder, wrist = joints[:, bones[0]], joints[:, bones[2]]
+        along = take.turns[:, bones[2]] @ (rig.tails[bones[2]] - rig.heads[bones[2]])
+        along /= np.linalg.norm(along, axis=1, keepdims=True)
+        points = np.stack([wrist + along * far for far in (0.0, 0.06, 0.12, 0.17)], 1)
+        need = np.full(len(points), tries[-1])
+        for a in tries[::-1]:
+            turn = chest @ rotvec_to_matrix(np.array([0, 0, 1.0]) * a * sign) @ chest.transpose(0, 2, 1)
+            p = np.einsum("tij,tpj->tpi", turn, points - shoulder[:, None]) + (shoulder - pelvis)[:, None]
+            p = np.einsum("tij,tpj->tpi", level, p)
+            inside = (p[..., 0] / COAT[0]) ** 2 + ((p[..., 2] - COAT_AHEAD) / COAT[1]) ** 2 < 1.0
+            inside &= (p[..., 1] > COAT_HEIGHTS[0]) & (p[..., 1] < COAT_HEIGHTS[1])
+            need[~inside.any(1)] = a
+        need = _eased(need, loop, 0.12 / seconds * len(need))
+        turn = chest @ rotvec_to_matrix(np.array([0, 0, 1.0]) * (need * sign)[:, None]) @ chest.transpose(0, 2, 1)
+        for k in bones:
+            take.turns[:, k] = turn @ take.turns[:, k]
+    return take
+
+
+def _eased(values, loop, reach):
+    """Never less than needed, and without a jerk: the largest value nearby, then smoothed. reach: in frames."""
+    n, r = len(values), max(1, int(round(reach)))
+    around = np.arange(n)[:, None] + np.arange(-r, r + 1)
+    around = around % n if loop else np.clip(around, 0, n - 1)
+    values = values[around].max(1)
+    for _ in range(3):
+        values = values[around].mean(1)
+    return values
+
+
 def level_gaze(take, down=4.0):
     """Over the whole clip people look a little down on average, not at their shoes."""
     pitch = np.degrees(np.mean(np.arcsin(np.clip(take.turns[:, B["head"], 1, 2], -1, 1))))
@@ -138,6 +182,7 @@ def cycle(rig, retarget, name, source, shortest, longest, how):
     seconds = (b - a) * mocap.STEP
     plant_loop(rig, loop, length)
     motion.start_at_left_step(rig, loop)
+    clear_coats(rig, loop, True, seconds)
     clip = Clip(name, "cycle", loop, seconds, length)
     print("%-12s from %s: %.2f s, %.2f m, %.2f m/s, path x%.2f, closes to %.3f, slides %.0f mm/s" % (
         name, source, seconds, length, length / seconds, stretch, cost, slide(rig, clip) * 1000))
@@ -182,6 +227,8 @@ def stand(rig, retarget, name, source, first, seconds, blend, kind, how):
     stand_tall(rig, take)
     if how in gestures.ALL:
         gestures.ALL[how](rig, take)
+    if name not in HANDS_ON:
+        clear_coats(rig, take, kind == "loop", seconds)
     clip = Clip(name, kind, take, seconds)
     print("%-12s from %s at %.1f s: %.1f s, slides %.0f mm/s" % (name, source, start * mocap.STEP, seconds, slide(rig, clip) * 1000))
     return clip

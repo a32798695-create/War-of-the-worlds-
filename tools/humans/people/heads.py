@@ -7,7 +7,7 @@ import bpy  # noqa: F401  (makes mathutils importable)
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-from .atlas import Part
+from .atlas import Part, islands
 from .figure import Piece, entry
 from .raster import load_picture, sample
 from .skin import load_skin
@@ -115,12 +115,15 @@ def build(source, rig, spec):
     # Moving parts of the face, as deltas in metres.
     moves = {LID: ("eye-left-closure", "eye-right-closure"), MOUTH: ("mouth-open",), BROW: ("eyebrows-left-inner-up", "eyebrows-right-inner-up", "eyebrows-left-up", "eyebrows-right-up")}
     best, kind, delta = np.zeros(len(used)), np.zeros(len(used)), np.zeros((len(used), 3))
+    lips = None
     for k, names in moves.items():
         full = np.zeros_like(points)
         for name in names:
             idx, d = source.target(unit + name)
             full[idx] += d * (0.5 if k == BROW else 1.0)
         full = full[used] * move.unit
+        if k == MOUTH:
+            lips = lip_line(verts, full)
         size = np.linalg.norm(full, axis=1)
         wins = size > np.maximum(best, 2e-4)
         best[wins], kind[wins], delta[wins] = size[wins], k, full[wins]
@@ -128,12 +131,25 @@ def build(source, rig, spec):
     hair = Hair(source, move, points, spec["hair"]) if spec.get("hair") else None
     centres = [rig.extra["l-eye"], rig.extra["r-eye"]]
     eyes, centres = eye_pieces(source, move, points, spec.get("eyes", "brown"))
-    look = Look(source, face, points, move, hair, spec, eyes, used)
+    look = Look(source, face, points, move, hair, spec, eyes, used, lips)
     keep = face_keep(face, eyes, centres, look, kind)
     parts = [Part(face, SKIN, HAIR, 0.55, 1.9, look.paint, (1180, 640), keep, (kind, delta))]
     for eye in eyes:
         parts.append(Part(eye, PLAIN, PLAIN, 0.12, 3.0, None, (48, 16)))
     return parts, hair, dict(points=points, move=move, look=look)
+
+
+def lip_line(verts, opening):
+    """Middle of the closed mouth, and which points of the two lips touch each other: neighbours of which only
+    one goes down when the mouth opens. (The mouth joint of the source lies far behind and above the lips.)"""
+    down = -opening[:, 1]
+    lower = np.where((np.abs(verts[:, 0]) < 0.003) & (down > 0.6 * down.max()))[0]
+    middle = verts[lower[verts[lower, 1].argmax()]]
+    near = np.where(np.linalg.norm(verts - middle, axis=1) < 0.036)[0]
+    pairs = near[cKDTree(verts[near]).query_pairs(0.0022, output_type="ndarray")]
+    touching = np.zeros(len(verts), bool)
+    touching[pairs[np.abs(down[pairs[:, 0]] - down[pairs[:, 1]]) > 0.35 * down.max()]] = True
+    return middle, touching & (verts[:, 2] > middle[2] - 0.004 - 0.45 * np.abs(verts[:, 0]))
 
 
 def face_keep(face, eyes, centres, look, kind):
@@ -144,8 +160,7 @@ def face_keep(face, eyes, centres, look, kind):
         keep = np.maximum(keep, np.clip(1.5 - d / 0.022, 0, 1))
     keep = np.maximum(keep, np.where(kind == MOUTH, 0.75, 0))
     # The line between the lips tears if points of both are joined.
-    lips = (np.abs(face.verts[:, 0]) < 0.03) & (np.abs(face.verts[:, 1] - look.mouth[1]) < 0.011) & (face.verts[:, 2] > look.middle[2] + 0.05)
-    keep = np.where(lips, 1.0, keep)
+    keep = np.where(look.touching, 1.0, keep)
     d = np.linalg.norm(face.verts - look.nose, axis=1)
     keep = np.maximum(keep, 0.85 * np.clip(1.6 - d / 0.022, 0, 1))
     front = face.verts[:, 2] > look.middle[2] + 0.03
@@ -219,11 +234,12 @@ def eye_pieces(source, move, points, colour):
 class Look:
     """Paints brows, lashes, beard and covered scalp into the skin."""
 
-    def __init__(self, source, face, points, move, hair, spec, eyes, used):
+    def __init__(self, source, face, points, move, hair, spec, eyes, used, lips):
         self.face, self.hair, self.spec = face, hair, spec
         table = source.point_weights
         at = lambda name: move(points[source.joint_cubes["joint-" + name]].mean(0)[None], table[used][face.verts[:, 1].argmax()][None])[0]
-        self.mouth, self.middle = at("mouth"), at("head")
+        self.mouth, self.touching = lips
+        self.middle = at("head")
         front = np.abs(face.verts[:, 0]) < 0.012
         nose = np.where(front, face.verts[:, 2], -1)
         self.nose = face.verts[nose.argmax()]
@@ -234,6 +250,12 @@ class Look:
         self.eyes = [e.verts.mean(0) for e in eyes]
         self.middle_skin = None
         self.normals = vertex_normals(face.verts, face.tris)
+        # Face and neck are apart in the picture. A beard ends before that line: the simpler mesh cuts its corners.
+        _, part = islands(face.tri_uvs, len(face.uvs))
+        low, high = face.verts[:, 1].argmin(), face.verts[:, 2].argmax()
+        neck, front = (part[(face.tris == i).any(1)][0] for i in (low, high))
+        self.on_face = part == front
+        self.seam = cKDTree(face.verts[np.intersect1d(face.tris[self.on_face], face.tris[part == neck])])
         self.scalp = np.zeros(len(face.verts))
         if hair is not None:
             high = face.verts[:, 1] > self.nose[1] - 0.02
@@ -292,20 +314,20 @@ class Look:
             out[i] = alpha * (1 - hit[3] / reach) ** 0.5
         return out
 
-    def beard(self, p):
-        """0..1 where a beard grows, by place on the face."""
+    def beard(self, p, t):
+        """0..1 where a beard grows, by place on the face and its triangle."""
         x, up, front = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         lip = self.mouth[1]
         soft = lambda v, w: np.clip(v / w + 0.5, 0, 1)
         jaw = soft(self.nose[1] - 0.012 - np.clip((x - 0.028) * -0.2, 0, 1) - up + np.clip(x - 0.045, 0, 1) * 1.9, 0.034)
-        low = soft(up - (self.chin_y - 0.055 + np.clip(self.middle[2] + 0.07 - front, 0, 1) * 0.5), 0.02)
-        side = soft(front - (self.middle[2] + 0.012 + np.clip(up - lip, 0, 1) * 0.25), 0.026)
+        low = np.clip((self.seam.query(p)[0] - 0.004) / 0.012, 0, 1) * self.on_face[t]
+        side = soft(front - (self.middle[2] + 0.012 + np.clip(up - self.nose[1] - 0.017, 0, 1) * 0.25), 0.026)
         cheek = 1 - soft(up - lip - 0.006 - np.clip(x - 0.03, 0, 1) * 1.3, 0.014) * soft(x - 0.026, 0.01)
-        mouth = np.hypot(x / 0.027, (up - lip - 0.001) / 0.0095)
-        lips = np.clip((mouth - 0.85) / 0.3, 0, 1)
+        mouth = np.hypot(x / 0.0245, (up - lip - 0.0005) / 0.0088)
+        lips = np.clip((mouth - 0.92) / 0.22, 0, 1)
         return jaw * low * side * cheek * lips
 
-    def _lively(self, rgb, point, mask):
+    def _lively(self, rgb, point, mask, grow):
         """Blood under the skin, deeper eyes and shade below the hair: what a face shows from three steps away."""
         side, y, z = np.abs(point[:, 0]), point[:, 1], point[:, 2]
         spot = lambda at, size: np.exp(-((side - abs(at[0])) ** 2 + (y - at[1]) ** 2 + (z - at[2]) ** 2) / size ** 2)
@@ -317,12 +339,19 @@ class Look:
         deep = np.max([spot(e, 0.021) for e in self.eyes], axis=0)
         rgb = rgb * (1 - deep[:, None] * np.array([0.13, 0.17, 0.14]))
         if self.spec["macro"]["sex"] > 0.5:
-            rgb = rgb * (1 - np.clip(self.beard(point), 0, 1)[:, None] * np.array([0.15, 0.12, 0.08]))
+            rgb = rgb * (1 - np.clip(grow, 0, 1)[:, None] * np.array([0.15, 0.12, 0.08]))
         if self.hairline is not None:
             far = self.hairline.query(point, distance_upper_bound=0.03)[0]
             edge = np.clip(1 - far / 0.022, 0, 1) ** 1.5 * (1 - mask)
             rgb = rgb * (1 - edge[:, None] * np.array([0.42, 0.46, 0.48]))
         return rgb
+
+    def _strands(self, point):
+        """Short strokes downwards, each as wide as a texel: anything finer would turn into wood grain."""
+        dice = lambda n: np.modf(np.abs(np.sin(n * 12.9898 + 4.1) * 43758.5453))[0]
+        column = np.floor(np.arctan2(point[:, 0], point[:, 2] - self.middle[2]) * 34.0)
+        row = np.floor(point[:, 1] / 0.011 + dice(column))
+        return dice(column * 131.0 + row)
 
     def paint(self, rgb, point, n, uv, t, b):
         face = self.face
@@ -335,10 +364,9 @@ class Look:
         mask = (self.scalp[face.tris[t]] * b).sum(1)
         grain = self.rng.random(len(rgb))
         mask = np.clip(mask * 1.15 - 0.1 * grain, 0, 1)
-        beard = self.spec.get("beard", 0.0)
+        grow, beard = self.beard(point, t), self.spec.get("beard", 0.0)
         if beard > 0:
             # Thinner towards its edge, where single hairs are left.
-            grow = self.beard(point)
             mask = np.maximum(mask, np.clip(grow * 1.25 - 0.45 * (1 - grow) * grain - 0.25 * grain, 0, 1) * beard)
         if self.spec.get("moustache", 0.0) > 0:
             x, up = np.abs(point[:, 0]), point[:, 1] - self.mouth[1]
@@ -349,8 +377,7 @@ class Look:
         mask = np.maximum(mask, brow)
         rgb = rgb * (1 - 0.72 * lash[:, None])
         # Where hair takes over, the skin below only gives grain.
-        rgb = self._lively(rgb, point, mask)
-        strand = np.sin(point[:, 0] * 2100 + 2.0 * np.sin(point[:, 1] * 310)) * 0.5 + 0.5
-        hairy = np.repeat((0.24 + 0.14 * grain + 0.12 * strand)[:, None], 3, 1)
+        rgb = self._lively(rgb, point, mask, grow)
+        hairy = np.repeat((0.24 + 0.10 * grain + 0.16 * self._strands(point))[:, None], 3, 1)
         rgb = rgb * (1 - mask[:, None]) + hairy * mask[:, None]
         return rgb.astype(np.float32), mask.astype(np.float32)
