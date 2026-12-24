@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y1onjspnege4"
-path="res://.godot/imported/supply_box_box_white_rough.png-703f1d201895908968362477fd687f03.ctex"
+path.s3tc="res://.godot/imported/supply_box_box_white_rough.png-703f1d201895908968362477fd687f03.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "982e27b7638a16fcbb06d1b4c53fa91e"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/supply_box_box_white_rough.png"
-dest_files=["res://.godot/imported/supply_box_box_white_rough.png-703f1d201895908968362477fd687f03.ctex"]
+dest_files=["res://.godot/imported/supply_box_box_white_rough.png-703f1d201895908968362477fd687f03.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

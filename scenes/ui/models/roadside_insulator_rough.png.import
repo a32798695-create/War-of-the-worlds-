@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bw6s8q12cdvsj"
-path="res://.godot/imported/roadside_insulator_rough.png-de752c0f89d8016e8c8c92937e6d0562.ctex"
+path.s3tc="res://.godot/imported/roadside_insulator_rough.png-de752c0f89d8016e8c8c92937e6d0562.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "5c3352a834f99ae435d324f38fe510ef"
 }
 
 [deps]
 
 source_file="res://scenes/ui/models/roadside_insulator_rough.png"
-dest_files=["res://.godot/imported/roadside_insulator_rough.png-de752c0f89d8016e8c8c92937e6d0562.ctex"]
+dest_files=["res://.godot/imported/roadside_insulator_rough.png-de752c0f89d8016e8c8c92937e6d0562.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

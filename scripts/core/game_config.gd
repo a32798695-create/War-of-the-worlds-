@@ -11,7 +11,7 @@ extends Resource
 @export_range(0.0, 10.0, 0.05) var clock_minutes_per_second := 0.12
 
 @export_group("People")
-@export_range(100, 6000, 50) var initial_population := 2400
+@export_range(100, 6000, 50) var initial_population := 3600
 
 @export_group("Invasion")
 ## Machines that may be operating at once.

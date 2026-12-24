@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://58aempq3pcx4"
-path="res://.godot/imported/roadside_wire_rough.png-96ac15d56467dc79a56051df99b34ffe.ctex"
+path.s3tc="res://.godot/imported/roadside_wire_rough.png-96ac15d56467dc79a56051df99b34ffe.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "d4b96fad269da1aa472dfa346487d706"
 }
 
 [deps]
 
 source_file="res://scenes/ui/models/roadside_wire_rough.png"
-dest_files=["res://.godot/imported/roadside_wire_rough.png-96ac15d56467dc79a56051df99b34ffe.ctex"]
+dest_files=["res://.godot/imported/roadside_wire_rough.png-96ac15d56467dc79a56051df99b34ffe.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

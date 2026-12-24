@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnv8lits13dra"
-path="res://.godot/imported/gauge_gauge_case_rough.png-8e0628dc98e4d67b3e3cc0d98295c5be.ctex"
+path.s3tc="res://.godot/imported/gauge_gauge_case_rough.png-8e0628dc98e4d67b3e3cc0d98295c5be.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "efa1e59be4642641cf1faff8b6b5c490"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/gauge_gauge_case_rough.png"
-dest_files=["res://.godot/imported/gauge_gauge_case_rough.png-8e0628dc98e4d67b3e3cc0d98295c5be.ctex"]
+dest_files=["res://.godot/imported/gauge_gauge_case_rough.png-8e0628dc98e4d67b3e3cc0d98295c5be.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

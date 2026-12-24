@@ -43,9 +43,9 @@ func update(keys: PackedInt64Array, reach: float, seconds: float) -> void:
 	# 0 for those who stay where they are: others go round them.
 	var yields := PackedFloat32Array()
 	for n in mini(keys.size(), PEOPLE):
-		if (keys[n] >> 12) * 0.001 > reach:
+		if (keys[n] >> 13) * 0.001 > reach:
 			break
-		var i := int(keys[n] % 4096)
+		var i := int(keys[n] & 8191)
 		var k := i * CrowdState.REC
 		var span := record[k + CrowdState.SPAN]
 		var left := record[k + CrowdState.T0] + span - now

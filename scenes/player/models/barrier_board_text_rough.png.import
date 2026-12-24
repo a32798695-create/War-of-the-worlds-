@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0rltskt3vehk"
-path="res://.godot/imported/barrier_board_text_rough.png-8c618c9f804cda5e384b782a83c9e8c9.ctex"
+path.s3tc="res://.godot/imported/barrier_board_text_rough.png-8c618c9f804cda5e384b782a83c9e8c9.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "f57a9df6eafee5ce5427c3e2fdff4825"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/barrier_board_text_rough.png"
-dest_files=["res://.godot/imported/barrier_board_text_rough.png-8c618c9f804cda5e384b782a83c9e8c9.ctex"]
+dest_files=["res://.godot/imported/barrier_board_text_rough.png-8c618c9f804cda5e384b782a83c9e8c9.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

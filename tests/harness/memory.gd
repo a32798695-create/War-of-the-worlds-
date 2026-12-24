@@ -5,6 +5,7 @@ extends Node
 ##   --chapter=invasion   Game.chapter to start in (default prologue)
 ##   --advance=20         seconds to play before looking
 ##   --quality=0..3       Settings preset (default 0, Low)
+##   --at=163,593         stand here instead of where the chapter begins
 ##   --top=40             how many lines of each kind
 ##   --drawn              draw every picture while playing, as the game does (slow); without it the
 ##                        engine collects more upload buffers than it does in the game
@@ -56,6 +57,9 @@ func _run() -> void:
 	if not session.is_ready:
 		await Events.session_ready
 	_say("after loading")
+	if _options.has("at"):
+		var at := (_options["at"] as String).split_floats(",")
+		(Game.player as PlayerBody).place(Vector3(at[0], Game.world.get_height(at[0], at[1]) + 0.2, at[1]), 0.0)
 	if _options.has("drawn"):
 		ViewPoint.draw(true)
 		for i in int(float(_options.get("advance", "20")) * Engine.physics_ticks_per_second):

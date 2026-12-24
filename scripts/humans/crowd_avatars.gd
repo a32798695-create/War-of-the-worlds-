@@ -55,15 +55,15 @@ func find(i: int) -> CivAvatar:
 	return _shown.get(i)
 
 
-## keys: people by distance, millimetres * 4096 + number. The nearest within `reach` get an avatar; one who
+## keys: people by distance, millimetres * 8192 + number. The nearest within `reach` get an avatar; one who
 ## has it keeps it a little longer, so that two people at the same distance do not take turns.
 func choose(keys: PackedInt64Array, reach: float) -> void:
 	var wanted: Dictionary[int, bool] = {}
 	var room := pool.size()
 	var count := mini(keys.size(), room + 3)
 	for n in count:
-		var i := int(keys[n] % 4096)
-		if (keys[n] >> 12) * 0.001 > reach * 1.15:
+		var i := int(keys[n] & 8191)
+		if (keys[n] >> 13) * 0.001 > reach * 1.15:
 			break
 		if n < room - 2 or _shown.has(i):
 			if wanted.size() < room:

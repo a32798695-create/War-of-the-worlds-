@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://guqxw6ycur57"
-path="res://.godot/imported/gauge_paper_rough.png-6640169838c1639835d8c616a9a285d2.ctex"
+path.s3tc="res://.godot/imported/gauge_paper_rough.png-6640169838c1639835d8c616a9a285d2.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "8f2769a265f1b8c889982889b790e5ea"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/gauge_paper_rough.png"
-dest_files=["res://.godot/imported/gauge_paper_rough.png-6640169838c1639835d8c616a9a285d2.ctex"]
+dest_files=["res://.godot/imported/gauge_paper_rough.png-6640169838c1639835d8c616a9a285d2.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

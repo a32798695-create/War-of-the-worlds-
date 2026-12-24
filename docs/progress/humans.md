@@ -1,6 +1,6 @@
 # People and crowd: state and decisions
 
-`scenes/humans/population.tscn` holds everybody in the valley: 2400 people as rows of
+`scenes/humans/population.tscn` holds everybody in the valley: 3600 people as rows of
 numbers, of whom the nearest twelve are shown with a skeleton and the rest by three
 instanced figures. Sources and licences: `docs/credits/humans.md`.
 

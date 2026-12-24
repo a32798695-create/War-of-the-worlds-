@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://o52d5u67tqk7"
-path="res://.godot/imported/lamp_mirror_albedo.png-91f1ea884453973fec4bbe87697244f1.ctex"
+path.s3tc="res://.godot/imported/lamp_mirror_albedo.png-91f1ea884453973fec4bbe87697244f1.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ae5ac837ae93e5f667116b726387dc7f"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/player/models/lamp_mirror_albedo.png"
-dest_files=["res://.godot/imported/lamp_mirror_albedo.png-91f1ea884453973fec4bbe87697244f1.ctex"]
+dest_files=["res://.godot/imported/lamp_mirror_albedo.png-91f1ea884453973fec4bbe87697244f1.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

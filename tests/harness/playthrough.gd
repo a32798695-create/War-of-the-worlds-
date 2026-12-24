@@ -378,8 +378,8 @@ func _keep_picture() -> void:
 	ViewPoint.draw(false)
 	Engine.time_scale = speed
 	image.save_jpg("%s/%02d%02d.jpg" % [_pictures, int(_clock) / 60, int(_clock) % 60], 0.92)
-	_say("picture at %s, %d draws, %.2f M triangles, %.0f MB  %s" % [_player.global_position.snapped(Vector3.ONE) if is_instance_valid(_player) else Vector3.ZERO,
-		draws, triangles, memory, PhoneBudget.verdict(Settings.Quality.MEDIUM, draws, triangles, memory)])
+	_say("picture at %s, %d draws, %.2f M triangles, %.0f MB  %s; %s" % [_player.global_position.snapped(Vector3.ONE) if is_instance_valid(_player) else Vector3.ZERO,
+		draws, triangles, memory, PhoneBudget.verdict(Settings.Quality.MEDIUM, draws, triangles, memory), ViewPoint.company(get_viewport().get_camera_3d())])
 
 
 func _nearest_first(things: Array) -> Array:

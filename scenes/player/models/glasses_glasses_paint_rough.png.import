@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpy6k08qkycas"
-path="res://.godot/imported/glasses_glasses_paint_rough.png-c035bbef292cc7f00a55a63b44de6c06.ctex"
+path.s3tc="res://.godot/imported/glasses_glasses_paint_rough.png-c035bbef292cc7f00a55a63b44de6c06.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "2364ee4a910100b36fab7db3f177c76b"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/glasses_glasses_paint_rough.png"
-dest_files=["res://.godot/imported/glasses_glasses_paint_rough.png-c035bbef292cc7f00a55a63b44de6c06.ctex"]
+dest_files=["res://.godot/imported/glasses_glasses_paint_rough.png-c035bbef292cc7f00a55a63b44de6c06.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

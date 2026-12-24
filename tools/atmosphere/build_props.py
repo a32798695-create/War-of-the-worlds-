@@ -47,10 +47,9 @@ def grime(name, base, rough, spread, seed):
     roughness = np.clip(rough + (soft - 0.5) * 0.28 + (fine - 0.5) * 0.16 - scratch * 0.18, 0.05, 1)
     images = []
     for kind, data in (("albedo", albedo ** (1 / 2.2)), ("rough", np.repeat(roughness[..., None], 3, 2))):
-        image = bpy.data.images.new(f"{name}_{kind}", n, n)
+        # is_data and not a colour space set later: that would throw the pixels away and leave a mirror.
+        image = bpy.data.images.new(f"{name}_{kind}", n, n, is_data=kind == "rough")
         image.pixels.foreach_set(np.dstack([data, np.ones((n, n))]).astype(np.float32).ravel())
-        if kind == "rough":
-            image.colorspace_settings.name = "Non-Color"
         image.pack()
         images.append(image)
     return images

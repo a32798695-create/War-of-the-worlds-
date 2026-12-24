@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dapqfc302vkia"
-path="res://.godot/imported/house_slate_rough.png-f600cffe7cb0499d77c13d5224b53c9a.ctex"
+path.s3tc="res://.godot/imported/house_slate_rough.png-f600cffe7cb0499d77c13d5224b53c9a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "3750ba79071b6a68def8ead6a9f12093"
 }
 
 [deps]
 
 source_file="res://scenes/ui/models/house_slate_rough.png"
-dest_files=["res://.godot/imported/house_slate_rough.png-f600cffe7cb0499d77c13d5224b53c9a.ctex"]
+dest_files=["res://.godot/imported/house_slate_rough.png-f600cffe7cb0499d77c13d5224b53c9a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

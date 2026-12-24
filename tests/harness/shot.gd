@@ -144,11 +144,11 @@ func _take(shot: Dictionary) -> void:
 	var triangles := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000000.0
 	var memory := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576.0
 	var view := get_viewport()
-	print("SHOT %s  draws=%d prims=%.2fM vram=%.0fMB ram=%.0fMB  (shadows: %d draws, %.2fM)  %s" % [
+	print("SHOT %s  draws=%d prims=%.2fM vram=%.0fMB ram=%.0fMB  (shadows: %d draws, %.2fM)  %s; %s" % [
 		file, draws, triangles, memory, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
 		view.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000000.0,
-		PhoneBudget.verdict(int(_options.get("quality", "1")), draws, triangles, memory)])
+		PhoneBudget.verdict(int(_options.get("quality", "1")), draws, triangles, memory), ViewPoint.company(view.get_camera_3d())])
 
 
 func _vector(a: Array) -> Vector3:

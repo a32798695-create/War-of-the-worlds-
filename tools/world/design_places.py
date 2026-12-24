@@ -2,12 +2,12 @@
 
 # name, kind, centre, radius, people at the start, plaza
 SETTLEMENTS = [
-    dict(name="Fennick", kind="TOWN", center=(40, 690), radius=470, population=1180, plaza=(0, 600)),
-    dict(name="Pell Crossing", kind="TOWN", center=(1080, -640), radius=360, population=420, plaza=(1010, -690)),
-    dict(name="Orin's Mill", kind="VILLAGE", center=(-1440, -290), radius=250, population=160, plaza=(-1452, -250)),
-    dict(name="Dunmoor", kind="VILLAGE", center=(2610, -1480), radius=240, population=150, plaza=(2600, -1500)),
-    dict(name="Low Tarrow", kind="VILLAGE", center=(2300, 2360), radius=240, population=170, plaza=(2300, 2310)),
-    dict(name="Kessler Works", kind="INDUSTRIAL", center=(2720, 250), radius=430, population=240, plaza=(2620, 300)),
+    dict(name="Fennick", kind="TOWN", center=(40, 690), radius=470, population=1900, plaza=(0, 600)),
+    dict(name="Pell Crossing", kind="TOWN", center=(1080, -640), radius=360, population=680, plaza=(1010, -690)),
+    dict(name="Orin's Mill", kind="VILLAGE", center=(-1440, -290), radius=250, population=230, plaza=(-1452, -250)),
+    dict(name="Dunmoor", kind="VILLAGE", center=(2610, -1480), radius=240, population=215, plaza=(2600, -1500)),
+    dict(name="Low Tarrow", kind="VILLAGE", center=(2300, 2360), radius=240, population=245, plaza=(2300, 2310)),
+    dict(name="Kessler Works", kind="INDUSTRIAL", center=(2720, 250), radius=430, population=330, plaza=(2620, 300)),
     dict(name="Ganton Quarry", kind="INDUSTRIAL", center=(-2320, -1690), radius=170, population=22, plaza=(-2320, -1720)),
     dict(name="Isley Dam", kind="INDUSTRIAL", center=(420, -1960), radius=170, population=14, plaza=(300, -1985)),
     dict(name="Sorrel End", kind="ABANDONED", center=(-2440, 2590), radius=130, population=0, plaza=(-2440, 2600)),

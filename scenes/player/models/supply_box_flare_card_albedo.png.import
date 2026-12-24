@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ba2mnbt1ksfjl"
-path="res://.godot/imported/supply_box_flare_card_albedo.png-fbd0db9449cfdb17cd3de569687e3146.ctex"
+path.s3tc="res://.godot/imported/supply_box_flare_card_albedo.png-fbd0db9449cfdb17cd3de569687e3146.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "eb7cd61b65622e751f4c4c4b96d72ff2"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/player/models/supply_box_flare_card_albedo.png"
-dest_files=["res://.godot/imported/supply_box_flare_card_albedo.png-fbd0db9449cfdb17cd3de569687e3146.ctex"]
+dest_files=["res://.godot/imported/supply_box_flare_card_albedo.png-fbd0db9449cfdb17cd3de569687e3146.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

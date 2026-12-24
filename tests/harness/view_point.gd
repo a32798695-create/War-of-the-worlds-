@@ -83,3 +83,21 @@ static func face(what := "event", aim := 14.0) -> void:
 	var away := Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + aim, goal.z) - view.global_position
 	view.yaw = atan2(-away.x, -away.z)
 	view.pitch = asin(clampf(away.normalized().y, -1.0, 1.0))
+
+
+## How lively it is here: people out of doors within `reach`, and how many of them can be seen from the camera.
+static func company(camera: Camera3D, reach := 120.0) -> String:
+	var crowd: CrowdState = Game.population.get("crowd")
+	if crowd == null or camera == null:
+		return "nobody"
+	var out := 0
+	var seen := 0
+	var space := camera.get_world_3d().direct_space_state
+	for i in crowd.people_in(camera.global_position, reach):
+		if crowd.mode[i] <= CrowdState.Mode.INSIDE:
+			continue
+		out += 1
+		var head := crowd.where(i) + Vector3.UP * 1.5
+		if camera.is_position_in_frustum(head) and space.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position, head, 1)).is_empty():
+			seen += 1
+	return "%d people out within %d m, %d in sight" % [out, reach, seen]

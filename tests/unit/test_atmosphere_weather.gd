@@ -93,7 +93,7 @@ func test_shadows_stay_the_same_up_close() -> void:
 	weather.lighting.apply_settings()
 
 
-func test_rooms_are_dimmer_and_the_eye_opens() -> void:
+func test_the_eye_adapts_to_the_shade() -> void:
 	weather.set_weather(&"overcast", 0.0)
 	weather.set_time_of_day(14.0)
 	await wait_physics(2)
@@ -104,10 +104,26 @@ func test_rooms_are_dimmer_and_the_eye_opens() -> void:
 	var sky := environment.ambient_light_sky_contribution
 	var flat := environment.ambient_light_energy / exposure * (1.0 - sky)
 	l.update(14.0, weather.look, weather.storm, 1.0, 1.0, Vector3.ZERO)
-	check_near(environment.ambient_light_sky_contribution / sky, 0.58, 0.01, "sky light that reaches a room")
-	check_near(environment.ambient_light_energy / l.exposure * (1.0 - environment.ambient_light_sky_contribution) / flat, 0.58, 0.01, "flat light that reaches a room")
-	check(l.exposure > exposure and l.exposure < exposure * 1.4, "the eye opens a little")
+	var room := environment.ambient_light_sky_contribution / sky
+	check(room > 0.5 and room < 0.85, "less sky light reaches a room or a wood (%.2f)" % room)
+	check_near(environment.ambient_light_energy / l.exposure * (1.0 - environment.ambient_light_sky_contribution) / flat, room, 0.01, "as much of the flat light")
+	var opened := l.exposure / exposure
+	check(opened > 1.2 and opened < 1.7, "the eye opens, and the street outside dazzles (%.2f)" % opened)
+	check(room * opened > 0.95 and room * opened < 1.2, "what lies in the shade can be made out as well as outside (%.2f)" % (room * opened))
 	check_near((l.holder.camera_attributes as CameraAttributesPractical).exposure_multiplier, l.exposure, 0.0001, "the camera gets it")
+
+
+func test_the_pupil_is_slow() -> void:
+	var air := weather.air
+	var before := [air.indoors, air.pupil]
+	air.indoors = 1.0
+	air.pupil = 1.0
+	# Nothing covers the eye in this test: both go back, the pupil later.
+	air.update(1.0, weather.look, weather.storm, weather.wind, Color.WHITE, 0.0, Vector3(0.0, 500.0, 0.0))
+	check(air.indoors < 0.2, "rain is heard and seen at once")
+	check(air.pupil > 0.5 and air.pupil < 0.8, "the eye needs longer (%.2f)" % air.pupil)
+	air.indoors = before[0]
+	air.pupil = before[1]
 
 
 func test_clock_runs() -> void:

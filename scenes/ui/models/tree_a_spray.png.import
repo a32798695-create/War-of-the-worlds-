@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bixrp72642q7x"
-path="res://.godot/imported/tree_a_spray.png-f2953529dd6c57d82350e92ca2bb40ce.ctex"
+path.s3tc="res://.godot/imported/tree_a_spray.png-f2953529dd6c57d82350e92ca2bb40ce.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e05a7c9ab03a732ac13c0652f7dc78c7"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/ui/models/tree_a_spray.png"
-dest_files=["res://.godot/imported/tree_a_spray.png-f2953529dd6c57d82350e92ca2bb40ce.ctex"]
+dest_files=["res://.godot/imported/tree_a_spray.png-f2953529dd6c57d82350e92ca2bb40ce.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

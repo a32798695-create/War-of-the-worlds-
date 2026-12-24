@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2rpg8t6xcyji"
-path="res://.godot/imported/gauge_steel_albedo.png-4ce06421f28597a04913f843e507a502.ctex"
+path.s3tc="res://.godot/imported/gauge_steel_albedo.png-4ce06421f28597a04913f843e507a502.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "5581aebb3970f08836fa50a27625d3a3"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/player/models/gauge_steel_albedo.png"
-dest_files=["res://.godot/imported/gauge_steel_albedo.png-4ce06421f28597a04913f843e507a502.ctex"]
+dest_files=["res://.godot/imported/gauge_steel_albedo.png-4ce06421f28597a04913f843e507a502.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

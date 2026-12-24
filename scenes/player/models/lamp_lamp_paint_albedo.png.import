@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgctrmnu0lpwi"
-path="res://.godot/imported/lamp_lamp_paint_albedo.png-e417b1962ad62eacc52c56c5940aae8a.ctex"
+path.s3tc="res://.godot/imported/lamp_lamp_paint_albedo.png-e417b1962ad62eacc52c56c5940aae8a.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fc467f5a4302eb201b80ac5442759acb"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/player/models/lamp_lamp_paint_albedo.png"
-dest_files=["res://.godot/imported/lamp_lamp_paint_albedo.png-e417b1962ad62eacc52c56c5940aae8a.ctex"]
+dest_files=["res://.godot/imported/lamp_lamp_paint_albedo.png-e417b1962ad62eacc52c56c5940aae8a.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

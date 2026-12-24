@@ -35,6 +35,9 @@
   shaders that make their own light divide by `EXPOSURE`.
 - **Fill light.** `Environment.ambient_light_energy` only scales a flat colour, not
   light taken from the sky, so `WeatherLighting` mixes the two itself.
+- **The eye adapts to the shade.** Under a roof or in a wood less light comes from the sky, but the
+  exposure rises by half (`SHADE_OPENS`): what lies in the shade can be made out on a phone and the
+  street outside dazzles. The pupil needs 2.5 s, so nothing pulses along the edge of a wood.
 - **A storm is lit from above.** Two thirds of its light on the ground come from the
   deck straight above (`DECK_LIGHT`), one third from all sides (`ambient` of the
   look). So grass and road can be read while walls and the machine, which stand

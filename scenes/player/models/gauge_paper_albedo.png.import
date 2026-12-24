@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0odke6qn5nkq"
-path="res://.godot/imported/gauge_paper_albedo.png-4a18f52e00fc5dac313c6cd5bccf5a2c.ctex"
+path.s3tc="res://.godot/imported/gauge_paper_albedo.png-4a18f52e00fc5dac313c6cd5bccf5a2c.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "4f673e3c2b1d03d61aa0b72d04738dc5"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/player/models/gauge_paper_albedo.png"
-dest_files=["res://.godot/imported/gauge_paper_albedo.png-4a18f52e00fc5dac313c6cd5bccf5a2c.ctex"]
+dest_files=["res://.godot/imported/gauge_paper_albedo.png-4a18f52e00fc5dac313c6cd5bccf5a2c.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

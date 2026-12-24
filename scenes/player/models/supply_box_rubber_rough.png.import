@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsa1yillu0ti6"
-path="res://.godot/imported/supply_box_rubber_rough.png-84a9250ecaf401cf4bf79d136c1cd602.ctex"
+path.s3tc="res://.godot/imported/supply_box_rubber_rough.png-84a9250ecaf401cf4bf79d136c1cd602.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "7004ecca4be665c458cb65b0ea97fe69"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/supply_box_rubber_rough.png"
-dest_files=["res://.godot/imported/supply_box_rubber_rough.png-84a9250ecaf401cf4bf79d136c1cd602.ctex"]
+dest_files=["res://.godot/imported/supply_box_rubber_rough.png-84a9250ecaf401cf4bf79d136c1cd602.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

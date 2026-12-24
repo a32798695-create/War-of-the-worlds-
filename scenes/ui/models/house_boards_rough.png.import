@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqgl13o4nttis"
-path="res://.godot/imported/house_boards_rough.png-c1cc0d4657bc4c4aeac7b39cc4f02dc6.ctex"
+path.s3tc="res://.godot/imported/house_boards_rough.png-c1cc0d4657bc4c4aeac7b39cc4f02dc6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "84cc7e370df78718feaddd701cd789e4"
 }
 
 [deps]
 
 source_file="res://scenes/ui/models/house_boards_rough.png"
-dest_files=["res://.godot/imported/house_boards_rough.png-c1cc0d4657bc4c4aeac7b39cc4f02dc6.ctex"]
+dest_files=["res://.godot/imported/house_boards_rough.png-c1cc0d4657bc4c4aeac7b39cc4f02dc6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6xin7wgwcks"
-path="res://.godot/imported/flare_flare_card_rough.png-ea85638393736de86281aeaded817c27.ctex"
+path.s3tc="res://.godot/imported/flare_flare_card_rough.png-ea85638393736de86281aeaded817c27.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "e86e2de2f29e296f3b09f2dbb72fde8c"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/flare_flare_card_rough.png"
-dest_files=["res://.godot/imported/flare_flare_card_rough.png-ea85638393736de86281aeaded817c27.ctex"]
+dest_files=["res://.godot/imported/flare_flare_card_rough.png-ea85638393736de86281aeaded817c27.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

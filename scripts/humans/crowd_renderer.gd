@@ -137,7 +137,7 @@ func _sort(camera: Camera3D) -> void:
 				var dz := 0.5 * (record[k + 2] + record[k + 6]) - eye.z
 				var d := sqrt(dx * dx + dz * dz)
 				if d < middle:
-					close.append(int(d * 1000.0) * 4096 + i)
+					close.append(int(d * 1000.0) << 13 | i)
 				elif d < reach and far_count < far_room and (dx * flat.x + dz * flat.y + 6.0) / d > narrow:
 					far_buffer.append_array(record.slice(k, k + FLOATS))
 					far_count += 1
@@ -155,8 +155,8 @@ func _sort(camera: Camera3D) -> void:
 	var middle_count := 0
 	var shadow_count := 0
 	for key in close:
-		var i := key % 4096
-		var d := (key >> 12) * 0.001
+		var i := key & 8191
+		var d := (key >> 13) * 0.001
 		if avatars.shows(i):
 			continue
 		var k := i * FLOATS

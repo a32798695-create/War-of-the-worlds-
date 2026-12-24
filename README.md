@@ -111,7 +111,7 @@ listed in [docs/credits](docs/credits).
   and how it feels on a phone is still unknown.
 - **Working:** the whole story from the first gauge to the way out. The valley with its
   villages, towns, industry, farms, roads, lakes and forests, an autumn fair, a castle ruin, an
-  airfield; 2400 people who go about their day, take fright, hide and flee; wind, rain, fog,
+  airfield; 3600 people who go about their day, take fright, hide and flee; wind, rain, fog,
   day and night, and the storm with its 26 strikes; the machine that climbs out of the ground
   for two minutes, walks on three legs, searches, hunts and burns, and houses that fall in
   when they have burnt through; touch controls, menus, saving.

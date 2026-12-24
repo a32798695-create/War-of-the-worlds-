@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m2vx64aakbsi"
-path="res://.godot/imported/lamp_lamp_paint_rough.png-a6b4df90b45f7e5926b94fb34965a474.ctex"
+path.s3tc="res://.godot/imported/lamp_lamp_paint_rough.png-a6b4df90b45f7e5926b94fb34965a474.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "8a0b21974920b5d62e829b38071df268"
 }
 
 [deps]
 
 source_file="res://scenes/player/models/lamp_lamp_paint_rough.png"
-dest_files=["res://.godot/imported/lamp_lamp_paint_rough.png-a6b4df90b45f7e5926b94fb34965a474.ctex"]
+dest_files=["res://.godot/imported/lamp_lamp_paint_rough.png-a6b4df90b45f7e5926b94fb34965a474.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

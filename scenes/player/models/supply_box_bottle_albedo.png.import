@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqnl5umr61ddk"
-path="res://.godot/imported/supply_box_bottle_albedo.png-b5b7b8b58776a4228a23a97b7edcd2b6.ctex"
+path.s3tc="res://.godot/imported/supply_box_bottle_albedo.png-b5b7b8b58776a4228a23a97b7edcd2b6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "fae03077e5976fedd3b54fc3d11b2231"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://scenes/player/models/supply_box_bottle_albedo.png"
-dest_files=["res://.godot/imported/supply_box_bottle_albedo.png-b5b7b8b58776a4228a23a97b7edcd2b6.ctex"]
+dest_files=["res://.godot/imported/supply_box_bottle_albedo.png-b5b7b8b58776a4228a23a97b7edcd2b6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

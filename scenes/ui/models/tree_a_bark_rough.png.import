@@ -3,22 +3,23 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4mgaq84nsit4"
-path="res://.godot/imported/tree_a_bark_rough.png-81273849c8f215b4f989a585a2aacda4.ctex"
+path.s3tc="res://.godot/imported/tree_a_bark_rough.png-81273849c8f215b4f989a585a2aacda4.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
-"md5": "804fd458fdcccc3dac15bd1b85822b60"
+"md5": "c0362d35d32661d71a15c72b2bcc3d54"
 }
 
 [deps]
 
 source_file="res://scenes/ui/models/tree_a_bark_rough.png"
-dest_files=["res://.godot/imported/tree_a_bark_rough.png-81273849c8f215b4f989a585a2aacda4.ctex"]
+dest_files=["res://.godot/imported/tree_a_bark_rough.png-81273849c8f215b4f989a585a2aacda4.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
