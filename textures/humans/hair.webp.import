@@ -3,7 +3,7 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://cnh1gt5ld60l5"
-path.s3tc="res://.godot/imported/hair.webp-e20e306de3b63f0bceb9e6a512b651ea.s3tc.ctexarray"
+path.bptc="res://.godot/imported/hair.webp-e20e306de3b63f0bceb9e6a512b651ea.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://textures/humans/hair.webp"
-dest_files=["res://.godot/imported/hair.webp-e20e306de3b63f0bceb9e6a512b651ea.s3tc.ctexarray"]
+dest_files=["res://.godot/imported/hair.webp-e20e306de3b63f0bceb9e6a512b651ea.bptc.ctexarray"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

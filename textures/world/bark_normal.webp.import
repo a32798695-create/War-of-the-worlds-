@@ -3,7 +3,7 @@
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
 uid="uid://dax52fvijkxj0"
-path.s3tc="res://.godot/imported/bark_normal.webp-f3d71f6baabb2ba0fc3e513491f88899.s3tc.ctexarray"
+path.bptc="res://.godot/imported/bark_normal.webp-f3d71f6baabb2ba0fc3e513491f88899.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,12 +12,12 @@ metadata={
 [deps]
 
 source_file="res://textures/world/bark_normal.webp"
-dest_files=["res://.godot/imported/bark_normal.webp-f3d71f6baabb2ba0fc3e513491f88899.s3tc.ctexarray"]
+dest_files=["res://.godot/imported/bark_normal.webp-f3d71f6baabb2ba0fc3e513491f88899.bptc.ctexarray"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

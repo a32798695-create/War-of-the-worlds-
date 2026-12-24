@@ -34,7 +34,7 @@ source_file="res://%s"
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=%s
 compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/channel_pack=%d
@@ -104,7 +104,9 @@ def picture(path, tiles, size, quality):
     else:
         image.save(full, "WEBP", lossless=True, exact=True, method=3)
     with open(full + ".import", "w") as handle:
-        handle.write(IMPORT % (path, 0, columns, rows))
+        # Pictures kept without loss hold four unrelated things in one texel. Plain compression would show there as
+        # squares on the cloth, the finer kind takes the same memory.
+        handle.write(IMPORT % (path, "false" if quality else "true", 0, columns, rows))
     print("%s %d layers of %d, %.1f MB" % (path, len(tiles), size, os.path.getsize(full) / 1e6))
 
 

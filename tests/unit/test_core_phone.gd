@@ -129,3 +129,13 @@ func test_the_lowest_preset_saves_the_finest_level() -> void:
 		check_eq(small.get_size(), Vector2i(kind[0] / 2, kind[1] / 2), "half the size")
 		check_eq(small.get_mipmap_count(), whole.get_mipmap_count() - 1, "one level less")
 	check(PictureDiet.without_finest(Image.create_empty(512, 512, false, Image.FORMAT_RGBA8)) == null, "a picture without levels stays as it is")
+
+
+## Four unrelated things in one texel: plain block compression shows there as squares.
+func test_relief_pictures_are_packed_finely() -> void:
+	for path: String in ["humans/outfits_detail", "humans/heads_detail", "humans/hair", "world/structure_normal", "world/bark_normal",
+			"world/foliage_normal", "world/tree_far_normal", "tripod/harrow_layers_detail"]:
+		var file := "res://textures/%s.%s.import" % [path, "png" if path.begins_with("tripod") else "webp"]
+		var settings := ConfigFile.new()
+		check_eq(settings.load(file), OK, "import settings of " + path)
+		check(bool(settings.get_value("params", "compress/high_quality", false)), path + " uses the finer compression")

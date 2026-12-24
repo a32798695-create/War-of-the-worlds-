@@ -278,6 +278,10 @@ soft PCSS sun shadows, contact shadows, `GeometryInstance3D.transparency` or ran
 - **No S3TC/BPTC, no ASTC HDR.** Textures must go through Godot's importer (`compress/mode`
   2 with mipmaps), so the phone build can store them in the phone's format. Never save a
   compressed `Image` into a `.res`. HDR pictures stay uncompressed and small.
+- **Relief pictures need `compress/high_quality`.** They hold four unrelated things in one texel (two
+  slopes, roughness or openness, depth). Plain compression puts the sixteen texels of a block on one
+  line through all four: squares on the clothes wherever light brushes them. The finer kind (ASTC 4x4,
+  BC7 on computers) takes the same memory as any other picture with four channels.
 - Pixel shaders: aim for at most 8 texture reads and no loops with more than 4 steps on
   anything that can fill the screen. Vertex work is cheap in comparison: move what varies
   slowly there.

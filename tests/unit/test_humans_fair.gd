@@ -2,6 +2,7 @@ extends HumansCase
 ## The harvest fair and the market: who sells, who buys, who looks on, and how all of them get away.
 
 const FAIR := "Harvest Fair"
+const MOMENTS := 8
 
 
 func _fair() -> int:
@@ -46,13 +47,19 @@ func test_a_day_at_the_fair() -> void:
 	check(here.stalls.size() >= 12, "%d stalls" % here.stalls.size())
 	check(here.sights.size() >= 20, "%d rows to stand in" % here.sights.size())
 	check(here.roofed.size() > 5, "%d points under the big tent" % here.roofed.size())
-	await _live(150.0)
-	var calm := _count(place)
+	await _live(75.0)
+	# People come and go: at one moment 9 look on, at another 25. What counts is how many it is over two minutes.
+	var calm := {}
+	for moment in MOMENTS:
+		await _live(15.0)
+		var now := _count(place)
+		check_eq(now.sell, here.stalls.size(), "somebody at every stall")
+		for what: String in now:
+			calm[what] = calm.get(what, 0.0) + float(now[what]) / MOMENTS
 	print("fair, afternoon: ", calm)
-	check_eq(calm.sell, here.stalls.size(), "somebody at every stall")
-	check(calm.look > 15, "%d look on or buy something" % calm.look)
-	check(calm.sit > 4, "%d sit" % calm.sit)
-	check(calm.all - calm["in"] > 90, "%d are out and about" % (calm.all - calm["in"]))
+	check(calm.look > 15.0, "%.1f look on or buy something" % calm.look)
+	check(calm.sit > 4.0, "%.1f sit" % calm.sit)
+	check(calm.all - calm["in"] > 90.0, "%.1f are out and about" % (calm.all - calm["in"]))
 	# Every seller behind the counter, every row without two in one place, nobody in a wall.
 	var rows := {}
 	var in_walls := 0

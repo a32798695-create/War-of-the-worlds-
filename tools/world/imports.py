@@ -63,16 +63,21 @@ process/size_limit=0
 detect_3d/compress_to=0
 '''
 
+# Relief pictures hold four things that have nothing to do with each other: two slopes, roughness, depth. Plain
+# compression puts the sixteen texels of a block on one line through all four, which shows as squares wherever the light
+# brushes a surface. The finer kind takes the same memory: BC7 on computers, ASTC 4x4 on phones.
+FINE = dict(hq="true")
+
 FILES = {
     "resources/world/height.webp": IMAGE, "resources/world/water.webp": IMAGE, "resources/world/ground_ids.webp": IMAGE, "resources/world/aux_map.webp": IMAGE,
     "resources/world/far_height.webp": IMAGE, "resources/world/wet.webp": IMAGE,
     "resources/world/land.webp": IMAGE, "resources/world/biome.webp": IMAGE,
     "textures/world/ground_albedo.webp": (ARRAY, dict(h=4, v=4)), "textures/world/ground_normal.webp": (ARRAY, dict(h=4, v=4)),
     "textures/world/valley_far.webp": (ARRAY, dict(h=2, v=2)), "textures/world/valley_relief.webp": (TEXTURE, dict(border="false")), "textures/world/macro_noise.png": (TEXTURE, dict(border="false")), "textures/world/valley_map.webp": (TEXTURE, dict(border="false")),
-    "textures/world/ripples.png": (TEXTURE, dict(normal=1)), "textures/world/structure_albedo.webp": (ARRAY, dict(h=4, v=8)), "textures/world/structure_normal.webp": (ARRAY, dict(h=4, v=8)),
-    "textures/world/signs.webp": (TEXTURE, dict()), "textures/world/foliage_albedo.webp": (TEXTURE, dict(cover="true")), "textures/world/foliage_normal.webp": (TEXTURE, dict()),
-    "textures/world/bark_albedo.webp": (ARRAY, dict(h=1, v=4)), "textures/world/bark_normal.webp": (ARRAY, dict(h=1, v=4)),
-    "textures/world/tree_far_albedo.webp": (TEXTURE, dict(cover="true")), "textures/world/tree_far_normal.webp": (TEXTURE, dict()),
+    "textures/world/ripples.png": (TEXTURE, dict(normal=1)), "textures/world/structure_albedo.webp": (ARRAY, dict(h=4, v=8)), "textures/world/structure_normal.webp": (ARRAY, dict(h=4, v=8, **FINE)),
+    "textures/world/signs.webp": (TEXTURE, dict()), "textures/world/foliage_albedo.webp": (TEXTURE, dict(cover="true")), "textures/world/foliage_normal.webp": (TEXTURE, FINE),
+    "textures/world/bark_albedo.webp": (ARRAY, dict(h=1, v=4)), "textures/world/bark_normal.webp": (ARRAY, dict(h=1, v=4, **FINE)),
+    "textures/world/tree_far_albedo.webp": (TEXTURE, dict(cover="true")), "textures/world/tree_far_normal.webp": (TEXTURE, FINE),
 }
 
 
