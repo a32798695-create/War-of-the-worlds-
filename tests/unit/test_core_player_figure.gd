@@ -137,6 +137,10 @@ func test_in_and_out_of_a_seat() -> void:
 	seat.steer = -1.0
 	await seconds(0.4)
 	check(_figure.get_hand(1).origin.y > right + 0.08, "the hands turn the wheel")
+	_see(false)
+	await seconds(0.4)
+	check(_figure._body.visible and not _figure._head.visible, "the driver sees their arms, but not their face")
+	_see(true)
 	player.stand_up(seat.get_beside(), 0.0)
 	await seconds(0.3)
 	check_eq(_figure.movement, &"get_out", "climbs out")

@@ -93,7 +93,9 @@ func _process(delta: float) -> void:
 	if _gone > 0.0:
 		_gone = 0.0
 		settle()
-	_figure.set_shown(shown)
+	# At the wheel one sees one's own arms.
+	var drives := is_instance_valid(body.seat) and body.seat is DriverSeat and _seat_time > DriverSeat.GET_IN * 0.75
+	_figure.set_shown(shown or drives, not shown)
 	if is_instance_valid(_seat) and (body.seat or _out_left > 0.0):
 		_ride(delta)
 	else:
