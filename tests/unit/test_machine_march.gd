@@ -146,6 +146,17 @@ func test_a_rising_can_be_left_half_way() -> void:
 	check_eq(_story().goal, &"walk", "and the march begins")
 
 
+func test_the_last_note_can_be_sounded_again_after_a_break() -> void:
+	await _start(&"march")
+	_story().set_goal(&"note")
+	will.horn.choose(&"long")
+	await _tap(&"machine_horn")
+	check(not will.is_in_control(), "the day is ending")
+	await _again()
+	check(will.is_in_control(), "after a break the machine is the player's")
+	check_eq(_story().goal, &"note", "and the note is still to be sounded")
+
+
 func test_the_quiet_valley_has_company_and_no_goals() -> void:
 	await _start(&"quiet")
 	check(will.is_in_control(), "the machine stands there")

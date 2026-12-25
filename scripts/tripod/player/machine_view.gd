@@ -39,7 +39,7 @@ const AHEAD := 4.6
 @export var calm_pitch := -0.05
 @export_group("Crown")
 ## Place of the eye over the yoke, seen from the gaze: right, up, back.
-@export var crown_eye := Vector3(0.0, 13.0, -9.0)
+@export var crown_eye := Vector3(6.5, 10.0, 1.0)
 
 ## Seconds since the player last turned the picture.
 var untouched := 100.0
