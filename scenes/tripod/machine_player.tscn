@@ -1,0 +1,40 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/tripod/player/machine_will.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/tripod/player/machine_view.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/tripod/player/machine_wave.gd" id="3"]
+[ext_resource type="Shader" path="res://shaders/tripod/machine_sweep.gdshader" id="4"]
+
+[sub_resource type="ShaderMaterial" id="light"]
+render_priority = 2
+shader = ExtResource("4")
+
+[sub_resource type="ShaderMaterial" id="shock"]
+render_priority = 2
+shader = ExtResource("4")
+
+[node name="MachinePlayer" type="Node3D" node_paths=PackedStringArray("view", "light", "shock") groups=["player"]]
+script = ExtResource("1")
+view = NodePath("View")
+light = NodePath("ScanLight")
+shock = NodePath("Shock")
+
+[node name="View" type="Node3D" node_paths=PackedStringArray("will", "camera") parent="."]
+script = ExtResource("2")
+will = NodePath("..")
+camera = NodePath("Camera")
+
+[node name="Camera" type="Camera3D" parent="View"]
+near = 0.4
+far = 9000.0
+
+[node name="ScanLight" type="MeshInstance3D" parent="."]
+material_override = SubResource("light")
+script = ExtResource("3")
+
+[node name="Shock" type="MeshInstance3D" parent="."]
+material_override = SubResource("shock")
+script = ExtResource("3")
+speed = 78.0
+reach = 110.0
+tail = 16.0
