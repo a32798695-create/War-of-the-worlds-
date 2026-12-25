@@ -183,6 +183,71 @@ func _act_traffic() -> void:
 	_expect(longest < 45.0, "nobody stood longer than %.0f s" % longest)
 
 
+## A real machine comes down the road: everybody near it stops, gets out and runs; the cars stay open, and
+## the player drives on with one of them. Then it steps on a car.
+func _act_flee() -> void:
+	var traffic := _fleet.traffic
+	for i in 60 * 40:
+		await get_tree().physics_frame
+		if traffic.cars.size() >= 3:
+			break
+	await _wait(4.0)
+	var first: TrafficCar = null
+	for car in traffic.cars:
+		if car.state == TrafficCar.State.DRIVES and (first == null or car.global_position.distance_to(_player.global_position) < first.global_position.distance_to(_player.global_position)):
+			first = car
+	_expect(first != null, "somebody drives here")
+	if first == null:
+		return
+	var people := Game.population.get_active_count()
+	var at := first.way.at(first.along + 75.0) + Vector3(14, 0, 9)
+	at.y = Game.world.get_height(at.x, at.z)
+	var machine := Game.machines.spawn_machine(at, 0.0)
+	_say("a machine at %s, %.0f m from %s at %.0f km/h" % [at.round(), first.global_position.distance_to(at), first.kind.title, first.speed * 3.6])
+	var began := first.global_position
+	var stopped := -1.0
+	for i in 60 * 14:
+		await get_tree().physics_frame
+		if stopped < 0.0 and first.speed < 0.05:
+			stopped = i / 60.0
+	_expect(first.state == TrafficCar.State.LEFT, "its driver has left it")
+	_expect(stopped > 0.0 and first.global_position.distance_to(began) < 60.0, "it stood after %.1f s and %.0f m" % [stopped, first.global_position.distance_to(began)])
+	_expect(first.is_empty(), "nobody sits in it any more")
+	_say("door %.2f, lamps %s, %d people about (%d before), nearest %s" % [first.door, first.lights, Game.population.get_active_count(), people, Game.population.find_nearest(first.global_position, 60.0).round()])
+	for car in traffic.cars:
+		if machine.global_position.distance_to(car.global_position) < VehicleTraffic.TERROR - 15.0:
+			_expect(car.state != TrafficCar.State.DRIVES, "%s %.0f m from the machine does not drive on" % [car.kind.title, machine.global_position.distance_to(car.global_position)])
+	await _picture("fled", first.global_position)
+	# The player takes it.
+	var beside := first.global_transform * Vector3(-first.kind.shape.size.x * 0.5 - 1.0, 0.0, 0.3)
+	var id := first.id
+	_player.place(Vector3(beside.x, Game.world.get_floor_height(beside.x, beside.z) + 0.05, beside.z), first.global_rotation.y - PI * 0.5)
+	await _wait(1.0)
+	var offer := _fleet.get_offer()
+	_expect(offer != null and offer.id == id, "it is offered to the player")
+	if offer:
+		await _tap(&"vehicle")
+		for i in 600:
+			if _fleet.get_driven():
+				break
+			await get_tree().physics_frame
+		_expect(_fleet.get_driven() != null, "who sits in it now")
+		var from := _player.global_position
+		await _press_until(&"drive_reverse", func() -> bool: return false, 4.0)
+		_expect(_player.global_position.distance_to(from) > 4.0 or _player.global_position.distance_to(machine.global_position) < 12.0, "and backs away %.0f m" % _player.global_position.distance_to(from))
+		# A foot comes down on it while he drives.
+		var car := _fleet.ride.car
+		if car:
+			var foot := car.global_position + car.global_basis.x * 0.8
+			Events.machine_footfall.emit(machine, foot, 1.0)
+			Game.world.apply_impact(foot, 4.2, 1.0, &"foot")
+			await _wait(1.0)
+			_expect(_player.seat == null and _player.global_position.distance_to(foot) > 5.0, "a foot flattens it, and he stands %.1f m away" % _player.global_position.distance_to(foot))
+			var flat := Game.world.get_object(id)
+			_expect(flat != null and flat.wrecked, "the car is a wreck")
+			_expect(_player.can_move and not _fleet.ride.is_busy(), "and he can run")
+
+
 ## What a car of the traffic overlaps, or nothing.
 func _runs_into(car: TrafficCar) -> String:
 	var s := car.kind.shape.size
