@@ -61,6 +61,10 @@ func _draw() -> void:
 			var here := at((gauge as Node3D).global_position)
 			reading(self, here, 1.0, bool(gauge.call(&"is_done")))
 			_take(here, 16.0)
+		if knowledge:
+			for left in knowledge.cars:
+				car(self, at(left))
+				_take(at(left), 16.0)
 	if Game.player:
 		_take(at(Game.player.global_position), 22.0)
 	if not machine_played:
@@ -166,6 +170,18 @@ static func you(on: Control, here: Vector2, yaw: float) -> void:
 	on.draw_polyline(shape, UiStyle.color(&"ink"), 2.6, true)
 
 
+## A car from the side.
+static func car(on: Control, here: Vector2) -> void:
+	var paper := UiStyle.color(&"paper")
+	var body := PackedVector2Array([Vector2(-21, 5), Vector2(-20, -3), Vector2(-12, -5), Vector2(-6, -13), Vector2(8, -13), Vector2(14, -5), Vector2(21, -2), Vector2(21, 5)])
+	for i in body.size():
+		body[i] += here
+	on.draw_colored_polygon(body, paper)
+	for side: float in [-11.5, 11.5]:
+		on.draw_circle(here + Vector2(side, 6.0), 6.0, UiStyle.color(&"ink"), true, -1.0, true)
+		on.draw_circle(here + Vector2(side, 6.0), 4.0, paper, true, -1.0, true)
+
+
 static func way_out(on: Control, here: Vector2, alpha: float) -> void:
 	var tint := UiStyle.color(&"accent", alpha)
 	on.draw_arc(here, 17.0, 0.0, TAU, 32, tint, 4.0, true)
@@ -199,7 +215,7 @@ class Legend:
 	extends Control
 	const ROWS: Dictionary[StringName, String] = {
 		&"you": "You", &"way_out": "Way out of the valley", &"foot": "Machine, last seen or heard",
-		&"reading": "Tremor gauge", &"pit": "Where the lightning struck",
+		&"reading": "Tremor gauge", &"pit": "Where the lightning struck", &"car": "Car you left",
 	}
 	## The same signs mean other things to a machine.
 	const ORDERS: Dictionary[StringName, String] = {
@@ -207,14 +223,17 @@ class Legend:
 	}
 	const HIGH := 52.0
 
-	var _rows := ROWS
+	var _rows: Dictionary[StringName, String] = ROWS
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(600, ROWS.size() * HIGH)
 
-	func recall() -> void:
-		_rows = ORDERS if Game.mode == Game.Mode.TRIPOD else ROWS
+	## The rows of this game; that of the cars only once one was left somewhere.
+	func recall(cars: bool) -> void:
+		_rows = (ORDERS if Game.mode == Game.Mode.TRIPOD else ROWS).duplicate()
+		if not cars:
+			_rows.erase(&"car")
 		custom_minimum_size.y = _rows.size() * HIGH
 		queue_redraw()
 
@@ -227,5 +246,6 @@ class Legend:
 				&"foot": UiMapMarks.foot(self, here + Vector2(0, 2), 1.0)
 				&"reading": UiMapMarks.reading(self, here + Vector2(0, 2), 1.0, false)
 				&"pit": UiMapMarks.pit(self, here, 17.0)
+				&"car": UiMapMarks.car(self, here)
 			UiStyle.draw_text(self, &"small", here + Vector2(44, 0), _rows[sign_], UiStyle.color(&"paper", 0.85))
 			here.y += HIGH

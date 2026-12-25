@@ -94,6 +94,7 @@ func _process(delta: float) -> void:
 			_did = 0.0
 	elif _current >= 0:
 		_alpha = move_toward(_alpha, 1.0, delta / UiStyle.seconds(&"slow"))
+	_touch.teaches = _current >= 0
 	if modulate.a != _alpha or _current >= 0:
 		modulate.a = _alpha
 		queue_redraw()

@@ -76,31 +76,6 @@ func _enter(at: Vector3, yaw := 0.0) -> PlayerView:
 	return player.view
 
 
-## The first thing between the eyes and the lens, or an empty text.
-func _between(view: PlayerView) -> String:
-	var space := player.get_world_3d().direct_space_state
-	var eye := view.global_position
-	var lens := view.camera.global_position
-	if eye.distance_to(lens) < 0.02:
-		return ""
-	var query := PhysicsRayQueryParameters3D.create(eye, lens, 1, [player.get_rid()])
-	return "" if space.intersect_ray(query).is_empty() else "eye %s lens %s" % [eye - AT, lens - AT]
-
-
-## The corners of what the lens cuts off in front of it lie on this side of every wall.
-func _corner_through(view: PlayerView) -> String:
-	var space := player.get_world_3d().direct_space_state
-	var camera := view.camera
-	var glass := camera.get_viewport().get_visible_rect().size
-	for corner: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2.ONE]:
-		var at := camera.project_position(corner * glass, camera.near + 0.001)
-		var query := PhysicsRayQueryParameters3D.create(camera.global_position, at, 1, [player.get_rid()])
-		query.hit_from_inside = true
-		if not space.intersect_ray(query).is_empty():
-			return "corner %s of a lens at %s" % [corner, camera.global_position - AT]
-	return ""
-
-
 func test_no_wall_between_in_a_small_room() -> void:
 	_room(3.4, 4.0, 0.9)
 	rooms.roofed = true
@@ -116,7 +91,7 @@ func test_no_wall_between_in_a_small_room() -> void:
 		view.yaw = wrapf(view.yaw + sin(i * 0.021) * 0.06, -PI, PI)
 		view.pitch = sin(i * 0.037) * 0.9
 		await get_tree().process_frame
-		var what := _between(view) + _corner_through(view)
+		var what := CameraWatch.through(view)
 		if not what.is_empty() and through.size() < 4:
 			through.append("%d: %s" % [i, what])
 		seen += int(view.shows_player())
@@ -156,7 +131,7 @@ func test_a_narrow_passage_is_seen_through_the_eyes() -> void:
 		if view.shows_player() != shown:
 			shown = not shown
 			turns += 1
-		check(_between(view).is_empty(), "no wall between")
+		check(CameraWatch.through(view).is_empty(), "no wall between")
 	check(not view.shows_player(), "across it there is none")
 	check(turns == 1, "it goes into the eyes once (%d changes)" % turns)
 	check(view.camera.global_position.distance_to(view.global_position) < 0.05, "all the way")
