@@ -186,22 +186,24 @@ func _drive(dt: float) -> void:
 	var rate := _config.braking if want.length_squared() < velocity.length_squared() else _config.acceleration
 	velocity = velocity.move_toward(want, rate * dt)
 	center += velocity * dt
-	var error := 0.0
-	var lead := desired if desired.length_squared() > 1.0 else velocity
-	if velocity.length_squared() > 0.5:
-		# Three legs look alike every 60 degrees: align with the nearest of the
-		# six and keep it until the course has really changed. Looking at where it
-		# wants to go keeps a reversal from dragging the whole stance round.
-		var course := yaw_of(lead)
-		if not _aligned or absf(angle_difference(yaw, course + _align)) > SIXTH * 0.72:
-			_align = roundf(angle_difference(course, yaw) / SIXTH) * SIXTH
-			_aligned = true
-		error = angle_difference(yaw, course + _align)
-	else:
-		_aligned = false
-	var want_rate := clampf(error * 0.8, -_config.turn_rate, _config.turn_rate)
+	var want_rate := clampf(_misaligned() * 0.8, -_config.turn_rate, _config.turn_rate)
 	yaw_rate = move_toward(yaw_rate, 0.0 if hold else want_rate * _brake, _config.turn_acceleration * dt)
 	yaw += yaw_rate * dt
+
+
+## How far the stance has to turn until the legs stand well for the course it walks.
+func _misaligned() -> float:
+	if velocity.length_squared() <= 0.5:
+		_aligned = false
+		return 0.0
+	# Three legs look alike every 60 degrees: align with the nearest of the
+	# six and keep it until the course has really changed. Looking at where it
+	# wants to go keeps a reversal from dragging the whole stance round.
+	var course := yaw_of(desired if desired.length_squared() > 1.0 else velocity)
+	if not _aligned or absf(angle_difference(yaw, course + _align)) > SIXTH * 0.72:
+		_align = roundf(angle_difference(course, yaw) / SIXTH) * SIXTH
+		_aligned = true
+	return angle_difference(yaw, course + _align)
 
 
 # --- Stepping --------------------------------------------------------------------
@@ -267,7 +269,6 @@ func _schedule(dt: float) -> void:
 
 
 func _begin_step(leg: int, speed: float, seconds: float) -> void:
-	var step := steps[leg]
 	var unload := _config.at(_config.gait_unload, speed)
 	# Run the drive ahead to where the machine will be when this foot lands.
 	var ahead := center
@@ -284,6 +285,14 @@ func _begin_step(leg: int, speed: float, seconds: float) -> void:
 	if _shuffle >= 0:
 		wanted += Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.5, 2.6)
 		_shuffle = -1
+	_send(leg, wanted, ahead, heading, later, speed, seconds, unload)
+
+
+## Find ground for a foot near `wanted` and set it moving. ahead, heading, later: where the
+## machine will be, how it will stand and how fast it will go when the foot lands; speed: how fast
+## it goes now.
+func _send(leg: int, wanted: Vector2, ahead: Vector2, heading: float, later: float, speed: float, seconds: float, unload: float) -> void:
+	var step := steps[leg]
 	var other_a := steps[(leg + 1) % LEGS].to.origin
 	var other_b := steps[(leg + 2) % LEGS].to.origin
 	# The deck rides over the feet; the ground under the middle may be a crater.
@@ -313,10 +322,14 @@ func _begin_step(leg: int, speed: float, seconds: float) -> void:
 	_since_lift = 0.0
 
 
+## How hard a foot comes down, 1 for the hardest step of a hunt.
+func _strength_of(leg: int) -> float:
+	return clampf(0.62 + velocity.length() * 0.03 + (steps[leg].apex - 7.0) * 0.02, 0.6, 1.0)
+
+
 func _on_landed(leg: int) -> void:
-	var speed := velocity.length()
 	var step := steps[leg]
-	var strength := clampf(0.62 + speed * 0.03 + (step.apex - 7.0) * 0.02, 0.6, 1.0)
+	var strength := _strength_of(leg)
 	_height_velocity -= _config.impact_dip * strength
 	var out := Vector2(step.foot.origin.x, step.foot.origin.z) - body
 	_tilt_velocity += out.normalized() * 0.045 * strength
