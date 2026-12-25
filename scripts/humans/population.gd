@@ -26,6 +26,8 @@ var seed_number := 0
 
 var _ready_to_run := false
 var _changed := false
+## Whose houses the people know (Game.interiors).
+var _houses: InteriorProvider
 var _threat_wait := 0.0
 var _second := 0.0
 var _panic_at := Vector3.INF
@@ -140,8 +142,8 @@ func _process(delta: float) -> void:
 	if _threat_wait <= 0.0:
 		_threat_wait = 0.25
 		_look_for_machines()
-	if crowd.rooms == null and Game.interiors != null:
-		_open_rooms()
+	if Game.interiors != _houses:
+		_meet_houses()
 	_second += delta
 	if _second >= 1.0:
 		crowd.pass_second(_second)
@@ -163,13 +165,20 @@ func _process(delta: float) -> void:
 		Events.population_changed.emit(get_active_count(), evacuated, captured)
 
 
-## Houses one can enter come later than the people who live in them.
-func _open_rooms() -> void:
+## Houses one can enter come later than the people who live in them; until then Game has a provider
+## without any.
+func _meet_houses() -> void:
+	if crowd.rooms != null:
+		crowd.rooms.close_all()
+	if is_instance_valid(_houses):
+		_houses.opened.disconnect(crowd.rooms.open)
+		_houses.closed.disconnect(crowd.rooms.close)
+	_houses = Game.interiors
 	crowd.rooms = CrowdRooms.new(crowd)
-	Game.interiors.opened.connect(crowd.rooms.open)
-	Game.interiors.closed.connect(crowd.rooms.close)
-	if is_instance_valid(Game.player) and Game.interiors.is_inside(Game.player.global_position + Vector3.UP):
-		crowd.rooms.open(Game.interiors.get_building_at(Game.player.global_position + Vector3.UP))
+	_houses.opened.connect(crowd.rooms.open)
+	_houses.closed.connect(crowd.rooms.close)
+	if is_instance_valid(Game.player) and _houses.is_inside(Game.player.global_position + Vector3.UP):
+		crowd.rooms.open(_houses.get_building_at(Game.player.global_position + Vector3.UP))
 
 
 func _look_for_machines() -> void:
