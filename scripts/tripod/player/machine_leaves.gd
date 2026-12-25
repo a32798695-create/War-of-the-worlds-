@@ -2,22 +2,39 @@ class_name MachineLeaves
 extends RefCounted
 ## Tree crowns, as far as cameras care: whether one stands in them, how much of a view they cover,
 ## and how high one has to be to pass over them and over the roofs.
+##
+## The world is asked for a wide circle and seldom; whoever moves a few metres gets the same list.
 
 ## Share of a tree's height at which its crown begins.
 const BEGINS := 0.2
 ## Trees farther from the camera than this do not hide a machine.
 const MATTERS := 40.0
+## Metres round the place that are asked for, metres it may move and seconds that may pass until
+## the next question.
+const ASKS := 46.0
+const STAYS := 6.0
+const KEEPS := 0.6
 ## Numbers per tree: x, z, radius of the crown, y of the foot, y of the top.
 const NUMBERS := 5
 
+var _middle := Vector2.INF
+var _asked := 0
+var _list := PackedFloat32Array()
 
-static func _trees(at: Vector3, radius: float) -> PackedFloat32Array:
-	return Game.world.call(&"get_trees", at, radius) if Game.world.has_method(&"get_trees") else PackedFloat32Array()
+
+func _trees(at: Vector3) -> PackedFloat32Array:
+	var here := Vector2(at.x, at.z)
+	var now := Time.get_ticks_msec()
+	if here.distance_to(_middle) > STAYS or now - _asked > int(KEEPS * 1000.0):
+		_middle = here
+		_asked = now
+		_list = Game.world.call(&"get_trees", at, ASKS) if Game.world.has_method(&"get_trees") else PackedFloat32Array()
+	return _list
 
 
 ## Inside a crown, or hardly outside.
-static func is_in(at: Vector3, room := 1.5) -> bool:
-	var trees := _trees(at, 9.0)
+func is_in(at: Vector3, room := 1.5) -> bool:
+	var trees := _trees(at)
 	for i in range(0, trees.size(), NUMBERS):
 		var low := lerpf(trees[i + 3], trees[i + 4], BEGINS) - room
 		if at.y > low and at.y < trees[i + 4] + room and Vector2(at.x - trees[i], at.z - trees[i + 1]).length() < trees[i + 2] + room:
@@ -26,14 +43,14 @@ static func is_in(at: Vector3, room := 1.5) -> bool:
 
 
 ## 0 .. 1: how much of the view towards a point the crowns near the camera cover.
-static func covers(from: Vector3, to: Vector3) -> float:
+func covers(from: Vector3, to: Vector3) -> float:
 	var way := Vector2(to.x - from.x, to.z - from.z)
 	var far := way.length()
 	if far < 1.0:
 		return 0.0
 	way /= far
 	var reach := minf(far, MATTERS)
-	var trees := _trees(from + Vector3(way.x, 0.0, way.y) * reach * 0.5, reach * 0.5 + 5.0)
+	var trees := _trees(from)
 	var sum := 0.0
 	for i in range(0, trees.size(), NUMBERS):
 		var off := Vector2(trees[i] - from.x, trees[i + 1] - from.z)
@@ -52,10 +69,10 @@ static func covers(from: Vector3, to: Vector3) -> float:
 
 
 ## How high one has to be here to touch neither ground, nor crown, nor roof.
-static func clear_height(at: Vector3, room := 2.0) -> float:
+func clear_height(at: Vector3, room := 2.0) -> float:
 	var world := Game.world
 	var high := maxf(world.get_height(at.x, at.z), world.get_water_height(at.x, at.z)) + 2.5
-	var trees := _trees(at, 9.0)
+	var trees := _trees(at)
 	for i in range(0, trees.size(), NUMBERS):
 		if Vector2(at.x - trees[i], at.z - trees[i + 1]).length() < trees[i + 2] + room:
 			high = maxf(high, trees[i + 4] + room)

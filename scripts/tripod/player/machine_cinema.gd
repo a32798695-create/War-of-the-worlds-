@@ -71,6 +71,7 @@ var _lost := 0.0
 var _check := 0.0
 var _recent: Array[StringName] = []
 var _rng := RandomNumberGenerator.new()
+var _leaves := MachineLeaves.new()
 
 
 func _init() -> void:
@@ -159,9 +160,9 @@ func _follow(delta: float) -> void:
 		at = goal
 	else:
 		# Over trees and roofs that come, and never through them.
-		goal.y = maxf(goal.y, MachineLeaves.clear_height(at + velocity * 1.4))
+		goal.y = maxf(goal.y, _leaves.clear_height(at + velocity * 1.4))
 		at = at.lerp(goal, 1.0 - exp(-delta * 1.6))
-		at.y = maxf(at.y, MachineLeaves.clear_height(at, 0.8))
+		at.y = maxf(at.y, _leaves.clear_height(at, 0.8))
 	gaze = Basis(gaze.get_rotation_quaternion().slerp(_towards(_target()).get_rotation_quaternion(), 1.0 - exp(-delta * 2.6)))
 	fov = _place.fov - 3.0 * smoothstep(0.0, _lasts, _time)
 
@@ -173,7 +174,7 @@ func _is_good() -> bool:
 	for foot in feet:
 		if foot.distance_to(at) < 5.0:
 			return false
-	if MachineLeaves.is_in(at, 0.3):
+	if _leaves.is_in(at, 0.3):
 		return false
 	return _sees(at, crown) or _sees(at, ground.lerp(crown, 0.5))
 
@@ -234,7 +235,7 @@ func _propose(wanted: StringName) -> Place:
 			var side := 1.0 if _rng.randf() < 0.5 else -1.0
 			one.beside = Vector3(side * _rng.randf_range(30.0, 48.0), _rng.randf_range(7.0, 15.0), _rng.randf_range(-52.0, 38.0))
 			one.at = _on_land(ground + Basis(Vector3.UP, heading) * (one.beside * Vector3(1.0, 0.0, 1.0)), one.beside.y)
-			one.at.y = maxf(one.at.y, MachineLeaves.clear_height(one.at))
+			one.at.y = maxf(one.at.y, _leaves.clear_height(one.at))
 			one.fov = 60.0
 	return one
 
@@ -305,9 +306,9 @@ func _judge(one: Place) -> void:
 		if foot.distance_to(p) < 7.0:
 			return
 	var middle := ground.lerp(crown, 0.55)
-	if not _sees(p, middle) or MachineLeaves.is_in(p):
+	if not _sees(p, middle) or _leaves.is_in(p):
 		return
-	var score := 1.5 - 3.0 * MachineLeaves.covers(p, middle) + (1.0 if _sees(p, crown) else 0.0) + (0.7 if _sees(p, ground + Vector3.UP * 5.0) else 0.0)
+	var score := 1.5 - 3.0 * _leaves.covers(p, middle) + (1.0 if _sees(p, crown) else 0.0) + (0.7 if _sees(p, ground + Vector3.UP * 5.0) else 0.0)
 	var later := p + soon if one.beside != Vector3.INF else p
 	score += 1.6 if _sees(later, middle + soon) else -1.5
 	if one.kind == STREET:
