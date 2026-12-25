@@ -81,10 +81,7 @@ func sound() -> bool:
 	since = 0.0
 	last = one.id
 	waits[chosen] = float(one.cools)
-	if Sfx.has_sound(one.sound):
-		Sfx.play_3d(one.sound, at)
-	else:
-		Sfx.play_3d(&"machine_horn", at, 0.0, [1.0, 0.89, 1.33, 0.75][chosen])
+	Sfx.play_3d(one.sound, at)
 	match last:
 		&"call", &"gather":
 			_ask_others(last == &"gather")
@@ -133,7 +130,7 @@ func _answer(other: Harrow) -> void:
 	if fellow:
 		fellow.sound()
 	else:
-		Sfx.play_3d(&"horn_answer" if Sfx.has_sound(&"horn_answer") else &"machine_horn", other.get_crown())
+		Sfx.play_3d(&"horn_answer", other.get_crown())
 		Events.machine_horn.emit(other, other.get_crown())
 	answered.emit(other)
 

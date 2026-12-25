@@ -11,6 +11,8 @@ extends Node3D
 const GRAVITY := 9.81
 const MAX_GLOWS := 40
 const MAX_BEAMS := 12
+## Metres from a foot in which the houses tremble.
+const SHUDDERS := 17.0
 
 ## Puffs, chunks and sparks at full particle quality. MEDIUM uses 60 per cent.
 @export var most_puffs := 300
@@ -222,6 +224,37 @@ func footfall(at: Vector3, strength: float, surface: WorldProvider.Surface, wate
 		var a := _rng.randf() * TAU
 		var out := Vector3(cos(a), 0.0, sin(a))
 		chunk(at + out * _rng.randf_range(1.0, 3.6) + Vector3.UP * 0.2, (out * _rng.randf_range(1.5, 6.0) + Vector3.UP * _rng.randf_range(3.0, 8.0)) * strength, 0.08 + 0.26 * pow(_rng.randf(), 2.5), tone, at.y, _rng.randf_range(4.0, 7.0))
+
+	_shudder(at, strength)
+
+
+## The houses round a heavy step tremble: dust runs from the eaves, and tiles slide off the roof on
+## the side of the foot.
+func _shudder(at: Vector3, strength: float) -> void:
+	var houses := Game.world.get_blockers(at, SHUDDERS + 12.0)
+	var left := 5
+	for i in range(0, houses.size(), 6):
+		var far := HarrowFooting.distance_to_box(at.x, at.z, houses, i)
+		var tall := houses[i + 5] - at.y
+		if left == 0 or far > SHUDDERS or far < 0.5 or tall < 3.0:
+			continue
+		left -= 1
+		var place := Transform3D(Basis(Vector3.UP, houses[i + 4]), Vector3(houses[i], at.y, houses[i + 1]))
+		var half := Vector2(houses[i + 2], houses[i + 3])
+		var foot := place.affine_inverse() * at
+		var along_x := absf(foot.z) - half.y > absf(foot.x) - half.x
+		var out := Vector3(0.0, 0.0, signf(foot.z)) if along_x else Vector3(signf(foot.x), 0.0, 0.0)
+		var hard := strength * share() * (1.0 - far / SHUDDERS)
+		var eaves := minf(tall * 0.62, 9.0)
+		for k in int(ceilf(9.0 * hard)):
+			var side := _rng.randf_range(-1.0, 1.0)
+			var edge := out * Vector3(half.x, 0.0, half.y) * 1.03 + (Vector3(half.x * side, 0.0, 0.0) if along_x else Vector3(0.0, 0.0, half.y * side))
+			var from := place * (edge + Vector3.UP * eaves)
+			var way := place.basis * out
+			if k % 3 == 0:
+				puff(dust, from, way * 0.7 + Vector3.DOWN * _rng.randf_range(0.6, 2.2), at.y, _rng.randf_range(0.5, 0.95), 0.0, 0.4 + 0.5 * hard)
+			else:
+				chunk(from + Vector3.UP * 0.3, way * _rng.randf_range(0.8, 2.6) + Vector3.UP * _rng.randf_range(0.0, 1.2), _rng.randf_range(0.14, 0.32), Color(0.27, 0.14, 0.10) if k % 2 else Color(0.13, 0.13, 0.15), at.y, _rng.randf_range(5.0, 8.0), 0.2)
 
 
 ## A house comes down: dust is pressed out of every opening and rolls away over the ground,

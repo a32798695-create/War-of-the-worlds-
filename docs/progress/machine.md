@@ -77,7 +77,7 @@ The player takes over one of the valley's own machines; there is no second model
 | `player/machine_aim.gd`, `machine_trigger.gd` | where the gaze ends and whether the ray gets there; the ray under a finger |
 | `player/machine_horn.gd`, `machine_powers.gd`, `machine_wave.gd` | four signals; stomp, long strides, scan; the ring that runs over the land |
 | `player/machine_care.gd` | nobody gets under a foot, and people run out of a house before it is trodden down |
-| `player/machine_view.gd`, `machine_cinema.gd` | behind, crown, cinema; films the rising, the waking and the end |
+| `player/machine_view.gd`, `machine_cinema.gd`, `machine_leaves.gd` | behind, crown, cinema; films the rising, the waking and the end; keeps out of houses and tree crowns |
 | `player/machine_fellow.gd`, `story/machine_company.gd` | the others: walk far away, answer, come |
 | `story/machine_story.gd`, `machine_lines.gd`, `machine_record.gd` | the march: goals, texts, figures for the results |
 | `harrow_steered.gd` | the walk under a hand: turns on the spot, brakes, strides, stamps, treads on houses. With `driven = false` it is `HarrowLocomotion` to the last bit |
@@ -92,9 +92,16 @@ The player takes over one of the valley's own machines; there is no second model
 - **Story**: walk, call, town, works, light, others, note, then `Game.end_session(&"done")`. Every goal has more than
   one way and a patience of its own, so nobody can get stuck. `Game.stats`: people, evacuated, taken, left, warned, time,
   distance, steps, houses, burnt, others.
-- **Try it**: `tools/tripod/tour.sh --chapter=quiet --acts=walk,ray,signals,powers,views`, `--chapter=march --acts=march,back`
-  (`back` leaves the game half way and comes back), `--chapter=rising --acts=march`; with `--pictures=/abs/folder` it takes
-  pictures. All of it goes through stick and key events.
+- **Long strides** are one press: it strides on by itself until the breath is out, the stick is pulled back or Halt.
+- **Reticle**: `get_aim()` is the point looked at; behind a house or while the ray burns, where the ray really ends.
+- **Input**: the engine makes a mouse out of every finger; `MachineWill` ignores it, or the first finger would fire.
+- **Try it**: `tools/tripod/tour.sh --chapter=quiet --acts=walk,ray,signals,powers,views,thumbs` (`thumbs` plays with
+  fingers on the real touch layout), `--chapter=march --acts=march,back` (`back` leaves the game half way and comes back),
+  `--chapter=rising --acts=march`, `--chapter=quiet --acts=soak --minutes=15 --speed=4` (a restless hand through the
+  whole valley); with `--pictures=/abs/folder` it takes pictures. All of it goes through stick, key, mouse and touch events.
+- **Costs** (25 December, medians on a busy computer): script for two steps and one picture 0.40 to 0.54 ms, 0.35 of
+  it the machine itself. Whole frames at MEDIUM, 1024 x 461: behind 237 to 272 draws and 0.25 to 0.39 M triangles, crown
+  160 to 204 and 0.19 to 0.39 M, cinema 187 to 255 and 0.32 to 0.46 M; video memory 417 to 444 MB.
 
 ## Sound
 - `tools/tripod/make_sounds.py [group]` writes files and bank (18 s for all). `HarrowVoice` plays the walk, `HarrowWeapon` the

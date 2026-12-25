@@ -139,7 +139,7 @@ func _on_foot_landed(leg: int, _strength: float) -> void:
 ## A stamped foot: a house under it falls, trees and lamp posts around it go down, dust runs away
 ## over the ground, and everybody who feels it runs.
 func _shake_ground(at: Vector3) -> void:
-	Sfx.play_3d(&"stomp" if Sfx.has_sound(&"stomp") else &"ground_rumble_hit", at, 3.0)
+	Sfx.play_3d(&"stomp", at, 3.0)
 	Game.world.apply_impact(at, STOMP_CRUSH, HarrowSteered.STAMP, &"foot")
 	Events.ground_impact.emit(at, 16.0, 1.0)
 	Game.population.raise_alarm(at, STOMP_SCARES, 1.0)
@@ -171,7 +171,7 @@ func toggle_strides() -> bool:
 	_driver.halted = false
 	_driver.onwards = true
 	_driver.answer(&"stride")
-	Sfx.play_3d(&"stride_wind" if Sfx.has_sound(&"stride_wind") else &"machine_vent", _machine.get_crown(), 2.0)
+	Sfx.play_3d(&"stride_wind", _machine.get_crown(), 2.0)
 	changed.emit(&"stride")
 	return true
 
@@ -211,7 +211,7 @@ func start_scan() -> bool:
 	_told = false
 	_heard = 0
 	var at := _machine.global_position
-	Sfx.play_3d(&"scan_pulse" if Sfx.has_sound(&"scan_pulse") else &"machine_knock", at + Vector3.UP * 12.0, 3.0)
+	Sfx.play_3d(&"scan_pulse", at + Vector3.UP * 12.0, 3.0)
 	_light.speed = SCAN_SPEED
 	_light.reach = SCAN_REACH
 	_light.run(at, SCAN_LIGHT)
@@ -234,7 +234,7 @@ func _advance_scan(dt: float) -> void:
 	if _heard < 3 and front > SCAN_REACH * (0.25 + 0.25 * _heard):
 		_heard += 1
 		if Game.population.count_in_radius(_machine.global_position, front) > 0:
-			Sfx.play_3d(&"scan_hit" if Sfx.has_sound(&"scan_hit") else &"machine_lamp", _machine.shown.yoke.origin, -4.0, 1.0 + 0.12 * _heard)
+			Sfx.play_3d(&"scan_hit", _machine.shown.yoke.origin, -4.0, 1.0 + 0.12 * _heard)
 	if front >= SCAN_REACH:
 		_told = true
 		found = count_around(_machine.global_position, SCAN_REACH)
