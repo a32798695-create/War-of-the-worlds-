@@ -53,12 +53,16 @@ vec3 plant_sway(vec3 w, vec3 root, float tall, float swing, float phase, float f
 	vec2 across = vec2(-wind_direction.y, wind_direction.x);
 	float lean = s * (0.30 + 0.85 * gust) + s * 0.22 * sin(wind_phase * 1.15 + seed * 6.28);
 	vec2 push = (wind_direction * lean + across * 0.20 * s * sin(wind_phase * 0.83 + seed * 17.0)) * h * h * tall * 0.075;
+	// Something enormous has set a foot down near by.
+	vec2 shake = ground_tremble(root.xz, seed);
+	float shiver = abs(shake.x) + abs(shake.y);
+	push += shake * h * h * tall * 0.036;
 	float t = wind_phase * 2.1 + phase * 6.28 + seed * 9.0;
-	float limb = swing * s * (0.35 + 0.75 * gust) * min(tall, 14.0) * 0.062;
+	float limb = swing * (s * (0.35 + 0.75 * gust) + 0.7 * shiver) * min(tall, 14.0) * 0.062;
 	w.xz += push + (wind_direction * (0.60 + 0.50 * sin(t)) + across * 0.45 * sin(t * 1.31 + 1.7)) * limb;
 	w.y += limb * 0.42 * sin(t * 1.13 + phase * 4.0) - dot(push, push) / max(tall, 1.0) * 0.5;
 	float f = wind_phase * 7.5 + phase * 31.0 + dot(w, vec3(1.9, 2.3, 1.7));
-	w += vec3(sin(f), 0.7 * sin(f * 1.27 + 2.0), cos(f * 0.93)) * flutter * (0.006 + 0.050 * s * (0.4 + 0.6 * gust));
+	w += vec3(sin(f), 0.7 * sin(f * 1.27 + 2.0), cos(f * 0.93)) * flutter * (0.006 + 0.050 * s * (0.4 + 0.6 * gust) + 0.045 * shiver);
 	return w;
 }
 

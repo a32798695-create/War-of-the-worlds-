@@ -11,8 +11,6 @@ const RINGS := 3
 const SPOKES := 8
 ## A foot this close to the wall of a house takes the house with it.
 const ON_ROOF := 2.4
-## Highest and widest house (half its width) that gives way under a foot, metres.
-const FRAIL := Vector2(12.6, 11.2)
 
 var spot := Vector3.ZERO
 var normal := Vector3.UP
@@ -27,6 +25,8 @@ var _rig: HarrowRig
 ## [x, z, half_width, half_depth, yaw, top] * n around the machine.
 var _blockers := PackedFloat32Array()
 var _blockers_at := Vector3.INF
+## Which of them fall under a foot, by their place in the list. Filled when somebody asks.
+var _soft: Dictionary[int, bool] = {}
 var _near := PackedInt32Array()
 var _phase := 0.0
 
@@ -42,6 +42,7 @@ func refresh(center: Vector3) -> void:
 	if _blockers_at.distance_squared_to(center) > 625.0:
 		_blockers_at = center
 		_blockers = Game.world.get_blockers(center, 105.0)
+		_soft.clear()
 
 
 ## Something near has fallen: look again.
@@ -64,9 +65,11 @@ func house_under(at: Vector3) -> PackedFloat32Array:
 	return PackedFloat32Array()
 
 
-## Whether a building is low and small enough to give way: halls, towers and churches are not.
+## Whether a building falls under a foot. The world is asked once for each of them.
 func _gives_way(i: int) -> bool:
-	return _blockers[i + 5] - Game.world.get_height(_blockers[i], _blockers[i + 1]) < FRAIL.x and maxf(_blockers[i + 2], _blockers[i + 3]) < FRAIL.y
+	if not _soft.has(i):
+		_soft[i] = Game.world.can_be_trodden(Vector3(_blockers[i], _blockers[i + 5], _blockers[i + 1]))
+	return _soft[i]
 
 
 ## Buildings within about 100 m of the machine, as get_blockers() of the world.

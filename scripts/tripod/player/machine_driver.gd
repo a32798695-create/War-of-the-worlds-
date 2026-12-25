@@ -1,5 +1,5 @@
 class_name MachineDriver
-extends RefCounted
+extends MachineReins
 ## The player's hand on a machine: makes wishes for its legs, its bell and its lamps out of what
 ## stick and buttons say.
 ##
