@@ -6,6 +6,9 @@ if [ -f /usr/share/vulkan/icd.d/lvp_icd.json ]; then
   export VK_ICD_FILENAMES="${VK_ICD_FILENAMES:-/usr/share/vulkan/icd.d/lvp_icd.json}"
 fi
 export LP_NUM_THREADS="${LP_NUM_THREADS:-4}"
+# It keeps finished programs on disk, made for the processor it runs on. After a pause this
+# computer may be another one, and those programs end the engine with signal 4.
+export MESA_SHADER_CACHE_DIR="${MESA_SHADER_CACHE_DIR:-$HOME/.cache/hollow_ground/$(grep -m1 '^flags' /proc/cpuinfo | md5sum | cut -c1-8)}"
 # The software driver builds programs on many threads; with a heap for each of them it keeps
 # gigabytes it no longer needs.
 export MALLOC_ARENA_MAX="${MALLOC_ARENA_MAX:-2}" MALLOC_TRIM_THRESHOLD_="${MALLOC_TRIM_THRESHOLD_:-1048576}"
