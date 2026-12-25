@@ -181,3 +181,28 @@ func _wall(at: Vector3, size: Vector3) -> void:
 	body.add_child(shape)
 	Game.world.add_child(body)
 	body.global_transform = Transform3D(car.global_basis, at)
+
+
+func test_a_crash_is_told_once() -> void:
+	await _park(2.6, 0.0, 0.0)
+	var heard: Array[float] = []
+	var listen := func(_what: Node3D, _at: Vector3, hard: float) -> void: heard.append(hard)
+	Events.vehicle_crashed.connect(listen)
+	tap(&"vehicle")
+	check(await _until(DRIVE), "sits at the wheel")
+	await wait_physics(80)
+	check(heard.is_empty(), "getting in is no crash")
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(12, 6, 1)
+	wall.add_child(shape)
+	add_child(wall)
+	wall.global_transform = Transform3D(car.global_basis, car.global_transform * Vector3(0, 0, -26))
+	hold(&"drive_accelerate")
+	await wait_physics(330)
+	hold(&"drive_accelerate", false)
+	Events.vehicle_crashed.disconnect(listen)
+	check(heard.size() >= 1 and heard.size() <= 3, "the wall is told %d times" % heard.size())
+	check(heard.size() > 0 and heard.max() > 0.2 and heard.max() <= 1.0, "and how hard: %s" % [heard])
+	wall.queue_free()
