@@ -74,6 +74,7 @@ void vertex() {
 	vec3 w = root + right * VERTEX.x * size.x + up * (VERTEX.y * size.y - 0.15);
 	float h = VERTEX.y;
 	w.xz += wind_direction * h * h * size.y * 0.030 * wind_strength * (0.3 + wind_gust(root.xz, 1.0));
+	w.xz += ground_tremble(root.xz, fract(seed)) * h * h * size.y * 0.036;
 #ifdef SHADOW
 	// The picture stands behind the crown as the light sees it: the tree shades the ground
 	// and its neighbours, while the light still reaches its own leaves from every side.

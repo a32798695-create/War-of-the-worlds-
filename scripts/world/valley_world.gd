@@ -39,6 +39,8 @@ var grass: GrassField
 var viewer := WorldViewer.new()
 var far_town: WorldFarTown
 var impacts: WorldImpacts
+var tremor: WorldTremor
+var birds: WorldBirds
 var memory: WorldMemory
 ## Where the picture is taken from. The focus is what the scenery is loaded around.
 var eye := Vector3.ZERO
@@ -127,6 +129,11 @@ func _assemble() -> void:
 	impacts.name = "Impacts"
 	add_child(impacts)
 	impacts.setup(self)
+	tremor = WorldTremor.new()
+	birds = WorldBirds.new()
+	birds.name = "Birds"
+	add_child(birds)
+	birds.build(self)
 	Events.settings_changed.connect(_on_settings_changed)
 	_apply_settings()
 	_ready_to_stream = true
@@ -224,6 +231,8 @@ func _process(delta: float) -> void:
 	lamps.follow(at, delta)
 	rotors.follow(eye, delta)
 	impacts.follow(at, delta)
+	tremor.follow(eye, delta)
+	birds.follow(camera, eye, delta)
 	ground_meshes.follow(eye)
 	far_town.follow(eye)
 	objects.follow(eye)
@@ -260,6 +269,7 @@ func _apply_settings() -> void:
 	materials.apply_levels(levels)
 	far_town.renew()
 	spans.apply_settings()
+	birds.apply_settings(levels)
 	ground_meshes.reset()
 	if not is_equal_approx(undergrowth.amount, levels.plant_share):
 		undergrowth.amount = levels.plant_share
@@ -291,6 +301,8 @@ func _exit_tree() -> void:
 	# heights, nor should they keep their 32 MB.
 	RenderingServer.global_shader_parameter_set(&"terrain_params", Vector4(WorldData.HALF, 0.0, 1.0, 0.0))
 	RenderingServer.global_shader_parameter_set(&"terrain_heightmap", null)
+	if tremor != null:
+		tremor.quiet()
 
 
 ## Lowest and highest ground in a square cell that starts at a corner.

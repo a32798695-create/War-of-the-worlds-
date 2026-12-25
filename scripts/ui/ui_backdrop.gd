@@ -27,6 +27,9 @@ const MOMENTS: Dictionary[StringName, Dictionary] = {
 	&"emergence": {"phase": EmergenceEvent.Phase.EMERGENCE, "at": 0.5, "hour": 16.4, "look": &"fair", "mist": 0.2, "machine": false},
 	&"invasion": {"phase": EmergenceEvent.Phase.EMERGENCE, "at": 0.97, "hour": 17.6, "look": &"fair", "mist": 0.5, "machine": true},
 	&"free_roam": {"hour": 18.15, "look": &"fair", "mist": 0.12, "machine": false},
+	&"rising": {"phase": EmergenceEvent.Phase.EMERGENCE, "at": 0.62, "hour": 16.4, "look": &"fair", "mist": 0.3, "machine": false},
+	&"march": {"phase": EmergenceEvent.Phase.EMERGENCE, "at": 0.97, "hour": 16.9, "look": &"fair", "mist": 0.4, "machine": true},
+	&"quiet": {"hour": 15.6, "look": &"fair", "mist": 0.05, "machine": true},
 }
 
 @export var atmosphere: WeatherAtmosphere
@@ -97,6 +100,13 @@ func place_machine(path: String) -> void:
 		standing.ground = height_at
 		standing.viewer = _rest.origin
 	machine_spot.add_child(_machine)
+
+
+## Another page hides it, or has gone again.
+func rest(on: bool) -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+	if not on:
+		Game.weather = atmosphere
 
 
 func _begin(moment: Dictionary, seconds: float) -> void:

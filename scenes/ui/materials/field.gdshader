@@ -22,7 +22,8 @@ void vertex() {
 void fragment() {
 	vec2 at = place.xz;
 	vec2 uv = at / 3.0;
-	float away = length(place);
+	// Measured from the eye: the page of the two modes looks at this land from other places than the menu.
+	float away = length(VERTEX);
 	vec4 bumps = texture(relief, uv);
 	vec3 t = texture(tone, uv).rgb;
 	float slow = texture(tone, at / 41.0).b;

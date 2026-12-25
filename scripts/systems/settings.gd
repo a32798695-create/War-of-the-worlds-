@@ -47,6 +47,8 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 		&"toggle_crouch": true, &"toggle_sprint": false,
 		# How a car is steered by touch: 0 two arrows, 1 a wheel under the thumb, 2 tilting the phone.
 		&"drive_controls": 0,
+		# How soon the car answers to them, and the phone's tilt in degrees that means straight on.
+		&"steer_speed": 1.0, &"tilt_zero": 0.0,
 		&"touch_look": 1.0, &"touch_size": 1.0, &"touch_opacity": 0.85, &"left_handed": false, &"vibration": true,
 		# One bit for each first step that has been done; see UiLessons.
 		&"lessons": 0,
@@ -79,6 +81,7 @@ const LIMITS: Dictionary[StringName, Vector2] = {
 	&"lessons": Vector2(0, 255),
 	&"camera_shake": Vector2(0, 1), &"head_bob": Vector2(0, 1), &"caption_size": Vector2(0, 2),
 	&"mode": Vector2(0, 1), &"drive_controls": Vector2(0, 2),
+	&"steer_speed": Vector2(0.5, 1.6), &"tilt_zero": Vector2(-45, 45),
 	&"human_view": Vector2(0, 1), &"drive_view": Vector2(0, 1), &"machine_view": Vector2(0, 2),
 	&"human_distance": Vector2(0.5, 2.0), &"drive_distance": Vector2(0.5, 2.0), &"machine_distance": Vector2(0.5, 2.0),
 }

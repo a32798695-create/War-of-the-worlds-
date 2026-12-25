@@ -15,7 +15,7 @@ func stop() -> void:
 
 
 func pad() -> UiTouch:
-	return hud().get(&"_touch") as UiTouch
+	return screen().get(&"_touch") as UiTouch
 
 
 ## Middle of one of the buttons.

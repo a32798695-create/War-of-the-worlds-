@@ -63,7 +63,7 @@ func test_pages_fit_every_glass() -> void:
 		var map := UiMap.new()
 		map.setup(hud().knowledge, hud().objective)
 		var question := UiQuestion.new()
-		var pages: Array[UiScreen] = [UiHome.new(), UiChapters.new(), UiCredits.new(), UiPause.new(), map, UiCapture.new(), UiResults.new(), UiReport.new(), question]
+		var pages: Array[UiScreen] = [UiHome.new(), UiModes.new(), UiChapters.new(), UiCredits.new(), UiPause.new(), map, UiCapture.new(), UiResults.new(), UiReport.new(), question]
 		for id: StringName in UiSettings.PAGES.slice(0, -1):
 			var settings := UiSettings.new()
 			settings.start_page = id
@@ -286,7 +286,9 @@ func test_menu_offers_the_interrupted_day() -> void:
 	check(entry != null and entry.note == "The Storm, 15:42", "Continue says where it goes on")
 	check(entry != null and entry.global_position.x < _entry(menu.home, "Play").global_position.x, "it stands before Play")
 	await _press(menu.home, "Play")
-	check(menu.stack.top() == menu.chapters, "Play shows the chapters")
+	check(menu.stack.top() == menu.modes, "Play asks for the side")
+	await _press(menu.modes, "Chapters")
+	check(menu.stack.top() == menu.chapters, "and each side shows its chapters")
 	await _press(menu.chapters, "The Wait")
 	check(menu.stack.top() == menu.chapters, "a finger picks a chapter first")
 	check_eq(menu.chapters.get(&"_picked"), &"wait", "it is picked")
@@ -294,6 +296,9 @@ func test_menu_offers_the_interrupted_day() -> void:
 	check(menu.stack.top() == menu.question, "beginning anew asks before the stored day is lost")
 	await _press(menu.question, "Keep it")
 	check(menu.stack.top() == menu.chapters and Game.has_saved_session(), "and keeps it if you say so")
+	menu.go_back()
+	await _settle()
+	check(menu.stack.top() == menu.modes, "the back gesture leads to the sides")
 	menu.go_back()
 	await _settle()
 	menu.go_back()

@@ -1,4 +1,4 @@
-"""Draw the signs on the touch controls: resources/ui/signs.png, an atlas of 8 x 4
+"""Draw the signs on the touch controls: resources/ui/signs.png, an atlas of 8 x 6
 cells. Lightness is 1 for the pale stroke and 0 for its dark edge, alpha is the
 coverage, so one picture reads on a bright sky and in the storm.
 
@@ -13,7 +13,7 @@ from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."))
 CELL = 192
-COLUMNS, ROWS = 8, 4
+COLUMNS, ROWS = 8, 6
 PEN = 0.034       # half the width of a stroke
 EDGE = 0.075      # how far the dark edge reaches beyond it
 EDGE_ALPHA = 0.46
@@ -243,11 +243,116 @@ def quicker():
     return near(path([(-0.34, -0.26), (-0.06, 0), (-0.34, 0.26)]), path([(0.04, -0.26), (0.32, 0), (0.04, 0.26)]))
 
 
+# --- At the wheel ---------------------------------------------------------------
+
+def view():
+    return near(arc((0, 0.42), 0.66, 219.5, 320.5), arc((0, -0.42), 0.66, 39.5, 140.5), circle((0, 0), 0.15), dot((0, 0), 0.05))
+
+
+def car():
+    body = [(-0.44, 0.22), (-0.57, 0.20), (-0.57, -0.01), (-0.40, -0.07), (-0.23, -0.31), (0.15, -0.31), (0.34, -0.07), (0.54, 0.0), (0.57, 0.20), (0.45, 0.22)]
+    return near(path(body), circle((-0.30, 0.23), 0.125), circle((0.31, 0.23), 0.125), line((-0.17, 0.22), (0.18, 0.22)),
+                line((-0.40, -0.07), (0.34, -0.07)), line((-0.03, -0.31), (-0.03, -0.07)))
+
+
+def leave():
+    return near(path([(0.02, -0.44), (-0.40, -0.44), (-0.40, 0.44), (0.02, 0.44)]), line((-0.13, 0), (0.50, 0)), path([(0.27, -0.23), (0.51, 0), (0.27, 0.23)]))
+
+
+def turn(side):
+    s = side
+    return near(line((-0.28 * s, 0.44), (-0.28 * s, 0.13), 0.045), line((-0.05 * s, -0.10), (0.36 * s, -0.10), 0.045),
+                path([(-0.28 * s, 0.13), (-0.262 * s, 0.042), (-0.213 * s, -0.033), (-0.138 * s, -0.082), (-0.05 * s, -0.10)], 0.045),
+                path([(0.14 * s, -0.36), (0.41 * s, -0.10), (0.14 * s, 0.16)], 0.045))
+
+
+def go():
+    body = turned([(-0.18, -0.48), (0.18, -0.48), (0.20, 0.40), (-0.20, 0.40)], 7)
+    ribs = [line(*turned([(-0.08, y), (0.08, y)], 7)) for y in (-0.27, -0.09, 0.09, 0.27)]
+    return near(path(body, closed=True), *ribs)
+
+
+def brake():
+    ribs = [line((-0.24, y), (0.24, y)) for y in (-0.03, 0.12)]
+    return near(path([(-0.42, -0.18), (0.42, -0.18), (0.42, 0.27), (-0.42, 0.27)], closed=True), path([(0.0, -0.18), (0.0, -0.38), (0.14, -0.54)], 0.05), *ribs)
+
+
+def reverse():
+    return near(path([(-0.18, 0.38), (-0.18, -0.38), (0.05, -0.38)], 0.048), arc((0.05, -0.18), 0.20, -90, 90, 0.048),
+                line((0.05, 0.02), (-0.18, 0.02), 0.048), line((0.02, 0.02), (0.24, 0.38), 0.048))
+
+
+def handbrake():
+    return near(circle((0, 0), 0.315), arc((0, 0), 0.52, 135, 225), arc((0, 0), 0.52, -45, 45),
+                path([(-0.075, 0.175), (-0.075, -0.175), (0.03, -0.175)]), arc((0.03, -0.08), 0.095, -90, 90), line((0.03, 0.015), (-0.075, 0.015)))
+
+
+def headlights():
+    return near(line((0.05, -0.32), (0.05, 0.32)), arc((0.05, 0), 0.32, -90, 90), *[line((-0.11, y), (-0.48, y + 0.09)) for y in (-0.25, -0.09, 0.07, 0.23)])
+
+
+def klaxon():
+    return near(path([(-0.34, -0.12), (0.06, -0.12), (0.30, -0.32), (0.30, 0.32), (0.06, 0.12), (-0.34, 0.12)], closed=True),
+                line((-0.34, 0), (-0.52, 0), 0.05), arc((0.18, 0), 0.34, -34, 34))
+
+
+def wheel():
+    return near(circle((0, 0), 0.50, 0.045), circle((0, 0.02), 0.13), line((-0.47, -0.03), (-0.13, 0.0)), line((0.47, -0.03), (0.13, 0.0)), line((0, 0.15), (0, 0.47)))
+
+
+# --- As a machine ---------------------------------------------------------------
+
+def ray():
+    burst = []
+    for angle in (-110, -60, -10, 160, 210):
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        burst.append(line((0.27 + c * 0.13, 0.30 + s * 0.13), (0.27 + c * 0.28, 0.30 + s * 0.28)))
+    return near(circle((-0.32, -0.34), 0.155), dot((-0.32, -0.34), 0.055), line((-0.19, -0.20), (0.26, 0.29), 0.055), *burst)
+
+
+def crown():
+    """The pipes of the horn, and how far they are heard."""
+    pipes = [line((x, 0.42), (x, y), 0.058) for x, y in ((-0.38, 0.0), (-0.20, -0.20), (-0.02, -0.40))]
+    return near(*pipes, *[arc((-0.02, -0.12), r, -42, 42) for r in (0.24, 0.41, 0.58)])
+
+
+def signal():
+    return near(path([(-0.56, 0.0), (-0.44, 0.0), (-0.34, -0.26), (-0.20, 0.30), (-0.06, -0.38), (0.06, 0.16), (0.12, 0.0), (0.18, 0.0)]),
+                path([(0.32, -0.20), (0.52, 0), (0.32, 0.20)]))
+
+
+def searchlight():
+    return near(path([(-0.15, -0.50), (0.15, -0.50), (0.23, -0.25), (-0.23, -0.25)], closed=True),
+                line((-0.24, -0.09), (-0.48, 0.42)), line((0.24, -0.09), (0.48, 0.42)), line((0, -0.07), (0, 0.10)), line((0, 0.24), (0, 0.42)))
+
+
+def scan():
+    return near(arc((0, 0), 0.52, -20, 285), circle((0, 0), 0.25, 0.022), line((0, 0), (0.33, -0.40), 0.045), dot((-0.24, 0.24), 0.075), dot((0, 0), 0.06))
+
+
+def stomp():
+    return near(line((0, -0.54), (0, -0.06), 0.055), path([(-0.13, -0.06), (0.13, -0.06), (0.27, 0.17), (-0.27, 0.17)], closed=True),
+                path([(-0.56, 0.34), (-0.15, 0.34), (-0.02, 0.50), (0.09, 0.34), (0.56, 0.34)]), line((-0.40, 0.12), (-0.55, -0.02)), line((0.40, 0.12), (0.55, -0.02)))
+
+
+def stride():
+    return near(arc((0.10, -0.28), 0.21, 180, 360), line((-0.11, -0.28), (0.31, -0.28)),
+                path([(0.0, -0.28), (-0.20, 0.03), (-0.12, 0.46)]), path([(0.12, -0.28), (0.27, 0.04), (0.18, 0.46)]), path([(0.24, -0.28), (0.46, -0.03), (0.55, 0.36)]),
+                line((-0.56, -0.34), (-0.27, -0.34)), line((-0.50, -0.14), (-0.29, -0.14)))
+
+
+def halt():
+    return path([(-0.25, -0.25), (0.25, -0.25), (0.25, 0.25), (-0.25, 0.25)], 0.05, closed=True)
+
+
 CELLS = [
     lambda: ring(0.0, 0.17), lambda: ring(1.0, 0.26), disc, lambda: ink(jump()), lambda: ink(crouch()), lambda: ink(stand()), lambda: ink(run()), lambda: ink(use()),
     lambda: ink(glasses()), lambda: ink(lamp()), lambda: ink(flare()), lambda: ink(shout()), lambda: ink(drink()), lambda: ink(chart()), lambda: ink(pause()), lambda: ink(back()),
     lambda: ink(close()), lambda: ink(shutter()), lambda: ink(tilt()), lambda: ink(up()), lambda: ink(down()), lambda: ink(plus()), lambda: ink(minus()), lambda: ink(here()),
     lambda: ink(lock()), lambda: ink(pinch()), lambda: ink(drag()), lambda: ink(quicker()),
+    lambda: ink(view()), lambda: ink(car()), lambda: ink(leave()), lambda: ink(turn(-1)), lambda: ink(turn(1)), lambda: ink(go()), lambda: ink(brake()), lambda: ink(reverse()),
+    lambda: ink(handbrake()), lambda: ink(headlights()), lambda: ink(klaxon()), lambda: ink(wheel()),
+    lambda: ink(ray()), lambda: ink(crown()), lambda: ink(signal()), lambda: ink(searchlight()), lambda: ink(scan()), lambda: ink(stomp()), lambda: ink(stride()), lambda: ink(halt()),
 ]
 
 light = np.ones((ROWS * CELL, COLUMNS * CELL))

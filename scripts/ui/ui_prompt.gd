@@ -19,7 +19,9 @@ func _ready() -> void:
 	add_child(UiStyle.halo(_text))
 
 
-func update(delta: float, prompt: String, progress: float) -> void:
+func update(delta: float, prompt: String, progress: float, action := &"interact") -> void:
+	if _key.action != action:
+		_key.action = action
 	if not prompt.is_empty():
 		_text.text = prompt
 	_key.progress = progress

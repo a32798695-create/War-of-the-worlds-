@@ -64,6 +64,38 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - The world draws crater and torn earth, we draw everything that stands or lies above it. `make_emergence.py` makes the
   slabs and the crack map.
 
+## The machine as the player (update 2)
+
+The player takes over one of the valley's own machines; there is no second model and no second walk.
+`Harrow.thinking = false` silences its brain, and `Harrow.driver` (a `MachineReins`) sits in its place.
+
+| File (`scripts/tripod/`) | Job |
+|---|---|
+| `player/machine_will.gd` | `MachinePlayer`: takes the first machine that stands up, reads stick and buttons, tells the HUD, saves |
+| `player/machine_driver.gd` | stick and Halt into speed, turn, bell, lamps, height, lean; every order is answered at once |
+| `player/machine_way.gd` | goes round halls, towers, deep water, steep ground; stops at the edge of the map |
+| `player/machine_aim.gd`, `machine_trigger.gd` | where the gaze ends and whether the ray gets there; the ray under a finger |
+| `player/machine_horn.gd`, `machine_powers.gd`, `machine_wave.gd` | four signals; stomp, long strides, scan; the ring that runs over the land |
+| `player/machine_care.gd` | nobody gets under a foot, and people run out of a house before it is trodden down |
+| `player/machine_view.gd`, `machine_cinema.gd` | behind, crown, cinema; films the rising, the waking and the end |
+| `player/machine_fellow.gd`, `story/machine_company.gd` | the others: walk far away, answer, come |
+| `story/machine_story.gd`, `machine_lines.gd`, `machine_record.gd` | the march: goals, texts, figures for the results |
+| `harrow_steered.gd` | the walk under a hand: turns on the spot, brakes, strides, stamps, treads on houses. With `driven = false` it is `HarrowLocomotion` to the last bit |
+
+- **Speeds**: a third of the stick 4 m/s, two thirds 8, all of it 13, back 5, long strides 17, with the ray out 4.
+  Turning 22 degrees a second on the spot; the faster it walks, the wider its bends (the outer leg walks at most
+  16.5 m/s). It halts from 8 m/s in 9 m, from strides in 43 m.
+- **One leg goes ahead**, two follow at the sides: from behind one sees the bell between them.
+- **Ray**: 2.3 s to gather, up to 7 s, 1.9 s to close, 3 to 9 s of rest by how long it burnt; the light runs over the ground at up
+  to 27 m/s after the gaze. The machine stands 3.8 m higher meanwhile, so that the ray passes over cottages.
+- **Rests**: call 11 s, gather 24, warning 14, long note 30; scan 18 (known for 12), stomp 8, breath 12 s and back in 15.
+- **Story**: walk, call, town, works, light, others, note, then `Game.end_session(&"done")`. Every goal has more than
+  one way and a patience of its own, so nobody can get stuck. `Game.stats`: people, evacuated, taken, left, warned, time,
+  distance, steps, houses, burnt, others.
+- **Try it**: `tools/tripod/tour.sh --chapter=quiet --acts=walk,ray,signals,powers,views`, `--chapter=march --acts=march,back`
+  (`back` leaves the game half way and comes back), `--chapter=rising --acts=march`; with `--pictures=/abs/folder` it takes
+  pictures. All of it goes through stick and key events.
+
 ## Sound
 - `tools/tripod/make_sounds.py [group]` writes files and bank (18 s for all). `HarrowVoice` plays the walk, `HarrowWeapon` the
   ray, `MachineEmergence` the ground.

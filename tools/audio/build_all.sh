@@ -4,7 +4,7 @@
 # docs/credits/atmosphere.md; only make_foley.py and make_places.py read it.
 cd "$(dirname "$0")" || exit 1
 python="${PYTHON:-/opt/art/bin/python}"
-for part in weather nature crowd foley places organ breakage score; do
+for part in weather nature crowd foley places organ breakage score menu; do
   "$python" "make_$part.py" || exit 1
 done
 "$python" make_banks.py
