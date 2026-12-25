@@ -105,7 +105,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"vehicle_lights"):
 		car.lamps.toggle()
-		Sfx.play_ui(&"click")
+		Sfx.play_3d(&"indicator", car.global_transform * car.seat.position, -6.0, 1.3)
 	elif event.is_action_pressed(&"vehicle_horn"):
 		Sfx.play_3d(car.kind.horn, car.global_transform * car.kind.shape.head_lamp)
 
