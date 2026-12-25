@@ -208,7 +208,9 @@ func test_every_place_sends_up_its_rockets_once() -> void:
 	beacons.sent.clear()
 	beacons.rockets.clear()
 	var machine := will.get_machine() as Harrow
-	machine.start_at(town.center + Vector3(town.radius + 100.0, 0.0, 0.0), 0.0)
+	machine.start_at(town.center + Vector3(town.radius + 100.0, 0.0, 0.0), PI * 0.5)
+	will.driver.take(PI * 0.5)
+	will.view.face(PI * 0.5)
 	beacons._look = 0.0
 	beacons.advance(0.1, machine)
 	check(beacons.sent.has(town.index) and not beacons.rockets.is_empty(), "%s has seen it" % town.name)
@@ -218,6 +220,9 @@ func test_every_place_sends_up_its_rockets_once() -> void:
 		beacons.advance(1.0 / 30.0, machine)
 		highest = maxf(highest, first.at.y - first.from.y)
 	check(highest > MachineBeacons.HEIGHT * 0.95, "the star hangs %.0f m above the roofs" % highest)
+	check(Vector2(first.from.x - town.center.x, first.from.z - town.center.z).length() < town.radius, "it was lit in the place")
+	var seen := (first.at - will.view.camera.global_position) * will.view.camera.global_basis
+	check(absf(atan2(seen.x, -seen.z)) < 0.8, "and it is before the player's eyes")
 	for k in 45:
 		beacons.advance(1.0, machine)
 	check(beacons.rockets.is_empty(), "it burns out, and nobody sends another one")
@@ -255,6 +260,34 @@ func test_every_view_sees_the_machine_from_outside_the_ground() -> void:
 		check(lowest > 0.9, "%s: never under the ground (%.1f m above it)" % [mode, lowest])
 		if mode != &"eyes":
 			check_eq(inside, 0, "%s: never inside a house" % mode)
+
+
+func test_no_leg_covers_what_is_looked_at_from_the_crown() -> void:
+	await _start(&"quiet")
+	var machine := will.get_machine() as Harrow
+	will.view.set_mode(&"eyes")
+	var free := 0
+	var nearest := INF
+	for k in 24:
+		will.view.yaw = TAU * k / 24.0
+		will.view.pitch = -0.12
+		will.view.settle()
+		var least := _nearest_leg(machine, will.view.camera)
+		nearest = minf(nearest, least)
+		free += int(least > 0.05)
+	check(free == 24, "the middle of the picture is free in %d of 24 directions, the nearest leg stands %.2f rad beside it" % [free, nearest])
+	will.view.set_mode(&"behind")
+
+
+## Angle between the middle of the picture and the nearest edge of a leg, below 0 when it is covered.
+func _nearest_leg(machine: Harrow, camera: Camera3D) -> float:
+	var least := INF
+	for leg in HarrowRig.LEGS:
+		for k in 60:
+			var p := machine.rig.hip[leg].lerp(machine.rig.knee[leg], k / 20.0) if k < 20 else machine.rig.knee[leg].lerp(machine.shown.feet[leg].origin, (k - 20) / 40.0)
+			var way := p - camera.global_position
+			least = minf(least, way.angle_to(-camera.global_basis.z) - 1.3 / maxf(way.length(), 1.4))
+	return least
 
 
 func test_the_player_changes_the_distance() -> void:

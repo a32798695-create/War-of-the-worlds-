@@ -22,6 +22,7 @@ const MOST := 3
 
 
 class Rocket:
+	var place: SettlementInfo
 	var from := Vector3.ZERO
 	var at := Vector3.ZERO
 	## Seconds since it was lit, below 0 before that.
@@ -48,6 +49,8 @@ func advance(dt: float, machine: Harrow) -> void:
 	var brightest: Rocket = null
 	for i in range(rockets.size() - 1, -1, -1):
 		var one := rockets[i]
+		if one.clock < 0.0 and one.clock + dt >= 0.0:
+			_light_up(one)
 		one.clock += dt
 		if one.clock > CLIMBS + BURNS:
 			rockets.remove_at(i)
@@ -72,23 +75,42 @@ func _watch(middle: Vector2) -> void:
 
 func _send(place: SettlementInfo, later: float) -> void:
 	var one := Rocket.new()
-	var angle := _rng.randf() * TAU
-	var off := Vector2(cos(angle), sin(angle)) * place.radius * _rng.randf_range(0.25, 0.6)
-	one.from = Vector3(place.center.x + off.x, 0.0, place.center.z + off.y)
-	one.from.y = Game.world.get_height(one.from.x, one.from.z) + 2.0
-	one.at = one.from
+	one.place = place
 	one.clock = -later
 	one.lean = Vector3(_rng.randf_range(-1.0, 1.0), 0.0, _rng.randf_range(-1.0, 1.0)) * 16.0
 	one.seed = _rng.randf() * 100.0
 	rockets.append(one)
 
 
+## Somewhere in the place, best where the star will stand over the roofs before the player's eyes:
+## neither behind them nor straight over their head.
+func _light_up(one: Rocket) -> void:
+	var most := -INF
+	for k in 12:
+		var off := Vector2.from_angle(_rng.randf() * TAU) * one.place.radius * _rng.randf_range(0.15, 0.85)
+		var spot := Vector3(one.place.center.x + off.x, 0.0, one.place.center.z + off.y)
+		spot.y = Game.world.get_height(spot.x, spot.z) + 2.0
+		var score := _rng.randf() * 0.3 - _out_of_sight(spot + Vector3.UP * HEIGHT)
+		if score > most:
+			most = score
+			one.from = spot
+	one.at = one.from
+	Sfx.play_3d(&"flare_throw", one.from, 6.0, 0.7)
+
+
+## How far from the middle of the picture something will be, radians; a little over it is right.
+static func _out_of_sight(at: Vector3) -> float:
+	if Game.view == null or Game.view.camera == null:
+		return 0.0
+	var eye := Game.view.camera
+	var way := (at - eye.global_position) * eye.global_basis
+	return absf(atan2(way.x, -way.z)) + 2.0 * maxf(absf(atan2(way.y, Vector2(way.x, way.z).length()) - 0.18) - 0.12, 0.0)
+
+
 func _burn(one: Rocket, dt: float, fx: MachineFx) -> void:
 	var before := one.at
 	var t := one.clock / CLIMBS
 	if t < 1.0:
-		if one.clock - dt < 0.0:
-			Sfx.play_3d(&"flare_throw", one.from, 6.0, 0.7)
 		one.at = one.from + one.lean * t * t + Vector3.UP * HEIGHT * (1.0 - pow(1.0 - t, 2.2))
 		fx.show_glow(one.at, 2.6, Color(1.0, 0.55, 0.22) * 1.6)
 		fx.spark(one.at, (before - one.at) / maxf(dt, 0.001) * 0.12, 0.22, Color(1.0, 0.45, 0.15) * 1.8, 0.5, 2.0, 0.6, 0.06)
