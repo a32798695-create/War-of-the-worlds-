@@ -1,9 +1,10 @@
+class_name VehicleTour
 extends Node
 ## Uses the cars of the valley the way a player does: stands beside one, presses the keys, drives real
 ## roads, brakes, reverses, parks and gets out, and says what went wrong. Use through
 ## tools/vehicles/tour.sh.
 ##
-## Options: --acts=ride,road,field,wall (default: ride), --cars=6123,6139 (objects of the world),
+## Options: --acts=ride,road,swap (default: ride) and those of tour_vehicles_rough.gd, --cars=6123,6139 (objects of the world),
 ## --to=x,z (where `road` goes); with a screen --pictures=/abs/folder. It never plays faster by
 ## Engine.time_scale: that makes the steps of the physics longer, and no spring survives it.
 
@@ -136,137 +137,6 @@ func _act_probe() -> void:
 			car.freeze = false
 		await _wait(0.1 if i < 10 else 0.6)
 		_say("%d at %s v %s up %.2f wheels %d lifts %s %s" % [i, car.global_position, car.linear_velocity, car.global_basis.y.y, car.footing, car.wheels.map(func(w: CarWheel) -> float: return snappedf(w.lift, 0.01)), _touches(car)])
-
-
-## Watches the other cars of the valley for some minutes: none through another, a person or anything
-## that stands, none stuck for ever. Then a machine comes.
-func _act_traffic() -> void:
-	var traffic := _fleet.traffic
-	var where := _option("to", "")
-	if where != "":
-		_player.place(Vector3(where.get_slice(",", 0).to_float(), Game.world.get_floor_height(where.get_slice(",", 0).to_float(), where.get_slice(",", 1).to_float()) + 0.05, where.get_slice(",", 1).to_float()))
-	await _wait(3.0)
-	var stood: Dictionary[int, float] = {}
-	var longest := 0.0
-	var driven := 0.0
-	var touches := 0
-	var slowest := 0.0
-	var total := 0.0
-	var steps := int(_option("seconds", "150").to_float() * 60.0)
-	for i in steps:
-		await get_tree().physics_frame
-		var spent := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-		total += spent
-		slowest = maxf(slowest, spent)
-		for car in traffic.cars:
-			if car.state != TrafficCar.State.DRIVES:
-				continue
-			driven += car.speed / 60.0
-			var key := car.get_instance_id()
-			stood[key] = stood.get(key, 0.0) + 1.0 / 60.0 if car.speed < 0.1 else 0.0
-			if stood[key] > longest:
-				longest = stood[key]
-				if longest > 25.0 and fmod(longest, 10.0) < 1.0 / 59.0:
-					_say("%s stands for %.0f s at %s: gap %.1f person %.1f waits %s claim %s narrows %s" % [car.kind.title, longest, car.global_position.round(), car.gap, car.person, car.waits, car.claim, car.way.narrows.map(func(n: TrafficWay.Narrow) -> String: return "%.0f..%.0f %.1f%s" % [n.from - car.front(), n.to - car.front(), n.shift, " shut" if n.shut else ""])])
-		if i % 6 == 0:
-			for car in traffic.cars:
-				var bump := _runs_into(car)
-				if bump != "":
-					touches += 1
-					if touches <= 12:
-						_say("%s at %s, %.1f m/s, touches %s" % [car.kind.title, car.global_position.round(), car.speed, bump])
-		if i % 1200 == 1199:
-			_say("%d s: %d cars, %.0f m driven, physics step %.2f ms on average, longest %.1f ms: %s" % [i / 60, traffic.cars.size(), driven, total / (i + 1), slowest, traffic.cars.map(func(c: TrafficCar) -> String: return "%s %s %.0f" % [c.kind.title, c.global_position.round(), c.speed * 3.6])])
-			slowest = 0.0
-	_expect(driven > steps / 60.0 * 12.0, "%.0f m driven by all in %d s" % [driven, steps / 60])
-	_expect(touches == 0, "touched something %d times" % touches)
-	_expect(longest < 45.0, "nobody stood longer than %.0f s" % longest)
-
-
-## A real machine comes down the road: everybody near it stops, gets out and runs; the cars stay open, and
-## the player drives on with one of them. Then it steps on a car.
-func _act_flee() -> void:
-	var traffic := _fleet.traffic
-	for i in 60 * 40:
-		await get_tree().physics_frame
-		if traffic.cars.size() >= 3:
-			break
-	await _wait(4.0)
-	var first: TrafficCar = null
-	for car in traffic.cars:
-		if car.state == TrafficCar.State.DRIVES and (first == null or car.global_position.distance_to(_player.global_position) < first.global_position.distance_to(_player.global_position)):
-			first = car
-	_expect(first != null, "somebody drives here")
-	if first == null:
-		return
-	var people := Game.population.get_active_count()
-	var at := first.way.at(first.along + 75.0) + Vector3(14, 0, 9)
-	at.y = Game.world.get_height(at.x, at.z)
-	var machine := Game.machines.spawn_machine(at, 0.0)
-	_say("a machine at %s, %.0f m from %s at %.0f km/h" % [at.round(), first.global_position.distance_to(at), first.kind.title, first.speed * 3.6])
-	var began := first.global_position
-	var stopped := -1.0
-	for i in 60 * 14:
-		await get_tree().physics_frame
-		if stopped < 0.0 and first.speed < 0.05:
-			stopped = i / 60.0
-	_expect(first.state == TrafficCar.State.LEFT, "its driver has left it")
-	_expect(stopped > 0.0 and first.global_position.distance_to(began) < 60.0, "it stood after %.1f s and %.0f m" % [stopped, first.global_position.distance_to(began)])
-	_expect(first.is_empty(), "nobody sits in it any more")
-	_say("door %.2f, lamps %s, %d people about (%d before), nearest %s" % [first.door, first.lights, Game.population.get_active_count(), people, Game.population.find_nearest(first.global_position, 60.0).round()])
-	for car in traffic.cars:
-		if machine.global_position.distance_to(car.global_position) < VehicleTraffic.TERROR - 15.0:
-			_expect(car.state != TrafficCar.State.DRIVES, "%s %.0f m from the machine does not drive on" % [car.kind.title, machine.global_position.distance_to(car.global_position)])
-	await _picture("fled", first.global_position)
-	# The player takes it.
-	var beside := first.global_transform * Vector3(-first.kind.shape.size.x * 0.5 - 1.0, 0.0, 0.3)
-	var id := first.id
-	_player.place(Vector3(beside.x, Game.world.get_floor_height(beside.x, beside.z) + 0.05, beside.z), first.global_rotation.y - PI * 0.5)
-	await _wait(1.0)
-	var offer := _fleet.get_offer()
-	_expect(offer != null and offer.id == id, "it is offered to the player")
-	if offer:
-		await _tap(&"vehicle")
-		for i in 600:
-			if _fleet.get_driven():
-				break
-			await get_tree().physics_frame
-		_expect(_fleet.get_driven() != null, "who sits in it now")
-		var from := _player.global_position
-		await _press_until(&"drive_reverse", func() -> bool: return false, 4.0)
-		_expect(_player.global_position.distance_to(from) > 4.0 or _player.global_position.distance_to(machine.global_position) < 12.0, "and backs away %.0f m" % _player.global_position.distance_to(from))
-		# A foot comes down on it while he drives.
-		var car := _fleet.ride.car
-		if car:
-			var foot := car.global_position + car.global_basis.x * 0.8
-			Events.machine_footfall.emit(machine, foot, 1.0)
-			Game.world.apply_impact(foot, 4.2, 1.0, &"foot")
-			await _wait(1.0)
-			_expect(_player.seat == null and _player.global_position.distance_to(foot) > 5.0, "a foot flattens it, and he stands %.1f m away" % _player.global_position.distance_to(foot))
-			var flat := Game.world.get_object(id)
-			_expect(flat != null and flat.wrecked, "the car is a wreck")
-			_expect(_player.can_move and not _fleet.ride.is_busy(), "and he can run")
-
-
-## What a car of the traffic overlaps, or nothing.
-func _runs_into(car: TrafficCar) -> String:
-	var s := car.kind.shape.size
-	var query := PhysicsShapeQueryParameters3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(s.x - 0.12, s.y - 0.7, s.z - 0.12)
-	query.shape = box
-	query.transform = car.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.45 + box.size.y * 0.5, 0.0))
-	query.collision_mask = 0xFFFF & ~(1 << 5) & ~(1 << 7)
-	query.exclude = [car.get_rid()]
-	for hit in _player.get_world_3d().direct_space_state.intersect_shape(query, 4):
-		var body: Object = hit.collider
-		if body is Node and (body as Node).get_parent() is Node and str((body as Node).name).to_lower().contains("ground"):
-			continue
-		var layer := PhysicsServer3D.body_get_collision_layer(hit.rid)
-		if layer == 1 and PhysicsServer3D.shape_get_type(PhysicsServer3D.body_get_shape(hit.rid, hit.shape)) == PhysicsServer3D.SHAPE_HEIGHTMAP:
-			continue
-		return "%s (layer %d, %s)" % [body.name if body is Node else "?", layer, PhysicsServer3D.body_get_state(hit.rid, PhysicsServer3D.BODY_STATE_TRANSFORM).origin.round()]
-	return ""
 
 
 # --- Parts of them -----------------------------------------------------------------------------------------------
