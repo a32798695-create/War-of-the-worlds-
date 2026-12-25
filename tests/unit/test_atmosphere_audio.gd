@@ -2,7 +2,33 @@ extends AtmosphereCase
 ## Every sound asked for exists, loops loop, captions follow the setting, and
 ## the mix answers to walls, horns, the beam and the end of the wait.
 
-const OURS: Array[String] = ["res://scripts/systems", "res://scripts/player", "res://scripts/ui"]
+const OURS: Array[String] = ["res://scripts"]
+
+
+## One house whose only room lies round the origin of the test ground, with one window.
+class OneHouse:
+	extends InteriorProvider
+
+	func is_inside(position_: Vector3) -> bool:
+		return absf(position_.x - 60.0) < 4.0 and absf(position_.z - 92.0) < 4.0
+
+	func get_building_at(position_: Vector3) -> int:
+		return 7 if is_inside(position_) else -1
+
+	func get_openness(position_: Vector3) -> float:
+		return 0.1 if is_inside(position_) else 1.0
+
+
+## Somebody sits in a car and looks out of its windows.
+class Cab:
+	extends VehicleProvider
+	var car := Node3D.new()
+
+	func _ready() -> void:
+		add_child(car)
+
+	func get_driven() -> Node3D:
+		return car
 
 
 func after_each() -> void:
@@ -26,9 +52,7 @@ func test_every_sound_that_is_asked_for_exists() -> void:
 		for path in _scripts(folder):
 			for found in call_.search_all(FileAccess.get_file_as_string(path)):
 				asked += 1
-				# The machines bring their own bank.
-				if not found.get_string(2).begins_with("machine_"):
-					check(Sfx.has_sound(StringName(found.get_string(2))), "%s in %s" % [found.get_string(2), path.get_file()])
+				check(Sfx.has_sound(StringName(found.get_string(2))), "%s in %s" % [found.get_string(2), path.get_file()])
 	check(asked > 30, "the search finds the calls (%d)" % asked)
 
 
@@ -219,3 +243,66 @@ func test_loud_sounds_stay_loud() -> void:
 	check(AudioServer.get_bus_send(AudioServer.get_bus_index(&"Thunder")) == &"World", "wind and rain make room for thunder, not thunder for itself")
 	for id: StringName in [&"lightning_crack", &"thunder_close", &"thunder_mid", &"thunder_far"]:
 		check((Sfx.get(&"_entries")[id] as SoundEntry).bus == &"Thunder", "%s has the thunder's own bus" % id)
+
+
+## Walls keep out what sounds outside, but not what stands in the same house; behind the doors of
+## a car everything is a little farther away; outside again nothing of it is left.
+func test_walls_and_car_doors_keep_the_world_out() -> void:
+	await start(&"free_roam")
+	var homes := Game.interiors
+	var cars := Game.vehicles
+	var house := OneHouse.new()
+	var cab := Cab.new()
+	add_child(house)
+	add_child(cab)
+	player.place(Vector3(60, Game.world.get_floor_height(60, 92) + 0.05, 92), 0.0)
+	var near := Node3D.new()
+	var far := Node3D.new()
+	add_child(near)
+	add_child(far)
+	near.global_position = player.global_position + Vector3(2, 1, 0)
+	far.global_position = player.global_position + Vector3(14, 1, 0)
+	var clock := Sfx.attach(&"clock_tick", near)
+	var fire := Sfx.attach(&"house_burning", far)
+	var open := fire.unit_size
+	await seconds(0.3)
+	var wind := AudioBeds.levels_for(Sfx.director.scene)[&"wind_calm"]
+	Game.interiors = house
+	await seconds(2.0)
+	var scene := Sfx.director.scene
+	check_near(scene.walled, 0.9, 0.02, "walls all round")
+	check_eq(scene.house, 7, "of this house")
+	check(fire.unit_size < open * 0.5 and fire.attenuation_filter_cutoff_hz < 1500.0, "what burns outside is dull and small (%.1f of %.1f, %d Hz)" % [fire.unit_size, open, fire.attenuation_filter_cutoff_hz])
+	check_near(clock.unit_size, Sfx.get_entry(&"clock_tick").unit_size, 0.01, "the clock in the room is not")
+	check(AudioBeds.levels_for(scene)[&"wind_calm"] < wind * 0.4, "the wind stays outside")
+	Game.interiors = homes
+	Game.vehicles = cab
+	Settings.set_value(&"gameplay", &"human_view", 1)
+	await seconds(2.0)
+	check_near(scene.walled, 0.0, 0.01, "outside again")
+	check_near(scene.cabin, 1.0, 0.01, "behind the doors of a car")
+	check(fire.unit_size > open * 0.4 and fire.unit_size < open * 0.8, "a car's doors are thinner than a wall (%.1f of %.1f)" % [fire.unit_size, open])
+	Game.vehicles = cars
+	Settings.set_value(&"gameplay", &"human_view", 0)
+	await seconds(2.0)
+	check_near(fire.unit_size, open, 0.01, "and out of it everything sounds as before")
+	for node: Node in [house, cab, near, far]:
+		node.queue_free()
+
+
+## For a machine its own steps are no danger: no chase, no heart in the ears.
+func test_a_machine_does_not_run_from_itself() -> void:
+	Game.mode = Game.Mode.TRIPOD
+	Game.chapter = &"quiet"
+	Game.on_test_ground = true
+	session = (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
+	add_child(session)
+	if not session.is_ready:
+		await Events.session_ready
+	await seconds(4.0)
+	var scene := Sfx.director.scene
+	check(scene.leads, "the ears know who leads")
+	check(scene.threat < 0.2, "nothing threatens it (%.2f)" % scene.threat)
+	check(not Sfx.director.score.chasing, "so no music runs after it")
+	check(scene.height > 15.0, "it hears from up there (%.0f m)" % scene.height)
+	Game.choose_mode(Game.Mode.HUMAN)
