@@ -9,7 +9,7 @@ extends GameView
 ## ends above the land, never inside it: it is held by the heights the world knows, so it does
 ## not jump at every roof.
 
-enum Film { NONE, RISE, WAKE }
+enum Film { NONE, RISE, WAKE, END }
 
 ## Kept in Settings as 0, 1, 2.
 const MODES: Array[StringName] = [&"behind", &"eyes", &"cinema"]
@@ -33,6 +33,8 @@ const AHEAD := 4.6
 @export var pivot := 20.0
 @export var shoulder := Vector2(12.0, 7.0)
 @export var shoulder_armed := Vector2(18.0, 13.0)
+## While it stamps the camera goes far enough aside to see the foot in front of the bell.
+@export var shoulder_stomp := Vector2(30.0, 9.0)
 ## The slope the gaze comes back to.
 @export var calm_pitch := -0.05
 @export_group("Crown")
@@ -48,6 +50,7 @@ var film := Film.NONE:
 			film = value
 			_filmed = 0.0
 			_glance = Vector2.ZERO
+			cinema.kinds = MachineCinema.LAST if film == Film.END else MachineCinema.KINDS
 			cinema.restart()
 var cinema := MachineCinema.new()
 
@@ -55,7 +58,12 @@ var _at := Vector3.INF
 var _heading := 0.0
 var _follow := false
 var _aimed := 0.0
+var _stamped := 0.0
 var _short := 1.0
+var _lift := 0.0
+## Buildings near the camera, and where it was when they were asked for.
+var _walls := PackedFloat32Array()
+var _walls_at := Vector3.INF
 var _filmed := 0.0
 ## How far the player looks aside from what the cameraman shows, radians.
 var _glance := Vector2.ZERO
@@ -207,7 +215,8 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	_at.z = lerpf(_at.z, foot.z, 1.0 - exp(-delta * 3.4))
 	_at.y = lerpf(_at.y, foot.y, 1.0 - exp(-delta * 1.5))
 	var turned := level * Basis(Vector3.RIGHT, pitch)
-	var aside := shoulder.lerp(shoulder_armed, smoothstep(0.0, 1.0, _aimed))
+	_stamped = move_toward(_stamped, 1.0 if will.powers != null and will.powers.is_stomping() else 0.0, delta * 0.8)
+	var aside := shoulder.lerp(shoulder_armed, smoothstep(0.0, 1.0, _aimed)).lerp(shoulder_stomp, smoothstep(0.0, 1.0, _stamped))
 	var middle := _at + Vector3.UP * (pivot + aside.y) + level.x * aside.x
 	var far := back * float(Settings.get_value(&"gameplay", &"machine_distance"))
 	# Nearer at once when a hill comes in between, farther out again slowly.
@@ -215,8 +224,28 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	_short = free if free < _short or delta <= 0.0 else lerpf(_short, free, 1.0 - exp(-delta * 1.2))
 	var at := middle + turned.z * far * _short
 	at.y = maxf(at.y, world.get_height(at.x, at.z) + CLEARANCE)
+	at.y += _lift_over_roofs(at, delta)
 	camera.global_position = at + turned * Vector3(tremble.z, tremble.x, 0.0) * 9.0
 	camera.global_basis = turned * Basis.from_euler(tremble)
+
+
+## Metres a low camera has to rise so that it goes over the houses in its way, not through them.
+func _lift_over_roofs(at: Vector3, delta: float) -> float:
+	if _walls_at.distance_squared_to(at) > 225.0:
+		_walls_at = at
+		_walls = Game.world.get_blockers(at, 45.0)
+	var goal := 0.0
+	var least := 0.0
+	for i in range(0, _walls.size(), 6):
+		var over := _walls[i + 5] + 2.0 - at.y
+		if over <= 0.0:
+			continue
+		var beside := HarrowFooting.distance_to_box(at.x, at.z, _walls, i)
+		goal = maxf(goal, over * (1.0 - smoothstep(1.0, 11.0, beside)))
+		if beside < 1.0:
+			least = maxf(least, over - 1.0)
+	_lift = maxf(goal if delta <= 0.0 else lerpf(_lift, goal, 1.0 - exp(-delta * (5.0 if goal > _lift else 1.4))), least)
+	return _lift
 
 
 ## Share of the pole that stays above the land.

@@ -21,6 +21,7 @@ var _checks := 0
 var _quality := 1
 var _axes: Dictionary[int, float] = {}
 var _drawn := 0.0
+var _session: GameSession
 
 
 func _ready() -> void:
@@ -54,16 +55,28 @@ func _run() -> void:
 	if not _pictures.is_empty():
 		await ViewPoint.first_frame(self)
 		ViewPoint.draw(false)
+	await _open_session()
+	if will == null:
+		get_tree().quit(1)
+		return
+	clock = 0.0
+	await play()
+	let_go()
+	say("%d checks, %d failed" % [_checks, _failed])
+	print("TOUR %s" % ("PASSED" if _failed == 0 else "FAILED"))
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _open_session() -> void:
 	var from := Time.get_ticks_msec()
-	var session := (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
-	get_tree().root.add_child(session)
-	if not session.is_ready:
+	_session = (load(Game.SESSION_SCENE) as PackedScene).instantiate() as GameSession
+	get_tree().root.add_child(_session)
+	if not _session.is_ready:
 		await Events.session_ready
 	say("the valley is there after %.1f s" % ((Time.get_ticks_msec() - from) / 1000.0))
 	will = Game.player as MachineWill
 	if will == null:
 		expect(false, "a machine to play")
-		get_tree().quit(1)
 		return
 	await before_control()
 	for i in 90 * 60:
@@ -72,12 +85,19 @@ func _run() -> void:
 		await _tick()
 	expect(will.is_in_control(), "the player is in control")
 	machine = will.get_machine() as Harrow
-	clock = 0.0
-	await play()
+
+
+## Close the game in the middle and come back to the same moment, as after a phone call.
+func come_back() -> void:
 	let_go()
-	say("%d checks, %d failed" % [_checks, _failed])
-	print("TOUR %s" % ("PASSED" if _failed == 0 else "FAILED"))
-	get_tree().quit(0 if _failed == 0 else 1)
+	# Through text, as the file on the phone does.
+	var state: Dictionary = bytes_to_var(var_to_bytes(_session.save_state()))
+	_session.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Emergence.reset()
+	Game.resume_state = state
+	await _open_session()
 
 
 ## What happens while the player cannot steer yet.
@@ -88,11 +108,161 @@ func before_control() -> void:
 ## The acts, one after the other. Films override this.
 func play() -> void:
 	for act in _acts:
+		if act == "back":
+			continue  # makes the march stop and go on again half way
 		if has_method("act_" + act):
 			say("--- %s" % act)
 			await call("act_" + act)
 		else:
 			expect(false, "an act called %s" % act)
+
+
+# --- Acts --------------------------------------------------------------------------------------------
+
+func act_walk() -> void:
+	var from := machine.walk.body
+	stick(0.0, 1.0)
+	await wait(9.0)
+	expect(will.get_speed() > 10.0, "it hunts along at %.1f m/s" % will.get_speed())
+	expect(machine.walk.body.distance_to(from) > 60.0, "it has come %.0f m" % machine.walk.body.distance_to(from))
+	from = machine.walk.body
+	stick(0.0, 0.0)
+	await tap(&"machine_halt")
+	await until(func() -> bool: return absf(will.get_speed()) < 0.2, 12.0)
+	expect(machine.walk.body.distance_to(from) < 45.0, "it halts within %.0f m" % machine.walk.body.distance_to(from))
+	stick(0.0, -1.0)
+	await wait(6.0)
+	expect(will.get_speed() < -3.0, "it goes back at %.1f m/s" % will.get_speed())
+	stick(1.0, 0.0)
+	var before := will.driver.heading
+	await wait(8.0)
+	expect(before - will.driver.heading > 1.2, "it turns right on the spot by %.0f degrees" % rad_to_deg(before - will.driver.heading))
+	stick(0.0, 0.0)
+	await wait(2.0)
+
+
+func act_ray() -> void:
+	var burnt := [0]
+	var count := func(_id: int, fire: float, _wrecked: bool) -> void: burnt[0] += int(fire > 0.0)
+	Events.object_hurt.connect(count)
+	await look(20.0, -14.0)
+	press(&"machine_fire")
+	expect(await until(func() -> bool: return will.get_weapon_state() == MachinePlayer.Weapon.FIRING, 5.0), "the ray breaks out")
+	await look(-25.0, -12.0, 5.0)
+	release(&"machine_fire")
+	expect(await until(func() -> bool: return will.get_weapon_state() == MachinePlayer.Weapon.COOLING, 6.0), "it closes and cools for %.1f s" % will.get_weapon_wait())
+	expect(await until(func() -> bool: return will.get_weapon_state() == MachinePlayer.Weapon.READY, 16.0), "it is ready again")
+	say("%d things burn, aim in reach: %s" % [burnt[0], will.is_aim_in_reach()])
+	Events.object_hurt.disconnect(count)
+
+
+func act_signals() -> void:
+	for k in MachineHorn.SIGNALS.size():
+		var id: StringName = will.get_horn_signal().id
+		expect(will.horn.is_ready(), "%s can be sounded" % id)
+		await tap(&"machine_horn")
+		expect(will.horn.last == id and will.horn.is_sounding(), "%s sounds" % id)
+		await wait(7.0)
+		await tap(&"machine_signal")
+	expect(will.horn.warned > 0, "%d people were warned" % will.horn.warned)
+	await tap(&"machine_lamps")
+	expect(not machine.lamps.lit, "the lamps go out")
+	await tap(&"machine_lamps")
+	expect(machine.lamps.lit, "and on again")
+
+
+func act_powers() -> void:
+	var known := [-1]
+	Events.machine_scanned.connect(func(_m: Node3D, _at: Vector3, _r: float, found: int) -> void: known[0] = found)
+	await tap(&"machine_scan")
+	await wait(3.0)
+	expect(known[0] >= 0, "the scan finds %d people, cars and machines" % known[0])
+	await tap(&"machine_stomp")
+	expect(will.powers.is_stomping(), "it lifts a foot to stamp")
+	expect(await until(func() -> bool: return not will.powers.is_stomping(), 9.0), "and stands again")
+	stick(0.0, 1.0)
+	await wait(2.0)
+	await tap(&"machine_stride")
+	await wait(8.0)
+	expect(will.get_speed() > 11.0 or will.driver.way.stopped_by != MachineWay.Stop.NONE, "long strides carry it at %.1f m/s" % will.get_speed())
+	await wait(6.0)
+	expect(not will.powers.striding, "until it is out of breath")
+	stick(0.0, 0.0)
+	await wait(3.0)
+
+
+func act_views() -> void:
+	stick(0.0, 0.7)
+	for mode: StringName in [&"eyes", &"cinema", &"behind"]:
+		await tap(&"camera_mode")
+		expect(will.view.get_mode() == mode, "the view is %s" % mode)
+		var lowest := INF
+		for k in 10 * 60:
+			await _tick()
+			var at := will.view.camera.global_position
+			lowest = minf(lowest, at.y - Game.world.get_height(at.x, at.z))
+		expect(lowest > 0.9, "the camera stays %.1f m above the ground (%d cuts)" % [lowest, will.view.cinema.cuts])
+	stick(0.0, 0.0)
+
+
+## The whole march, from the first step to the last note.
+func act_march() -> void:
+	var story := get_tree().get_first_node_in_group(&"story") as MachineStory
+	Events.notice.connect(func(text: String, _priority: int) -> void: say("notice: %s" % text))
+	var reached := func(id: StringName) -> bool: return (get_tree().get_first_node_in_group(&"story") as MachineStory).goal == id
+	expect(story.goal == &"walk", "the march begins: %s" % story.title)
+	stick(0.2, 1.0)
+	expect(await until(reached.bind(&"call"), 60.0), story.title)
+	stick(0.0, 0.0)
+	await tap(&"machine_horn")
+	expect(await until(reached.bind(&"town"), 30.0), story.title)
+	await _choose(&"warning")
+	await tap(&"machine_horn")
+	expect(await until(reached.bind(&"works"), 170.0), story.title)
+	if _acts.has("back"):
+		await come_back()
+		story = get_tree().get_first_node_in_group(&"story") as MachineStory
+		expect(story.goal == &"works" and story.company.fellows.size() == 3, "after coming back it still goes to the works")
+	expect(await walk_to(story.get_goals()[0], 320.0, 420.0, true), "it reaches the works after %.0f s, %s" % [clock, story.title])
+	stick(0.0, 0.0)
+	expect(await until(reached.bind(&"light"), 5.0), story.title)
+	for k in 5:
+		await look_at_point(story.get_goals()[0] + Vector3(k * 20.0, 6.0, 0.0), 3.0)
+		press(&"machine_fire")
+		await until(func() -> bool: return will.get_weapon_state() == MachinePlayer.Weapon.COOLING, 14.0)
+		release(&"machine_fire")
+		if story.goal != &"light":
+			break
+		expect(await walk_to(story.get_goals()[0], 190.0 - k * 30.0, 40.0), "closer")
+		stick(0.0, 0.0)
+	expect(await until(reached.bind(&"others"), 5.0), story.title)
+	expect(await until(reached.bind(&"note"), 210.0), "%s; %d stand here" % [story.title, story.company.count_there()])
+	await _choose(&"long")
+	await until(func() -> bool: return will.horn.is_ready(), 30.0)
+	await tap(&"machine_horn")
+	expect(await until(func() -> bool: return Game.phase == Game.Phase.ENDED, 30.0), "the march ends: %s" % Game.outcome)
+	say("result %s" % Game.stats)
+
+
+func _choose(id: StringName) -> void:
+	for k in MachineHorn.SIGNALS.size():
+		if will.get_horn_signal().id == id:
+			return
+		await tap(&"machine_signal")
+
+
+## Steer with the stick to a point like somebody who looks at the compass.
+func walk_to(at: Vector3, near: float, seconds: float, hurry := false) -> bool:
+	var there := func() -> bool:
+		var way := Vector2(at.x - machine.walk.body.x, at.z - machine.walk.body.y)
+		var off := angle_difference(will.driver.heading, HarrowLocomotion.yaw_of(way))
+		stick(clampf(-off * 2.0, -1.0, 1.0), 1.0 if absf(off) < 0.8 else 0.2)
+		if hurry and not will.powers.striding and will.powers.breath > 0.95 and absf(off) < 0.3:
+			press(&"machine_stride")
+		else:
+			release(&"machine_stride")
+		return way.length() < near
+	return await until(there, seconds)
 
 
 # --- What a hand does ----------------------------------------------------------------------------
@@ -224,9 +394,12 @@ func picture(title: String, frames := 6, with_hud := false) -> void:
 		return
 	for layer: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		(layer as CanvasLayer).visible = with_hud
-	var guard := Time.get_ticks_msec() + 30000
+	# The valley round the camera has to be there first. Meanwhile the clock almost stands still.
+	var guard := Time.get_ticks_msec() + 20000
+	Engine.time_scale = 0.001
 	while not Game.world.is_ready_at(Game.get_focus_position()) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
+	Engine.time_scale = 1.0
 	ViewPoint.draw(true)
 	for i in frames:
 		await get_tree().process_frame

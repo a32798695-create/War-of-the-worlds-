@@ -13,6 +13,7 @@ signal roof_touched(leg: int, at: Vector3)
 ## lets a house under it fall.
 const TREAD := 1.2
 const STAMP := 1.6
+const THIRD := TAU / 3.0
 const STAMP_LIFT := 17.0
 const STAMP_SECONDS := 2.1
 ## The feet stand so much farther apart in long strides, metres.
@@ -116,13 +117,14 @@ func _drive(dt: float) -> void:
 	yaw += yaw_rate * dt
 
 
-## How far the stance is behind the heading, radians, positive to the left. Three legs look alike
-## every 60 degrees: whichever leg was nearest to the front stays there as long as it keeps up.
+## How far the stance is behind the heading, radians, positive to the left. One leg goes ahead and
+## two follow at the sides, so whoever looks on from behind sees the bell between them. Whichever
+## leg was nearest to the front stays there as long as it keeps up.
 func _misaligned() -> float:
 	if not driven:
 		return super()
-	if not _aligned or absf(angle_difference(yaw, heading + _align)) > SIXTH * 0.85:
-		_align = roundf(angle_difference(heading, yaw) / SIXTH) * SIXTH
+	if not _aligned or absf(angle_difference(yaw, heading + _align)) > SIXTH * 1.25:
+		_align = roundf(angle_difference(heading, yaw) / THIRD) * THIRD
 		_aligned = true
 	return angle_difference(yaw, heading + _align)
 
