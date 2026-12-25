@@ -9,6 +9,8 @@ signal struck(at: Vector3, change: Vector3)
 
 ## Half the weight of a cubic metre of air.
 const AIR := 0.6
+## Drift, in radians, from which the driver of rear wheels eases off.
+const EASES := 0.09
 ## Tyres pull this high above the road, as a share of the height of the centre of mass. Links of an
 ## axle carry the rest: without them a car leans like a boat.
 const LINK := 0.35
@@ -39,6 +41,8 @@ var back := 0.0
 ## -1 left .. 1 right.
 var wheel := 0.0
 var handbrake := 0.0
+## Brakes by itself, 0..1, against its driver's will: somebody is in the way (CarWatch).
+var held := 0.0
 
 # --- What the car does ---------------------------------------------------------------------------
 var engine: CarEngine
@@ -58,6 +62,8 @@ var slide := 0.0
 ## Seconds since it last moved.
 var rested := 0.0
 
+## Angle between where the rear wheels point and where they go.
+var _drift := 0.0
 var _expected := Vector3.INF
 var _turn := 0
 var _centre := Vector3.ZERO
@@ -192,6 +198,7 @@ func _steer(body: Transform3D, velocity: Vector3, spin: Vector3, middle: Vector3
 	# The ends of the car move sideways as its middle does and as it turns.
 	var front := atan2(-aside + turned * (_centre.z - s.front_axle), ahead)
 	var rear := atan2(-aside - turned * (s.rear_axle - _centre.z), ahead)
+	_drift = rear if absf(speed) > 1.5 else 0.0
 	steering.turn(wheel, speed, front, rear, minf(wheels[0].grip, wheels[1].grip), step)
 	wheels[0].angle = steering.of(false)
 	wheels[1].angle = steering.of(true)
@@ -232,7 +239,7 @@ func _drive_and_brake(step: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(8)
 	var give := 0.0
-	var stop := brake
+	var stop := maxf(brake, held)
 	var wish := signi(engine.gear)
 	if back > 0.05 and pedal < 0.05:
 		if speed > 0.8:
@@ -265,6 +272,9 @@ func _drive_and_brake(step: float) -> PackedFloat32Array:
 	# A foot that feels when the wheels begin to spin.
 	var most := maxf(hold_all, kind.mass * 0.4) * 1.12
 	torque = clampf(torque, -most, most) * (1.0 - handbrake * 0.7)
+	if kind.drive != CarKind.Drive.FRONT and give > 0.0:
+		# And that lifts as the tail comes round, or driven rear wheels would spin the car.
+		torque *= 1.0 - 0.9 * smoothstep(EASES, EASES * 2.6, absf(_drift))
 	var heavy := engine.flywheel(spinning, give) / (to - from)
 	for i in range(from, to):
 		out[i] = torque / (to - from)

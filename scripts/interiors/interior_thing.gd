@@ -80,4 +80,19 @@ func interact(player: PlayerBody) -> void:
 			Events.caption.emit("No dialling tone. Only a crackle on the line.", 3.0)
 		&"sit":
 			Sfx.play_3d(&"sofa_sit", at, -8.0)
-			player.sit_down(house.seat_at(self))
+			var seat := house.seat_at(self)
+			player.sit_down(seat)
+			_look_ahead(player, seat.global_basis.get_euler().y)
+
+
+## Who sits down turns round and looks into the room.
+func _look_ahead(player: PlayerBody, yaw: float) -> void:
+	var view := player.view
+	var from := view.yaw
+	var way := wrapf(yaw - from, -PI, PI)
+	var pitch := view.pitch
+	var turn := func(t: float) -> void:
+		if player.seat:
+			view.yaw = from + way * t
+			view.pitch = lerpf(pitch, -0.06, t)
+	create_tween().set_trans(Tween.TRANS_SINE).tween_method(turn, 0.0, 1.0, 0.8)

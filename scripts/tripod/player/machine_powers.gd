@@ -139,7 +139,7 @@ func _on_foot_landed(leg: int, _strength: float) -> void:
 ## A stamped foot: a house under it falls, trees and lamp posts around it go down, dust runs away
 ## over the ground, and everybody who feels it runs.
 func _shake_ground(at: Vector3) -> void:
-	Sfx.play_3d(&"stomp" if Sfx.has_sound(&"stomp") else &"ground_rumble_hit", at, 3.0)
+	Sfx.play_3d(&"stomp", at, 3.0)
 	Game.world.apply_impact(at, STOMP_CRUSH, HarrowSteered.STAMP, &"foot")
 	Events.ground_impact.emit(at, 16.0, 1.0)
 	Game.population.raise_alarm(at, STOMP_SCARES, 1.0)
@@ -160,30 +160,37 @@ func _shake_ground(at: Vector3) -> void:
 
 # --- Long strides ----------------------------------------------------------------------------------
 
-## Begin, or stop before the breath is out.
+## Begin, or stop before the breath is out. It strides on by itself, and the stick only steers.
 func toggle_strides() -> bool:
 	if striding:
 		stop_strides()
 		return true
-	if breath < BREATH_LEAST or stomp != Stomp.NONE:
+	if not _can_stride():
 		return false
 	striding = true
 	_driver.halted = false
+	_driver.onwards = true
 	_driver.answer(&"stride")
-	Sfx.play_3d(&"stride_wind" if Sfx.has_sound(&"stride_wind") else &"machine_vent", _machine.get_crown(), 2.0)
+	Sfx.play_3d(&"stride_wind", _machine.get_crown(), 2.0)
 	changed.emit(&"stride")
 	return true
+
+
+## Not with the ray out, nor with a foot in the air.
+func _can_stride() -> bool:
+	return breath >= BREATH_LEAST and stomp == Stomp.NONE and not _driver.armed
 
 
 func stop_strides() -> void:
 	if striding:
 		striding = false
+		_driver.onwards = false
 		changed.emit(&"stride")
 
 
 func _advance_strides(dt: float) -> void:
 	var walk := _machine.walk
-	if striding and (_driver.halted or _driver.armed or _driver.forward < 0.1):
+	if striding and (_driver.halted or _driver.armed or not _driver.onwards):
 		stop_strides()
 	breath = clampf(breath + (-dt / BREATH if striding else dt / BREATH_BACK), 0.0, 1.0)
 	if striding and breath <= 0.0:
@@ -204,7 +211,7 @@ func start_scan() -> bool:
 	_told = false
 	_heard = 0
 	var at := _machine.global_position
-	Sfx.play_3d(&"scan_pulse" if Sfx.has_sound(&"scan_pulse") else &"machine_knock", at + Vector3.UP * 12.0, 3.0)
+	Sfx.play_3d(&"scan_pulse", at + Vector3.UP * 12.0, 3.0)
 	_light.speed = SCAN_SPEED
 	_light.reach = SCAN_REACH
 	_light.run(at, SCAN_LIGHT)
@@ -227,7 +234,7 @@ func _advance_scan(dt: float) -> void:
 	if _heard < 3 and front > SCAN_REACH * (0.25 + 0.25 * _heard):
 		_heard += 1
 		if Game.population.count_in_radius(_machine.global_position, front) > 0:
-			Sfx.play_3d(&"scan_hit" if Sfx.has_sound(&"scan_hit") else &"machine_lamp", _machine.shown.yoke.origin, -4.0, 1.0 + 0.12 * _heard)
+			Sfx.play_3d(&"scan_hit", _machine.shown.yoke.origin, -4.0, 1.0 + 0.12 * _heard)
 	if front >= SCAN_REACH:
 		_told = true
 		found = count_around(_machine.global_position, SCAN_REACH)
@@ -256,7 +263,7 @@ func get_entries() -> Array[Dictionary]:
 	return [
 		{"id": &"scan", "action": &"machine_scan", "title": "Scan", "ready": scan_wait <= 0.0, "active": is_scan_known(), "share": 1.0 - scan_wait / SCAN_RESTS},
 		{"id": &"stomp", "action": &"machine_stomp", "title": "Stomp", "ready": stomp == Stomp.NONE and stomp_wait <= 0.0, "active": stomp != Stomp.NONE, "share": 1.0 - stomp_wait / STOMP_RESTS},
-		{"id": &"stride", "action": &"machine_stride", "title": "Long strides", "ready": striding or breath >= BREATH_LEAST, "active": striding, "share": breath},
+		{"id": &"stride", "action": &"machine_stride", "title": "Long strides", "ready": striding or _can_stride(), "active": striding, "share": breath},
 	]
 
 

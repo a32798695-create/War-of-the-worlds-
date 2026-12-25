@@ -18,6 +18,9 @@ uniform float detail_start = 42.0;
 uniform float detail_end = 110.0;
 // Where the road meshes end and the painted roads take over.
 uniform float road_end = 92.0;
+// What earth and stone of a crater look like from afar: the mean of their layers.
+const vec3 TORN_EARTH = vec3(0.142, 0.092, 0.041);
+const vec3 TORN_STONE = vec3(0.135, 0.112, 0.082);
 
 varying vec3 world_pos;
 varying vec3 up;
@@ -95,6 +98,16 @@ void fragment() {
 	vec4 fine = texture(macro_noise, xz / 47.0);
 	float blend_far = smoothstep(detail_start, detail_end, dist);
 	float wet = clamp(wetness, 0.0, 1.0);
+	// Burnt, trodden.
+	vec2 hit = hurt.y + hurt.z > 0.0 ? impact_at(xz) : vec2(0.0);
+	// A crater: clods and stones as large as a car, some of them black, each lit on its own side.
+	float torn = 0.0;
+	vec4 clod = vec4(0.5);
+	if (hurt.x > 0.0) {
+		torn = smoothstep(0.20, 0.60, hurt.x + (fine.r - 0.5) * 0.4);
+		clod = textureGrad(macro_noise, xz / 13.0, dpx.xz / 13.0, dpy.xz / 13.0);
+	}
+	float sooty = mix(1.0, 0.42 + 0.54 * smoothstep(0.30, 0.62, clod.g), torn);
 
 	vec3 far = vec3(0.0);
 	float open_water = 0.0;
@@ -106,7 +119,11 @@ void fragment() {
 		vec4 r = texture(relief_map, mapuv + 0.5 / 2048.0);
 		vec3 m = vec3(r.a * 2.0 - 1.0, 0.0, r.g * 2.0 - 1.0);
 		m.y = sqrt(max(1.0 - dot(m.xz, m.xz), 0.05));
-		n = normalize(mix(n, m, blend_far));
+		// The pictures from above know nothing of what has happened to the ground since.
+		n = normalize(mix(n, m, blend_far * (1.0 - torn)));
+		far = mix(far, steep > 0.55 ? TORN_STONE : TORN_EARTH, torn);
+		far = mix(far, vec3(0.018, 0.016, 0.015) + far * 0.10, smoothstep(0.05, 0.75, hit.r) * sooty);
+		far *= mix(vec3(1.0), vec3(0.55, 0.50, 0.46), clamp(hit.g * 1.4, 0.0, 1.0));
 		shade = mix(1.0, r.b, blend_far);
 		// The map is coarse: a wall that rises from a pond is not water.
 		open_water = smoothstep(0.35, 0.65, r.r) * smoothstep(0.45, 0.20, cliff) * blend_far;
@@ -173,7 +190,7 @@ void fragment() {
 		}
 		if (hurt.x > 0.02) {
 			// Torn earth, with stone where the bowl is steep.
-			ib = steep > 0.55 ? 13 : 4;
+			ib = steep > 0.55 && clod.a > 0.58 ? 13 : 4;
 			wb = hurt.x;
 			offset = vec2(0.0);
 		}
@@ -219,8 +236,7 @@ void fragment() {
 		near = mix(near, near * vec3(0.80, 0.76, 0.72), smoothstep(0.9, 0.0, paved) * step(-0.5, paved) * 0.6);
 		float trodden = 0.0;
 		if (hurt.y + hurt.z > 0.0) {
-			vec2 hit = impact_at(xz);
-			near = mix(near, vec3(0.018, 0.016, 0.015) + near * 0.10, smoothstep(0.05, 0.75, hit.r + (mixed.a - 0.5) * 0.35 * hit.r));
+			near = mix(near, vec3(0.018, 0.016, 0.015) + near * 0.10, smoothstep(0.05, 0.75, hit.r + (mixed.a - 0.5) * 0.35 * hit.r) * sooty);
 			near = mix(near, near * vec3(0.55, 0.50, 0.46), clamp(hit.g * 1.4, 0.0, 1.0));
 			trodden = hit.g;
 		}
@@ -239,7 +255,8 @@ void fragment() {
 			near_rough = mix(near_rough, 0.07, pool);
 			bump *= 1.0 - 0.94 * pool;
 		}
-		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden, litter ? 0.5 : grassy);
+		low *= 1.0 - torn;
+		wet_ground(near, near_rough, bump, 0.75, low + 0.25 * track + 0.10 * trodden, litter ? 0.5 : max(grassy, 0.85 * torn));
 		albedo = mix(near, albedo, blend_far);
 		rough = mix(near_rough, rough, blend_far);
 		// The hollows between blades are dark in the colours already.
@@ -248,8 +265,13 @@ void fragment() {
 		vec3 tilt = along * bump.x + down * bump.y;
 		n = normalize(n + tilt - n * dot(tilt, n));
 	}
+	if (torn > 0.0) {
+		albedo *= mix(1.0, 0.30 + 0.95 * clod.a + 0.45 * fine.g, torn);
+		n = normalize(n + vec3(clod.r - 0.5, 0.0, clod.b - 0.5) * 1.3 * torn);
+		rough = mix(rough, 0.94, torn * 0.7);
+	}
 	// Bare rock from afar: the slabs underfoot, four times as large.
-	float crag = smoothstep(0.55, 0.95, cliff) * blend_far;
+	float crag = smoothstep(0.55, 0.95, cliff) * blend_far * (1.0 - smoothstep(0.02, 0.4, hurt.x));
 	if (crag > 0.01) {
 		// What looks level to the smooth normal but hangs steep is lit as it hangs.
 		n = normalize(mix(n, normalize(facet), crag * smoothstep(0.15, 0.60, cliff - steep)));

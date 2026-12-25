@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarKind" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/car_kind.gd" id="1"]
+[ext_resource type="Resource" path="res://models/vehicles/car_b_shape.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Hatchback"
+thing = &"car"
+shape = ExtResource("2")
+mass = 880.0
+front_share = 0.61
+mass_height = 0.53
+front_beat = 1.45
+rear_beat = 1.6
+front_bar = 0.75
+power = 44.0
+power_revs = 5500.0
+torque = 89.0
+torque_revs = 3000.0
+gears = PackedFloat32Array(3.73, 2.05, 1.32, 0.97)
+reverse_gear = 3.55
+final_drive = 4.1
+lock = 0.61087
+drag = 0.72
+horn = &"car_horn_b"

@@ -89,6 +89,22 @@ func test_long_strides_last_as_long_as_the_breath() -> void:
 	check_near(powers.breath, 1.0, 0.01, "which takes a while")
 
 
+func test_strides_carry_it_on_without_the_stick() -> void:
+	_take()
+	driver.steer(0.0, 0.0)
+	check(powers.toggle_strides(), "from standing")
+	for k in 7:
+		driver.steer(0.0, 0.0)
+		simulate(machine, 1.0, _step)
+	check(powers.striding and driver.get_speed() > 5.0, "it strides on by itself, %.1f m/s" % driver.get_speed())
+	driver.steer(-1.0, 0.0)
+	simulate(machine, 0.1, _step)
+	check(not powers.striding, "until the stick is pulled back")
+	driver.steer(0.0, 0.0)
+	driver.armed = true
+	check(not powers.toggle_strides(), "and not at all with the ray out")
+
+
 func test_a_scan_counts_what_is_there() -> void:
 	_take()
 	var other := director.spawn_machine(Vector3(120, 0, 0))

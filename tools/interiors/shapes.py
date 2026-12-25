@@ -302,7 +302,7 @@ class Maker(Kit):
             P[:, j, 2] = z + a * np.sin(t * folds * 2 * np.pi + 0.5 * low * np.sin(t * 5 + ph[3])) + belly * np.sin(v * np.pi)
         run = np.linspace(0, x1 - x0, n + 1) if edge == 0 else np.linspace(x1 - x0, 0, n + 1)
         uv = np.dstack(np.meshgrid(run, -(np.arange(rows + 1) / rows * (y1 - y0)), indexing="ij"))
-        self.grid(P, code, uv, both=both)
+        self.grid(P, code, uv, both=both, par=float(edge))
 
     # --- Turned, swept, grown -------------------------------------------------------------------------------------
 

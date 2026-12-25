@@ -44,6 +44,8 @@ var right := 0.0
 var halted := false
 ## 0 .. 1 of a long stride, as MachinePowers allows it.
 var strides := 0.0
+## It walks on without the stick, until this is pulled back.
+var onwards := false
 ## Something else moves the body for a moment, e.g. a stomp: no walking.
 var busy := false
 ## The world yaw it walks along. Never wrapped.
@@ -90,6 +92,9 @@ func take(yaw: float) -> void:
 ## What the stick says, once per tick.
 func steer(ahead: float, aside: float) -> void:
 	forward = clampf(ahead, -1.0, 1.0)
+	if onwards:
+		onwards = forward > -0.2
+		forward = 1.0 if onwards else forward
 	right = signf(aside) * smoothstep(0.12, 1.0, absf(aside))
 	if absf(forward) < 0.1 and right == 0.0:
 		_let_go = true

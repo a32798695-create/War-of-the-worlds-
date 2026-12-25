@@ -21,6 +21,7 @@ from shapes import CURTAINS, ROOT, Maker
 CACHE = os.path.join(ROOT, "tools", "world", "_cache", "kit_homes.pkl")
 GROW = 0.01                 # walls, floors and ceilings run this far behind each other: no cracks
 _models = {}
+_pieces = {}
 
 
 def record(model):
@@ -196,6 +197,7 @@ class House:
         self.fit = [Maker() for _ in levels]     # joinery of each storey
         self.doors, self.movers, self.solids, self.prisms, self.uses, self.lamps, self.spots, self.panes = [], [], [], [], [], [], [], []
         self.charts, self.flights, self.curtains, self.dark = [], [], [], []
+        self.passages = []                       # middle, normal, width, room, room: openings without a door
 
     def room(self, name, kind, paper, floor, space=None, **kw):
         r = Room(self, name, kind, space, paper, floor, **kw)
@@ -209,7 +211,9 @@ class House:
         key = (name, seed, tuple(sorted(kw.items())))
         if key not in self.library:
             self.library[key] = len(self.pieces)
-            self.pieces.append(Piece(name, seed, kw))
+            if key not in _pieces:
+                _pieces[key] = Piece(name, seed, kw)
+            self.pieces.append(_pieces[key])
             self.names.append(name)
         item = self.library[key]
         piece = self.pieces[item]
@@ -262,6 +266,7 @@ class House:
         """Between rooms a and b at a point of the wall between them, which runs along "x" or "z"."""
         n = np.array([0.0, 1.0]) if along == "x" else np.array([1.0, 0.0])
         y = max(a.level(), b.level())
+        x, z = self._fit_way(a, b, x, z, n, y, w)
         def pick(room, face):
             e = [v for v in self.find_edges((x, z), face, 0.45, y + 0.5, w) if v[0].room is room]
             if not e:
@@ -281,10 +286,41 @@ class House:
         with self.frame(self.fit[zb.storey], zb, ib, y) as L:
             joinery.casing(self.fit[zb.storey], sb - w / 2, sb + w / 2, 0.0, h)
 
+    def _fit_way(self, a, b, x, z, n, y, w):
+        """The nearest place where a doorway fits into one stretch of wall on both sides."""
+        t = np.array([n[1], n[0]])
+        spans = []
+        for room in (a, b):
+            face = n if self._side(room, x, z, n) else -n
+            found = []
+            for q in room.zones:
+                if not q.y0 - 0.6 < y + 0.5 < float(np.max(q.top(q.poly[:, 0], q.poly[:, 1]))):
+                    continue
+                for i in range(len(q.poly)):
+                    p0, p1 = q.edge(i)
+                    d = (p1 - p0) / np.linalg.norm(p1 - p0)
+                    if np.array([-d[1], d[0]]) @ face > 0.98 and abs((p0 - (x, z)) @ n) < 0.45:
+                        found.append(sorted((p0 @ t, p1 @ t)))
+            spans.append(found)
+        here = np.array([x, z]) @ t
+        best = None
+        for p in spans[0]:
+            for q in spans[1]:
+                lo, hi = max(p[0], q[0]) + w / 2 + 0.005, min(p[1], q[1]) - w / 2 - 0.005
+                if hi >= lo:
+                    s = float(np.clip(here, lo, hi))
+                    if best is None or abs(s - here) < abs(best - here):
+                        best = s
+        if best is None or abs(best - here) > 0.7:
+            raise ValueError(f"no room for a way between {a.name} and {b.name} at {x}, {z}: {best}")
+        return tuple(np.array([x, z]) + t * (best - here))
+
     def passage(self, a, b, x, z, along, w=1.0, h=2.05, code=None):
         """An opening without a door."""
         n = np.array([0.0, 1.0]) if along == "x" else np.array([1.0, 0.0])
         y = max(a.level(), b.level())
+        x, z = self._fit_way(a, b, x, z, n, y, w)
+        self.passages.append((np.array([x, y + 1.0, z]), np.array([n[0], 0.0, n[1]]), w, a.index, b.index))
         e = []
         for room in (a, b):
             face = n if self._side(room, x, z, n) else -n
@@ -424,7 +460,7 @@ class House:
             top, back = rise * n, going * (n - 1)
             foot = 0.30 * going / rise * 0
             # Ramp from the edge of the first step to the upper floor.
-            r = [(0, 0, 0.30), (width, 0, 0.30), (0, 0, -back - going), (width, 0, -back - going), (0, top, -back), (width, top, -back), (0, top, -back - 0.02), (width, top, -back - 0.02)]
+            r = [(0, 0, 0.30), (width, 0, 0.30), (0, 0, -back - 0.02), (width, 0, -back - 0.02), (0, top, -back), (width, top, -back), (0, top, -back - 0.02), (width, top, -back - 0.02)]
             self.prisms.append(([(M @ [*p, 1])[:3] for p in r], 0))
             for sx, kind in ((0.0, kw.get("left", "wall")), (width, kw.get("right", "open"))):
                 if kind == "open":
