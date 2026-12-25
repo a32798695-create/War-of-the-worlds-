@@ -227,6 +227,7 @@ class Shape:
         the inside of the body lies."""
         side, band = self.side(), self.band()
         whole = join(side, band)
+        whole.metal[:] = True
         smooth(whole, 180.0)
         n = whole.v[:, :, N].copy()
         # The sheet ends in the middle of the car, where its other half begins.

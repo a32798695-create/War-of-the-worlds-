@@ -11,7 +11,7 @@ from sheets import P
 from thinning import thin
 
 # Parts of a car that move or light up (shaders/vehicles/car_state.gdshaderinc).
-BODY, WHEEL, DOOR_LEFT, DOOR_RIGHT, HEAD, TAIL, REVERSE, LEFT, RIGHT = 0, 1, 5, 6, 7, 8, 9, 10, 11
+BODY, WHEEL, DOOR_LEFT, DOOR_RIGHT, HEAD, TAIL, REVERSE, LEFT, RIGHT, BLUR, WIPER = 0, 1, 5, 6, 7, 8, 9, 10, 11, 18, 22
 FLAT = (6, 7)
 BLACK = dict(code="paint_metal", tint=(0.045, 0.045, 0.048))
 GREY = dict(code="paint_metal", tint=(0.12, 0.12, 0.125))
@@ -45,6 +45,12 @@ def road_wheel(k, x, z, r, w, style, side, part=0):
             tyre = [(ri, -o * 0.94), (r * 0.93, -o), (r, -o * 0.70), (r, o * 0.70), (r * 0.965, o * 0.93), (r * 0.90, o), (ri * 1.03, o * 0.95), (ri, o * 0.84)]
             k.lathe(tyre if k.lod == 0 else [tyre[1], tyre[2], tyre[3], tyre[5], tyre[7]], n, "RUBBER")
             _rim(k, ri, o, style, n)
+            if part and getattr(k, "drive", False):
+                # What is left of the spokes to the eye when the wheel turns fast.
+                put(k, part - WHEEL + BLUR)
+                tone = SILVER if style != "steel" else dict(code="paint_metal", tint=(0.20, 0.20, 0.21))
+                for r0, h0, r1, h1, share in ((0.935, 0.70, 0.70, 0.80, 0.52), (0.70, 0.80, 0.36, 0.90, 0.68)):
+                    k.lathe([(ri * r0, o * h0), (ri * r1, o * h1)], n, tone["code"], tint=tuple(share * np.array(tone["tint"])))
     put(k, 0)
 
 
@@ -292,11 +298,13 @@ def _bumper_ends(shape, flank, s):
     """The bumpers reach round the corners as far as the wheels."""
     b = s["bumper"]
     R = s["wheel"][0] + s.get("clear", 0.052)
-    for z, end, (y0, y1) in ((s["axles"][0], -1, b["front"]), (s["axles"][1], 1, b["rear"])):
-        z0 = z + end * (R + 0.075)
-        z1 = end * 9.0
-        q = box(min(z0, z1), max(z0, z1), y0 - 0.5, y1 - 0.004)
-        flank = raised(flank, q, (2, 1), 0.012, **b["finish"])
+    for z, end, top in ((s["axles"][0], -1, shape.nose(b["front"][1])), (s["axles"][1], 1, shape.tail(b["rear"][1]))):
+        y = float(np.interp(top, shape.s, shape.rim[:, 1]))
+        z0, z1 = z + end * (R + 0.075), end * 9.0
+        q = box(min(z0, z1), max(z0, z1), y - 1.0, y)
+        flank = stamp(flank, q, **b["finish"])
+        if shape.lod == 0:
+            flank = stamp(flank, box(*sorted((z0, z0 - end * 0.006)), y - 1.0, y), "RUBBER")
     return flank
 
 
@@ -356,8 +364,7 @@ def _face_front(k, shape, band, s, glass):
         q = _slab(shape, lo + 0.004, hi - 0.004, x0, x1, 0.014 if x1 < 2 else 0.0, n)
         if kind == "head":
             if lod == 0:
-                band, back = recess(band, q, 0.040, SILVER, dict(code="paint_metal", tint=(0.20, 0.20, 0.21)))
-                band = join(band, _lens(back, q, 0.034))
+                band, _ = recess(band, q, 0.040, SILVER, dict(code="paint_metal", tint=(0.20, 0.20, 0.21)))
                 _bowls(k, shape, lo, hi, x0, x1, f.get("bowls", 1))
             else:
                 band = stamp(band, q, "GLASS", FLAT, tint=(0.05, 0.05, 0.0), par=9)
@@ -368,10 +375,6 @@ def _face_front(k, shape, band, s, glass):
         for x0, x1, a, c in f.get("mouths", ()):
             band, _ = recess(band, _slab(shape, shape.nose(a), shape.nose(c), x0, x1, 0.02, 2), 0.05, BLACK, dict(code="RUBBER"))
     return band
-
-
-def _lens(back, q, up):
-    return Sheet()
 
 
 def _lamp(band, q, finish, part, k):
@@ -504,11 +507,15 @@ def _small_things(k, shape, s):
             put(k, 0)
     # Wipers, aerial, exhaust.
     s0 = shape.over(s["screen"][0])
-    for x, l in ((-0.50, 0.46), (0.06, 0.44)):
+    k.wipers = []
+    for i, (x, l) in enumerate(((-0.50, 0.46), (0.06, 0.44))):
         a, c = shape.at(s0 - 0.035, x, 0.018), shape.at(s0 + 0.035, x + l * 0.45, 0.014)
         e, g = shape.at(s0 + 0.012, x + 0.10, 0.013), shape.at(s0 + 0.045, x + l + 0.06, 0.013)
+        put(k, WIPER + i)
         k.beam(a, c, 0.016, 0.010, caps=False, **BLACK)
         k.beam(e, g, 0.012, 0.014, "RUBBER", caps=False)
+        put(k, 0)
+        k.wipers.append(a)
     if s.get("exhaust"):
         x, y = s["exhaust"]
         z = float(shape.line[-1, 0])
@@ -569,6 +576,8 @@ def saloon():
              axles=(-1.36, 1.28), wheel=(0.31, 0.19, "cap"), windows=[(None, 0.105), (0.195, None)], doors=[(-0.90, 0.15, 0.285), (0.15, 0.885, 0.285, 0.10)], screen=(-1.00, -0.335), rear=(0.72, 1.285), trim="chrome",
              bumper=dict(front=(0.24, 0.492), rear=(0.26, 0.532), finish=GREY), front=dict(band=(0.525, 0.665), grille=(0.33, dict(code="CHROME"), 4), lamps=[(0.375, 0.665, "head"), (0.675, 9.0, "turn")], bowls=2, mouths=[(-0.40, 0.40, 0.29, 0.36)]),
              tail=dict(band=(0.665, 0.855), lamps=[(0.40, 0.475, "reverse"), (0.475, 0.56, "turn"), (0.56, 9.0, "tail")]), moulding=(0.545, 0.045, GREY), exhaust=(0.45, 0.235))
+    s["boot"] = (1.40, 0.575)
+    s["cabin"] = dict(seat=(-0.36, 0.50, 0.02), back=1.22, floor_end=0.62, rear=((0.475, 0.80), 0.66, dict(back=0.46)), tone=(0.115, 0.115, 0.125), low_tone=(0.075, 0.075, 0.08), cloth=(0.16, 0.165, 0.19), carpet=(0.085, 0.085, 0.095), lining=(0.50, 0.49, 0.46))
     return s
 
 

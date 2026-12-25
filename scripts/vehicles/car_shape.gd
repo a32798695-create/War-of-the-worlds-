@@ -23,9 +23,10 @@ extends Resource
 @export_group("Places")
 ## The DriverSeat.
 @export var seat := Vector3(-0.36, 0.52, -0.05)
-## Lower end of the axis round which the driver's door turns, and how long the door is.
-@export var hinge := Vector3(-0.84, 0.29, -0.87)
-@export var door_length := 1.0
+## The line round which the driver's door turns, and how long the door is.
+@export var hinge_low := Vector3(-0.83, 0.36, -0.91)
+@export var hinge_top := Vector3(-0.80, 0.78, -0.91)
+@export var door_length := 1.05
 ## Middle of the lamps on the passenger's side; the others lie opposite.
 @export var head_lamp := Vector3(0.52, 0.62, -2.17)
 @export var tail_lamp := Vector3(0.58, 0.70, 2.17)
@@ -34,6 +35,18 @@ extends Resource
 @export var bonnet := Vector3(0.0, 0.85, -1.5)
 ## Middle of the inside mirror.
 @export var mirror := Vector3(0.0, 1.22, -0.42)
+@export_group("What moves inside")
+## Steering wheel: its middle and the way it looks.
+@export var rim := Vector3(-0.36, 0.86, -0.40)
+@export var rim_axis := Vector3(0.0, 0.4067, 0.9135)
+## Where the needles of the two dials turn, and the way the dials look.
+@export var speed_dial := Vector3.ZERO
+@export var revs_dial := Vector3.ZERO
+@export var dial_axis := Vector3(0.0, 0.2955, 0.9553)
+@export var pedals := Vector3.ZERO
+@export var lever := Vector3.ZERO
+@export var wipers := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
+@export var screen_axis := Vector3(0.0, 0.8, -0.6)
 
 
 ## Where the hub of a wheel is when the car stands: 0 front left, 1 front right, 2 rear left,

@@ -9,7 +9,7 @@ from kernel import CODE, unit
 P, N, T, Q = slice(0, 3), slice(3, 6), slice(6, 8), slice(8, 11)
 WIDTH = 11
 EPS = 1e-7
-KEYS = ("v", "code", "tint", "par", "part", "own", "lane")
+KEYS = ("v", "code", "tint", "par", "part", "own", "lane", "metal")
 
 
 class Sheet:
@@ -26,6 +26,8 @@ class Sheet:
         self.own = np.zeros(n, int)
         # Column of the band, counted from the flank; -1 elsewhere.
         self.lane = np.full(n, -1)
+        # Whether it is the body itself, with an inside under it.
+        self.metal = np.zeros(n, bool)
 
     def __len__(self):
         return len(self.v)
