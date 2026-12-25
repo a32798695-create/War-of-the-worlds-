@@ -183,6 +183,12 @@ func close_ground(_id: int) -> void:
 	pass
 
 
+## Whether a building stands at a place (its outline grown by margin) that a foot of more than
+## strength 1 brings down. Not so halls, towers, churches and what lies in ruins already.
+func can_be_trodden(_at: Vector3, _margin := 0.0) -> bool:
+	return false
+
+
 ## Heavy impact: flatten trees and fences, leave a dent or scorch mark.
 ## kind is &"foot", &"beam", &"strike", &"emergence", or &"bump" for a car that runs into light
 ## fences, signs and bins. Strengths go from 0 to 1; a foot above 1 also treads down the house

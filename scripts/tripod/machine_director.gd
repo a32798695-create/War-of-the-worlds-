@@ -241,9 +241,11 @@ func _process(_delta: float) -> void:
 	_follow_sun()
 	for machine: Harrow in _machines:
 		var d := eye.distance_to(machine.global_position + Vector3.UP * 25.0)
-		machine.real_lamps = d < lit_distance and lit < lit_machines
+		# The player's own machine is always the one that matters, wherever the camera is.
+		var own := machine.driver != null
+		machine.real_lamps = own or d < lit_distance and lit < lit_machines
 		if machine.real_lamps:
 			lit += 1
-		machine.tier = Harrow.Tier.NEAR if d < middle_distance else (Harrow.Tier.MIDDLE if d < far_distance else Harrow.Tier.FAR)
+		machine.tier = Harrow.Tier.NEAR if own or d < middle_distance else (Harrow.Tier.MIDDLE if d < far_distance else Harrow.Tier.FAR)
 		machine.model.update_lod(eye)
 		machine.model.shade.update(d)

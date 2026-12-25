@@ -27,6 +27,9 @@ var lit := false
 var floor_level := 0.0
 ## Where each beam meets the ground.
 var spots: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Fastest turn of the gimbals, rad/s, and how quickly it builds up.
+var rate := 0.0
+var gain := 0.0
 
 var _config: HarrowConfig
 var _yaw := PackedFloat32Array([0.0, 0.0])
@@ -43,6 +46,8 @@ var _lights: Array[SpotLight3D] = []
 
 func _init(config: HarrowConfig, seed_value: int) -> void:
 	_config = config
+	rate = config.lamp_rate
+	gain = config.lamp_acceleration
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value * 31 + 5
 	for i in LAMPS:
@@ -97,9 +102,9 @@ func advance(dt: float, pose: HarrowPose) -> void:
 
 
 ## New rate of a heavy motor that brakes in time for its goal.
-func _servo(error: float, rate: float, dt: float) -> float:
-	var fastest := minf(_config.lamp_rate, sqrt(2.0 * _config.lamp_acceleration * absf(error)) * 0.9)
-	return move_toward(rate, signf(error) * fastest, _config.lamp_acceleration * dt)
+func _servo(error: float, now: float, dt: float) -> float:
+	var fastest := minf(rate, sqrt(2.0 * gain * absf(error)) * 0.9)
+	return move_toward(now, signf(error) * fastest, gain * dt)
 
 
 ## Show this frame's light. real adds true light sources, for the machines the

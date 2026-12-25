@@ -45,8 +45,8 @@ func set_lively(_on: bool) -> void:
 	pass
 
 
-## Seen, or only its shadow.
-func set_shown(_on: bool) -> void:
+## Seen, or only its shadow. Without a head it is what somebody at the wheel sees of themselves.
+func set_shown(_on: bool, _headless := false) -> void:
 	pass
 
 

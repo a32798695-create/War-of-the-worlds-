@@ -431,6 +431,10 @@ func close_ground(id: int) -> void:
 	scars.close_hole(id)
 
 
+func can_be_trodden(at: Vector3, margin := 0.0) -> bool:
+	return _ready_to_stream and impacts.house_to_fall(at, margin) >= 0
+
+
 func apply_impact(position_: Vector3, radius: float, strength: float, kind: StringName) -> void:
 	if _ready_to_stream:
 		impacts.apply(position_, radius, strength, kind)

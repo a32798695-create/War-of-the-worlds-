@@ -65,8 +65,8 @@ func follow(focus: Vector3, delta: float) -> void:
 ## Above strength 1 it is a foot that does not look for free ground: a house under it comes down.
 func _foot(position: Vector3, radius: float, strength: float) -> void:
 	if strength > 1.0:
-		var row := _building_at(position, radius * 0.6)
-		if row >= 0 and world.kit.can_fall((world.data.tables["object_kind"] as PackedInt32Array)[row]):
+		var row := house_to_fall(position, radius * 0.6)
+		if row >= 0:
 			bring_down(row)
 	_mark(position, radius, 0.0, clampf(strength, 0.0, 1.0))
 	_fell(position, radius + 0.9, 0.0)
@@ -269,6 +269,15 @@ func _thrown(place: Transform3D, off: Vector2, radius: float) -> Transform3D:
 
 
 # --- Buildings and vehicles on fire -----------------------------------------------------------------------------
+
+## Row of the building at a place, if it is one that can fall and still stands; else -1.
+func house_to_fall(at: Vector3, margin: float) -> int:
+	var row := _building_at(at, margin)
+	if row < 0 or not world.kit.can_fall((world.data.tables["object_kind"] as PackedInt32Array)[row]):
+		return -1
+	var xform: PackedFloat32Array = world.data.tables["object_xform"]
+	return -1 if world.damage.of(key_at(xform[row * 12 + 3], xform[row * 12 + 11]), row).fallen else row
+
 
 ## Row of the building that covers a point (grown by a margin), or -1.
 func _building_at(position: Vector3, margin: float) -> int:
