@@ -240,6 +240,50 @@ func test_every_button_of_the_machine_works() -> void:
 	check(not UiLessons.is_learned(UiLessons.Lesson.GAZE) or not UiLessons.is_learned(UiLessons.Lesson.WALK), "the lessons of the others stay")
 
 
+## Steps and the ray are felt in the hand, as pulses with pauses and never as a hum; who switched it off
+## feels nothing.
+func test_the_hand_feels_the_machine() -> void:
+	Game.choose_mode(Game.Mode.TRIPOD)
+	await start(&"quiet")
+	var leader := Game.player as MachinePlayer
+	for i in 40:
+		if leader.is_in_control():
+			break
+		await seconds(0.5)
+	var buzz := screen().find_children("*", "UiBuzz", true, false)[0] as UiBuzz
+	var felt: Array[Vector2] = []
+	var clock := [0.0]
+	buzz.motor = func(length: float, force: float) -> void:
+		felt.append(Vector2(clock[0], length))
+		check(force > 0.0 and force <= 1.0, "a force the motor knows (%.2f)" % force)
+	var walk := func(length: float) -> void:
+		for i in int(length * 60.0):
+			await get_tree().physics_frame
+			clock[0] += 1.0 / 60.0
+	await walk.call(2.0)
+	felt.clear()
+	Input.action_press(&"machine_forward")
+	await walk.call(8.0)
+	Input.action_release(&"machine_forward")
+	check(felt.size() >= 3, "its own steps are felt (%d in 8 s)" % felt.size())
+	await walk.call(3.0)
+	felt.clear()
+	screen().find_children("*", "UiTouch", true, false)[0].call(&"send", &"machine_fire", true)
+	await walk.call(5.0)
+	screen().find_children("*", "UiTouch", true, false)[0].call(&"send", &"machine_fire", false)
+	check(felt.size() >= 6, "the ray beats (%d in 5 s)" % felt.size())
+	for i in range(1, felt.size()):
+		var gap := felt[i].x - felt[i - 1].x
+		check(gap > felt[i - 1].y * 1.9 and gap > 0.15, "with a pause after each beat (%.2f s after %.2f s)" % [gap, felt[i - 1].y])
+	Settings.set_value(&"controls", &"vibration", false)
+	felt.clear()
+	Input.action_press(&"machine_forward")
+	await walk.call(4.0)
+	Input.action_release(&"machine_forward")
+	check(felt.is_empty(), "switched off nothing is felt")
+	Settings.set_value(&"controls", &"vibration", true)
+
+
 ## The page about the controls names every button of every layout.
 func test_the_guide_explains_every_button() -> void:
 	for kind: UiTouchLayouts.Kind in UiTouchLayouts.Kind.values():
