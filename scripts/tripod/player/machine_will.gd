@@ -144,6 +144,10 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _machine == null or not is_in_control():
 		return
+	# The engine makes a mouse out of every finger. The finger that changes from a gamepad to the glass
+	# must not fire.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
 	if event.is_action_pressed(&"machine_fire"):
 		trigger.press(aim.point)
 	elif event.is_action_released(&"machine_fire"):

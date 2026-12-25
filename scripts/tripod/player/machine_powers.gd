@@ -160,30 +160,37 @@ func _shake_ground(at: Vector3) -> void:
 
 # --- Long strides ----------------------------------------------------------------------------------
 
-## Begin, or stop before the breath is out.
+## Begin, or stop before the breath is out. It strides on by itself, and the stick only steers.
 func toggle_strides() -> bool:
 	if striding:
 		stop_strides()
 		return true
-	if breath < BREATH_LEAST or stomp != Stomp.NONE:
+	if not _can_stride():
 		return false
 	striding = true
 	_driver.halted = false
+	_driver.onwards = true
 	_driver.answer(&"stride")
 	Sfx.play_3d(&"stride_wind" if Sfx.has_sound(&"stride_wind") else &"machine_vent", _machine.get_crown(), 2.0)
 	changed.emit(&"stride")
 	return true
 
 
+## Not with the ray out, nor with a foot in the air.
+func _can_stride() -> bool:
+	return breath >= BREATH_LEAST and stomp == Stomp.NONE and not _driver.armed
+
+
 func stop_strides() -> void:
 	if striding:
 		striding = false
+		_driver.onwards = false
 		changed.emit(&"stride")
 
 
 func _advance_strides(dt: float) -> void:
 	var walk := _machine.walk
-	if striding and (_driver.halted or _driver.armed or _driver.forward < 0.1):
+	if striding and (_driver.halted or _driver.armed or not _driver.onwards):
 		stop_strides()
 	breath = clampf(breath + (-dt / BREATH if striding else dt / BREATH_BACK), 0.0, 1.0)
 	if striding and breath <= 0.0:
@@ -256,7 +263,7 @@ func get_entries() -> Array[Dictionary]:
 	return [
 		{"id": &"scan", "action": &"machine_scan", "title": "Scan", "ready": scan_wait <= 0.0, "active": is_scan_known(), "share": 1.0 - scan_wait / SCAN_RESTS},
 		{"id": &"stomp", "action": &"machine_stomp", "title": "Stomp", "ready": stomp == Stomp.NONE and stomp_wait <= 0.0, "active": stomp != Stomp.NONE, "share": 1.0 - stomp_wait / STOMP_RESTS},
-		{"id": &"stride", "action": &"machine_stride", "title": "Long strides", "ready": striding or breath >= BREATH_LEAST, "active": striding, "share": breath},
+		{"id": &"stride", "action": &"machine_stride", "title": "Long strides", "ready": striding or _can_stride(), "active": striding, "share": breath},
 	]
 
 
