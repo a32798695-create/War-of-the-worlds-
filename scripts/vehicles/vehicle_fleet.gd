@@ -142,9 +142,10 @@ func bring(id: int, of: StringName, at: Transform3D) -> Car:
 
 ## Back into the world, where it stands.
 func return_car(car: Car) -> void:
-	cars.erase(car)
-	Game.world.place_object(car.id, car.global_transform)
-	car.queue_free()
+	# If the world does not take it now it stays a car of its own, and nobody loses it.
+	if Game.world.place_object(car.id, car.global_transform):
+		cars.erase(car)
+		car.queue_free()
 
 
 func _physics_process(delta: float) -> void:
@@ -156,7 +157,7 @@ func _physics_process(delta: float) -> void:
 	_wait = LOOK
 	_look_round()
 	for car in cars.duplicate():
-		if car != ride.car and car.id >= 0 and car.rested > 1.0 and car.global_position.distance_to(_focus.global_position) > AWAY:
+		if car != ride.car and car.id >= 0 and car.is_parked() and car.global_position.distance_to(_focus.global_position) > AWAY:
 			return_car(car)
 
 

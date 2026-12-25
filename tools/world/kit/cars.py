@@ -6,7 +6,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 from carbody import Shape
-from sheets import N, Sheet, add_to, along, box, edges, grown, join, rounded, smooth, split, stamp, wall
+from sheets import Sheet, add_to, along, box, circle, edges, grown, join, rounded, smooth, split, stamp, wall
 from sheets import P
 from thinning import thin
 
@@ -151,21 +151,10 @@ def raised(sheet, q, ax, by, where=None, slope=0.004, **kw):
     a, rest = split(sheet, q, ax, where)
     if not len(a):
         return rest
-    e = edges(a, q, ax)
-    side = wall(e, along((by, 0.0, 0.0)), face_out=False, **kw)
-    side.v[:, :, N] *= 1
+    side = wall(edges(a, q, ax), along((by, 0.0, 0.0)), face_out=False, **kw)
     a.v[:, :, 0] += by
     a.paint(**kw)
-    # The walls run from the paint up to the piece and are seen from outside.
-    side = _outward(side)
     return join(rest, a, side)
-
-
-def _outward(s):
-    out = s.pick(slice(None))
-    out.v = out.v[:, ::-1].copy()
-    out.v[:, :, N] *= -1
-    return out
 
 
 def recess(band, q, depth, wall_kw, back_kw, ax=FLAT, way=(0.0, 0.0, 1.0)):
@@ -215,6 +204,8 @@ def car(k, s, wheels=True):
         glass.append(g)
     if lod < 3:
         for z in s["axles"]:
+            if s.get("flare") and lod < 2:
+                flank = stamp(flank, circle(z, wr + 0.012, R + s["flare"], 30 if lod == 0 else 14), **BLACK)
             flank = arch(flank, z, wr + 0.012, R, lod)
     # The lower edge is black plastic or painted dark against stones.
     if lod < 2 and s.get("skirt", 0.075):
@@ -433,6 +424,9 @@ def _face_rear(k, shape, band, s, glass):
             finish, part = {"tail": (RED, TAIL), "reverse": (WHITE, REVERSE), "turn": (ORANGE, LEFT)}[kind]
             e = 0.004 if lod == 0 else 0.0
             band = _lamp(band, _slab(shape, hi + e, lo - e, a + e, c - e, 0.0), finish, part, k)
+        for a, c, y0, y1, kind in t.get("more", ()):
+            finish, part = {"reverse": (WHITE, REVERSE), "turn": (ORANGE, LEFT)}[kind]
+            band = _lamp(band, _slab(shape, shape.tail(y1), shape.tail(y0), a + 0.004, c - 0.004, 0.0), finish, part, k)
     return band
 
 
@@ -581,9 +575,172 @@ def saloon():
     return s
 
 
+def hatchback():
+    """A small three-door car, tall for its length."""
+    path = [(-1.72, 0.215, 0.0, 0.05, 0.05), (-1.825, 0.255, 0.05, 0.05, 0.08), (-1.865, 0.470, 0.03, 0.045, 0.085), (-1.800, 0.500, 0.015, 0.045, 0.085), (-1.765, 0.700, 0.06, 0.05, 0.075, 0.016),
+            (-0.955, 0.940, 0.07, 0.045, 0.055), (-0.275, 1.415, 0.15, 0.040, 0.040, 0.026), (1.02, 1.415, 0.12, 0.045, 0.030, 0.010), (1.545, 0.955, 0.06, 0.050, 0.045, 0.016),
+            (1.700, 0.560, 0.03, 0.050, 0.065, 0.010), (1.790, 0.530, 0.03, 0.045, 0.075), (1.785, 0.275, 0.06, 0.050, 0.070), (1.67, 0.225, 0.0, 0.05, 0.05)]
+    s = dict(path=path, width=[(-1.90, 0.700), (-1.75, 0.752), (-1.40, 0.808), (-0.7, 0.830), (0.7, 0.830), (1.3, 0.812), (1.65, 0.775), (1.82, 0.720)], belt=[(-1.9, 0.90), (-0.9, 0.915), (0.3, 0.945), (1.2, 0.985), (1.82, 0.985)],
+             axles=(-1.18, 1.14), wheel=(0.29, 0.175, "steel"), windows=[(None, 0.30), (0.40, None)], doors=[(-0.83, 0.345, 0.285)], screen=(-0.925, -0.305), rear=(1.075, 1.505), rear_pillar=0.07, trim="black",
+             bumper=dict(front=(0.24, 0.487), rear=(0.26, 0.545), finish=BLACK), front=dict(band=(0.525, 0.672), grille=(0.27, BLACK, 3), lamps=[(0.33, 0.585, "head"), (0.595, 9.0, "turn")], bowls=1, mouths=[(-0.34, 0.34, 0.285, 0.355)]),
+             tail=dict(band=(0.615, 0.875), lamps=[(0.49, 9.0, "tail")], more=[(0.49, 9.0, 0.735, 0.79, "turn"), (0.49, 0.60, 0.615, 0.665, "reverse")]), moulding=(0.545, 0.05, BLACK), exhaust=(-0.42, 0.235), mirror=-0.60)
+    s["boot"] = (1.045, 0.60)
+    s["cabin"] = dict(seat=(-0.34, 0.545, -0.02), back=1.50, floor_end=0.62, rear=((0.52, 0.72), 0.62, dict(back=0.44)), tone=(0.10, 0.10, 0.105), low_tone=(0.13, 0.13, 0.14), cloth=(0.13, 0.15, 0.22), carpet=(0.07, 0.07, 0.075), lining=(0.52, 0.51, 0.48))
+    return s
+
+
+def estate():
+    """A long family estate with rails on its roof."""
+    path = [(-2.10, 0.225, 0.0, 0.05, 0.05), (-2.21, 0.265, 0.05, 0.05, 0.075), (-2.255, 0.490, 0.03, 0.045, 0.080), (-2.185, 0.520, 0.015, 0.045, 0.080), (-2.150, 0.710, 0.05, 0.05, 0.070, 0.018),
+            (-1.05, 0.930, 0.07, 0.045, 0.055), (-0.33, 1.425, 0.15, 0.040, 0.040, 0.030), (1.80, 1.440, 0.12, 0.045, 0.030, 0.010), (2.115, 0.985, 0.05, 0.050, 0.045, 0.012),
+            (2.155, 0.565, 0.02, 0.050, 0.060), (2.250, 0.535, 0.03, 0.045, 0.070), (2.240, 0.285, 0.06, 0.050, 0.065), (2.12, 0.235, 0.0, 0.05, 0.05)]
+    s = dict(path=path, width=[(-2.28, 0.745), (-2.12, 0.796), (-1.75, 0.850), (-0.9, 0.875), (0.9, 0.875), (1.7, 0.860), (2.1, 0.820), (2.28, 0.765)], belt=[(-2.3, 0.915), (-1.0, 0.915), (0.2, 0.940), (1.4, 0.965), (2.3, 0.965)],
+             axles=(-1.40, 1.36), wheel=(0.315, 0.195, "alloy"), windows=[(None, 0.095), (0.185, 0.865), (0.955, None)], doors=[(-0.93, 0.14, 0.295), (0.14, 0.905, 0.295, 0.10)], screen=(-1.02, -0.365), rear=(1.845, 2.085), rear_pillar=0.075, trim="chrome",
+             bumper=dict(front=(0.25, 0.507), rear=(0.27, 0.550), finish=GREY), front=dict(band=(0.540, 0.682), grille=(0.33, dict(code="CHROME"), 3), lamps=[(0.375, 0.690, "head"), (0.700, 9.0, "turn")], bowls=2, mouths=[(-0.42, 0.42, 0.30, 0.37)]),
+             tail=dict(band=(0.600, 0.940), lamps=[(0.62, 9.0, "tail")], more=[(0.62, 9.0, 0.775, 0.835, "turn"), (0.62, 9.0, 0.60, 0.655, "reverse")]), moulding=(0.56, 0.045, GREY), exhaust=(0.47, 0.245))
+    s["boot"] = (1.80, 0.62)
+    s["extra"] = _rails
+    s["cabin"] = dict(seat=(-0.37, 0.52, 0.0), back=2.06, floor_end=0.62, rear=((0.50, 0.80), 0.68, dict(back=0.47)), tone=(0.20, 0.185, 0.16), low_tone=(0.10, 0.095, 0.085), cloth=(0.26, 0.235, 0.20), carpet=(0.10, 0.09, 0.08), lining=(0.54, 0.51, 0.46))
+    return s
+
+
+def _rails(k, shape, s):
+    """Two rails along the roof, on feet."""
+    if k.lod > 1:
+        return
+    z0, z1 = s["screen"][1] + 0.28, s["rear"][0] - 0.16
+    for side in (-1, 1):
+        pts = []
+        for z in np.linspace(z0, z1, 5 if k.lod == 0 else 2):
+            t = shape.over(z)
+            p = shape.at(t, float(shape.edge_x(t)) - 0.045, 0.052)
+            pts.append(p * [side, 1, 1])
+        ends = [np.array(pts[0]) + [0, -0.055, -0.07], *pts, np.array(pts[-1]) + [0, -0.055, 0.07]]
+        k.tube(ends, 0.0125, 6 if k.lod == 0 else 4, "paint_metal", tint=BLACK["tint"])
+        if k.lod == 0:
+            for p in pts[1:-1]:
+                k.beam(p, np.array(p) - [0, 0.055, 0], 0.02, 0.05, caps=False, **BLACK)
+
+
+def pickup():
+    """A plain work truck: two seats, an open bed with a tailgate."""
+    path = [(-2.30, 0.345, 0.0, 0.05, 0.05), (-2.42, 0.385, 0.05, 0.05, 0.065), (-2.455, 0.630, 0.03, 0.045, 0.070), (-2.390, 0.655, 0.015, 0.045, 0.070), (-2.360, 0.905, 0.06, 0.05, 0.060, 0.012),
+            (-1.08, 1.080, 0.07, 0.045, 0.050), (-0.505, 1.640, 0.13, 0.040, 0.040, 0.020), (0.280, 1.655, 0.11, 0.045, 0.030, 0.008), (0.405, 1.060, 0.02, 0.030, 0.0),
+            (2.390, 1.060, 0.02, 0.030, 0.0), (2.415, 0.675, 0.015, 0.040, 0.004), (2.480, 0.655, 0.02, 0.045, 0.050), (2.470, 0.405, 0.05, 0.050, 0.050), (2.35, 0.350, 0.0, 0.05, 0.05)]
+    s = dict(path=path, width=[(-2.5, 0.770), (-2.35, 0.835), (-1.9, 0.898), (-1.0, 0.920), (1.0, 0.920), (2.2, 0.916), (2.5, 0.895)], belt=[(-2.5, 1.045), (-1.0, 1.055), (0.28, 1.085), (0.45, 1.40), (2.5, 1.40)], sill=0.35, waist=0.80,
+             axles=(-1.55, 1.42), wheel=(0.37, 0.23, "steel"), clear=0.068, windows=[(None, 0.185)], doors=[(-0.985, 0.245, 0.405)], screen=(-1.045, -0.540), rear=(0.318, 0.380), rear_pillar=0.10, trim="black", gutter=0.36,
+             bumper=dict(front=(0.375, 0.647), rear=(0.395, 0.665), finish=GREY), front=dict(band=(0.675, 0.870), grille=(0.36, GREY, 3), lamps=[(0.42, 0.66, "head"), (0.672, 9.0, "turn")], bowls=1, mouths=[(-0.38, 0.38, 0.43, 0.51)]),
+             tail=dict(band=(0.695, 0.990), lamps=[(0.80, 9.0, "tail")], more=[(0.80, 9.0, 0.815, 0.875, "turn"), (0.80, 9.0, 0.695, 0.750, "reverse")]), moulding=(0.68, 0.06, BLACK), exhaust=(0.45, 0.34), gate=(1.030, 0.690, 0.085))
+    s["special"] = _bed
+    s["cabin"] = dict(seat=(-0.38, 0.72, -0.16), floor=0.42, back=0.30, floor_end=0.24, tone=(0.12, 0.12, 0.125), low_tone=(0.10, 0.10, 0.105), cloth=(0.17, 0.17, 0.18), carpet=(0.06, 0.06, 0.065), lining=(0.44, 0.43, 0.41))
+    return s
+
+
+def _bed(k, shape, band, s, glass):
+    """The open box behind the cab, with a cap on its rim, ribs and boxes over the wheels."""
+    z0, z1, deep = 0.470, 2.335, 0.42
+    s0, s1 = shape.over(z0), shape.over(z1)
+    w = float(shape.edge_x((s0 + s1) / 2)) - 0.035
+    if k.lod < 2:
+        band = stamp(band, _slab(shape, shape.over(0.415), shape.over(2.38), -9, 9), ax=FLAT, where=lambda t: t.code == 37, **BLACK)
+    q = _slab(shape, s0, s1, -w, w, 0.03 if k.lod == 0 else 0.0)
+    a, rest = split(band, q, FLAT)
+    walls = wall(edges(a, q, FLAT), along((0.0, -deep, 0.0)), "paint_metal", face_out=False, tint=(0.13, 0.13, 0.135))
+    a.v[:, :, 1] -= deep
+    a.paint("paint_metal", tint=(0.095, 0.095, 0.10))
+    if k.lod < 2:
+        y = 1.060 - deep
+        for side in (-1, 1):
+            x = sorted((side * (w - 0.20), side * (w + 0.01)))
+            k.box(x[0], x[1], y - 0.02, y + 0.20, s["axles"][1] - 0.42, s["axles"][1] + 0.42, "paint_metal", tint=(0.12, 0.12, 0.125))
+    if k.lod == 0:
+        for x in np.linspace(-0.45, 0.45, 5):
+            k.box(x - 0.02, x + 0.02, 1.060 - deep - 0.01, 1.060 - deep + 0.012, z0 + 0.02, z1 - 0.02, "paint_metal", tint=(0.125, 0.125, 0.13))
+    return join(rest, walls, a)
+
+
+def van():
+    """A delivery van with a short nose, a sliding door and two doors behind."""
+    path = [(-2.28, 0.265, 0.0, 0.05, 0.05), (-2.40, 0.305, 0.05, 0.05, 0.080), (-2.455, 0.560, 0.03, 0.045, 0.085), (-2.395, 0.588, 0.015, 0.045, 0.085), (-2.340, 0.810, 0.07, 0.05, 0.070, 0.014),
+            (-1.80, 1.120, 0.10, 0.050, 0.055, 0.020), (-0.98, 2.035, 0.26, 0.055, 0.045, 0.030), (2.235, 2.110, 0.12, 0.055, 0.035, 0.012), (2.390, 1.10, 0.30, 0.050, 0.020), (2.420, 0.605, 0.015, 0.045, 0.015),
+            (2.475, 0.585, 0.02, 0.045, 0.045), (2.465, 0.330, 0.05, 0.050, 0.045), (2.35, 0.280, 0.0, 0.05, 0.05)]
+    s = dict(path=path, width=[(-2.5, 0.735), (-2.35, 0.805), (-1.95, 0.885), (-1.4, 0.932), (-0.6, 0.950), (2.1, 0.950), (2.45, 0.930)], belt=[(-2.5, 1.10), (-1.7, 1.135), (-0.4, 1.170), (2.5, 1.170)], sill=0.27, waist=0.75, tuck=0.045, shoulder=0.018, lean=0.045, bend=0.075,
+             axles=(-1.60, 1.42), wheel=(0.34, 0.205, "steel"), windows=[(None, -0.475)], doors=[(-1.395, -0.405, 0.345), (-0.405, 0.98, 0.345)], screen=(-1.755, -1.055), pillar=0.035, trim="black", gutter=2.18,
+             bumper=dict(front=(0.29, 0.578), rear=(0.31, 0.595), finish=BLACK), front=dict(band=(0.612, 0.782), grille=(0.33, BLACK, 2), lamps=[(0.40, 0.655, "head"), (0.667, 9.0, "turn")], bowls=1, mouths=[(-0.40, 0.40, 0.335, 0.425)]),
+             tail=dict(band=(0.690, 1.100), lamps=[(0.835, 9.0, "tail")], more=[(0.835, 9.0, 0.925, 1.000, "turn"), (0.835, 9.0, 0.690, 0.760, "reverse")]), moulding=(0.60, 0.07, BLACK), exhaust=(-0.55, 0.285), mirror=-1.20)
+    s["special"] = _van_doors
+    s["cabin"] = dict(seat=(-0.42, 0.96, -0.78), floor=0.71, back=-0.34, floor_end=-0.38, tone=(0.12, 0.12, 0.13), low_tone=(0.09, 0.09, 0.095), cloth=(0.13, 0.14, 0.17), carpet=(0.055, 0.055, 0.06), lining=(0.48, 0.47, 0.44))
+    return s
+
+
+def _van_doors(k, shape, band, s, glass):
+    """Two doors behind, each with a window, and hinges at the corners."""
+    n = (3, 1, 0, 0)[k.lod]
+    q = _slab(shape, shape.tail(1.80), shape.tail(1.235), 0.085, 0.655, 0.06 if k.lod < 2 else 0.0, max(n, 1))
+    band, g = glazing(band, q, FLAT, lod=k.lod, trim="black")
+    glass.append(g)
+    if k.lod == 0:
+        band, inner = gap(band, _slab(shape, shape.tail(2.00), shape.tail(0.635), -0.785, 0.785, 0.04), FLAT, wide=0.008)
+        band = join(band, stamp(inner, _slab(shape, shape.tail(2.05), shape.tail(0.60), -0.004, 0.004), "RUBBER", FLAT))
+        for y in (0.86, 1.72):
+            for side in (-1, 1):
+                p = shape.at(shape.tail(y), 0.79, 0.004)
+                k.box(*sorted((side * (p[0] - 0.045), side * (p[0] + 0.02))), p[1] - 0.045, p[1] + 0.045, p[2] - 0.02, p[2] + 0.012, **BLACK)
+        p = shape.at(shape.tail(1.06), 0.09, 0.004)
+        k.box(0.03, 0.15, p[1] - 0.022, p[1] + 0.022, p[2] - 0.01, p[2] + 0.02, **BLACK)
+    return band
+
+
+def utility():
+    """A square four-wheel drive for farm and forest: high, upright, spare wheel behind, rack on top."""
+    path = [(-1.90, 0.465, 0.0, 0.04, 0.03), (-2.03, 0.490, 0.03, 0.04, 0.035), (-2.050, 0.670, 0.02, 0.040, 0.040), (-1.985, 0.690, 0.010, 0.035, 0.025), (-1.960, 1.060, 0.05, 0.045, 0.025, 0.006),
+            (-1.000, 1.150, 0.05, 0.040, 0.030), (-0.715, 1.790, 0.09, 0.035, 0.025, 0.010), (1.770, 1.850, 0.09, 0.045, 0.020, 0.008), (1.905, 1.120, 0.08, 0.040, 0.012), (1.930, 0.715, 0.015, 0.040, 0.012),
+            (2.020, 0.695, 0.02, 0.040, 0.030), (2.010, 0.490, 0.03, 0.040, 0.030), (1.90, 0.460, 0.0, 0.04, 0.03)]
+    s = dict(path=path, width=[(-2.1, 0.812), (-1.95, 0.850), (-1.5, 0.888), (-0.9, 0.900), (1.7, 0.900), (2.05, 0.880)], belt=[(-2.1, 1.125), (-1.0, 1.135), (2.05, 1.175)], sill=0.465, waist=0.86, tuck=0.035, shoulder=0.016, lean=0.115, bend=0.05,
+             axles=(-1.32, 1.30), wheel=(0.385, 0.240, "steel"), clear=0.088, flare=0.052, windows=[(None, 0.015), (0.115, 0.860), (0.950, None)], doors=[(-0.905, 0.065, 0.525), (0.065, 0.905, 0.525, 0.16)], screen=(-0.985, -0.742), rear=(1.812, 1.880), rear_pillar=0.10, trim="black",
+             bumper=dict(front=(0.48, 0.682), rear=(0.48, 0.705), finish=GREY), front=dict(band=(0.725, 1.000), grille=(0.40, BLACK, 5), lamps=[(0.465, 0.705, "head"), (0.725, 9.0, "turn")], bowls=1, mouths=()),
+             tail=dict(band=(0.745, 1.080), lamps=[(0.775, 9.0, "tail")], more=[(0.775, 9.0, 0.885, 0.950, "turn"), (0.775, 9.0, 0.745, 0.810, "reverse")]), moulding=(0.83, 0.07, BLACK), exhaust=(0.52, 0.475))
+    s["extra"] = _outfit
+    s["cabin"] = dict(seat=(-0.38, 0.84, -0.02), floor=0.56, back=1.74, floor_end=0.60, rear=((0.84, 0.80), 0.66, dict(back=0.46)), tone=(0.13, 0.135, 0.125), low_tone=(0.10, 0.10, 0.095), cloth=(0.19, 0.20, 0.17), carpet=(0.06, 0.06, 0.055), lining=(0.46, 0.45, 0.41))
+    return s
+
+
+def _outfit(k, shape, s):
+    """Spare wheel, and a rack of tubes on the roof."""
+    r, w, style = s["wheel"]
+    y, x = 1.005, -0.20
+    z = float(shape.at(shape.tail(y), 0.2)[2]) + 0.055
+    n = (22, 14, 8, 6)[k.lod]
+    with k.at(x, y, z + w / 2, 0.0, np.pi / 2, 0.0):
+        o, ri = w / 2, r * 0.62
+        if k.lod < 2:
+            k.lathe([(ri, -o * 0.94), (r * 0.93, -o), (r, -o * 0.70), (r, o * 0.70), (r * 0.90, o), (ri, o * 0.84)], n, "RUBBER")
+            _rim(k, ri, o, style, n)
+        else:
+            k.lathe([(r, -o), (r, o * 0.8), (ri, o)], n, "RUBBER")
+            k.lathe([(ri, o), (0.0, o * 0.6)], n, "paint_metal", tint=(0.20, 0.20, 0.21))
+    if k.lod > 1:
+        return
+    z0, z1 = -0.52, 1.58
+    top = lambda zz, xx: shape.at(shape.over(zz), xx)[1]
+    edge = float(shape.edge_x(shape.over(0.5))) - 0.05
+    up, rim = 0.075, 0.150
+    sides = 6 if k.lod == 0 else 4
+    for h in (up, rim) if k.lod == 0 else (rim,):
+        ring = [(-edge, h, z0 + 0.10), (-edge + 0.10, h, z0), (edge - 0.10, h, z0), (edge, h, z0 + 0.10), (edge, h, z1 - 0.10), (edge - 0.10, h, z1), (-edge + 0.10, h, z1), (-edge, h, z1 - 0.10)]
+        ring = [(px, top(np.clip(pz, z0 + 0.05, z1 - 0.05), abs(px)) + ph, pz) for px, ph, pz in ring]
+        k.tube(ring + ring[:1], 0.013, sides, "paint_metal", tint=BLACK["tint"])
+    for zz in np.linspace(z0 + 0.12, z1 - 0.12, 7 if k.lod == 0 else 3):
+        k.tube([(-edge, top(zz, edge) + up, zz), (edge, top(zz, edge) + up, zz)], 0.010, 4, "paint_metal", tint=BLACK["tint"])
+    if k.lod == 0:
+        for side in (-1, 1):
+            for zz in np.linspace(z0 + 0.12, z1 - 0.12, 4):
+                k.beam((side * edge, top(zz, edge) - 0.01, zz), (side * edge, top(zz, edge) + rim, zz), 0.022, 0.022, caps=False, **BLACK)
+
+
 def finish_spec(s, lod=0):
     """Fills in what is measured along the outline."""
-    shape = Shape(s["path"], s["width"], s["belt"], s.get("sill", 0.20), s.get("waist", 0.62), lod=lod)
+    shape = Shape(s["path"], s["width"], s["belt"], s.get("sill", 0.20), s.get("waist", 0.62), s.get("tuck", 0.055), s.get("shoulder", 0.028), s.get("ledge", 0.014), s.get("lean", 0.27), s.get("bend", 0.24), lod)
     b = s["bumper"]
     if "plates" not in s:
         s["plates"] = (shape.nose(sum(b["front"]) / 2 + 0.03), shape.tail(s["tail"].get("plate", sum(b["rear"]) / 2 + 0.02)))
@@ -591,10 +748,12 @@ def finish_spec(s, lod=0):
         s["lids"] = [(shape.nose(s["front"]["band"][1]) + 0.012, shape.over(s["screen"][0]) - 0.10, 0.055)]
         if s.get("boot"):
             s["lids"].append((shape.over(s["boot"][0]), shape.tail(s["boot"][1]), 0.05))
+        if s.get("gate"):
+            s["lids"].append((shape.tail(s["gate"][0]), shape.tail(s["gate"][1]), s["gate"][2]))
     return s
 
 
-SPECS = {"car_a": saloon}
+SPECS = {"car_a": saloon, "car_b": hatchback, "car_c": estate, "pickup": pickup, "van": van, "utility": utility}
 
 
 def model(name):

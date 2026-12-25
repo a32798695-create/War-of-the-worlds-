@@ -111,9 +111,32 @@ func test_gets_out_on_the_other_side_of_a_wall() -> void:
 	_wall(car.global_transform * Vector3(-1.35, 1.0, 0.0), Vector3(0.3, 3.0, 9.0))
 	await wait_physics(2)
 	tap(&"vehicle")
-	check(await _until(NONE), "gets out")
+	var knock := await _knock(210)
+	check_eq(fleet.ride.phase, NONE, "gets out")
+	check(car.is_parked(), "the car is parked, and may go back into the world")
 	var beside := car.global_transform.affine_inverse() * player.global_position
 	check(beside.x > 1.0, "through the other door (%s)" % beside)
+	check(knock < 0.6, "the car stays where it is as he climbs out through it (knock of %.2f m/s)" % knock)
+	# And it is solid for him again.
+	check(player.test_move(player.global_transform, car.global_basis.x * -1.2), "he cannot walk through it afterwards")
+
+
+func test_put_elsewhere_from_the_seat_the_car_is_not_thrown() -> void:
+	await _sit()
+	player.place(_ground(car.global_position.x + 14.0, car.global_position.z), 0.0)
+	var knock := await _knock(60)
+	check(knock < 0.6, "the car keeps its place (knock of %.2f m/s)" % knock)
+
+
+## The hardest knock the car gets in so many steps: how much its speed changes in one.
+func _knock(steps: int) -> float:
+	var most := 0.0
+	var before := car.linear_velocity
+	for i in steps:
+		await get_tree().physics_frame
+		most = maxf(most, (car.linear_velocity - before).length())
+		before = car.linear_velocity
+	return most
 
 
 func test_stays_in_where_there_is_no_room() -> void:

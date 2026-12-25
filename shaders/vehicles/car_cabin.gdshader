@@ -42,6 +42,9 @@ void vertex() {
 	int packed = int(UV2.x + 0.5);
 	code = min(packed & 63, NEEDLE);
 	v_tint = COLOR;
+	if (code == RUBBER) {
+		v_tint.rgb *= 0.05;
+	}
 	v_sun = CUSTOM0;
 	vec3 v = VERTEX;
 	vec3 n = NORMAL;

@@ -7,6 +7,12 @@ extends CarBody
 const DOOR_TIME := 0.42
 ## Deeper water than this drowns the engine, metres above the wheels' lowest point.
 const DROWNS := 0.62
+## Seconds after which a driver who has left his seat is solid for the car again.
+const APART := 0.3
+## Seconds at rest after which a car that nobody drives is part of the ground.
+const PARKED := 0.6
+## Lower things pass under the car.
+const KERB := 0.13
 ## Houses, things, trunks and posts.
 const TIGHT := 1 << 0 | 1 << 1 | 1 << 6 | 1 << 9
 
@@ -23,6 +29,9 @@ var door_goal := Vector2.ZERO
 var is_on := false
 
 var _start_left := 0.0
+## Who may pass through the body, and for how long he has not been in the seat.
+var _guest: PlayerBody
+var _apart := 0.0
 ## Stands in something solid, as cars parked tight against a hedge do: until it is out of there
 ## neither houses nor things stop it.
 var _wedged := false
@@ -113,6 +122,27 @@ func get_condition() -> float:
 	return engine.health
 
 
+## Let somebody climb in. His body is put into the seat and out of it in a single step, which would
+## strike the car like a shell; so the two do not touch until he stands beside it.
+func admit(who: PlayerBody) -> void:
+	if _guest != who:
+		_dismiss()
+		_guest = who
+		add_collision_exception_with(who)
+	_apart = 0.0
+
+
+func _dismiss() -> void:
+	if is_instance_valid(_guest):
+		remove_collision_exception_with(_guest)
+	_guest = null
+
+
+## Left by its driver and at rest: it may become a part of the world again.
+func is_parked() -> bool:
+	return freeze or (_guest == null and not is_on and handbrake > 0.5 and rested > PARKED)
+
+
 ## From now on it moves by itself.
 func release() -> void:
 	freeze = false
@@ -120,21 +150,33 @@ func release() -> void:
 	collision_mask = MASK & ~TIGHT if _wedged else MASK
 
 
+## Whether anything but the ground itself reaches into the car, from just over the kerbs to the roof.
 func _is_in_something() -> bool:
 	var s := look.kind.shape
 	var box := BoxShape3D.new()
-	box.size = Vector3(s.size.x - 0.06, s.size.y - 0.45, s.size.z - 0.06)
+	box.size = Vector3(s.size.x - 0.06, s.size.y - KERB - 0.09, s.size.z - 0.06)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = box
 	query.collision_mask = TIGHT
 	query.exclude = [get_rid()]
-	query.transform = global_transform.translated_local(Vector3(0.0, 0.36 + box.size.y * 0.5, 0.0))
-	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	query.transform = global_transform.translated_local(Vector3(0.0, KERB + box.size.y * 0.5, 0.0))
+	for hit in get_world_3d().direct_space_state.intersect_shape(query, 8):
+		var shape := PhysicsServer3D.body_get_shape(hit.rid, hit.shape)
+		if PhysicsServer3D.shape_get_type(shape) != PhysicsServer3D.SHAPE_HEIGHTMAP:
+			return true
+	return false
 
 
 # --- Every step ---------------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if _guest:
+		_apart = _apart + delta if is_instance_valid(_guest) and _guest.seat != seat else 0.0
+		if _apart > APART or not is_instance_valid(_guest):
+			_dismiss()
+	elif not freeze and is_parked():
+		# Parked for good: nothing pushes it about any more, and it costs nothing.
+		freeze = true
 	if _wedged:
 		_look += 1
 		if _look % 6 == 0 and not _is_in_something():
