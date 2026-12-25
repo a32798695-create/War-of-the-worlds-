@@ -4,8 +4,10 @@ extends UiScreen
 ## once, so the scene behind the page is its own preview. Saved on leaving.
 
 ## The last one is a page of its own, wide enough for its columns.
-const PAGES: Array[StringName] = [&"graphics", &"audio", &"touch", &"controls", &"gameplay", &"report"]
-const PAGE_NAMES: Array[String] = ["Graphics", "Sound", "Touch", "Controls", "Gameplay", "Test report"]
+const PAGES: Array[StringName] = [&"graphics", &"audio", &"touch", &"controls", &"camera", &"gameplay", &"report"]
+const PAGE_NAMES: Array[String] = ["Graphics", "Sound", "Touch", "Controls", "Camera", "Gameplay", "Test report"]
+## Pages whose rows belong to a section with another name.
+const SECTIONS: Dictionary[StringName, StringName] = {&"touch": &"controls", &"camera": &"gameplay"}
 const LEVELS := [[0, "Low"], [1, "Medium"], [2, "High"], [3, "Ultra"]]
 
 ## The page to show when the screen opens.
@@ -120,7 +122,7 @@ func show_page(id: StringName) -> void:
 		open_above(_report)
 		return
 	_page = id
-	_section = &"controls" if id == &"touch" else id
+	_section = SECTIONS.get(id, id)
 	_rows.clear()
 	for child in _list.get_children():
 		_list.remove_child(child)
@@ -136,6 +138,8 @@ func show_page(id: StringName) -> void:
 			_fill_touch()
 		&"controls":
 			_fill_controls()
+		&"camera":
+			_fill_camera()
 		&"gameplay":
 			_fill_gameplay()
 	_list.add_child(UiStyle.gap(18))
@@ -238,6 +242,9 @@ func _slide(key: StringName, caption: String, hint: String, step: float, words :
 
 
 func _change(value: Variant, key: StringName) -> void:
+	if key == &"drive_controls" and int(value) == UiTouchWheel.Way.TILT:
+		# The way the phone is held now means straight on.
+		Settings.set_value(_section, &"tilt_zero", UiTouchWheel.read_tilt())
 	Settings.set_value(_section, key, value)
 
 
@@ -286,11 +293,21 @@ func _fill_touch() -> void:
 	_slide(&"touch_opacity", "Strength of the controls", "How clearly the buttons stand on the picture. They step back by themselves when nobody touches them.", 0.05, _percent)
 	_choice(&"left_handed", "Hands", "Which thumb walks. The other one looks around.", [[false, "Walk left"], [true, "Walk right"]])
 	_toggle(&"vibration", "Vibration", "Short pulses for footfalls, strikes and the beam.")
+	_group("In a car")
+	_choice(&"drive_controls", "Steering", "Two arrows, a wheel under the thumb, or the phone itself. For tilting, hold it as you like it best while you choose.",
+			[[0, "Arrows"], [1, "Wheel"], [2, "Tilting"]])
+	_slide(&"steer_speed", "Steering speed", "How soon the front wheels follow you.", 0.05, _percent)
 
 
+## Under the fingers a picture of where everything is, for each kind of player; else the keys.
 func _fill_controls() -> void:
 	if UiDevice.is_touch():
-		_list.add_child(UiTouchGuide.new())
+		var guide := UiTouchGuide.new()
+		var shown := UiTouchLayouts.wanted()
+		_list.add_child(UiChoice.make("Show", "", [[UiTouchLayouts.Kind.FOOT, "On foot"], [UiTouchLayouts.Kind.DRIVE, "In a car"], [UiTouchLayouts.Kind.MACHINE, "As a machine"]],
+				shown, func(kind: UiTouchLayouts.Kind) -> void: guide.kind = kind))
+		guide.kind = shown
+		_list.add_child(guide)
 		return
 	_slide(&"mouse_sensitivity", "Mouse speed", "How far the view turns when the mouse moves.", 0.01, func(v: float) -> String: return "%.2f" % v)
 	_slide(&"stick_sensitivity", "Stick speed", "How fast the view turns with the right stick.", 0.1, func(v: float) -> String: return "%.1f" % v)
@@ -306,10 +323,24 @@ func _fill_controls() -> void:
 		_list.add_child(row)
 
 
+## The views change in the game as well, by a button and by two fingers or the wheel.
+func _fill_camera() -> void:
+	_group("Where it stands")
+	_choice(&"human_view", "On foot", "Over the shoulder, or through your own eyes.", [[0, "Behind"], [1, "Eyes"]])
+	_choice(&"drive_view", "In a car", "Behind the car, or in the driver's seat.", [[0, "Behind"], [1, "Seat"]])
+	_choice(&"machine_view", "As a machine", "Behind it, on its crown, or somewhere in the valley, as in a film.", [[0, "Behind"], [1, "Crown"], [2, "Film"]])
+	_group("How far behind")
+	_slide(&"human_distance", "On foot", "Two fingers on the picture do the same.", 0.05, _percent)
+	_slide(&"drive_distance", "In a car", "Two fingers on the picture do the same.", 0.05, _percent)
+	_slide(&"machine_distance", "As a machine", "Two fingers on the picture do the same.", 0.05, _percent)
+	_group("How it moves")
+	_toggle(&"swing_behind", "Turn with me", "On foot the view swings slowly behind you when you walk to the side.")
+	_slide(&"camera_shake", "Camera shake", "How much footfalls and thunder move the view.", 0.05)
+	_slide(&"head_bob", "Head movement", "How much walking and running move the view.", 0.05)
+
+
 func _fill_gameplay() -> void:
 	_toggle(&"captions", "Captions", "Describes radio messages and important sounds in writing.")
 	_choice(&"caption_size", "Caption size", "Size of captions and radio text.", [[0, "Small"], [1, "Normal"], [2, "Large"]])
 	_toggle(&"reduce_flashes", "Calmer flashes", "Lightning swells softly instead of flickering, and leaves no afterimage.")
-	_slide(&"camera_shake", "Camera shake", "How much footfalls and thunder move the view.", 0.05)
-	_slide(&"head_bob", "Head movement", "How much walking and running move the view.", 0.05)
 	_toggle(&"crosshair", "Centre dot", "A small dot that helps some people against motion sickness.")
