@@ -79,7 +79,8 @@ func wake() -> void:
 
 
 func rest() -> void:
-	if Game.weather == atmosphere:
+	# On the way into a session the sky of the menu has already gone.
+	if Game.weather == atmosphere and is_instance_valid(_weather) and _weather.is_inside_tree():
 		Game.weather = _weather
 	process_mode = Node.PROCESS_MODE_DISABLED
 

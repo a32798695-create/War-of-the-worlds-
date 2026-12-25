@@ -98,8 +98,10 @@ func build(foot: Vector3) -> void:
 	structure.set_shader_parameter(&"object_state", ImageTexture.create_from_image(Image.create_from_data(128, 1, false, Image.FORMAT_RGBA8, _looks)))
 	await _breathe()
 	_hedge()
-	while not WorkerThreadPool.is_task_completed(_task):
+	while _task >= 0 and not WorkerThreadPool.is_task_completed(_task):
 		await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	for i in 2:
@@ -111,7 +113,7 @@ func build(foot: Vector3) -> void:
 
 ## Let the picture go on when this one has had its share of time.
 func _breathe() -> void:
-	if Time.get_ticks_usec() - _since > SLICE * 1000.0:
+	if Time.get_ticks_usec() - _since > SLICE * 1000.0 and is_inside_tree():
 		await get_tree().process_frame
 		_since = Time.get_ticks_usec()
 
