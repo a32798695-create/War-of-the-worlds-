@@ -118,7 +118,7 @@ near = 0.08
 far = 9000.0
 
 [node name="BehindTheMachine" type="Camera3D" parent="."]
-transform = Transform3D(-0.99619, 0, -0.08716, 0, 1, 0, 0.08716, 0, -0.99619, 14, 3.1, -262)
+transform = Transform3D(-0.99619, 0, -0.08716, 0, 1, 0, 0.08716, 0, -0.99619, 14, 10.1, -262)
 near = 0.08
 far = 9000.0
 
