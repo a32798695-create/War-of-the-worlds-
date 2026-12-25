@@ -1338,14 +1338,14 @@ def sheet(names, ext, cols):
     return out, rows
 
 
-def pack():
+def pack(sizes=(False, True)):
     sys.path.insert(0, os.path.join(ROOT, "tools", "world"))
     import imports
     folder = os.path.join(ROOT, "textures", "interiors")
     os.makedirs(folder, exist_ok=True)
     for file, names, ext, extra in (("interior_albedo", ALBEDO, "a", {}), ("interior_relief", RELIEF, "n", imports.FINE)):
         im, rows = sheet([n for n, _ in names], ext, 4)
-        for half in (False, True):
+        for half in sizes:
             path = "textures/interiors/%s%s.webp" % (file, "_half" if half else "")
             q = im.resize((im.width // 2, im.height // 2), Image.BOX) if half else im
             q.save(os.path.join(ROOT, path), quality=92, method=4) if ext == "a" else q.save(os.path.join(ROOT, path), lossless=True, method=4)
@@ -1356,7 +1356,7 @@ def pack():
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--pack" in sys.argv:
-        pack()
+        pack((True,) if "--half" in sys.argv else (False, True))
     elif "--sheet" in sys.argv:
         for ext, names in (("a", ALBEDO), ("n", RELIEF)):
             im, rows = sheet([n for n, _ in names], ext, 8)

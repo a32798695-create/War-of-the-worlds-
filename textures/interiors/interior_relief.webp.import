@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://dm1xnn3bgrch2"
+path.bptc="res://.godot/imported/interior_relief.webp-cdcb221f4d2ebae978c7af9b6b554ae8.bptc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://textures/interiors/interior_relief.webp"
+dest_files=["res://.godot/imported/interior_relief.webp-cdcb221f4d2ebae978c7af9b6b554ae8.bptc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/high_quality_mode=1
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=4
+slices/vertical=5

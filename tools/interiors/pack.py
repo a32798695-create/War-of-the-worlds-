@@ -1,0 +1,173 @@
+"""Packs what build.py worked out into resources the game opens near a house: the pieces of furniture once for all,
+one file for each layout, the shells with open doorways, the finishes in all styles."""
+import glob
+import json
+import os
+import pickle
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [HERE, os.path.join(HERE, "plans")]
+import shapes
+import finishes
+import light
+import common
+import meshpack
+from kernel import to_surface
+
+FOLDER = "resources/interiors"
+
+
+def plain(v):
+    """Numbers short enough for a header."""
+    if isinstance(v, dict):
+        return {k: plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple, np.ndarray)):
+        return [plain(x) for x in v]
+    if isinstance(v, (float, np.floating)):
+        return round(float(v), 4)
+    if isinstance(v, np.integer):
+        return int(v)
+    return bool(v) if isinstance(v, np.bool_) else v
+
+
+def marks(*columns):
+    return np.stack([np.clip(np.round(c), 0, 255).astype(np.uint8) for c in columns], 1)
+
+
+def tables(name, arrays, meta):
+    common.write_pack(common.cache_path("in_" + name + ".pack"), arrays, dict(meta, target="res://%s/%s.res" % (FOLDER, name)), level=3)
+    meshpack.run_pack("tables", "in_" + name)
+
+
+def walls(d, s):
+    """Walls, floors and ceilings of a storey: places, directions, metres along the wall, place on the light sheet."""
+    P, N, U, V, M, I = [], [], [], [], [], []
+    n = 0
+    size = float(d["sheet"].shape[0])
+    for c in d["house"].charts:
+        if c["storey"] != s:
+            continue
+        for j, p in enumerate(c["polys"]):
+            code = finishes.CODE[c["codes"][j if len(c["codes"]) > 1 else 0]]
+            P.append(c["o"] + p[:, :1] * c["ds"] + p[:, 1:] * c["dv"])
+            N.append(np.tile(c["n"], (len(p), 1)))
+            flat = abs(c["n"][1]) > 0.3
+            U.append(np.column_stack([p[:, 0], p[:, 1] if flat else -p[:, 1]]))
+            V.append((np.column_stack([c["x"], c["y"]]) + 1.5 + (p - c["lo"]) * c["dens"]) / size)
+            M.append(np.tile([code, c["room"], 0, 0], (len(p), 1)))
+            tri = np.array([(0, k, k + 1) for k in range(1, len(p) - 1)])
+            a = P[-1][tri]
+            turn = np.einsum("ij,j->i", np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]), c["n"]) > 0
+            tri[turn] = tri[turn][:, ::-1]          # front faces are clockwise
+            I.append(tri + n)
+            n += len(p)
+    return [np.concatenate(v) for v in (P, N, U, V, M, I)]
+
+
+def layout(d, item_of):
+    h = d["house"]
+    arrays, storeys = {}, []
+    at = 0
+    corner = light.store(d["corner"])
+    for s, b in enumerate(d["blocks"]):
+        P, N, UV, code, par, shade, part, I = b["fit"]
+        end = b["end"]
+        arrays["fit%d_pos" % s], arrays["fit%d_nrm" % s], arrays["fit%d_uv" % s] = P.astype(np.float32), N.astype(np.float32), UV.astype(np.float32)
+        arrays["fit%d_mark" % s] = marks(code, shade * 255 if shade.max() <= 1.01 else shade, part, par)
+        arrays["fit%d_idx" % s] = I[:, ::-1].astype(np.int32)
+        baked = corner[at:end].copy()
+        room = d["verts"]["room"][at:end]
+        baked[:, 3] = np.minimum(np.round(baked[:, 3] / 17.0), 15) * 16 + room
+        arrays["light%d" % s] = baked
+        w = walls(d, s)
+        for k, v, t in zip(("pos", "nrm", "uv", "uv2", "mark", "idx"), w, (np.float32, np.float32, np.float32, np.float32, np.uint8, np.int32)):
+            arrays["wall%d_%s" % (s, k)] = v.astype(t)
+        storeys.append(dict(placed=[[item_of[(h.name, p["item"])], p["first"], *p["M"][:3].ravel()] for p in b["placed"]]))
+        at = end
+    arrays["sheet"] = light.store(d["sheet"])
+    arrays["solids"] = np.array(h.solids, np.float32)
+    arrays["prisms"] = np.concatenate([np.array(p[0]) for p in h.prisms]).astype(np.float32)
+    arrays["prism_size"] = np.array([[len(p[0]), p[1]] for p in h.prisms], np.int32)
+    zones = [dict(poly=z.poly, y0=z.y0, planes=z.planes, room=z.room.index, storey=z.storey, floor=z.has_floor) for z in h.zones]
+    rooms = [dict(name=r.name, kind=r.kind, space=r.space, main=int(h.main[r.index]), spill=int(h.spill[r.index]), floor=r.floor, box=r.box(), level=r.level()) for r in h.rooms]
+    doors = [dict({k: v for k, v in q.items() if k != "outer"}, outer=-1 if q["outer"] is None else q["outer"]) for q in h.doors]
+    movers = [{k: v for k, v in m.items() if k in ("kind", "pivot", "turn", "room", "storey")} for m in h.movers]
+    curtains = [dict(frame=c["frame"][:3].ravel(), a=c["a"], b=c["b"], room=c["room"], storey=c["storey"], number=c["number"]) for c in h.curtains]
+    panes = [dict(kind=p["kind"], pts=p["pts"], room=p["room"], storey=p["storey"], mover=p.get("mover", -1)) for p in h.panes]
+    outer = [dict(id=o["id"], frame=o["M"][:3].ravel(), x=o["x"], y=o["y"], w=o["w"], h=o["h"], depth=o["depth"]) for o in h.open if o["kind"] == "door" and o["room"] is not None]
+    meta = plain(dict(name=h.name, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
+                      flights=[dict(f, M=f["M"][:3].ravel()) for f in h.flights]))
+    tables(h.name, arrays, meta)
+
+
+def library(all_):
+    """Each different piece once."""
+    found, item_of, pieces = {}, {}, []
+    for d in all_:
+        h = d["house"]
+        for i, q in enumerate(h.pieces):
+            key = (q.P.shape, q.P.tobytes(), q.code.tobytes(), q.UV.tobytes())
+            if key not in found:
+                found[key] = len(pieces)
+                pieces.append(q)
+            item_of[(h.name, i)] = found[key]
+    first = np.cumsum([0] + [len(q.P) for q in pieces])
+    start = np.cumsum([0] + [q.I.size for q in pieces])
+    arrays = dict(pos=np.concatenate([q.P for q in pieces]).astype(np.float32), nrm=np.concatenate([q.N for q in pieces]).astype(np.float32), uv=np.concatenate([q.UV for q in pieces]).astype(np.float32),
+                  mark=np.concatenate([marks(q.code, q.shade * 255 if q.shade.max() <= 1.01 else q.shade, q.part, q.par) for q in pieces]), idx=np.concatenate([q.I[:, ::-1].ravel() for q in pieces]).astype(np.int32),
+                  first=first.astype(np.int32), start=start.astype(np.int32), moving=np.array([int(q.part.max() > 0) for q in pieces], np.int32))
+    tables("pieces", arrays, dict(count=len(pieces)))
+    print("library: %d pieces, %d corners, %d triangles" % (len(pieces), first[-1], start[-1] // 3))
+    return item_of
+
+
+def finish_tables():
+    def row(f):
+        return [*f["a"], f["layer"], *f["b"], f["relief"], *f["c"], f["rough"], f["scale"], f["rscale"], f["bump"], f["metal"] + 2 * f["glow"]]
+    fixed = np.zeros((128, 16), np.float32)
+    for n, i in finishes.CODE.items():
+        if n in finishes.FIXED:
+            fixed[i] = row(finishes.FIXED[n])
+    arrays, meta = dict(fixed=fixed), dict(slots=[finishes.CODE[s] for s in finishes.SLOTS], names=list(finishes.SLOTS), styles={})
+    for s, st in finishes.STYLES.items():
+        rows, index = [], []
+        for slot in finishes.SLOTS:
+            index.append([len(rows), len(st[slot])])
+            rows += [row(f) for f in st[slot]]
+        arrays["style_" + s] = np.array(rows, np.float32)
+        meta["styles"][s] = index
+    tables("finishes", arrays, meta)
+
+
+def main():
+    os.makedirs(os.path.join(ROOT, FOLDER), exist_ok=True)
+    os.makedirs(os.path.join(ROOT, "models/interiors"), exist_ok=True)
+    all_ = [pickle.load(open(f, "rb")) for f in sorted(glob.glob(os.path.join(HERE, "_cache", "*.pkl")))]
+    if not all_:
+        return
+    item_of = library(all_)
+    finish_tables()
+    shells, seen = {}, set()
+    for d in all_:
+        layout(d, item_of)
+        h = d["house"]
+        if h.model in seen:
+            continue
+        seen.add(h.model)
+        def surface(V, F):
+            m = dict(P=V[:, :3], N=V[:, 3:6], UV=V[:, 6:8], U2=V[:, 8:10], C=V[:, 10:], lists=[F.ravel().astype(np.int32)], errors=[])
+            m["N"] = m["N"] / np.maximum(np.linalg.norm(m["N"], axis=1, keepdims=True), 1e-9)
+            return to_surface(m)
+        shells[h.model] = [surface(*h.shell)]
+        for key, (V, F) in h.leaves.items():
+            if len(F):
+                shells["%s_leaf_%d" % (h.model, key)] = [surface(V, F)]
+    meshpack.write("in_shells", shells, "res://models/interiors/shells.res")
+
+
+if __name__ == "__main__":
+    main()

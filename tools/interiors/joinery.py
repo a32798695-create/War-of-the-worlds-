@@ -289,7 +289,7 @@ def stairs(k, width, going, rise, n, left="wall", right="open", runner=True, cod
             line = lambda z: rise + 0.055 - z * slope         # upper edge of the string
             z0, z1 = 0.05, -length
             outer = [(o, 0.0, z0), (o, 0.0, z1 - 0.10), (o, line(z1) - 0.002, z1 - 0.10), (o, line(z1), z1), (o, line(z0), z0)]
-            k.face(outer if s < 0 else outer[::-1], side_code)
+            k.face(outer if s > 0 else outer[::-1], side_code)
             # Sunk panels in the closed side, as cupboards under stairs have.
             m = 0.10
             for j in range(2):
@@ -300,9 +300,9 @@ def stairs(k, width, going, rise, n, left="wall", right="open", runner=True, cod
                     za -= (0.30 - ya) / slope
                     ya = line(za) - 0.22
                 pan = [(o + s * 0.002, 0.14, za), (o + s * 0.002, 0.14, zb), (o + s * 0.002, yb, zb), (o + s * 0.002, ya, za)]
-                mould(k, pan if s < 0 else pan[::-1], np.array([s, 0, 0.0]), side_code)
+                mould(k, pan if s > 0 else pan[::-1], np.array([s, 0, 0.0]), side_code)
             inside = [(i_, line(z0) - rise - 0.06, z0), (i_, line(z0), z0), (i_, line(z1), z1), (i_, line(z1) - 0.30, z1)]
-            k.face(inside if s < 0 else inside[::-1], side_code)
+            k.face(inside if s > 0 else inside[::-1], side_code)
             cap = [(i_, line(z0), z0), (o, line(z0), z0), (o, line(z1), z1), (i_, line(z1), z1)]
             k.face(cap if s > 0 else cap[::-1], side_code)
             endcap = [(i_, 0.0, z0), (o, 0.0, z0), (o, line(z0), z0), (i_, line(z0), z0)]
