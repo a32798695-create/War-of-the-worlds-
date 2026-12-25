@@ -41,6 +41,17 @@ func arc(radius: float, from: float, to: float, width: float, color: Color, step
 	return stroke(line, width, color)
 
 
+## A flat shape that bulges outwards everywhere, with hard edges.
+func fill(shape: PackedVector2Array, color: Color) -> UiInk:
+	var from := points.size()
+	points.append_array(shape)
+	for i in shape.size():
+		colors.append(color)
+	for i in range(2, shape.size()):
+		indices.append_array([from, from + i - 1, from + i])
+	return self
+
+
 func dot(at: Vector2, radius: float, color: Color, steps := 16) -> UiInk:
 	var from := points.size()
 	points.append(at)
