@@ -14,6 +14,7 @@ const LOOK := 0.2
 ## Paint, inside, glass and shadow.
 @export var bases: Array[ShaderMaterial] = []
 @export var ride: CarRide
+@export var traffic: VehicleTraffic
 
 ## Cars that are out of the world at the moment.
 var cars: Array[Car] = []
@@ -40,6 +41,8 @@ func prepare() -> void:
 			await get_tree().process_frame
 		_looks[kind.shape.model] = CarLook.new(kind, ResourceLoader.load_threaded_get(path) as WorldMeshLibrary, bases, _finishes())
 		await get_tree().process_frame
+	if traffic:
+		await traffic.prepare()
 
 
 ## The material parked cars wear, with the pictures of the world.
@@ -53,6 +56,15 @@ func _finishes() -> ShaderMaterial:
 
 func set_focus(node: Node3D) -> void:
 	_focus = node
+
+
+func get_focus() -> Node3D:
+	return _focus
+
+
+## How a model looks when it drives, or null when there is no such car.
+func get_look(model: StringName) -> CarLook:
+	return _looks.get(model) as CarLook
 
 
 # --- What the player can do -----------------------------------------------------------------------------------

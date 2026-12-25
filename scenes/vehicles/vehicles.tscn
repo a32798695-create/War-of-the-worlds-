@@ -1,8 +1,9 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicles/vehicle_fleet.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/vehicles/car_ride.gd" id="2"]
 [ext_resource type="Script" path="res://scripts/vehicles/car_view.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_traffic.gd" id="t"]
 [ext_resource type="Resource" path="res://resources/vehicles/car_a.tres" id="4"]
 [ext_resource type="Resource" path="res://resources/vehicles/car_b.tres" id="k0"]
 [ext_resource type="Resource" path="res://resources/vehicles/car_c.tres" id="k1"]
@@ -14,11 +15,12 @@
 [ext_resource type="Material" path="res://materials/vehicles/car_glass.tres" id="7"]
 [ext_resource type="Material" path="res://materials/vehicles/car_shadow.tres" id="8"]
 
-[node name="Vehicles" type="Node3D" node_paths=PackedStringArray("ride")]
+[node name="Vehicles" type="Node3D" node_paths=PackedStringArray("ride", "traffic")]
 script = ExtResource("1")
 kinds = [ExtResource("4"), ExtResource("k0"), ExtResource("k1"), ExtResource("k2"), ExtResource("k3"), ExtResource("k4")]
 bases = [ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")]
 ride = NodePath("Ride")
+traffic = NodePath("Traffic")
 
 [node name="Ride" type="Node" parent="." node_paths=PackedStringArray("view")]
 script = ExtResource("2")
@@ -31,3 +33,7 @@ camera = NodePath("Camera")
 [node name="Camera" type="Camera3D" parent="View"]
 near = 0.08
 far = 9000.0
+
+[node name="Traffic" type="Node" parent="." node_paths=PackedStringArray("fleet")]
+script = ExtResource("t")
+fleet = NodePath("..")
