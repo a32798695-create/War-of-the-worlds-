@@ -25,6 +25,7 @@ var aim := MachineAim.new()
 var _machine: Harrow
 var _awake := false
 var _waking := 0.0
+var _over := false
 var _said: Dictionary[StringName, bool] = {}
 
 
@@ -72,6 +73,15 @@ func _wake_up(delta: float) -> void:
 		_hand_over()
 
 
+## The march is over: the machine stands, and somebody films it with the others.
+func let_go() -> void:
+	_awake = false
+	_over = true
+	trigger.release()
+	driver.halt()
+	view.film = MachineView.Film.END
+
+
 func _hand_over() -> void:
 	view.film = MachineView.Film.NONE
 	view.face(driver.heading)
@@ -104,7 +114,7 @@ func _physics_process(delta: float) -> void:
 		view.film = MachineView.Film.RISE if Emergence.primary else MachineView.Film.NONE
 		return
 	global_position = _machine.global_position
-	if not _awake:
+	if not _awake and not _over:
 		_wake_up(delta)
 	var steers := is_in_control()
 	var stick := Input.get_vector(&"machine_left", &"machine_right", &"machine_back", &"machine_forward") if steers else Vector2.ZERO

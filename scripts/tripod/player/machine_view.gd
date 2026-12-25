@@ -9,7 +9,7 @@ extends GameView
 ## ends above the land, never inside it: it is held by the heights the world knows, so it does
 ## not jump at every roof.
 
-enum Film { NONE, RISE, WAKE }
+enum Film { NONE, RISE, WAKE, END }
 
 ## Kept in Settings as 0, 1, 2.
 const MODES: Array[StringName] = [&"behind", &"eyes", &"cinema"]
@@ -48,6 +48,7 @@ var film := Film.NONE:
 			film = value
 			_filmed = 0.0
 			_glance = Vector2.ZERO
+			cinema.kinds = MachineCinema.LAST if film == Film.END else MachineCinema.KINDS
 			cinema.restart()
 var cinema := MachineCinema.new()
 

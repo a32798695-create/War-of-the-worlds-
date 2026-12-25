@@ -35,7 +35,7 @@ var shins: HarrowShins
 ## Set to false to steer the walk by hand, as tests and pictures do.
 var thinking := true
 ## The player's hand on this machine, or null for one with a will of its own.
-var driver: MachineDriver
+var driver: MachineReins
 var tier := Tier.NEAR
 ## True for the few machines whose lamps are true light sources.
 var real_lamps := false

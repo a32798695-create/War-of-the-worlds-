@@ -14,6 +14,8 @@ const FOOT := &"foot"
 const AIR := &"air"
 const RIDE := &"ride"
 const KINDS: Array[StringName] = [STREET, WINDOW, SLOPE, FOOT, AIR, RIDE]
+## The end of a march is seen from above, with everybody in the picture.
+const LAST: Array[StringName] = [AIR]
 ## Seconds one place is kept, and the shortest time when the view is lost.
 const LASTS := Vector2(6.0, 10.0)
 const LEAST := 1.6
@@ -39,6 +41,9 @@ class Place:
 	var orbit := 0.0
 	var score := -INF
 
+
+## Which of the KINDS may be used now.
+var kinds: Array[StringName] = KINDS
 
 ## What is filmed. Fill these before every call.
 var ground := Vector3.ZERO
@@ -177,7 +182,7 @@ func _scout() -> void:
 	if _tries >= TRIES:
 		return
 	_tries += 1
-	var one := _propose(KINDS[_tries % KINDS.size()])
+	var one := _propose(kinds[_tries % kinds.size()])
 	if one:
 		_judge(one)
 		if one.score > -INF and (_next == null or one.score > _next.score):

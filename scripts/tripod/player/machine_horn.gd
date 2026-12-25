@@ -8,6 +8,8 @@ extends RefCounted
 ##   long     one note that makes glass and ground tremble; whoever hears it close by runs
 
 signal sounded(id: StringName)
+## Another machine has answered.
+signal answered(other: Harrow)
 
 const SIGNALS: Array[Dictionary] = [
 	{"id": &"call", "title": "Call", "sound": &"horn_call", "seconds": 4.5, "cools": 11.0},
@@ -107,7 +109,7 @@ func _ask_others(come: bool) -> void:
 	for other: Node3D in others:
 		due += _rng.randf_range(ANSWER_AFTER.x, ANSWER_AFTER.y)
 		_answers.append([due, other])
-		if come:
+		if come and (other as Harrow).thinking:
 			(other as Harrow).brain.answer(_machine.global_position)
 
 
@@ -127,9 +129,13 @@ func advance(dt: float) -> void:
 
 
 func _answer(other: Harrow) -> void:
-	var id := &"horn_answer" if Sfx.has_sound(&"horn_answer") else &"machine_horn"
-	Sfx.play_3d(id, other.get_crown())
-	Events.machine_horn.emit(other, other.get_crown())
+	var fellow := other.driver as MachineFellow
+	if fellow:
+		fellow.sound()
+	else:
+		Sfx.play_3d(&"horn_answer" if Sfx.has_sound(&"horn_answer") else &"machine_horn", other.get_crown())
+		Events.machine_horn.emit(other, other.get_crown())
+	answered.emit(other)
 
 
 ## The long note goes through the ground and the windows.
