@@ -23,8 +23,9 @@ class Town:
 			one.id = i
 			one.model = MODELS[i % MODELS.size()]
 			one.kind = &"car" if i % MODELS.size() < 3 else one.model
-			var a := TAU * i / 60.0
+			var a := TAU * (i + 0.5) / 60.0
 			one.place = Transform3D(Basis(Vector3.UP, a), Vector3(sin(a), 0.0, cos(a)) * (190.0 + (i * 37) % 230))
+			one.size = Vector3(1.75, 1.5, 4.4)
 			parked[i] = one
 
 	## Points every ten metres; where a point is there already, it is used again.
@@ -253,6 +254,61 @@ func test_follows_and_gives_way() -> void:
 		through += int(one.speed > 1.0)
 	check(least > 0.3, "nobody touches: %.2f m between %s" % [least, who])
 	check(through >= 4, "and nobody waits for ever: %d of 5 drive" % through)
+
+
+## Parked cars on the road from west to east: `beside` metres from its middle, to the south above 0.
+func _park(along: float, beside: float, turned := 0.0) -> void:
+	var one := WorldObject.new()
+	one.id = 100 + town.parked.size()
+	one.model = &"car_a"
+	one.kind = &"car"
+	one.size = Vector3(1.75, 1.5, 4.4)
+	one.place = Transform3D(Basis(Vector3.UP, -PI * 0.5 + turned), Vector3(along, 0.0, beside))
+	town.parked[one.id] = one
+
+
+func test_goes_round_what_stands_at_the_kerb() -> void:
+	traffic.set_physics_process(false)
+	# On the right of who drives east, in a row; some on the other side farther on; one left askew.
+	for along: float in [-300.0, -293.0, -270.0]:
+		_park(along, 2.3)
+	for along: float in [-200.0, -190.0]:
+		_park(along, -2.3)
+	_park(-120.0, 1.9, 0.5)
+	var all: Array[TrafficCar] = []
+	all.append(_send(&"van", Vector3(-460, 0, 0), Vector3(600, 0, 0), 1))
+	all.append(_send(&"car_a", Vector3(-490, 0, 0), Vector3(600, 0, 0), 2))
+	all.append(_send(&"utility", Vector3(-60, 0, 0), Vector3(-600, 0, 0), 3))
+	all.append(_send(&"pickup", Vector3(-20, 0, 0), Vector3(-600, 0, 0), 4))
+	var least := INF
+	var touch := INF
+	var who := ""
+	var turned := 0.0
+	for i in 4200:
+		traffic.look_ahead(all[i % all.size()])
+		await get_tree().physics_frame
+		for a in all.size():
+			if absf(all[a].global_position.x) < 560.0:
+				turned = maxf(turned, absf(all[a].global_basis.z.z))
+			for id in town.parked:
+				if id >= 100:
+					var parked := Node3D.new()
+					parked.transform = town.parked[id].place
+					add_child(parked)
+					least = minf(least, _between(all[a], all[a].kind.shape.size, parked, town.parked[id].size))
+					parked.free()
+			for b in range(a + 1, all.size()):
+				var gap := _between(all[a], all[a].kind.shape.size, all[b], all[b].kind.shape.size)
+				if gap < touch:
+					touch = gap
+					who = "%s and %s at %s" % [all[a].kind.title, all[b].kind.title, all[a].global_position.round()]
+		if i % 600 == 599:
+			print("RIDE %d s: %s" % [i / 60, all.map(func(o: TrafficCar) -> String: return "%s x %.0f z %.1f v %.1f%s" % [o.kind.title, o.global_position.x, o.global_position.z, o.speed, " waits" if o.waits else ""])])
+	check(turned < 0.35, "swings out gently: %.0f degrees at most" % rad_to_deg(asin(turned)))
+	check(least > 0.12, "passes parked cars with %.2f m between" % least)
+	check(touch > 0.15, "and those who come the other way: %.2f m, %s" % [touch, who])
+	check(all[0].global_position.x > 0.0 and all[1].global_position.x > 0.0, "who drives east got through")
+	check(all[2].global_position.x < -330.0 and all[3].global_position.x < -330.0, "and who drives west: %s %s" % [all[2].global_position, all[3].global_position])
 
 
 func test_cars_come_and_go_out_of_sight() -> void:

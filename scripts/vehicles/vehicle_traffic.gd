@@ -17,8 +17,6 @@ const LEFT_FAR := 170.0
 ## A machine this near, or this near and in sight, and everybody leaves his car.
 const TERROR := 130.0
 const SIGHT := 240.0
-## Half the width of the way a car needs.
-const HALF := 1.05
 
 @export var fleet: VehicleFleet
 
@@ -28,6 +26,7 @@ var _parked: WorldMeshLibrary
 var _graph: RoadGraph
 var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _rng := RandomNumberGenerator.new()
+var _driver := TrafficDriver.new(self)
 ## Car -> the last two points of its way.
 var _ends: Dictionary[TrafficCar, Vector2i] = {}
 var _turn := 0
@@ -72,7 +71,7 @@ func _physics_process(delta: float) -> void:
 	if not cars.is_empty():
 		var car := cars[_turn % cars.size()]
 		if car.state != TrafficCar.State.LEFT:
-			look_ahead(car)
+			look_ahead(car, delta * cars.size())
 		car.show_for(_eye())
 	_wait -= delta
 	if _wait <= 0.0:
@@ -87,31 +86,11 @@ func _eye() -> Vector3:
 
 # --- The road ahead ------------------------------------------------------------------------------------------------
 
-## What a driver sees: the road, those before him, people, and machines.
-func look_ahead(car: TrafficCar) -> void:
-	if car.left_ahead() < 130.0:
+## What a driver does with one look: more road, others and people on it, and machines.
+func look_ahead(car: TrafficCar, again := 0.1) -> void:
+	if car.left_ahead() < 150.0:
 		_go_on(car)
-	var s := car.kind.shape
-	var nose := s.size.z * 0.5 + s.front_axle
-	var stop := car.speed * car.speed / 7.0 + car.speed * 0.5 + 5.0
-	car.gap = INF
-	var waited := car.person < INF
-	car.person = INF
-	for other in _obstacles(car, stop + 18.0):
-		var far := _meets(car, nose, stop + 14.0, other[0], other[1], other[2], other[3])
-		if other[4]:
-			car.person = minf(car.person, far)
-		elif far < car.gap:
-			car.gap = far
-			car.leading = maxf((other[2] as Vector3).dot(-car.global_basis.z), 0.0)
-	var front := car.place_at(nose)
-	Game.population.make_way(front, car.place_at(nose + maxf(car.speed, 2.0) * 2.6), HALF + 0.1, 2.6)
-	# From near to far, so that it is known how much road is left before the first of them.
-	var brakes := car.speed * car.speed / 9.0 + car.speed * 0.3 + (3.2 if waited else 1.8)
-	for far: float in [brakes * 0.35, brakes * 0.65, brakes]:
-		if Game.population.make_way(front, car.place_at(nose + far), HALF + 0.1, far / maxf(car.speed, 2.0)) > 0:
-			car.person = minf(car.person, maxf(far - brakes * 0.33, 0.5))
-			break
+	_driver.look(car, again)
 	car.lights = Game.weather.get_darkness() > 0.35
 	var machine := Game.machines.get_nearest(car.global_position) if Game.machines else null
 	if machine:
@@ -120,52 +99,18 @@ func look_ahead(car: TrafficCar) -> void:
 			_scare(car)
 
 
-## Metres until the car would touch something that is `half` wide and long, INF when it never does.
-## With `crosses` it counts where that will be by then, not only where it is.
-func _meets(car: TrafficCar, nose: float, reach: float, place: Transform3D, half: Vector2, pace: Vector3, crosses: bool) -> float:
-	var inside := place.affine_inverse()
-	var run := inside.basis * pace
-	for i in int(reach / 2.0):
-		var far := i * 2.0 + 1.0
-		var at := inside * car.place_at(nose + far)
-		if absf(at.y) > 2.5:
-			continue
-		if absf(at.x) < half.x + HALF and absf(at.z) < half.y + 0.4:
-			return maxf(far - 1.0, 0.1)
-		if crosses:
-			at -= run * (far / maxf(car.speed, 3.0))
-			if absf(at.x) < half.x + HALF and absf(at.z) < half.y + 2.5:
-				return maxf(far - 4.0, 0.1)
-	return INF
-
-
-## Whatever may stand in the way within so many metres: its place, half width and length, its speed,
-## whether it comes from the side and goes first, and whether it is somebody on foot.
-func _obstacles(car: TrafficCar, reach: float) -> Array[Array]:
-	var out: Array[Array] = []
-	var here := car.global_position
-	for other in cars:
-		if other != car and other.global_position.distance_to(here) < reach + 4.0:
-			var pace := -other.global_basis.z * other.speed
-			var crosses := other.speed > 1.0 and absf(other.global_basis.z.dot(car.global_basis.z)) < 0.8 and _goes_first(other, car)
-			out.append([other.global_transform, Vector2(other.kind.shape.size.x, other.kind.shape.size.z) * 0.5, pace, crosses, false])
-	for own in fleet.cars:
-		if own.global_position.distance_to(here) < reach + 4.0:
-			var pace := own.linear_velocity
-			var crosses := pace.length() > 1.0 and absf(own.global_basis.z.dot(car.global_basis.z)) < 0.8
-			out.append([own.global_transform, Vector2(own.kind.shape.size.x, own.kind.shape.size.z) * 0.5, pace, crosses, false])
-	var player := fleet.get_focus() as PlayerBody
-	if player and player.seat == null and player.global_position.distance_to(here) < reach:
-		out.append([Transform3D(Basis.IDENTITY, player.global_position), Vector2(0.6, 0.6), player.velocity, player.velocity.length() > 0.5, true])
-	return out
-
-
 ## Of two cars whose ways cross: the one on the wider road, else the one that comes from the right.
-func _goes_first(other: TrafficCar, car: TrafficCar) -> bool:
+func goes_first(other: TrafficCar, car: TrafficCar) -> bool:
 	var wide := _graph.half[_ends[other].x] - _graph.half[_ends[car].x]
 	if absf(wide) > 0.4:
 		return wide > 0.0
 	return (other.global_position - car.global_position).dot(car.global_basis.x) > 0.0
+
+
+## Half the width of the road at a place.
+func half_at(at: Vector3) -> float:
+	var i := _graph.nearest_point(at, 2)
+	return _graph.half[i] if i >= 0 else 3.0
 
 
 ## Another piece of road at the end of its way: mostly straight on, sometimes round a corner.
@@ -183,6 +128,7 @@ func _go_on(car: TrafficCar) -> void:
 	_ends[car] = ends
 	if not points.is_empty():
 		car.go_on(points, fast)
+		car.unseen = 0.0
 
 
 func _lane(before: int, at: int, after: int) -> Vector3:
@@ -291,7 +237,8 @@ func _begin(car: TrafficCar, road: Vector2i) -> bool:
 	if points.size() < 5:
 		return false
 	_ends[car] = ends
-	car.start(points, fast, fast[0] * 0.8)
+	car.start(TrafficWay.new(points, fast), fast[0] * 0.8)
+	car.unseen = 0.0
 	return true
 
 

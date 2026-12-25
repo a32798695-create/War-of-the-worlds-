@@ -13,8 +13,6 @@ enum State { DRIVES, STOPS, LEFT }
 const GO := 1.7
 const EASY := 2.4
 const HARD := 7.0
-## What a driver takes in a bend, sideways.
-const BEND := 2.8
 ## Seconds he keeps behind the one in front, and metres when both stand.
 const HEADWAY := 1.4
 const STAND := 2.6
@@ -33,20 +31,20 @@ var gap := INF
 var leading := 0.0
 ## Metres to somebody on foot who is in the way. For him the car always stops in time.
 var person := INF
+## It waits before a narrow place for somebody who comes the other way; how long it has stood by now;
+## and how long until its driver looks again for things that stand on the road.
+var waits := false
+## Up to here it has the narrow place it is in for itself; INF when it is in none.
+var claim := Vector3.INF
+var waited := 0.0
+var unseen := 0.0
 var lights := false
 ## Which door stands open, 0..1.
 var door := 0.0
-## Points of the lane from behind the car to well ahead of it, and what one drives there. The car runs
-## on the smooth curve through the middles between them.
-var way := PackedVector3Array()
-var paces := PackedFloat32Array()
+var way: TrafficWay
 ## Metres along `way` at which the front axle is.
 var along := 0.0
 
-## Metres along the way to each point, and to the middle after it; the most one can drive at a point.
-var _long := PackedFloat32Array()
-var _mids := PackedFloat32Array()
-var _tops := PackedFloat32Array()
 var _aside := 0.0
 var _aside_goal := 0.0
 var _clock := 0.0
@@ -84,11 +82,9 @@ func dress_up(of: CarLook, parked: Mesh, object: int) -> void:
 		Game.world.dress_object(_far, object)
 
 
-## Begins to drive along these points, at this speed.
-func start(points: PackedVector3Array, fast: PackedFloat32Array, begin: float) -> void:
-	way = points
-	paces = fast
-	_measure()
+## Begins to drive along this way, at this speed.
+func start(on: TrafficWay, begin: float) -> void:
+	way = on
 	state = State.DRIVES
 	speed = begin
 	_aside = 0.0
@@ -96,6 +92,9 @@ func start(points: PackedVector3Array, fast: PackedFloat32Array, begin: float) -
 	door = 0.0
 	gap = INF
 	person = INF
+	waits = false
+	claim = Vector3.INF
+	waited = 0.0
 	along = kind.shape.wheelbase() + 1.0
 	_stand()
 	reset_physics_interpolation()
@@ -103,20 +102,22 @@ func start(points: PackedVector3Array, fast: PackedFloat32Array, begin: float) -
 
 ## More road ahead; what lies behind is forgotten.
 func go_on(points: PackedVector3Array, fast: PackedFloat32Array) -> void:
-	var drop := 0
-	while drop < way.size() - 2 and _long[drop + 1] < along - kind.shape.wheelbase() - 6.0:
-		drop += 1
-	along -= _long[drop]
-	way = way.slice(drop)
-	paces = paces.slice(drop)
-	way.append_array(points)
-	paces.append_array(fast)
-	_measure()
+	along -= way.extend(points, fast, along - kind.shape.wheelbase() - 12.0)
 
 
 ## Metres of road that are still known ahead.
 func left_ahead() -> float:
-	return _long[_long.size() - 1] - along if _long.size() > 0 else 0.0
+	return way.length() - along if way else 0.0
+
+
+## The place this many metres ahead of the front axle.
+func place_at(ahead: float) -> Vector3:
+	return way.at(along + ahead)
+
+
+## How far the front end is along the way.
+func front() -> float:
+	return along + kind.shape.size.z * 0.5 + kind.shape.front_axle
 
 
 ## The driver has seen something no one should stay near. room: metres to the edge of the road.
@@ -144,11 +145,6 @@ func describe() -> WorldObject:
 	if object:
 		object.place = global_transform
 	return object
-
-
-## The place this many metres ahead of the front axle, in the middle of its way.
-func place_at(ahead: float) -> Vector3:
-	return _on(along + ahead)
 
 
 # --- Every step ------------------------------------------------------------------------------------------------
@@ -193,7 +189,7 @@ func _wish() -> float:
 	if person < INF:
 		# However late somebody steps into the road: harder than any real car if it has to be.
 		return -maxf(HARD * 0.8, speed * speed / (2.0 * maxf(person - 0.9, 0.05)))
-	var push := GO * (1.0 - pow(speed / _top_at(along), 4.0))
+	var push := GO * (1.0 - pow(speed / way.top_at(along), 4.0))
 	if gap < 200.0:
 		var keep := STAND + maxf(speed * HEADWAY + speed * (speed - leading) / (2.0 * sqrt(GO * EASY)), 0.0)
 		push -= GO * pow(keep / maxf(gap, 0.3), 2.0)
@@ -216,68 +212,21 @@ func _stand() -> void:
 	var turn := Basis.looking_at(ahead, up)
 	# The model's origin lies where its axles say.
 	global_transform = Transform3D(turn, rear - turn * Vector3(0.0, 0.0, s.rear_axle))
-	var steer := ahead.signed_angle_to(_heading(along + 0.5), Vector3.UP)
-	_wheels[0].angle = clampf(steer, -0.6, 0.6)
-	_wheels[1].angle = _wheels[0].angle
+	if _model and _model.visible:
+		# The front wheels point where the front axle goes.
+		_wheels[0].angle = clampf(ahead.signed_angle_to(_footed(along + 0.6) - front, Vector3.UP), -0.6, 0.6)
+		_wheels[1].angle = _wheels[0].angle
 
 
 func _footed(s: float) -> Vector3:
-	var at := _on(s)
+	var at := way.at(s)
 	if _aside > 0.0:
-		at += _heading(s).cross(Vector3.UP) * _aside
+		at += way.heading(s).cross(Vector3.UP) * _aside
 	var ground := Game.world.get_floor_height(at.x, at.z)
 	# On a bridge or under one the road itself knows better.
 	if absf(ground - at.y) < 1.2:
 		at.y = ground
 	return at
-
-
-## Which piece of the curve is at s: it bends round the point after the middle that lies behind.
-func _piece(s: float) -> int:
-	return clampi(_mids.bsearch(s, false) - 1, 0, way.size() - 3)
-
-
-func _on(s: float) -> Vector3:
-	var i := _piece(s)
-	var t := (s - _mids[i]) / maxf(_mids[i + 1] - _mids[i], 0.01)
-	var from := (way[i] + way[i + 1]) * 0.5
-	var to := (way[i + 1] + way[i + 2]) * 0.5
-	if t <= 0.0:
-		return from + (way[i + 1] - way[i]).normalized() * (s - _mids[i])
-	return from.lerp(way[i + 1], t).lerp(way[i + 1].lerp(to, t), t)
-
-
-func _heading(s: float) -> Vector3:
-	var i := _piece(s)
-	var t := clampf((s - _mids[i]) / maxf(_mids[i + 1] - _mids[i], 0.01), 0.0, 1.0)
-	var ahead := (way[i + 1] - way[i]).lerp(way[i + 2] - way[i + 1], t)
-	ahead.y = 0.0
-	return ahead.normalized() if ahead.length_squared() > 0.01 else -global_basis.z
-
-
-func _top_at(s: float) -> float:
-	var i := clampi(_long.bsearch(s, false) - 1, 0, way.size() - 2)
-	return maxf(lerpf(_tops[i], _tops[i + 1], clampf((s - _long[i]) / maxf(_long[i + 1] - _long[i], 0.01), 0.0, 1.0)), 2.0)
-
-
-## Lengths, and how fast one may be at each point so that all bends after it can still be taken.
-func _measure() -> void:
-	var count := way.size()
-	_long.resize(count)
-	_mids.resize(count - 1)
-	_tops = paces.duplicate()
-	_long[0] = 0.0
-	for i in range(1, count):
-		_long[i] = _long[i - 1] + Vector2(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z).length()
-		_mids[i - 1] = (_long[i - 1] + _long[i]) * 0.5
-	for i in range(1, count - 1):
-		var into := Vector2(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z) * 0.5
-		var out := Vector2(way[i + 1].x - way[i].x, way[i + 1].z - way[i].z) * 0.5
-		var bend := 4.0 * absf(into.cross(out)) / maxf(pow((into + out).length(), 3.0), 0.01)
-		_tops[i] = minf(_tops[i], sqrt(BEND / maxf(bend, 0.001)))
-	for i in range(count - 2, -1, -1):
-		# Slow already half a piece before the point, where the curve round it begins.
-		_tops[i] = minf(_tops[i], sqrt(_tops[i + 1] * _tops[i + 1] + 2.0 * EASY * 0.75 * (_long[i + 1] - _long[i])))
 
 
 # --- The driver --------------------------------------------------------------------------------------------------
