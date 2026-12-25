@@ -28,8 +28,8 @@ var _colors := PackedColorArray()
 var _index := PackedInt32Array()
 
 
-## Any thread.
-static func build() -> ArrayMesh:
+## The surface of its mesh. Any thread.
+static func surface() -> Array:
 	return UiModeStreet.new()._make()
 
 
@@ -39,7 +39,7 @@ static func lane_x(z: float) -> float:
 	return -13.0 * smoothstep(0.0, 80.0, up) + 9.0 * sin(up * 0.035) * smoothstep(20.0, 90.0, up)
 
 
-func _make() -> ArrayMesh:
+func _make() -> Array:
 	var z := FROM
 	while z > TO + 0.1:
 		var next := maxf(z - STEP, TO)
@@ -52,17 +52,15 @@ func _make() -> ArrayMesh:
 		var next := z - STEP
 		_flat(TRACK, Vector2(-LANE_HALF, LANE_HALF), z, next, Vector2(lane_x(z), lane_x(next)), Vector2(LANE_HALF, 0.0), Color(1.0, 0.4, 0), true)
 		z = next
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = _points
-	arrays[Mesh.ARRAY_NORMAL] = _normals
-	arrays[Mesh.ARRAY_TEX_UV] = _uv
-	arrays[Mesh.ARRAY_TEX_UV2] = _uv2
-	arrays[Mesh.ARRAY_COLOR] = _colors
-	arrays[Mesh.ARRAY_INDEX] = _index
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = _points
+	out[Mesh.ARRAY_NORMAL] = _normals
+	out[Mesh.ARRAY_TEX_UV] = _uv
+	out[Mesh.ARRAY_TEX_UV2] = _uv2
+	out[Mesh.ARRAY_COLOR] = _colors
+	out[Mesh.ARRAY_INDEX] = _index
+	return out
 
 
 ## A piece that lies: `across` its left and right edge, `shift` how far its middle is moved at both ends.

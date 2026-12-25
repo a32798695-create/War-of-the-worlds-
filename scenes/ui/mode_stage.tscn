@@ -31,6 +31,7 @@
 [ext_resource type="Material" path="res://materials/humans/civ_body.tres" id="28"]
 [ext_resource type="Material" path="res://materials/humans/civ_head.tres" id="29"]
 [ext_resource type="Material" path="res://materials/humans/civ_hair.tres" id="30"]
+[ext_resource type="Script" path="res://scripts/ui/modes/ui_mode_town.gd" id="31"]
 
 [sub_resource type="ShaderMaterial" id="town"]
 shader = ExtResource("9")
@@ -61,36 +62,37 @@ shader_parameter/gusts = ExtResource("22")
 shader = ExtResource("19")
 shader_parameter/leaves = ExtResource("23")
 
-[node name="ModeStage" type="Node3D" node_paths=PackedStringArray("atmosphere", "machine", "person", "eyes", "grounded")]
+[node name="ModeStage" type="Node3D" node_paths=PackedStringArray("town", "atmosphere", "machine", "eyes", "grounded")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)
 script = ExtResource("1")
-houses = Array[ExtResource("1b")]([ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")])
-town = SubResource("town")
+town = NodePath("Town")
+atmosphere = NodePath("Atmosphere")
+machine = NodePath("Machine")
+eyes = [NodePath("BehindThePerson"), NodePath("BehindTheMachine")]
+grounded = [NodePath("TreeNear"), NodePath("TreeHill"), NodePath("TreeLane")]
+
+[node name="Atmosphere" parent="." instance=ExtResource("3")]
+
+[node name="Town" type="Node3D" parent="."]
+script = ExtResource("31")
+kit = Array[ExtResource("1b")]([ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")])
+structure = SubResource("town")
 street = SubResource("street")
 land = SubResource("land")
 tuft = SubResource("tuft")
 tuft_model = ExtResource("24")
 bush = SubResource("spray")
 bush_model = ExtResource("26")
-atmosphere = NodePath("Atmosphere")
-machine = NodePath("Machine")
-person = NodePath("Person")
-eyes = [NodePath("BehindThePerson"), NodePath("BehindTheMachine")]
-grounded = [NodePath("TreeNear"), NodePath("TreeHill"), NodePath("TreeLane")]
-
-[node name="Atmosphere" parent="." instance=ExtResource("3")]
 
 [node name="Machine" parent="." instance=ExtResource("4")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 25, 0, -178)
 
 [node name="Person" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 script = ExtResource("2")
 cast = ExtResource("27")
 body_material = ExtResource("28")
 head_material = ExtResource("29")
 hair_material = ExtResource("30")
-colors = PackedColorArray(0.737, 0.737, 0.737, 1, 0.42, 0.33, 0.17, 1, 0.55, 0.52, 0.45, 1, 0.2, 0.28, 0.42, 1, 0.24, 0.16, 0.11, 1, 0.8, 0.6, 0.47, 1, 0.22, 0.15, 0.1, 1, 0.35, 0.3, 0.22, 1, 0.42, 0.14, 0.12, 1)
 
 [node name="TreeNear" parent="." instance=ExtResource("25")]
 transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, 34, -0.1, -232)
@@ -111,14 +113,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, -0.1, -112)
 material_override = SubResource("spray")
 
 [node name="BehindThePerson" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.995, -0.0998, 0, 0.0998, 0.995, 0.75, 1.47, 4.2)
-fov = 46.0
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.47, 4.2)
 near = 0.08
 far = 9000.0
 
 [node name="BehindTheMachine" type="Camera3D" parent="."]
-transform = Transform3D(-0.9994, 0, 0.0349, 0.0024, 0.9976, 0.0697, -0.0348, 0.0698, -0.9969, 14, 3.1, -262)
-fov = 56.0
+transform = Transform3D(-0.99619, 0, -0.08716, 0, 1, 0, 0.08716, 0, -0.99619, 14, 3.1, -262)
 near = 0.08
 far = 9000.0
 

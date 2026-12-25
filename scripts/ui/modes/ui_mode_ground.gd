@@ -28,8 +28,8 @@ static func height(x: float, z: float) -> float:
 	return maxf(side, hills * 0.62) + minf(side, hills) * 0.18 + rough - SUNK
 
 
-## Any thread.
-static func build() -> ArrayMesh:
+## The surface of its mesh. Any thread.
+static func surface() -> Array:
 	var xs := _lines(ACROSS)
 	var zs := _lines(ALONG)
 	var wide := xs.size()
@@ -62,16 +62,14 @@ static func build() -> ArrayMesh:
 		for i in wide - 1:
 			var a := row * wide + i
 			index.append_array([a, a + 1, a + wide, a + 1, a + wide + 1, a + wide])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TANGENT] = tangents
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = index
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	out[Mesh.ARRAY_VERTEX] = points
+	out[Mesh.ARRAY_NORMAL] = normals
+	out[Mesh.ARRAY_TANGENT] = tangents
+	out[Mesh.ARRAY_COLOR] = colors
+	out[Mesh.ARRAY_INDEX] = index
+	return out
 
 
 static func _lines(parts: Array[Vector3]) -> PackedFloat32Array:
