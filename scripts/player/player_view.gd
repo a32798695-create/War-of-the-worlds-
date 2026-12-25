@@ -11,6 +11,8 @@ extends GameView
 
 const PITCH_LIMIT := deg_to_rad(87.0)
 const ZOOM_FOV := Vector2(24.0, 6.0)
+## So many degrees wider does the lens behind the person see in a room, where it cannot stand far away.
+const UNDER_ROOF := 6.0
 ## Radians a second the view swings behind somebody who walks to the side, and the seconds it
 ## waits after a thumb has turned it.
 const SWING := 0.95
@@ -38,6 +40,7 @@ var _noise := FastNoiseLite.new()
 var _follow: PlayerFollow
 ## How far steps and trembling have moved the head from its place.
 var _nod := Vector3.ZERO
+var _widened := 0.0
 var _untouched := 0.0
 
 
@@ -226,5 +229,6 @@ func _fit_lens(delta: float) -> void:
 	var wide := float(Settings.get_value(&"graphics", &"fov"))
 	var hurry := smoothstep(body.walk_speed + 0.6, body.run_speed, body.get_ground_speed()) * 5.0
 	var close := lerpf(ZOOM_FOV.x, ZOOM_FOV.y, magnification)
-	var goal := lerpf(wide + hurry, close, smoothstep(0.35, 1.0, zoom))
+	_widened = move_toward(_widened, _follow.get_cover() * UNDER_ROOF, delta * 8.0)
+	var goal := lerpf(wide + hurry + _widened, close, smoothstep(0.35, 1.0, zoom))
 	camera.fov = lerpf(camera.fov, goal, 1.0 - exp(-delta * 16.0))
