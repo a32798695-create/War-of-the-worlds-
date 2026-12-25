@@ -4,10 +4,16 @@ extends Node
 ## it should, and takes pictures on the way. Use through tools/tripod/tour.sh.
 ##
 ## Options: --chapter=quiet|march|rising, --acts=walk,weapon,... (default: all that belong to the
-## chapter), --quality=0..3; with a screen also --pictures=/abs/folder.
+## chapter), --quality=0..3; with a screen also --pictures=/abs/folder. For the act `soak`:
+## --minutes=15 of play, --speed=4 times as fast.
 ## Every line of the result begins with TOUR.
 
-const STEP := 1.0 / 60.0
+## Longer acts have a file of their own.
+const THUMBS := preload("res://tools/tripod/tour_thumbs.gd")
+const SOAK := preload("res://tools/tripod/tour_soak.gd")
+
+## Seconds of play in one step of the physics.
+var step := 1.0 / 60.0
 
 var will: MachineWill
 var machine: Harrow
@@ -21,6 +27,7 @@ var _checks := 0
 var _quality := 1
 var _axes: Dictionary[int, float] = {}
 var _drawn := 0.0
+var _minutes := 15.0
 var _session: GameSession
 
 
@@ -42,6 +49,11 @@ func _run() -> void:
 			_acts = value.split(",", false)
 		elif argument.begins_with("--quality="):
 			_quality = int(value)
+		elif argument.begins_with("--minutes="):
+			_minutes = float(value)
+		elif argument.begins_with("--speed="):
+			Engine.time_scale = float(value)
+			step *= Engine.time_scale
 		elif argument == "--stage":
 			Game.on_test_ground = true
 		elif argument.begins_with("--pictures=") and DisplayServer.get_name() != "headless":
@@ -207,96 +219,12 @@ func act_views() -> void:
 
 ## The same with two thumbs on the glass of a phone: every button does what it says.
 func act_thumbs() -> void:
-	Input.emulate_touch_from_mouse = true
-	_finger(0, Vector2(8, 8), true)
-	_finger(0, Vector2(8, 8), false)
-	await wait(0.6)
-	var pads := get_tree().root.find_children("*", "UiTouch", true, false)
-	expect(UiDevice.is_touch() and not pads.is_empty(), "the game shows its buttons for thumbs")
-	if pads.is_empty():
-		return
-	var pad := pads[0] as UiTouch
-	expect(pad.is_active(), "and they can be used")
-	# The left thumb pushes the stick away from itself.
-	var home := pad.stick.home
-	_finger(1, home, true)
-	for k in 20:
-		_drag(1, home + Vector2(0.0, -16.0 * k))
-		await wait(0.05)
-	await wait(6.0)
-	expect(will.get_speed() > 7.0, "stick: it walks at %.1f m/s" % will.get_speed())
-	var heading := will.view.yaw
-	var middle := Vector2(pad.size.x * 0.6, pad.size.y * 0.3)
-	_finger(2, middle, true)
-	for k in 12:
-		_drag(2, middle + Vector2(-14.0 * k, 0.0))
-		await wait(0.03)
-	_finger(2, middle + Vector2(-154.0, 0.0), false)
-	expect(absf(will.view.yaw - heading) > 0.1, "a finger turns the picture by %.0f degrees" % rad_to_deg(absf(will.view.yaw - heading)))
-	await _touch(pad, &"stride")
-	expect(will.powers.striding, "long strides begin")
-	await wait(1.0)
-	await _touch(pad, &"halt")
-	expect(will.driver.halted, "halt")
-	_finger(1, home, false)
-	await wait(4.0)
-	expect(absf(will.get_speed()) < 0.5, "it stands")
-	var was: StringName = will.get_horn_signal().id
-	await _touch(pad, &"signal")
-	expect(will.get_horn_signal().id != was, "another signal: %s" % will.get_horn_signal().title)
-	await _touch(pad, &"horn")
-	expect(will.horn.is_sounding(), "the horn")
-	await _touch(pad, &"lamps")
-	expect(not machine.lamps.lit, "the lamps")
-	await _touch(pad, &"lamps")
-	await _touch(pad, &"scan")
-	expect(will.powers.scanned < 1.0, "the scan")
-	await _touch(pad, &"stomp")
-	expect(will.powers.is_stomping(), "the stomp")
-	await until(func() -> bool: return not will.powers.is_stomping(), 9.0)
-	# The thumb that fires also aims.
-	var fire := pad.get_button(&"fire")
-	_finger(3, fire.spot, true)
-	expect(await until(func() -> bool: return will.get_weapon_state() == MachinePlayer.Weapon.FIRING, 5.0), "the ray breaks out while the thumb stays")
-	var before := will.get_aim()
-	for k in 20:
-		_drag(3, fire.spot + Vector2(-12.0 * k, -3.0 * k))
-		await wait(0.05)
-	expect(will.get_aim().distance_to(before) > 5.0, "sliding, it leads the ray %.0f m" % will.get_aim().distance_to(before))
-	expect(will.get_weapon_state() == MachinePlayer.Weapon.FIRING, "which goes on burning")
-	_finger(3, fire.spot + Vector2(-228.0, -57.0), false)
-	expect(await until(func() -> bool: return will.get_weapon_state() == MachinePlayer.Weapon.COOLING, 5.0), "and ends when the thumb leaves")
-	var shown := pad.get_button(&"fire").share
-	expect(shown > 0.0 and shown < 1.0, "the button shows the rest (%.2f)" % shown)
-	Input.emulate_touch_from_mouse = false
+	await THUMBS.new(self).play()
 
 
-func _touch(pad: UiTouch, id: StringName) -> void:
-	var at := pad.get_button(id).spot
-	_finger(5, at, true)
-	await wait(0.08)
-	_finger(5, at, false)
-	await wait(0.08)
-
-
-func _finger(index: int, at: Vector2, down: bool) -> void:
-	var event := InputEventScreenTouch.new()
-	event.index = index
-	event.position = _on_glass(at)
-	event.pressed = down
-	Input.parse_input_event(event)
-
-
-func _drag(index: int, at: Vector2) -> void:
-	var event := InputEventScreenDrag.new()
-	event.index = index
-	event.position = _on_glass(at)
-	Input.parse_input_event(event)
-
-
-## From the coordinates of the pad to those of the screen.
-func _on_glass(at: Vector2) -> Vector2:
-	return get_viewport().get_final_transform() * at
+## Half an hour of a restless hand, squeezed into minutes, looking whether anything grows or gets lost.
+func act_soak() -> void:
+	await SOAK.new(self).play(_minutes)
 
 
 ## The whole march, from the first step to the last note.
@@ -413,7 +341,7 @@ func look_until(goal: Callable, seconds: float) -> void:
 		_axis(JOY_AXIS_RIGHT_X, push.x)
 		_axis(JOY_AXIS_RIGHT_Y, push.y)
 		await _tick()
-		left -= STEP
+		left -= step
 	_axis(JOY_AXIS_RIGHT_X, 0.0)
 	_axis(JOY_AXIS_RIGHT_Y, 0.0)
 
@@ -437,6 +365,8 @@ func _button(action: StringName, down: bool) -> void:
 		if event is InputEventKey or event is InputEventMouseButton:
 			var copy := event.duplicate() as InputEvent
 			copy.set(&"pressed", down)
+			# In the list it belongs to all devices, which is also the number of a mouse made out of a finger.
+			copy.device = 0
 			Input.parse_input_event(copy)
 			return
 	expect(false, "a key for %s" % action)
@@ -448,7 +378,7 @@ func wait(seconds: float) -> void:
 	var left := seconds
 	while left > 1e-4:
 		await _tick()
-		left -= STEP
+		left -= step
 
 
 ## Go on until something is true. Says whether it became true in time.
@@ -458,14 +388,14 @@ func until(what: Callable, seconds: float) -> bool:
 		if what.call():
 			return true
 		await _tick()
-		left -= STEP
+		left -= step
 	return what.call()
 
 
 func _tick() -> void:
 	await get_tree().physics_frame
-	clock += STEP
-	_drawn += STEP
+	clock += step
+	_drawn += step
 	if not _pictures.is_empty() and _drawn >= 1.0:
 		_drawn = 0.0
 		await ViewPoint.draw_empty()
@@ -493,7 +423,7 @@ func picture(title: String, frames := 6, with_hud := false) -> void:
 	Engine.time_scale = 0.001
 	while not Game.world.is_ready_at(Game.get_focus_position()) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
-	Engine.time_scale = 1.0
+	Engine.time_scale = step * 60.0
 	ViewPoint.draw(true)
 	for i in frames:
 		await get_tree().process_frame
