@@ -42,22 +42,29 @@ var _colors: Image
 var _numbers: Image
 
 
-func setup(cast: CivCast, places: Array[CrowdPlace], home: PackedInt32Array, rng: RandomNumberGenerator) -> void:
-	var count := home.size()
+## Room for so many people. Dress them, then commit().
+func prepare(count: int) -> void:
 	body.resize(count)
 	head.resize(count)
 	height.resize(count)
 	width.resize(count)
 	age.resize(count)
 	man.resize(count)
+	_colors = Image.create_empty(ZONES, count, false, Image.FORMAT_RGBA8)
+	_numbers = Image.create_empty(1, count, false, Image.FORMAT_RGBAH)
+	palette = null
+	traits = null
+
+
+func setup(cast: CivCast, places: Array[CrowdPlace], home: PackedInt32Array, rng: RandomNumberGenerator) -> void:
+	var count := home.size()
+	prepare(count)
 	var bodies := [PackedInt32Array(), cast.fits(1, cast.body_fits), cast.fits(2, cast.body_fits)]
 	var heads := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var hard_hats := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	for sex: int in [1, 2]:
 		for h in cast.fits(sex, cast.head_fits):
 			(hard_hats if cast.head_work[h] == "works" else heads)[sex].append(h)
-	_colors = Image.create_empty(ZONES, count, false, Image.FORMAT_RGBA8)
-	_numbers = Image.create_empty(1, count, false, Image.FORMAT_RGBAH)
 	for i in count:
 		var sex := 1 + (rng.randi() & 1)
 		var industrial := places[home[i]].info.kind == SettlementInfo.Kind.INDUSTRIAL
@@ -71,8 +78,7 @@ func setup(cast: CivCast, places: Array[CrowdPlace], home: PackedInt32Array, rng
 		if i > 0 and face == head[i - 1] and list.size() > 1:
 			face = list[(list.find(face) + 1) % list.size()]
 		dress(cast, i, outfit, face, rng)
-	palette = ImageTexture.create_from_image(_colors)
-	traits = ImageTexture.create_from_image(_numbers)
+	commit()
 
 
 ## Give a person an outfit and a head; size, age and colours are drawn anew.
@@ -86,8 +92,18 @@ func dress(cast: CivCast, i: int, outfit: int, face: int, rng: RandomNumberGener
 	_numbers.set_pixel(0, i, Color(outfit, cast.body_names.size() + face, height[i], width[i]))
 
 
-## Show what dress() changed after the start.
+## Colours by choice instead of by chance: zone -> colour.
+func paint(i: int, zones: Dictionary) -> void:
+	for zone: int in zones:
+		_colors.set_pixel(zone, i, zones[zone] as Color)
+
+
+## Show what dress() and paint() changed.
 func commit() -> void:
+	if palette == null:
+		palette = ImageTexture.create_from_image(_colors)
+		traits = ImageTexture.create_from_image(_numbers)
+		return
 	palette.update(_colors)
 	traits.update(_numbers)
 

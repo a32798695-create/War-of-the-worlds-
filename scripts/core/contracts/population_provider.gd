@@ -75,6 +75,11 @@ func make_figure(_who := -1) -> PersonFigure:
 	return null
 
 
+## Specks of light that rise where somebody was taken by the beam.
+func scatter_light(_at: Vector3, _height: float) -> void:
+	pass
+
+
 func set_focus(_node: Node3D) -> void:
 	pass
 

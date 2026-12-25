@@ -212,6 +212,18 @@ def build():
     print("%d outfits, %d heads, %d clips with %d frames, %.1f MB" % (len(bodies), len(heads), len(table), frames, box.at / 1e6))
 
 
+def build_moves():
+    """The clips of moves.py: only for skeletons, the crowd never sees them."""
+    from . import moves
+    rig = Rig(Source())
+    box = Box()
+    with open(moves.CACHE, "rb") as handle:
+        table, _ = put_motion(box, rig, pickle.load(handle))
+    path = os.path.join(os.path.dirname(moves.CACHE), "moves.bin")
+    box.save(path, dict(bones=[b[0] for b in BONES], clips=table))
+    print("%d movements, %.1f MB" % (len(table), box.at / 1e6))
+
+
 def _public(spec):
     """What the game needs to know about a head or an outfit."""
     macro = spec["macro"]

@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_body.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/player/player_view.gd" id="2"]
@@ -11,12 +11,13 @@
 [ext_resource type="PackedScene" path="res://scenes/player/models/glasses.glb" id="9"]
 [ext_resource type="Texture2D" path="res://textures/effects/lamp_beam.png" id="10"]
 [ext_resource type="Script" path="res://scripts/player/player_buzz.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/player/player_figure.gd" id="12"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.32
 height = 1.78
 
-[node name="Player" type="CharacterBody3D" node_paths=PackedStringArray("shape", "view", "tools", "exposure", "feet", "hands", "reach") groups=["player"]]
+[node name="Player" type="CharacterBody3D" node_paths=PackedStringArray("shape", "view", "tools", "exposure", "feet", "hands", "reach", "figure") groups=["player"]]
 collision_layer = 4
 collision_mask = 851
 floor_max_angle = 0.8203047
@@ -29,6 +30,7 @@ exposure = NodePath("Exposure")
 feet = NodePath("Feet")
 hands = NodePath("Hands")
 reach = NodePath("Reach")
+figure = NodePath("Figure")
 
 [node name="Shape" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.89, 0)
@@ -56,6 +58,13 @@ current = true
 fov = 75.0
 near = 0.06
 far = 9000.0
+
+[node name="Figure" type="Node3D" parent="." node_paths=PackedStringArray("body", "view", "tools", "reach")]
+script = ExtResource("12")
+body = NodePath("..")
+view = NodePath("../View")
+tools = NodePath("../Tools")
+reach = NodePath("../Reach")
 
 [node name="Tools" type="Node3D" parent="." node_paths=PackedStringArray("body", "view", "lamp")]
 script = ExtResource("3")
