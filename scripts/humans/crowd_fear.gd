@@ -189,6 +189,28 @@ func startle(i: int, from: Vector3, until: float) -> void:
 	fear[i] = maxf(fear[i], 0.38)
 
 
+## Somebody who has been running from it for a while, see CrowdCatchUp.
+func frighten(i: int, from: Vector3, level: float, until: float) -> void:
+	_release_spot(i)
+	scare[i] = from
+	safe[i] = until
+	fear[i] = level
+	felt_at[i] = now
+	mode[i] = Mode.FLEE
+	node[i] = -1
+	before[i] = -1
+	path[i] = PackedVector3Array()
+	wake_in(i, rng.randf() * 0.5)
+
+
+## Has got away behind a door of the settlement.
+func shut_in(i: int, door: int) -> void:
+	_release_spot(i)
+	node[i] = -1
+	_go_inside(i, door)
+	wake_in(i, rng.randf_range(20.0, 90.0))
+
+
 func _away_from(i: int, from: Vector3, speed: float, until: float) -> void:
 	scare[i] = from
 	safe[i] = until

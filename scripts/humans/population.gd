@@ -352,6 +352,11 @@ func scatter_light(at: Vector3, height: float) -> void:
 		dissolve.glitter(at, height)
 
 
+func catch_up(from: Vector3, share := 1.0) -> void:
+	if _ready_to_run:
+		CrowdCatchUp.new(crowd, from, share)
+
+
 func make_way(from: Vector3, to: Vector3, width: float, seconds: float) -> int:
 	return traffic.make_way(from, to, width, seconds) if _ready_to_run else 0
 
