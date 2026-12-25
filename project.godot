@@ -790,6 +790,14 @@ lightning_flash={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+ground_shock_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ground_shock_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 focus_position={
 "type": "vec3",
 "value": Vector3(0, 0, 0)

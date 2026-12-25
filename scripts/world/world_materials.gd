@@ -45,6 +45,7 @@ var hedge_far: ShaderMaterial
 var maize: Array[ShaderMaterial] = []
 var boulder: ShaderMaterial
 var boulder_mid: ShaderMaterial
+var bird: ShaderMaterial
 var all: Array[ShaderMaterial] = []
 
 var _textures: Dictionary[StringName, Texture] = {}
@@ -87,6 +88,7 @@ func load_all(data: WorldData) -> void:
 	maize = [create("maize"), create("maize"), create("maize_far"), create("maize_far")]
 	boulder = create("boulder")
 	boulder_mid = create("boulder")
+	bird = create("bird")
 
 
 ## Anything that touches the ground reads its coarse levels.

@@ -17,6 +17,9 @@ global uniform vec2 wind_direction;
 global uniform float wind_strength;
 global uniform float wind_phase;
 global uniform float night_factor;
+// The two heavy shocks that run through the ground now: x, z, seconds since, strength (WorldTremor).
+global uniform vec4 ground_shock_a;
+global uniform vec4 ground_shock_b;
 
 const int MAX_SCARS = 12;
 // x, z, radius, depth.
@@ -170,5 +173,21 @@ float wind_gust(vec2 xz, float speed) {
 	float a = sin(p.x * 1.7 + sin(p.y * 2.3)) * 0.5 + 0.5;
 	float b = sin(dot(p, vec2(3.1, -2.2)) + a * 2.0) * 0.5 + 0.5;
 	return 0.35 + 0.65 * a + 0.35 * b * a;
+}
+
+// Which way, and how much, one shock pushes what stands at a point: a wave that runs outwards at
+// 120 m/s and leaves everything swinging for a few seconds. Each thing has its own beat.
+vec2 shock_push(vec4 shock, vec2 xz, float seed) {
+	vec2 away = xz - shock.xy;
+	float d = length(away);
+	float t = shock.z - d / 120.0;
+	if (shock.w <= 0.0 || t < 0.0 || d > 150.0) {
+		return vec2(0.0);
+	}
+	return away / max(d, 0.5) * sin(t * (7.5 + 3.5 * seed)) * exp(-1.4 * t) * shock.w * smoothstep(150.0, 12.0, d);
+}
+
+vec2 ground_tremble(vec2 xz, float seed) {
+	return shock_push(ground_shock_a, xz, seed) + shock_push(ground_shock_b, xz, seed);
 }
 #endif

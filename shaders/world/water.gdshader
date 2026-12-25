@@ -56,6 +56,14 @@ vec2 drops(vec2 p, float t) {
 	return g;
 }
 
+// Rings that a heavy shock in the ground throws up.
+vec2 shock_rings(vec4 shock, vec2 xz) {
+	vec2 away = xz - shock.xy;
+	float d = length(away);
+	float much = shock.w * exp(-0.9 * shock.z) * smoothstep(110.0, 15.0, d) * smoothstep(0.0, 0.3, shock.z - d / 120.0);
+	return away / max(d, 0.5) * sin(d * 4.2 - shock.z * 17.0) * much;
+}
+
 // White water: a web of thin threads where two fields of noise meet, and sheets where it breaks.
 // The more often it breaks (0..1), the wider the sheets.
 float froth(vec2 uv, vec2 dx, vec2 dy, float breaks) {
@@ -89,6 +97,9 @@ void fragment() {
 	slope *= 0.65 + 0.7 * patches.r;
 	if (rain_amount > 0.01 && dist < 45.0) {
 		slope += drops(xz, TIME) * 0.38 * rain_amount * smoothstep(45.0, 12.0, dist);
+	}
+	if (ground_shock_a.w + ground_shock_b.w > 0.0) {
+		slope += (shock_rings(ground_shock_a, xz) + shock_rings(ground_shock_b, xz)) * 0.20 * smoothstep(110.0, 30.0, dist);
 	}
 	// Distant ripples average out into roughness.
 	float far = smoothstep(0.05, 0.9, foot);
