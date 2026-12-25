@@ -45,10 +45,7 @@ func _weave() -> void:
 			rooms.append(int(group["room"]))
 		walls.append(_enclose(s))
 	glass = _glaze()
-	var picture := Image.new()
-	picture.load_webp_from_buffer(_plan["sheet"])
-	picture.convert(Image.FORMAT_RGBA8)
-	sheet = ImageTexture.create_from_image(picture)
+	sheet = ImageTexture.create_from_image(_unfold(_plan["sheet"]))
 
 
 func _vectors(floats: PackedFloat32Array) -> PackedVector3Array:
@@ -158,3 +155,26 @@ func _glaze() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, WALLS)
 	return mesh
+
+
+## The light of walls and floors comes as one grey picture with its four kinds side by side: daylight and main lamps
+## above, small lamps and the lamps next door below.
+func _unfold(bytes: PackedByteArray) -> Image:
+	var grey := Image.new()
+	grey.load_webp_from_buffer(bytes)
+	grey.convert(Image.FORMAT_L8)
+	var data := grey.get_data()
+	var line := grey.get_width()
+	var w := line >> 1
+	var h := grey.get_height() >> 1
+	var under := line * h
+	var out := PackedInt32Array()
+	out.resize(w * h)
+	var i := 0
+	for y in h:
+		var a := y * line
+		for x in w:
+			out[i] = data[a] | data[a + w] << 8 | data[a + under] << 16 | data[a + under + w] << 24
+			a += 1
+			i += 1
+	return Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, out.to_byte_array())

@@ -9,6 +9,8 @@ import sys
 
 import numpy as np
 from PIL import Image
+from scipy.sparse import coo_matrix
+from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -91,6 +93,30 @@ def smooth(sheet, charts):
     return np.clip(np.round(v / light.RANGE ** 0.25 * 255.0), 0, 255).astype(np.uint8)
 
 
+def calm(corner, verts):
+    """Averages the light of corners that lie close together and face the same way: less grain, smaller files."""
+    P, N, room = np.asarray(verts["P"], float), np.asarray(verts["N"], float), np.asarray(verts["room"], float)
+    v = (np.clip(np.asarray(corner, float), 0, light.RANGE) / light.RANGE) ** 0.25 * 255
+    pairs = cKDTree(np.column_stack([P / 0.08, N * 1.4, room * 5.0])).query_pairs(1.0, output_type="ndarray")
+    n = np.arange(len(P))
+    a, b = np.r_[pairs[:, 0], pairs[:, 1], n], np.r_[pairs[:, 1], pairs[:, 0], n]
+    m = coo_matrix((np.ones(len(a)), (a, b))).tocsr()
+    v = (m @ v) / np.asarray(m.sum(1))
+    return (np.round(v / 4.0) * 4).clip(0, 252).astype(np.uint8)
+
+
+def side_by_side(sheet):
+    """The four kinds of light as one grey picture: keeps every edge and is a quarter as large."""
+    h, w = sheet.shape[:2]
+    g = np.zeros((h * 2, w * 2), np.uint8)
+    for c in range(4):
+        y, x = c // 2 * h, c % 2 * w
+        g[y:y + h, x:x + w] = sheet[..., c]
+    out = io.BytesIO()
+    Image.fromarray(g, "L").convert("RGB").save(out, "WEBP", quality=94, method=5)
+    return np.frombuffer(out.getvalue(), np.uint8)
+
+
 def rounded(v, steps):
     """Numbers that take less room in the file."""
     return (np.round(np.asarray(v) * steps) / steps).astype(np.float32)
@@ -100,7 +126,7 @@ def layout(d, item_of):
     h = d["house"]
     arrays, storeys = {}, []
     at = 0
-    corner = np.round(light.store(d["corner"]) / 3.0).astype(np.uint8) * 3
+    corner = calm(d["corner"], d["verts"])
     for s, b in enumerate(d["blocks"]):
         P, N, UV, code, par, shade, part, I = b["fit"]
         end = b["end"]
@@ -128,9 +154,7 @@ def layout(d, item_of):
             arrays["wall%d_%s" % (s, k)] = v.astype(t)
         storeys.append(dict(groups=groups))
         at = end
-    out = io.BytesIO()
-    Image.fromarray(smooth(d["sheet"], h.charts), "RGBA").save(out, "WEBP", lossless=True, exact=True, quality=90, method=5)
-    arrays["sheet"] = np.frombuffer(out.getvalue(), np.uint8)
+    arrays["sheet"] = side_by_side(smooth(d["sheet"], h.charts))
     for s, g in enumerate(h.probes):
         arrays["air%d" % s] = light.store(g["light"]).reshape(-1, 4)
     arrays["solids"] = np.array(h.solids, np.float32)
