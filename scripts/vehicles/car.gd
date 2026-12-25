@@ -197,6 +197,7 @@ func admit(who: PlayerBody) -> void:
 	if _guest != who:
 		_dismiss()
 		_guest = who
+		model.is_own = true
 		add_collision_exception_with(who)
 	_apart = 0.0
 
@@ -205,6 +206,7 @@ func _dismiss() -> void:
 	if is_instance_valid(_guest):
 		remove_collision_exception_with(_guest)
 	_guest = null
+	model.is_own = false
 
 
 ## Left by its driver and at rest: it may become a part of the world again.

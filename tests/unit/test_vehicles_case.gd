@@ -37,9 +37,13 @@ class Ground:
 class Air:
 	extends WeatherProvider
 	var rain := 0.0
+	var dark := 0.0
 
 	func get_rain() -> float:
 		return rain
+
+	func get_darkness() -> float:
+		return dark
 
 
 ## People who stand where they are and never step aside.
@@ -121,6 +125,12 @@ func bring(kind: CarKind, at := Vector3.ZERO, yaw := 0.0) -> CarBody:
 	car.put(Transform3D(tilt * Basis(Vector3.UP, yaw), at))
 	await wait_physics(30)
 	return car
+
+
+## A few pictures go by.
+func wait_frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
 
 
 func kmh() -> float:
