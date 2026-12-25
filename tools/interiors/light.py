@@ -296,6 +296,10 @@ def solve(house, verts, occluders, quick=False, draft=False):
         yy, xx = np.meshgrid(np.arange(c["h"]) + c["y"], np.arange(c["w"]) + c["x"], indexing="ij")
         tp.append(p[ok]), tn.append(np.tile(c["n"], (ok.sum(), 1))), tr.append(np.full(ok.sum(), c["room"])), where.append(np.column_stack([yy.ravel()[ok], xx.ravel()[ok]]))
     tp, tn, tr, where = np.concatenate(tp), np.concatenate(tn), np.concatenate(tr), np.concatenate(where)
+    # The air people stand in: six ways at each point of a coarse grid.
+    probes, qp, qr = probe_grid(house)
+    six = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
+    P, N, room = np.concatenate([P, np.repeat(qp, 6, 0)]), np.concatenate([N, np.tile(six, (len(qp), 1))]), np.concatenate([room, np.repeat(qr, 6)])
     allP, allN, allR = np.concatenate([tp, P]), np.concatenate([tn, N]), np.concatenate([tr, room])
     nt = len(tp)
     k = (1, 1) if draft else ((3, 2) if quick else (4, 6))
@@ -318,8 +322,38 @@ def solve(house, verts, occluders, quick=False, draft=False):
     for c in charts:
         y, x, h, w = c["y"], c["x"], c["h"], c["w"]
         sheet[y:y + h, x:x + w] = spread(sheet[y:y + h, x:x + w], mask[y:y + h, x:x + w])
-    print("light: %.1f texels/m, %d texels, %d corners, %d lamps, %d panes, %.1f s" % (dens, nt, len(P), len(L), len(W), time.time() - t0), flush=True)
-    return sheet, total[nt:]
+    air = total[nt + len(verts["P"]):].reshape(-1, 6, 4).mean(1)
+    for g in probes:
+        g["light"] = np.zeros((g["count"], 4))
+        g["light"][g["inside"]] = air[g["first"]:g["first"] + len(g["inside"])]
+        g["light"] = g["light"].reshape(g["nz"], g["nx"], 4)
+        ok = np.zeros(g["count"], bool)
+        ok[g["inside"]] = True
+        g["light"] = spread(g["light"], ok.reshape(g["nz"], g["nx"]))
+    house.probes = probes
+    print("light: %.1f texels/m, %d texels, %d corners, %d lamps, %d panes, %.1f s" % (dens, nt, len(verts["P"]), len(L), len(W), time.time() - t0), flush=True)
+    return sheet, total[nt:nt + len(verts["P"])]
+
+
+def probe_grid(house, step=0.5, height=1.15):
+    """Points at breast height on a grid over each storey, where there is a room."""
+    grids, P, R = [], [], []
+    for s, (y, _) in enumerate(house.levels):
+        zones = [z for z in house.zones if z.storey == s]
+        q = np.vstack([z.poly for z in zones])
+        x0, z0 = q.min(0)
+        nx, nz = (np.ceil((q.max(0) - (x0, z0)) / step).astype(int)).tolist()
+        inside = []
+        for j in range(nz):
+            for i in range(nx):
+                x, z = x0 + (i + 0.5) * step, z0 + (j + 0.5) * step
+                for w in zones:
+                    if w.contains(x, z, -0.08) and float(w.top(x, z)) > y + height + 0.1:
+                        inside.append(j * nx + i)
+                        P.append((x, y + height, z)), R.append(w.room.index)
+                        break
+        grids.append(dict(x0=float(x0), z0=float(z0), nx=nx, nz=nz, step=step, count=nx * nz, inside=np.array(inside, int), first=len(P) - len(inside)))
+    return grids, np.array(P, float).reshape(-1, 3), np.array(R, int)
 
 
 def smooth(a, m, times=2):

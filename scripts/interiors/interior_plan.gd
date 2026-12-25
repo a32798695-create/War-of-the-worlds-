@@ -145,6 +145,21 @@ func floor_at(at: Vector3) -> float:
 	return raised(y)
 
 
+## What was baked for the air at breast height near a point, still as fourth roots: daylight, main lamps, small
+## lamps, those of the room next door.
+func air_at(at: Vector3) -> Color:
+	var air: Array = data["air"]
+	var s := air.size() - 1
+	while s > 0 and at.y < float(data["levels"][s][0]) - 0.6:
+		s -= 1
+	var g: Dictionary = air[s]
+	var i := clampi(int((at.x - float(g["x0"])) / float(g["step"])), 0, int(g["nx"]) - 1)
+	var j := clampi(int((at.z - float(g["z0"])) / float(g["step"])), 0, int(g["nz"]) - 1)
+	var bytes: PackedByteArray = data["air%d" % s]
+	var n := (j * int(g["nx"]) + i) * 4
+	return Color(bytes[n] / 255.0, bytes[n + 1] / 255.0, bytes[n + 2] / 255.0, bytes[n + 3] / 255.0)
+
+
 func on_stairs(at: Vector3) -> bool:
 	for f in flights:
 		var p := f.into * at

@@ -56,6 +56,7 @@ def run(k, units=(("doors", 0.6), ("sink", 1.0), ("drawers", 0.5)), code="UNIT",
             for i in range(4):
                 front(k, a, b, y[i], y[i + 1] - 0.005, z, code, "plain", handle, 0)
         elif kind == "sink":
+            k.spot("stand", a + w * 0.4, 0.0, z + 0.36, np.pi)
             for i in range(2):
                 front(k, a + w * i / 2, a + w * (i + 1) / 2, 0.105, TOP - 0.185, z, code, style, handle, 1 if i == 0 else -1)
             k.rbox(a + 0.003, b - 0.003, TOP - 0.18, TOP - 0.047, z, z + 0.018, code, 0.004, skip="k")
@@ -576,7 +577,7 @@ def toilet(k, code="SUITE", low=True, paper=True):
         k.use("toilet", -0.10, y0 + 0.30, 0.22)
     else:
         k.use("toilet", 0.17, y0 - 0.50, 0.14)
-    k.spot("sit", 0.0, 0.0, 0.60)
+    k.spot("sit", 0.0, 0.0, 0.84)
     k.clear = 0.5
 
 

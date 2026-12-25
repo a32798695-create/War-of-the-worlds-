@@ -8,6 +8,7 @@ enum State { WEAVING, RAISING, READY, OPEN }
 const WALL_LAYER := 1
 const SMALL_LAYER := 512           ## Posts: stop people, not the camera.
 const SHAPES_AT_ONCE := 24
+const LAP := 0.42                  ## Hips behind the feet of somebody who sits.
 
 var row := -1
 var object: WorldObject
@@ -174,6 +175,13 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 	_materials.back().set_shader_parameter(&"power", power)
 
 
+## How brightly the air at a place is lit, as a share of what the open sky gives: 1 is as bright as outside.
+func brightness_at(at: Vector3) -> float:
+	var air := plan.air_at(at)
+	var day := 9.6 * air.r * air.r
+	return day / (1.0 + 0.2 * day)
+
+
 # --- Asking -------------------------------------------------------------------------------------------------------
 
 ## 0.3 at a window, next to nothing in a corner far from one, more beside an open front door.
@@ -309,10 +317,12 @@ func _fit() -> void:
 	for s: Array in plan.data["spots"]:
 		if s[0] == "sit":
 			var seat := Node3D.new()
-			seat.position = Vector3(s[1], s[2], s[3])
+			# The spot is between the feet; hips rest above and behind it, against the back.
+			var back := Vector3(sin(float(s[4])), 0.0, cos(float(s[4]))) * -LAP
+			seat.position = Vector3(s[1], float(s[2]) + PlayerBody.SEAT_HEIGHT, s[3]) + back
 			seat.rotation.y = float(s[4]) + PI
 			add_child(seat)
-			_add_thing(&"sit", seat.position + Vector3.UP * 0.1, float(s[4]), int(s[5]), _seats.size())
+			_add_thing(&"sit", Vector3(s[1], float(s[2]) + 0.65, s[3]) + back * 0.6, float(s[4]), int(s[5]), _seats.size())
 			_seats.append(seat)
 
 

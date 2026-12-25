@@ -89,6 +89,8 @@ def layout(d, item_of):
         storeys.append(dict(placed=[[item_of[(h.name, p["item"])], p["first"], *p["M"][:3].ravel()] for p in b["placed"]]))
         at = end
     arrays["sheet"] = light.store(d["sheet"])
+    for s, g in enumerate(h.probes):
+        arrays["air%d" % s] = light.store(g["light"]).reshape(-1, 4)
     arrays["solids"] = np.array(h.solids, np.float32)
     arrays["prisms"] = np.concatenate([np.array(p[0]) for p in h.prisms]).astype(np.float32)
     arrays["prism_size"] = np.array([[len(p[0]), p[1]] for p in h.prisms], np.int32)
@@ -99,7 +101,8 @@ def layout(d, item_of):
     curtains = [dict(frame=c["frame"][:3].ravel(), a=c["a"], b=c["b"], room=c["room"], storey=c["storey"], number=c["number"]) for c in h.curtains]
     panes = [dict(kind=p["kind"], pts=p["pts"], room=p["room"], storey=p["storey"], mover=p.get("mover", -1)) for p in h.panes]
     outer = [dict(id=o["id"], frame=o["M"][:3].ravel(), x=o["x"], y=o["y"], w=o["w"], h=o["h"], depth=o["depth"]) for o in h.open if o["kind"] == "door" and o["room"] is not None]
-    meta = plain(dict(name=h.name, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
+    air = [{k: g[k] for k in ("x0", "z0", "nx", "nz", "step")} for g in h.probes]
+    meta = plain(dict(name=h.name, air=air, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
                       flights=[dict(f, M=f["M"][:3].ravel()) for f in h.flights]))
     tables(h.name, arrays, meta)
 

@@ -9,6 +9,7 @@ const SHUT_FROM := 27.0
 const DROP_FROM := 55.0
 const MOST := 2
 const LOOK_EVERY := 0.25
+const KEPT := 60                   ## Houses whose doors and lamps are remembered.
 const HIGHEST_LIFT := 0.14         ## Ground that stands higher above the floor keeps a house shut.
 
 ## Light on open ground that also comes from sunlit ground and clouds.
@@ -25,6 +26,7 @@ var _room: StringName = &""
 var _building := -1
 var _saved := {}
 var _lifts: Dictionary[int, float] = {}
+var _sky_share := 1.0              ## Light of sky and sunlit ground against that of the sky alone.
 
 
 func prepare() -> void:
@@ -74,6 +76,7 @@ func _look_round() -> void:
 			closed.emit(house.row)
 			house.shut()
 		if far > DROP_FROM:
+			_keep(house)
 			houses.remove_at(i)
 			house.queue_free()
 	var near := Game.world.find_objects(_kinds, eye, PLAN_FROM + 9.0)
@@ -110,6 +113,7 @@ func _begin(object: WorldObject, eye: Vector3) -> void:
 			return
 		if farthest.is_open():
 			closed.emit(farthest.row)
+		_keep(farthest)
 		houses.erase(farthest)
 		farthest.queue_free()
 	var house := InteriorHouse.new()
@@ -166,6 +170,7 @@ func _light(delta: float) -> void:
 	if Game.weather is WeatherAtmosphere:
 		var lighting := (Game.weather as WeatherAtmosphere).lighting
 		day = lighting.land_fill + lighting.beam * (ground_share * maxf(lighting.beam_direction.y, 0.0))
+		_sky_share = day.get_luminance() / maxf(lighting.land_fill.get_luminance(), 0.0001)
 		gloom = clampf(1.0 - day.get_luminance() / 0.2, 0.0, 1.0)
 	var power := Game.weather.get_power()
 	for house in houses:
@@ -241,6 +246,14 @@ func get_openness(position_: Vector3) -> float:
 	return house.openness_at(house.to_local(position_)) if house else 1.0
 
 
+## What the light worked out for the rooms says about whoever stands in them.
+func get_dimness(position_: Vector3) -> float:
+	var house := _at(position_)
+	if house == null:
+		return 0.0
+	return 1.0 - clampf(house.brightness_at(house.to_local(position_)) * _sky_share, 0.0, 1.0)
+
+
 func get_rooms(building: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var house := house_of(building)
@@ -258,7 +271,7 @@ func get_spots(building: int) -> Array[Dictionary]:
 	if house:
 		for s: Array in house.plan.data["spots"]:
 			var turned := float(s[4]) + (0.0 if s[0] == "window" else PI)
-			out.append({"kind": StringName(str(s[0])), "place": house.global_transform * Transform3D(Basis(Vector3.UP, turned), Vector3(s[1], s[2], s[3]))})
+			out.append({"kind": StringName(str(s[0])), "place": house.global_transform * Transform3D(Basis(Vector3.UP, turned), Vector3(s[1], house.plan.raised(s[2]), s[3]))})
 	return out
 
 
@@ -279,13 +292,22 @@ func pass_door(position_: Vector3) -> void:
 # --- Contract: a stored day ----------------------------------------------------------------------------------------------------
 
 func save_state() -> Dictionary:
-	var out := _saved.duplicate()
 	for house in houses:
-		var angles := []
-		for door in house.doors:
-			angles.append(door.goal)
-		out[house.row] = {"doors": angles, "lamps": house.lights.save()}
-	return out
+		_keep(house)
+	return _saved.duplicate()
+
+
+## Doors and lamps of a house somebody has been in, also when it is far away; of the last KEPT houses.
+func _keep(house: InteriorHouse) -> void:
+	if house.doors.is_empty():
+		return
+	var angles := []
+	for door in house.doors:
+		angles.append(door.goal)
+	_saved.erase(house.row)
+	_saved[house.row] = {"doors": angles, "lamps": house.lights.save()}
+	while _saved.size() > KEPT:
+		_saved.erase(_saved.keys()[0])
 
 
 func load_state(state: Dictionary) -> void:

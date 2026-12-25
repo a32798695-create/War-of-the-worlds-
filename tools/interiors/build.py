@@ -116,7 +116,7 @@ def main():
                 n = sum(len(b["fit"][0]) + sum(len(h.pieces[p["item"]].P) for p in b["placed"]) for b in blocks)
                 if n != len(d["corner"]):
                     raise SystemExit("%s: %d corners now, %d with light: bake it again" % (h.name, n, len(d["corner"])))
-                h.main, h.spill = d["house"].main, d["house"].spill
+                h.main, h.spill, h.probes = d["house"].main, d["house"].spill, d["house"].probes
                 for old, new in zip(d["house"].charts, h.charts):
                     new.update({k: old[k] for k in ("x", "y", "w", "h", "dens", "lo", "hi", "len")})
                 d["house"] = h

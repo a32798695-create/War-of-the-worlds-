@@ -2,8 +2,8 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://3glwp14kq4r8"
-path.s3tc="res://.godot/imported/interior_albedo.webp-cb74d07b71b169f8999541359cfd1243.s3tc.ctexarray"
+uid="uid://ckr8isvtvbxtl"
+path.bptc="res://.godot/imported/interior_albedo.webp-cb74d07b71b169f8999541359cfd1243.bptc.ctexarray"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -12,13 +12,13 @@ metadata={
 [deps]
 
 source_file="res://textures/interiors/interior_albedo.webp"
-dest_files=["res://.godot/imported/interior_albedo.webp-cb74d07b71b169f8999541359cfd1243.s3tc.ctexarray"]
+dest_files=["res://.godot/imported/interior_albedo.webp-cb74d07b71b169f8999541359cfd1243.bptc.ctexarray"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
-compress/high_quality_mode=0
+compress/high_quality=true
+compress/high_quality_mode=1
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

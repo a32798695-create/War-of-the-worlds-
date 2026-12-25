@@ -59,7 +59,7 @@ def sofa(k, w=1.95, seats=3, arms="roll", code="SOFA", cushions=2, throw=False, 
         k.cushion(a + 0.004, a + sw - 0.004, 0.26, seat, 0.17, d - 0.015, code, 0.045, 0.022, 6, 0.35, lump=0.004, seed=i + 3)
         with k.at(a + sw / 2, seat - 0.01, 0.23, 0.0, -0.20):
             k.cushion(-sw / 2 + 0.008, sw / 2 - 0.008, 0.0, 0.44, -0.075, 0.075, code, 0.065, 0.035, 6, 0.3, lump=0.005, seed=i + 9)
-        k.spot("sit", a + sw / 2, 0.0, d - 0.24)
+        k.spot("sit", a + sw / 2, 0.0, d + 0.03)
     for i in range(cushions):
         s = -1 if i % 2 == 0 else 1
         with k.at(s * (inner / 2 - 0.20 - 0.09 * (i // 2)), seat + 0.02, 0.42, -s * 0.35, -0.42, s * 0.12):
@@ -97,7 +97,7 @@ def wingchair(k, code="SOFA_B"):
         k.blanket(-0.17, 0.17, -0.05, 0.05, 0.03, "LINEN", (0, 0, 0.16, 0.24), 0.006, 0.08, 7, 0.0, 0.0, both=True)
     k.solid(-0.38, 0.38, 0.0, 0.62, 0.04, 0.72)
     k.solid(-0.36, 0.36, 0.62, 1.08, -0.02, 0.24)
-    k.spot("sit", 0.0, 0.0, 0.62)
+    k.spot("sit", 0.0, 0.0, 0.81)
     k.clear = 0.5
 
 
@@ -144,7 +144,7 @@ def chair(k, style="ladder", code="WOOD_C", pad=None):
                 k.rbox(-w + 0.036, w - 0.036, 0.16, back - seat - 0.01, -0.010, 0.010, code, 0.006)
     k.solid(-w, w, 0.0, seat, -0.02, d)
     k.solid(-w, w, seat, back, -0.08, 0.02)
-    k.spot("sit", 0.0, 0.0, d - 0.06)
+    k.spot("sit", 0.0, 0.0, d + 0.15)
 
 
 @piece
@@ -333,6 +333,7 @@ def books(k, x0, x1, y, z, h=0.24, depth=0.16, rng=None, lean=True):
 @piece
 def bookcase(k, w=0.90, h=1.85, d=0.28, code="WOOD_A", full=0.8, things=True):
     x = w / 2
+    k.spot("stand", 0.05, 0.0, d + 0.42, np.pi)
     for s in (-1, 1):
         a, b = sorted((s * x, s * (x - 0.022)))
         k.rbox(a, b, 0.0, h, 0.0, d, code, 0.003)
@@ -590,7 +591,7 @@ def bed(k, w=1.40, style="slat", code="WOOD_B", duvet="DUVET_A", unmade=False, o
     k.solid(-x, x, 0.0, top + 0.06, 0.0, l + 0.05)
     k.solid(-x, x, top, 0.95, 0.0, 0.08)
     k.spot("hide", x + 0.42, 0.0, l * 0.55, np.pi)
-    k.spot("sit", x - 0.18, 0.0, l * 0.62, np.pi / 2)
+    k.spot("sit", x + 0.22, 0.0, l * 0.62, np.pi / 2)
 
 
 @piece
@@ -640,6 +641,7 @@ def desk(k, w=1.15, code="WOOD_B", computer=True):
 def fireplace(k, style="stove", w=1.25):
     """Stands before the flat face of a chimney breast; the opening is a black box, so nothing has to be cut."""
     x = w / 2
+    k.spot("stand", 0.12, 0.0, 1.02, np.pi)
     if style == "stove":
         # Brick opening under a beam, an iron stove inside.
         k.rbox(-x - 0.06, x + 0.06, 0.0, 0.045, 0.0, 0.50, "HEARTH", 0.008, skip="b")
