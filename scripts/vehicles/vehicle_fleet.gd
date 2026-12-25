@@ -1,0 +1,231 @@
+class_name VehicleFleet
+extends VehicleProvider
+## Everything that drives in the valley: offers parked cars to the player, takes one out of the world
+## when it is entered and puts it back where it is left.
+
+## Somebody on foot can use a car whose side is this near, metres.
+const REACH := 2.1
+## An empty car goes back into the world when the player is this far away.
+const AWAY := 13.0
+## Seconds between two looks round for cars.
+const LOOK := 0.2
+
+@export var kinds: Array[CarKind] = []
+## Paint, inside, glass and shadow.
+@export var bases: Array[ShaderMaterial] = []
+@export var ride: CarRide
+
+## Cars that are out of the world at the moment.
+var cars: Array[Car] = []
+
+var _looks: Dictionary[StringName, CarLook] = {}
+var _focus: Node3D
+var _offer: WorldObject
+var _wait := 0.0
+
+
+func _ready() -> void:
+	ride.started.connect(func(_car: Car) -> void: _set_offer(null))
+
+
+func prepare() -> void:
+	var paths: Dictionary[StringName, String] = {}
+	for kind in kinds:
+		var path := "res://models/vehicles/%s.res" % kind.shape.model
+		paths[kind.shape.model] = path
+		ResourceLoader.load_threaded_request(path)
+	for kind in kinds:
+		var path := paths[kind.shape.model]
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		_looks[kind.shape.model] = CarLook.new(kind, ResourceLoader.load_threaded_get(path) as WorldMeshLibrary, bases, _finishes())
+		await get_tree().process_frame
+
+
+## The material parked cars wear, with the pictures of the world.
+func _finishes() -> ShaderMaterial:
+	var probe := MeshInstance3D.new()
+	Game.world.dress_object(probe, -1)
+	var found := probe.material_override as ShaderMaterial
+	probe.free()
+	return found
+
+
+func set_focus(node: Node3D) -> void:
+	_focus = node
+
+
+# --- What the player can do -----------------------------------------------------------------------------------
+
+func get_offer() -> WorldObject:
+	return _offer
+
+
+func get_driven() -> Node3D:
+	return ride.car if ride.phase == CarRide.Phase.DRIVE else null
+
+
+func toggle_ride() -> bool:
+	match ride.phase:
+		CarRide.Phase.DRIVE:
+			ride.leave()
+			return true
+		CarRide.Phase.NONE:
+			if _offer == null or not _may_enter():
+				return false
+			var car := fetch(_offer.id)
+			if car == null:
+				return false
+			ride.enter(car)
+			_set_offer(null)
+			return true
+	return false
+
+
+func get_vehicles() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	out.assign(cars)
+	return out
+
+
+func get_dashboard() -> Dictionary:
+	var car := ride.car if ride.phase == CarRide.Phase.DRIVE else null
+	if car == null:
+		return {}
+	return {
+		"title": car.kind.title, "speed": car.speed, "gear": car.engine.gear if absf(car.speed) > 0.3 or car.pedal > 0.0 else 0,
+		"revs": clampf(car.engine.revs / car.kind.top_revs, 0.0, 1.0), "lights": car.lamps.on, "handbrake": car.handbrake > 0.1,
+		"braking": car.is_braking, "condition": car.get_condition(), "slip": clampf(car.slide / 5.0, 0.0, 1.0),
+	}
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var car := get_driven() as Car
+	if car == null:
+		return
+	if event.is_action_pressed(&"vehicle_lights"):
+		car.lamps.toggle()
+		Sfx.play_ui(&"click")
+	elif event.is_action_pressed(&"vehicle_horn"):
+		Sfx.play_3d(car.kind.horn, car.global_transform * car.kind.shape.head_lamp)
+
+
+# --- Cars in and out of the world ----------------------------------------------------------------------------------
+
+## The car that drives for an object of the world: the one that is out already, or a new one that takes
+## the place of the parked one without anybody noticing.
+func fetch(id: int) -> Car:
+	for car in cars:
+		if car.id == id:
+			return car
+	var object := Game.world.get_object(id)
+	if object == null or not _looks.has(object.model) or not object.is_sound():
+		return null
+	var at := object.place
+	if not Game.world.take_object(id):
+		return null
+	return bring(id, object.model, at)
+
+
+## A new car, engine off. id: which object of the world it stands for, or below -1 for one that is none.
+func bring(id: int, of: StringName, at: Transform3D) -> Car:
+	var car := Car.new()
+	car.dress_up(_looks[of], id)
+	car.freeze = true
+	car.model.clear = 0.0
+	add_child(car)
+	car.put(at.orthonormalized())
+	car.handbrake = 1.0
+	cars.append(car)
+	return car
+
+
+## Back into the world, where it stands.
+func return_car(car: Car) -> void:
+	cars.erase(car)
+	Game.world.place_object(car.id, car.global_transform)
+	car.queue_free()
+
+
+func _physics_process(delta: float) -> void:
+	for car in cars:
+		car.model.clear = move_toward(car.model.clear, 1.0, delta * 2.2)
+	_wait -= delta
+	if _wait > 0.0 or _focus == null:
+		return
+	_wait = LOOK
+	_look_round()
+	for car in cars.duplicate():
+		if car != ride.car and car.id >= 0 and car.rested > 1.0 and car.global_position.distance_to(_focus.global_position) > AWAY:
+			return_car(car)
+
+
+func _may_enter() -> bool:
+	var player := _focus as PlayerBody
+	return player != null and player.seat == null and player.can_move and not player.exposure.is_taken and not player.swimming
+
+
+func _look_round() -> void:
+	if ride.is_busy() or not _may_enter():
+		_set_offer(null)
+		return
+	var here := _focus.global_position
+	var best: WorldObject = null
+	var nearest := REACH
+	for car in cars:
+		var far := _distance(here, car.global_transform, car.kind.shape.size)
+		if far < nearest and car.is_upright() and car.engine.health > 0.0:
+			nearest = far
+			best = car.describe()
+	for object in Game.world.find_objects([&"car", &"pickup", &"van", &"utility"], here, 5.0):
+		if not _looks.has(object.model) or not object.is_sound() or object.place.basis.y.normalized().y < 0.8:
+			continue
+		var far := _distance(here, object.place, object.size)
+		if far < nearest:
+			nearest = far
+			best = object
+	_set_offer(best)
+
+
+## From a point to the side of a car, on the flat.
+func _distance(from: Vector3, at: Transform3D, size: Vector3) -> float:
+	var here := at.affine_inverse() * from
+	if absf(here.y) > 2.0:
+		return INF
+	return Vector2(maxf(absf(here.x) - size.x * 0.5, 0.0), maxf(absf(here.z) - size.z * 0.5, 0.0)).length()
+
+
+func _set_offer(object: WorldObject) -> void:
+	if (_offer.id if _offer else -1) == (object.id if object else -1):
+		return
+	_offer = object
+	offer_changed.emit(object)
+
+
+# --- A stored day -----------------------------------------------------------------------------------------------------
+
+func save_state() -> Dictionary:
+	if cars.is_empty():
+		return {}
+	var out: Array = []
+	for car in cars:
+		out.append({"id": car.id, "model": car.look.kind.shape.model, "at": car.global_transform, "health": car.engine.health,
+			"driven": car == ride.car, "lights": car.lamps.on})
+	return {"cars": out}
+
+
+func load_state(state: Dictionary) -> void:
+	for one: Dictionary in state.get("cars", []):
+		if not _looks.has(StringName(str(one.model))):
+			continue
+		var object := Game.world.get_object(one.id)
+		if object == null:
+			continue
+		Game.world.take_object(one.id)
+		var car := bring(one.id, StringName(str(one.model)), one.at)
+		car.engine.health = one.health
+		car.freeze = false
+		if one.lights:
+			car.lamps.toggle()
+		if one.driven:
+			ride.enter_now(car)

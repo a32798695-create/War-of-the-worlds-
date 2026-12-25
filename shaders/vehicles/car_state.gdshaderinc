@@ -12,7 +12,7 @@ const int TAIL = 8;
 const int REVERSE = 9;
 const int LEFT = 10;
 const int RIGHT = 11;
-const int RIM = 12;
+const int STEERING = 12;
 const int SPEED = 13;
 const int REVS = 14;
 const int PEDAL_GAS = 15;
@@ -131,7 +131,7 @@ bool car_move(int part, inout vec3 v, inout vec3 n) {
 		car_swing(v, n, low, axis, part == DOOR_LEFT ? -turns_.z : turns_.w);
 		return true;
 	}
-	if (part == RIM) {
+	if (part == STEERING) {
 		car_swing(v, n, rim_at, rim_axis, -cabin_.x * RIM_TURN);
 	} else if (part == SPEED) {
 		car_swing(v, n, speed_at, dial_axis, SWEEP * (1.0 - 2.0 * cabin_.y));

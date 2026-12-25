@@ -24,6 +24,10 @@ const GROUND: Array[Vector3] = [
 ## What rain takes of it on hard and on soft ground.
 const WET_ROAD := 0.24
 const WET_SOIL := 0.34
+## On the layer of things that lie about; stopped by houses, things, the player, people, machines,
+## trunks and posts.
+const LAYER := 1 << 1
+const MASK := 1 << 0 | 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 6 | 1 << 9
 
 @export var kind: CarKind
 
@@ -75,6 +79,13 @@ func setup(of: CarKind) -> void:
 	center_of_mass = _centre
 	var part := kind.mass / 12.0
 	inertia = Vector3(part * (s.size.z * s.size.z + 1.0), part * (s.size.z * s.size.z + s.size.x * s.size.x) * 0.95, part * (s.size.x * s.size.x + 1.2))
+	collision_layer = LAYER
+	collision_mask = MASK
+	contact_monitor = true
+	max_contacts_reported = 6
+	# Sheet metal slides along walls; tyres have their own hold.
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.25
 	engine = CarEngine.new(kind)
 	steering.lock = kind.lock
 	steering.wheelbase = s.wheelbase()

@@ -40,7 +40,7 @@ varying flat vec3 car_back;
 
 void vertex() {
 	int packed = int(UV2.x + 0.5);
-	code = packed & 63;
+	code = min(packed & 63, NEEDLE);
 	v_tint = COLOR;
 	v_sun = CUSTOM0;
 	vec3 v = VERTEX;
