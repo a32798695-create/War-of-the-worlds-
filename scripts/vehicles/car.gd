@@ -29,6 +29,7 @@ var door_goal := Vector2.ZERO
 var is_on := false
 
 var _start_left := 0.0
+var _watch := CarWatch.new()
 ## Who may pass through the body, and for how long he has not been in the seat.
 var _guest: PlayerBody
 var _apart := 0.0
@@ -170,6 +171,8 @@ func _is_in_something() -> bool:
 # --- Every step ---------------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if not freeze:
+		_watch.look(self, delta)
 	if _guest:
 		_apart = _apart + delta if is_instance_valid(_guest) and _guest.seat != seat else 0.0
 		if _apart > APART or not is_instance_valid(_guest):
