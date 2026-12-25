@@ -75,3 +75,8 @@ func story() -> StoryDirector:
 
 func hud() -> UiHud:
 	return session.get_node(^"Hud") as UiHud
+
+
+## The screen of whoever is played, person or machine.
+func screen() -> UiGameHud:
+	return session.get_node(^"Hud") as UiGameHud

@@ -11,6 +11,7 @@ var _objective: UiObjective
 var _survey: UiMapSurvey
 var _sheet := ColorRect.new()
 var _marks := UiMapMarks.new()
+var _legend := UiMapMarks.Legend.new()
 var _place: Label
 var _clock_text: Label
 var _goal: Label
@@ -61,8 +62,7 @@ func _ready() -> void:
 	var push := UiStyle.gap(0)
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.add_child(push)
-	var legend := UiMapMarks.Legend.new()
-	page.add_child(legend)
+	page.add_child(_legend)
 	page.add_child(UiHints.make([[&"map", "Close"], [&"ui_accept", "Where am I"], [&"zoom_in", "Closer"], [&"zoom_out", "Wider"]]))
 	var middle := UiStyle.gap(0)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,7 +73,7 @@ func _ready() -> void:
 	_signs.add_child(UiSignButton.make(&"here", "Where am I", _find_me))
 	_signs.add_child(UiSignButton.make(&"plus", "Closer", func() -> void: _zoom(0.66, size * 0.5)))
 	_signs.add_child(UiSignButton.make(&"minus", "Wider", func() -> void: _zoom(1.52, size * 0.5)))
-	_on_top = [header, _place, _clock_text, _goal, legend]
+	_on_top = [header, _place, _clock_text, _goal, _legend]
 	for button in _signs.get_children():
 		_on_top.append(button as Control)
 
@@ -84,6 +84,7 @@ func _first_focus() -> Control:
 
 func _opened() -> void:
 	Sfx.play_ui(&"map_open")
+	_legend.recall()
 	var at := Game.player.global_position if Game.player else Vector3.ZERO
 	_centre = Vector2(at.x, at.z)
 	_marks.knowledge = _knowledge

@@ -25,6 +25,8 @@ var home := Vector2(260, 800):
 		queue_redraw()
 ## Size of the whole stick, from the settings.
 var grown := 1.0
+## Sign above the ring for going on without the thumb.
+var lasting := &"run"
 var held := false
 var running := false:
 	set(value):
@@ -115,5 +117,5 @@ func _draw() -> void:
 	var gate := _middle + Vector2.UP * size_ * (LOCK + 0.50)
 	var near := 1.0 if running else smoothstep(0.55, LOCK, _push.length()) * smoothstep(0.3, AHEAD, -_push.normalized().y)
 	if near > 0.02:
-		UiSigns.draw(self, &"run", gate, size_ * 0.44, Color(accent if running else paper, near))
+		UiSigns.draw(self, lasting, gate, size_ * 0.44, Color(accent if running else paper, near))
 	UiSigns.draw(self, &"knob", knob, size_ * 0.40, Color(accent if running else paper, 1.0))

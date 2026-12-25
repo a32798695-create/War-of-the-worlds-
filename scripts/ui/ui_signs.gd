@@ -13,6 +13,11 @@ const ORDER: Array[StringName] = [
 	&"glasses", &"lamp", &"flare", &"shout", &"drink", &"map", &"pause", &"back",
 	&"close", &"shutter", &"tilt", &"up", &"down", &"plus", &"minus", &"here",
 	&"lock", &"pinch", &"drag", &"quicker",
+	# At the wheel.
+	&"view", &"car", &"leave", &"steer_left", &"steer_right", &"go", &"brake", &"reverse",
+	&"handbrake", &"headlights", &"klaxon", &"wheel",
+	# As a machine.
+	&"ray", &"crown", &"signal", &"searchlight", &"scan", &"stomp", &"stride", &"halt",
 ]
 
 

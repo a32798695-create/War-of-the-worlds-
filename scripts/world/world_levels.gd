@@ -45,6 +45,8 @@ var crop_mid := 26.0
 var crop := 60.0
 var crop_far := 260.0
 var wire := 330.0
+## Flocks of birds at the same time.
+var flocks := 4
 
 
 static func current() -> WorldLevels:
@@ -76,6 +78,7 @@ static func current() -> WorldLevels:
 	l.crop = _at(v, 36.0, 60.0, 90.0, 140.0)
 	l.crop_far = _at(v, 180.0, 260.0, 340.0, 460.0)
 	l.wire = _at(v, 260.0, 330.0, 420.0, 640.0)
+	l.flocks = roundi(_at(v, 3.0, 4.0, 5.0, 7.0))
 	var g := float(Settings.gfx(&"vegetation"))
 	l.grass = _at(v, 16.0, 28.0, 38.0, 52.0)
 	l.grass_share = clampf(0.25 + 0.6 * g, 0.2, 1.0)

@@ -1,17 +1,20 @@
 class_name UiMainMenu
 extends Node
 ## The front of the game: a list of entries over a live view of the valley under
-## the storm. Root of main_menu.tscn.
+## the storm, then the two sides to play, then their chapters. Root of main_menu.tscn.
 
 @export var backdrop: UiBackdrop
 @export var layer: CanvasLayer
 
 var stack := UiStack.new()
 var home := UiHome.new()
+var modes := UiModes.new()
 var chapters := UiChapters.new()
 var settings := UiSettings.new()
 var credits := UiCredits.new()
 var question := UiQuestion.new()
+
+var _veil: Tween
 
 
 func _ready() -> void:
@@ -19,11 +22,15 @@ func _ready() -> void:
 	Game.set_phase(Game.Phase.MENU)
 	layer.add_child(stack)
 	home.chosen.connect(_on_chosen)
+	modes.resumed.connect(_resume)
+	modes.begun.connect(_on_begun)
+	modes.chapters_asked.connect(func() -> void: stack.push(chapters))
+	modes.covering.connect(_on_covering)
 	chapters.chapter_focused.connect(backdrop.show_chapter)
 	chapters.begun.connect(_on_begun)
 	stack.depth_changed.connect(_on_depth_changed)
 	backdrop.thundered.connect(home.trace_jolt)
-	stack.keep([chapters, settings, credits, question])
+	stack.keep([modes, chapters, settings, credits, question])
 	stack.push(home)
 
 
@@ -44,10 +51,9 @@ func go_back() -> void:
 func _on_chosen(id: StringName) -> void:
 	match id:
 		&"continue":
-			Sfx.play_ui(&"ui_start")
-			UiLoading.resume(get_tree())
+			_resume()
 		&"play":
-			stack.push(chapters)
+			stack.push(modes)
 		&"settings":
 			settings.start_page = &"graphics"
 			stack.push(settings)
@@ -58,6 +64,27 @@ func _on_chosen(id: StringName) -> void:
 			stack.push(credits)
 		&"exit":
 			_leave()
+
+
+func _resume() -> void:
+	Sfx.play_ui(&"ui_start")
+	UiLoading.resume(get_tree())
+
+
+## The valley behind the mode page need not be drawn once the page has come up in front of it.
+func _on_covering(on: bool) -> void:
+	backdrop.rest(on)
+	if _veil:
+		_veil.kill()
+	if not on:
+		get_viewport().disable_3d = false
+		return
+	_veil = create_tween()
+	_veil.tween_callback(func() -> void: get_viewport().disable_3d = true).set_delay(UiStyle.seconds(&"page"))
+
+
+func _exit_tree() -> void:
+	get_viewport().disable_3d = false
 
 
 ## Beginning a chapter gives up the day that was interrupted, so ask first.

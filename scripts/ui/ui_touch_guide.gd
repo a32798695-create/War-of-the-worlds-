@@ -63,7 +63,7 @@ func _draw_phone() -> void:
 	case_.set_corner_radius_all(46)
 	_picture.draw_style_box(case_, Rect2(origin, body).grow(18.0))
 	var left := bool(Settings.get_value(&"controls", &"left_handed"))
-	var spots := UiTouch.places(PHONE, Vector4.ZERO, float(Settings.get_value(&"controls", &"touch_size")), left)
+	var spots := UiTouchLayouts.places(UiTouchLayouts.Kind.FOOT, PHONE, Vector4.ZERO, float(Settings.get_value(&"controls", &"touch_size")), left)
 	# The border between the two thumbs.
 	var border := origin.x + body.x * (1.0 - UiTouchPad.STICK_SIDE if left else UiTouchPad.STICK_SIDE)
 	_picture.draw_dashed_line(Vector2(border, origin.y + 20.0), Vector2(border, origin.y + body.y - 20.0), UiStyle.color(&"line"), 3.0, 14.0)

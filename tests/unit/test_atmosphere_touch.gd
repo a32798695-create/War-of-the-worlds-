@@ -165,23 +165,36 @@ func test_rotating_the_phone() -> void:
 		_all_free("turning the phone")
 		await lift(0)
 		var free := UiSafe.area(pad().size)
-		for id: StringName in pad().get(&"_by_name"):
+		for id: StringName in UiTouchLayouts.places(UiTouchLayouts.Kind.FOOT, pad().size, covered, 1.0, false):
+			if id == &"stick":
+				continue
 			var one := button(id)
 			var box := Rect2(one.spot, Vector2.ZERO).grow(one.radius) if one.words.is_empty() else one.face()
 			check(free.encloses(box), "%s is inside the free area with %s covered" % [id, covered])
 
 
 func test_buttons_keep_apart_at_every_size() -> void:
-	for area: Vector2 in [Vector2(1920, 1080), Vector2(2400, 1080), Vector2(2520, 1080), Vector2(1920, 1440)]:
-		for grown: float in [0.8, 1.0, 1.3]:
-			for left: bool in [false, true]:
-				var spots := UiTouch.places(area, Vector4(90, 0, 40, 40), grown, left)
-				for a: StringName in spots:
-					for b: StringName in spots:
-						if a >= b or a == &"use" or b == &"use":
-							continue
-						var gap := Vector2(spots[a].x, spots[a].y).distance_to(Vector2(spots[b].x, spots[b].y)) - spots[a].z - spots[b].z
-						check(gap > 4.0, "%s and %s do not touch at %s, size %.1f (%.0f)" % [a, b, area, grown, gap])
+	for kind: int in UiTouchLayouts.Kind.values():
+		for area: Vector2 in [Vector2(1920, 1080), Vector2(2340, 1080), Vector2(2400, 1080), Vector2(2520, 1080), Vector2(1920, 1440)]:
+			for grown: float in [0.8, 1.0, 1.3]:
+				for left: bool in [false, true]:
+					_check_gaps(kind, area, grown, left, false)
+	_check_gaps(UiTouchLayouts.Kind.DRIVE, Vector2(2400, 1080), 1.3, false, true)
+
+
+func _check_gaps(kind: UiTouchLayouts.Kind, area: Vector2, grown: float, left: bool, tilted: bool) -> void:
+	var covered := Vector4(90, 0, 40, 40)
+	var spots := UiTouchLayouts.places(kind, area, covered, grown, left, tilted)
+	var free := Rect2(covered.x, covered.y, area.x - covered.x - covered.z, area.y - covered.y - covered.w)
+	for a: StringName in spots:
+		var here := Vector2(spots[a].x, spots[a].y)
+		if a != &"stick" or not tilted:
+			check(free.encloses(Rect2(here, Vector2.ZERO).grow(spots[a].z)), "%s lies on the free glass at %s, size %.1f" % [a, area, grown])
+		for b: StringName in spots:
+			if a >= b or a in [&"use", &"ride"] or b in [&"use", &"ride"] or (tilted and &"stick" in [a, b]):
+				continue
+			var gap := here.distance_to(Vector2(spots[b].x, spots[b].y)) - spots[a].z - spots[b].z
+			check(gap > 4.0, "%s and %s do not touch at %s, size %.1f (%.0f)" % [a, b, area, grown, gap])
 
 
 func test_glasses_by_tap_hold_and_pinch() -> void:

@@ -33,7 +33,7 @@ MARKS = {
     "tripod/rumble": (-28.0, "roar"), "tripod/tremor": (-26.0, "roar"), "tripod/crack": (-19.0, ""),
     "tripod/debris": (-21.5, ""), "weather/thunder_far": (-40.0, "roar"), "weather/thunder_mid": (-33.0, "roar"),
     "weather/thunder_close": (-26.0, "roar"), "player/heartbeat": (-33.0, "roar"), "places/tremor": (-32.0, "roar"),
-    "interface/start": (-28.0, "tone"), "interface/reject": (-32.0, "tone"), "steps/walk_wood": (-31.0, ""),
+    "interface/start": (-28.0, "tone"), "interface/mode_tripod": (-25.0, "tone"), "interface/reject": (-32.0, "tone"), "steps/walk_wood": (-31.0, ""),
     "steps/run_wood": (-28.0, ""), "steps/walk_dirt": (-30.0, ""), "steps/run_dirt": (-27.0, ""),
     "music/storm": (-29.0, ""), "music/emergence": (-24.0, ""), "music/pursuit": (-29.0, ""), "music/unease": (-33.0, ""),
 }

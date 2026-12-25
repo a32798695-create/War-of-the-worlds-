@@ -707,6 +707,10 @@ look_right={
 )]
 }
 
+[input_devices]
+
+sensors/enable_accelerometer=true
+
 [layer_names]
 
 3d_render/layer_1="world"
@@ -787,6 +791,14 @@ night_factor={
 "value": 0.0
 }
 lightning_flash={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ground_shock_a={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+ground_shock_b={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }

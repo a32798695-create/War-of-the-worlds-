@@ -1,0 +1,28 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/vehicle_fleet.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/vehicles/car_ride.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/vehicles/car_view.gd" id="3"]
+[ext_resource type="Resource" path="res://resources/vehicles/car_a.tres" id="4"]
+[ext_resource type="Material" path="res://materials/vehicles/car_paint.tres" id="5"]
+[ext_resource type="Material" path="res://materials/vehicles/car_cabin.tres" id="6"]
+[ext_resource type="Material" path="res://materials/vehicles/car_glass.tres" id="7"]
+[ext_resource type="Material" path="res://materials/vehicles/car_shadow.tres" id="8"]
+
+[node name="Vehicles" type="Node3D" node_paths=PackedStringArray("ride")]
+script = ExtResource("1")
+kinds = [ExtResource("4")]
+bases = [ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")]
+ride = NodePath("Ride")
+
+[node name="Ride" type="Node" parent="." node_paths=PackedStringArray("view")]
+script = ExtResource("2")
+view = NodePath("../View")
+
+[node name="View" type="Node3D" parent="." node_paths=PackedStringArray("camera")]
+script = ExtResource("3")
+camera = NodePath("Camera")
+
+[node name="Camera" type="Camera3D" parent="View"]
+near = 0.08
+far = 9000.0

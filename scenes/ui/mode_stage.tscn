@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/modes/ui_mode_stage.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/world/world_mesh_library.gd" id="1b"]
+[ext_resource type="Script" path="res://scripts/ui/modes/ui_mode_person.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/environment/atmosphere.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/tripod/harrow_display.tscn" id="4"]
+[ext_resource type="Resource" path="res://models/world/kit/homes.res" id="5"]
+[ext_resource type="Resource" path="res://models/world/kit/shops.res" id="6"]
+[ext_resource type="Resource" path="res://models/world/kit/vehicles.res" id="7"]
+[ext_resource type="Resource" path="res://models/world/kit/props.res" id="8"]
+[ext_resource type="Shader" path="res://shaders/world/structure_single.gdshader" id="9"]
+[ext_resource type="Shader" path="res://shaders/world/paving.gdshader" id="10"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/world/structure_albedo.webp" id="11"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/world/structure_normal.webp" id="12"]
+[ext_resource type="Texture2D" path="res://textures/world/macro_noise.png" id="13"]
+[ext_resource type="Texture2D" path="res://textures/world/signs.webp" id="14"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/world/ground_albedo.webp" id="15"]
+[ext_resource type="CompressedTexture2DArray" path="res://textures/world/ground_normal.webp" id="16"]
+[ext_resource type="Shader" path="res://scenes/ui/materials/field.gdshader" id="17"]
+[ext_resource type="Shader" path="res://scenes/ui/materials/tuft.gdshader" id="18"]
+[ext_resource type="Shader" path="res://scenes/ui/materials/spray.gdshader" id="19"]
+[ext_resource type="Texture2D" path="res://textures/ui/field_relief.png" id="20"]
+[ext_resource type="Texture2D" path="res://textures/ui/field_tone.png" id="21"]
+[ext_resource type="Texture2D" path="res://textures/sky/cloud_map.png" id="22"]
+[ext_resource type="Texture2D" path="res://scenes/ui/models/tree_a_spray.png" id="23"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/tuft.glb" id="24"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/tree_a.glb" id="25"]
+[ext_resource type="PackedScene" path="res://scenes/ui/models/tree_b.glb" id="26"]
+[ext_resource type="Resource" path="res://models/humans/people.res" id="27"]
+[ext_resource type="Material" path="res://materials/humans/civ_body.tres" id="28"]
+[ext_resource type="Material" path="res://materials/humans/civ_head.tres" id="29"]
+[ext_resource type="Material" path="res://materials/humans/civ_hair.tres" id="30"]
+[ext_resource type="Script" path="res://scripts/ui/modes/ui_mode_town.gd" id="31"]
+
+[sub_resource type="ShaderMaterial" id="town"]
+shader = ExtResource("9")
+shader_parameter/structure_albedo = ExtResource("11")
+shader_parameter/structure_normal = ExtResource("12")
+shader_parameter/macro_noise = ExtResource("13")
+shader_parameter/sign_map = ExtResource("14")
+
+[sub_resource type="ShaderMaterial" id="street"]
+shader = ExtResource("10")
+shader_parameter/follow = 0.0
+shader_parameter/structure_albedo = ExtResource("11")
+shader_parameter/structure_normal = ExtResource("12")
+shader_parameter/macro_noise = ExtResource("13")
+shader_parameter/ground_albedo = ExtResource("15")
+shader_parameter/ground_normal = ExtResource("16")
+
+[sub_resource type="ShaderMaterial" id="land"]
+shader = ExtResource("17")
+shader_parameter/relief = ExtResource("20")
+shader_parameter/tone = ExtResource("21")
+
+[sub_resource type="ShaderMaterial" id="tuft"]
+shader = ExtResource("18")
+shader_parameter/gusts = ExtResource("22")
+
+[sub_resource type="ShaderMaterial" id="spray"]
+shader = ExtResource("19")
+shader_parameter/leaves = ExtResource("23")
+
+[node name="ModeStage" type="Node3D" node_paths=PackedStringArray("town", "atmosphere", "machine", "eyes", "grounded")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)
+script = ExtResource("1")
+town = NodePath("Town")
+atmosphere = NodePath("Atmosphere")
+machine = NodePath("Machine")
+eyes = [NodePath("BehindThePerson"), NodePath("BehindTheMachine")]
+grounded = [NodePath("TreeNear"), NodePath("TreeHill"), NodePath("TreeLane")]
+
+[node name="Atmosphere" parent="." instance=ExtResource("3")]
+
+[node name="Town" type="Node3D" parent="."]
+script = ExtResource("31")
+kit = Array[ExtResource("1b")]([ExtResource("5"), ExtResource("6"), ExtResource("7"), ExtResource("8")])
+structure = SubResource("town")
+street = SubResource("street")
+land = SubResource("land")
+tuft = SubResource("tuft")
+tuft_model = ExtResource("24")
+bush = SubResource("spray")
+bush_model = ExtResource("26")
+
+[node name="Machine" parent="." instance=ExtResource("4")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 25, 0, -178)
+
+[node name="Person" type="Node3D" parent="."]
+script = ExtResource("2")
+cast = ExtResource("27")
+body_material = ExtResource("28")
+head_material = ExtResource("29")
+hair_material = ExtResource("30")
+
+[node name="TreeNear" parent="." instance=ExtResource("25")]
+transform = Transform3D(0.8, 0, 0.6, 0, 1, 0, -0.6, 0, 0.8, 34, -0.1, -232)
+
+[node name="Leaves" parent="TreeNear" index="0"]
+material_override = SubResource("spray")
+
+[node name="TreeHill" parent="." instance=ExtResource("25")]
+transform = Transform3D(0.6, 0, -0.8, 0, 1, 0, 0.8, 0, 0.6, -13, -0.1, -222)
+
+[node name="Leaves" parent="TreeHill" index="0"]
+material_override = SubResource("spray")
+
+[node name="TreeLane" parent="." instance=ExtResource("25")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, -0.1, -112)
+
+[node name="Leaves" parent="TreeLane" index="0"]
+material_override = SubResource("spray")
+
+[node name="BehindThePerson" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.75, 1.47, 4.2)
+near = 0.08
+far = 9000.0
+
+[node name="BehindTheMachine" type="Camera3D" parent="."]
+transform = Transform3D(-0.99619, 0, -0.08716, 0, 1, 0, 0.08716, 0, -0.99619, 14, 3.1, -262)
+near = 0.08
+far = 9000.0
+
+[editable path="TreeNear"]
+[editable path="TreeHill"]
+[editable path="TreeLane"]

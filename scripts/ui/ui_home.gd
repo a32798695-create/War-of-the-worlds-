@@ -71,10 +71,7 @@ func _first_focus() -> Control:
 
 ## Chapter and hour of a stored day, e.g. "The Storm, 15:41".
 static func saved_moment(state: Dictionary) -> String:
-	var name_ := ""
-	for chapter in UiChapters.CHAPTERS:
-		if String(chapter.id) == str(state.get("chapter", "")):
-			name_ = chapter.name
+	var name_: String = UiChapters.find(StringName(str(state.get("chapter", "")))).get("name", "")
 	var weather: Dictionary = state.get("weather", {})
 	var hour := UiPause.clock(float(weather.get("hour", 15.2)))
 	return hour if name_.is_empty() else "%s, %s" % [name_, hour]
