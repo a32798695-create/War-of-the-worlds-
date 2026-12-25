@@ -177,6 +177,34 @@ func test_the_last_note_can_be_sounded_again_after_a_break() -> void:
 	check_eq(_story().goal, &"note", "and the note is still to be sounded")
 
 
+func test_every_place_sends_up_its_rockets_once() -> void:
+	await _start(&"quiet")
+	var beacons := _story().beacons
+	var town: SettlementInfo = null
+	for place in Game.world.get_settlements():
+		if place.radius >= MachineBeacons.SMALLEST and (town == null or place.radius > town.radius):
+			town = place
+	check(town != null, "the stage has a place with people")
+	beacons.sent.clear()
+	beacons.rockets.clear()
+	var machine := will.get_machine() as Harrow
+	machine.start_at(town.center + Vector3(town.radius + 100.0, 0.0, 0.0), 0.0)
+	beacons._look = 0.0
+	beacons.advance(0.1, machine)
+	check(beacons.sent.has(town.index) and not beacons.rockets.is_empty(), "%s has seen it" % town.name)
+	var highest := 0.0
+	var first := beacons.rockets[0]
+	for k in int((MachineBeacons.FIRST.y + MachineBeacons.CLIMBS + 1.0) * 30.0):
+		beacons.advance(1.0 / 30.0, machine)
+		highest = maxf(highest, first.at.y - first.from.y)
+	check(highest > MachineBeacons.HEIGHT * 0.95, "the star hangs %.0f m above the roofs" % highest)
+	for k in 45:
+		beacons.advance(1.0, machine)
+	check(beacons.rockets.is_empty(), "it burns out, and nobody sends another one")
+	await _again()
+	check(_story().beacons.sent.has(town.index), "not even after a break")
+
+
 func test_the_quiet_valley_has_company_and_no_goals() -> void:
 	await _start(&"quiet")
 	check(will.is_in_control(), "the machine stands there")

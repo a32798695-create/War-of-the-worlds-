@@ -38,6 +38,7 @@ var goal: StringName = &""
 var title := ""
 var detail := ""
 var company := MachineCompany.new()
+var beacons := MachineBeacons.new()
 var record := MachineRecord.new()
 
 var _will: MachineWill
@@ -177,6 +178,7 @@ func get_goals() -> PackedVector3Array:
 func _process(delta: float) -> void:
 	if not Game.is_in_session() or _will.get_machine() == null:
 		return
+	beacons.advance(delta, _will.get_machine() as Harrow)
 	if _end >= 0.0:
 		_finish(delta)
 		return
@@ -334,7 +336,7 @@ func save_state() -> Dictionary:
 	# Whoever leaves during the last note sounds it again.
 	return {
 		"goal": "note" if _end >= 0.0 else String(goal), "time": _time, "crowd": _crowd, "lit": _lit, "fire": _fire_at, "said": PackedStringArray(_once.keys()),
-		"record": record.save_state(), "company": company.save_state(), "began": _begun,
+		"record": record.save_state(), "company": company.save_state(), "began": _begun, "beacons": beacons.save_state(),
 	}
 
 
@@ -350,6 +352,7 @@ func load_state(state: Dictionary) -> void:
 		_once[StringName(id)] = true
 	record.load_state(state.record)
 	company.load_state(state.company)
+	beacons.load_state(state.get("beacons", []))
 	_lit = state.lit
 	_fire_at = state.fire
 	var was := StringName(state.goal)
