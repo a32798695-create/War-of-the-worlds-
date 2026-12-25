@@ -63,6 +63,8 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 		&"human_view": 0, &"drive_view": 0, &"machine_view": 0,
 		# How far away the camera stays, as a share of its usual distance.
 		&"human_distance": 1.0, &"drive_distance": 1.0, &"machine_distance": 1.0,
+		# Whether the view turns after somebody who walks to the side with one thumb.
+		&"swing_behind": true,
 	},
 	# Action name to {"desk": text, "pad": text}; empty while nothing was rebound.
 	&"bindings": {},

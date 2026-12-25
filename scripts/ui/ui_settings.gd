@@ -334,6 +334,7 @@ func _fill_camera() -> void:
 	_slide(&"drive_distance", "In a car", "Two fingers on the picture do the same.", 0.05, _percent)
 	_slide(&"machine_distance", "As a machine", "Two fingers on the picture do the same.", 0.05, _percent)
 	_group("How it moves")
+	_toggle(&"swing_behind", "Turn with me", "On foot the view swings slowly behind you when you walk to the side.")
 	_slide(&"camera_shake", "Camera shake", "How much footfalls and thunder move the view.", 0.05)
 	_slide(&"head_bob", "Head movement", "How much walking and running move the view.", 0.05)
 
