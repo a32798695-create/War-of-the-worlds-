@@ -14,6 +14,8 @@ const FOOT := &"foot"
 const AIR := &"air"
 const RIDE := &"ride"
 const KINDS: Array[StringName] = [STREET, WINDOW, SLOPE, FOOT, AIR, RIDE]
+## A march begins among the people in the street.
+const FIRST: Array[StringName] = [STREET, WINDOW]
 ## The end of a march is seen from above, with everybody in the picture.
 const LAST: Array[StringName] = [AIR]
 ## Seconds one place is kept, and the shortest time when the view is lost.

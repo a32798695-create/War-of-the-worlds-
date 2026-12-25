@@ -9,6 +9,8 @@ extends MachinePlayer
 
 ## Seconds from standing up to the player's first order.
 const WAKES := 4.2
+## Before that, when a march begins: seconds one sees the town, and what stands over it.
+const OPENS := 3.6
 ## The gaze is followed to the ground at every third step: twenty times a second.
 const AIMS_EVERY := 3
 
@@ -27,6 +29,7 @@ var aim := MachineAim.new()
 var _machine: Harrow
 var _awake := false
 var _waking := 0.0
+var _untouched := false
 var _tick := 0
 var _over := false
 var _said: Dictionary[StringName, bool] = {}
@@ -47,15 +50,30 @@ func _begin() -> void:
 		Game.machines.spawn_machine(global_position, global_rotation.y)
 
 
-## The first machine is the player's. When they have seen it rise, it wakes before their eyes.
+## The first machine is the player's. When they have seen it rise, it wakes before their eyes. A
+## march begins in the street, among those who run.
 func _on_machine_spawned(machine: Node3D) -> void:
 	if _machine != null or not machine is Harrow:
 		return
 	take(machine as Harrow)
 	if view.film == MachineView.Film.RISE:
-		_awake = false
+		_wake(0.0)
+	elif Game.chapter == &"march" and Game.resume_state.is_empty():
+		_machine.lamps.lit = false
+		_wake(-OPENS)
+	else:
+		_hand_over()
+
+
+func _wake(from: float) -> void:
+	_awake = false
+	_waking = from
+	_untouched = false
+	if from < 0.0:
+		view.film = MachineView.Film.OPEN
+	else:
 		view.film = MachineView.Film.WAKE
-		_waking = 0.0
+		_machine.lamps.lit = true
 		Sfx.play_3d(&"machine_wake", _machine.shown.yoke.origin, 3.0)
 
 
@@ -68,12 +86,28 @@ func get_rising() -> Harrow:
 
 ## The first moment of a machine that has just stood up: its lamps come on, it takes breath, and
 ## then it is the player's.
+##
+## Whoever cannot wait presses anything.
 func _wake_up(delta: float) -> void:
+	var opened := _waking < 0.0
 	_waking += delta
+	if opened and _waking >= 0.0:
+		_wake(0.0)
+	if not Input.is_anything_pressed():
+		_untouched = true
+	elif _untouched:
+		skip_film()
 	_machine.breath.agitation = maxf(_machine.breath.agitation, smoothstep(0.5, 2.0, _waking) * 0.8)
 	_machine.walk.pose.caps = maxf(_machine.walk.pose.caps, smoothstep(1.0, 1.6, _waking) * (1.0 - smoothstep(2.8, 3.8, _waking)))
 	if _waking >= WAKES:
 		_hand_over()
+
+
+## From the opening or the waking straight to the player's own hand.
+func skip_film() -> void:
+	if view.film in [MachineView.Film.OPEN, MachineView.Film.WAKE]:
+		_machine.lamps.lit = true
+		_waking = WAKES
 
 
 ## The march is over: the machine stands, and somebody films it with the others.
@@ -92,7 +126,7 @@ func _hand_over() -> void:
 	took_control.emit(_machine)
 
 
-## Take this machine over, as it stands.
+## Take this machine, as it stands. It is the player's after _hand_over().
 func take(machine: Harrow) -> void:
 	_machine = machine
 	if Game.chapter == &"march" and Game.resume_state.is_empty():
@@ -111,8 +145,6 @@ func take(machine: Harrow) -> void:
 	powers.changed.connect(func(id: StringName) -> void: ability_changed.emit(id))
 	care = MachineCare.new(machine)
 	global_position = machine.global_position
-	if view.film != MachineView.Film.RISE:
-		_hand_over()
 
 
 func _physics_process(delta: float) -> void:
@@ -268,6 +300,7 @@ func load_state(state: Dictionary) -> void:
 		return
 	if _machine != machines[index]:
 		take(machines[index] as Harrow)
+		_hand_over()
 	_machine.thinking = false
 	_machine.brain.pilot.stop()
 	driver.take(state.get("heading", _machine.walk.face_yaw))

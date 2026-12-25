@@ -23,7 +23,7 @@ func after_each() -> void:
 	Game.set_phase(Game.Phase.MENU)
 
 
-func _start(chapter: StringName) -> void:
+func _start(chapter: StringName, at_once := true) -> void:
 	Game.on_test_ground = true
 	Game.mode = Game.Mode.TRIPOD
 	Game.chapter = chapter
@@ -33,6 +33,9 @@ func _start(chapter: StringName) -> void:
 		await Events.session_ready
 	await wait_physics(3)
 	will = Game.player as MachineWill
+	if at_once:
+		will.skip_film()
+		await wait_physics(2)
 
 
 func _again() -> void:
@@ -131,6 +134,23 @@ func test_a_march_goes_on_where_it_was_left() -> void:
 	check(will.powers.breath < 0.6 and will.powers.scan_wait > 5.0, "and as tired as before")
 	check_eq(story.company.fellows.size(), others, "with the same company")
 	check(not (will.get_machine() as Harrow).thinking, "nobody else steers it")
+
+
+func test_a_march_begins_in_the_street_and_nobody_has_to_wait() -> void:
+	await _start(&"march", false)
+	check_eq(will.view.film, MachineView.Film.OPEN, "one sees the town first")
+	check(not (will.get_machine() as Harrow).lamps.lit, "and a dark machine over it")
+	check(will.view.cinema.kind in MachineCinema.FIRST, "from the street: %s" % will.view.cinema.kind)
+	await wait_physics(int(MachineWill.OPENS * 60.0) + 20)
+	check_eq(will.view.film, MachineView.Film.WAKE, "then it wakes")
+	check((will.get_machine() as Harrow).lamps.lit, "with its lamps")
+	await wait_physics(int(MachineWill.WAKES * 60.0))
+	check(will.is_in_control(), "and is the player's")
+	await after_each()
+	await _start(&"march", false)
+	await wait_physics(20)
+	await _tap(&"machine_halt")
+	check(will.is_in_control(), "whoever presses anything has it at once")
 
 
 func test_a_rising_can_be_left_half_way() -> void:
