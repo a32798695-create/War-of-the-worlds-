@@ -212,10 +212,15 @@ func _open_near(here: Vector3, most: int) -> void:
 func hand_over(id: int) -> TrafficCar:
 	for car in cars:
 		if car.id == id and car.is_empty():
-			cars.erase(car)
-			_ends.erase(car)
+			let_go(car)
 			return car
 	return null
+
+
+## Somebody runs into it: it is no longer a car of the traffic.
+func let_go(car: TrafficCar) -> void:
+	cars.erase(car)
+	_ends.erase(car)
 
 
 func may_drive() -> bool:
@@ -320,8 +325,7 @@ func give_back(car: TrafficCar, at: Transform3D) -> void:
 
 
 func drop(car: TrafficCar) -> void:
-	cars.erase(car)
-	_ends.erase(car)
+	let_go(car)
 	car.queue_free()
 
 
