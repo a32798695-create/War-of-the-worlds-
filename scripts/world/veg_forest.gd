@@ -33,6 +33,9 @@ var wood_start := PackedInt32Array()
 var kinds: Array[String] = []
 ## Every model: its two levels, finest first.
 var models: Array[Array] = []
+## Per model at full size: radius of the crown, height.
+var broad := PackedFloat32Array()
+var tall := PackedFloat32Array()
 ## Per kind.
 var trunk := PackedFloat32Array()
 var far_row := PackedInt32Array()
@@ -68,6 +71,9 @@ func load_all(data: WorldData) -> void:
 						levels.append(mesh)
 				if levels.size() == LEVELS:
 					models.append(levels)
+					var box := levels[0].get_aabb()
+					broad.append(maxf(box.size.x, box.size.z) * 0.5)
+					tall.append(box.end.y)
 		_shapes.append(models.size() - _first[-1])
 		if _shapes[-1] == 0:
 			push_warning("No model for the plant '%s'" % name)

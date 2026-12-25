@@ -25,8 +25,8 @@ from kit.panes import LIT, grid, numbers, pieces, windows
 TILE, SHADE, WIDE = 128.0, 256.0, 1024.0
 GROUPS = "homes shops farm industry ruins vehicles props country".split()
 # Things other than buildings that show from afar.
-ALSO = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "sail_boat", "tent", "hop_row", "container_stack", "container_pair", "semi_box", "semi_flat", "spoil_heap"]
-VEHICLES = ALSO[:10]
+ALSO = ["car", "van", "pickup", "utility", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat", "container", "coal_heap", "gravel_heap", "scrap_heap", "muck_heap", "bale_round", "bale_square", "platform", "lychgate", "sail_boat", "tent", "hop_row", "container_stack", "container_pair", "semi_box", "semi_flat", "spoil_heap"]
+VEHICLES = ALSO[:11]
 # Name -> how much the top is drawn in, across and along.
 BLOCKS = {"bale_round": (0.0, 0.36), "bale_square": (0.03, 0.03), "hop_row": (0.0, 0.08), "muck_heap": (0.9, 0.9)}
 CARS = ["car_a", "car_b", "car_c"]
