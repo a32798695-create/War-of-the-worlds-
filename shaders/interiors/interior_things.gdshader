@@ -21,6 +21,7 @@ varying flat lowp vec4 colour_c;
 varying flat vec4 sizes;
 varying flat vec4 kinds;
 varying vec4 lit;
+varying vec4 window;
 
 void vertex() {
 	int code = int(CUSTOM1.r * 255.0 + 0.5);
@@ -72,7 +73,8 @@ void vertex() {
 	vec4 level = levels[packed & 15];
 	float shade = CUSTOM1.g;
 	float glow = kinds.w < 0.5 ? 0.0 : (kinds.w < 1.5 ? level.x : (kinds.w < 2.5 ? level.y : 1.0));
-	lit = vec4(light_of(stored, level.xyz, EXPOSURE) * shade, glow);
+	lit = vec4(light_of(stored, level, EXPOSURE) * shade, glow);
+	window = window_from(packed & 15, VERTEX, MODELVIEW_MATRIX);
 }
 
 void fragment() {
@@ -90,9 +92,11 @@ void fragment() {
 	ROUGHNESS = clamp(m.r * kinds.z, 0.05, 1.0);
 	SPECULAR = 0.4;
 	vec3 light = lit.rgb * (0.4 + 0.6 * m.b) * clamp(1.0 + 0.8 * above, 0.4, 1.6);
+	// Small things have few corners to keep light in: their form shows by the side the windows are on.
+	light *= 1.0 + (0.24 * dot(NORMAL, window.xyz) - 0.02) * min(window.w * 1.6, 1.0);
 	IRRADIANCE = vec4(light, 1.0);
 	vec3 r = reflect(-VIEW, NORMAL);
 	float high = dot(r, up);
-	RADIANCE = vec4(light * mix(0.35, 1.25, smoothstep(-0.6, 0.9, high)), 1.0);
+	RADIANCE = vec4(light * mix(0.35, 1.25, smoothstep(-0.6, 0.9, high)) + sheen(r, window, ROUGHNESS, EXPOSURE), 1.0);
 	EMISSION = albedo * lamp_tint * lit.a * 1.9 * min(0.62 * EXPOSURE, 1.0);
 }

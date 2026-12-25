@@ -39,6 +39,7 @@ var _curtain_line := PackedVector4Array()
 var _curtain_span := PackedVector4Array()
 var _drawn: Dictionary[int, float] = {}
 var _windows: Array[PackedVector3Array] = []
+var _window_of := PackedVector4Array()     ## Middle and weight of the windows of every room, for the shaders.
 
 
 func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrary, lift: float) -> void:
@@ -63,9 +64,6 @@ func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrar
 		_curtain_line[int(c["number"])] = Vector4(m[3], m[11], m[0], m[8])
 		_curtain_span[int(c["number"])] = Vector4(c["a"], c["b"], 0.0, 0.0)
 	_windows.resize(plan.rooms.size())
-	for p: Dictionary in plan.data["panes"]:
-		if p["kind"] == "pane":
-			_windows[int(p["room"])].append((InteriorPlan.vector(p["pts"][0]) + InteriorPlan.vector(p["pts"][2])) * 0.5)
 	for i in plan.rooms.size():
 		_next_to.append(PackedInt32Array())
 	for i in plan.rooms.size():
@@ -75,6 +73,7 @@ func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrar
 	for way: Array in plan.data["ways"]:
 		_next_to[int(way[0])].append(int(way[1]))
 		_next_to[int(way[1])].append(int(way[0]))
+	_find_windows()
 	_weaver.start(plan.data, (library.shared("pieces") as WorldTables).data)
 
 
@@ -178,6 +177,7 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 			_curtain_span[number].z = move_toward(_curtain_span[number].z, _drawn[number], delta * 1.1)
 			if is_equal_approx(_curtain_span[number].z, _drawn[number]):
 				_drawn.erase(number)
+		_shade()
 		for material in _materials:
 			material.set_shader_parameter(&"curtain_span", _curtain_span)
 	var changed := lights.step(delta, power)
@@ -191,7 +191,8 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 ## How brightly the air at a place is lit, as a share of what the open sky gives: 1 is as bright as outside.
 func brightness_at(at: Vector3) -> float:
 	var air := plan.air_at(at)
-	var day := 9.6 * air.r * air.r
+	var room := plan.room_at(at)
+	var day := 8.6 * pow(air.r, 1.65) * (lights.curtains[room] if room >= 0 else 1.0)
 	return day / (1.0 + 0.2 * day)
 
 
@@ -227,6 +228,54 @@ func show_from(player: Vector3, eye: Vector3) -> void:
 				open_.append(other)
 	for i in _furniture.size():
 		_furniture[i].visible = seen[_furniture_room[i]] == 1
+
+
+## Finds the middle and the weight of the windows of every room. A room without any gets a gleam from the rooms it is
+## open to.
+func _find_windows() -> void:
+	var places := PackedVector3Array()
+	var areas := PackedFloat32Array()
+	places.resize(plan.rooms.size())
+	areas.resize(plan.rooms.size())
+	for p: Dictionary in plan.data["panes"]:
+		if p["kind"] != "pane":
+			continue
+		var a := InteriorPlan.vector(p["pts"][0])
+		var b := InteriorPlan.vector(p["pts"][1])
+		var c := InteriorPlan.vector(p["pts"][3])
+		var room := int(p["room"])
+		var area := a.distance_to(b) * a.distance_to(c)
+		_windows[room].append((b + c) * 0.5)
+		places[room] += (b + c) * 0.5 * area
+		areas[room] += area
+	_window_of.resize(16)
+	for room in plan.rooms.size():
+		var at := places[room]
+		var area := areas[room]
+		if area < 0.05:
+			for other in _next_to[room]:
+				at += places[other]
+				area += areas[other]
+			if area > 0.05:
+				_window_of[room] = Vector4(at.x / area, at.y / area, at.z / area, minf(area * 0.2, 0.5))
+		else:
+			_window_of[room] = Vector4(at.x / area, at.y / area, at.z / area, minf(area * 0.5, 1.0))
+
+
+## What drawn curtains leave of the day in each room.
+func _shade() -> void:
+	var wide := PackedFloat32Array()
+	var shut_ := PackedFloat32Array()
+	wide.resize(16)
+	shut_.resize(16)
+	for c: Dictionary in plan.data["curtains"]:
+		var room := int(c["room"])
+		var span := _curtain_span[int(c["number"])]
+		wide[room] += span.y - span.x
+		shut_[room] += (span.y - span.x) * span.z
+	for room in 16:
+		lights.curtains[room] = 1.0 - 0.78 * shut_[room] / wide[room] if wide[room] > 0.0 else 1.0
+	lights.is_stale = true
 
 
 # --- Asking -------------------------------------------------------------------------------------------------------
@@ -292,6 +341,7 @@ func _show(mesh: ArrayMesh, shader: String, finish: PackedVector4Array) -> Shade
 	material.set_shader_parameter(&"reliefs", _library.shared("reliefs"))
 	material.set_shader_parameter(&"movers", _movers)
 	material.set_shader_parameter(&"levels", lights.level_now)
+	material.set_shader_parameter(&"windows", _window_of)
 	material.set_shader_parameter(&"lift", plan.lift)
 	if shader == "things":
 		material.set_shader_parameter(&"curtain_line", _curtain_line)

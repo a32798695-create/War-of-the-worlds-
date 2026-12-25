@@ -5,6 +5,9 @@ extends RefCounted
 const FADE := 9.0                  ## Bulbs come on and go out within a tenth of a second.
 
 var level_now := PackedVector4Array()
+## What the curtains of a room let in, 1 when they are open.
+var curtains := PackedFloat32Array()
+var is_stale := true
 
 var _plan: InteriorPlan
 var _on: Array[PackedByteArray] = [PackedByteArray(), PackedByteArray()]
@@ -21,6 +24,8 @@ func _init(plan: InteriorPlan, seed_: int) -> void:
 		_touched[g].resize(16)
 		_now[g].resize(16)
 	level_now.resize(16)
+	curtains.resize(16)
+	curtains.fill(1.0)
 
 
 ## Group 0 are the lamps a wall switch works, 1 the small ones.
@@ -52,13 +57,13 @@ func step(delta: float, power: float) -> bool:
 			if not is_equal_approx(now, goal):
 				_now[g][room] = lerpf(now, goal, minf(delta * FADE, 1.0)) if absf(goal - now) > 0.01 else goal
 				changed = true
-	if changed or level_now[15].w < 0.5:
+	if changed or is_stale:
+		is_stale = false
 		for room in _plan.rooms.size():
 			var r: Dictionary = _plan.rooms[room]
 			var main := int(r["main"])
 			var spill := int(r["spill"])
-			level_now[room] = Vector4(_now[0][main] if main >= 0 else 0.0, _now[1][room], _now[0][spill] if spill >= 0 else 0.0, 0.0)
-		level_now[15].w = 1.0
+			level_now[room] = Vector4(_now[0][main] if main >= 0 else 0.0, _now[1][room], _now[0][spill] if spill >= 0 else 0.0, curtains[room])
 		return true
 	return false
 
