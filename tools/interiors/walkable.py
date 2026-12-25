@@ -86,9 +86,11 @@ def check(h, picture=None):
             for f in h.flights:
                 p = np.linalg.inv(f["M"]) @ [f["width"] / 2, 0, 0.45, 1]
                 starts.append(("stairs", "foot", near(p[0], p[2])))
-        main = next((k for q, _, k in starts if q in ("front", "stairs") and k), 0)
+        main = {k for q, _, k in starts if q in ("front", "stairs") and k}      # two homes under one roof: two ways in
+        if len(main) > sum(d["name"] == "front" for d in h.doors):
+            main = {next(k for q, _, k in starts if q in ("front", "stairs") and k)}
         for name, room, k in starts:
-            if k != main or k == 0:
+            if k not in main:
                 faults.append("storey %d: no way to the %s of %s" % (s, name, room))
         for r in h.rooms:
             zs = [z for z in r.zones if z.storey == s]
@@ -101,14 +103,14 @@ def check(h, picture=None):
                         d = (b - a) / np.linalg.norm(b - a)
                         q &= -(Z - a[1]) * d[0] + (X - a[0]) * d[1] < 0
                     inside |= q
-                share = ((parts == main) & inside).sum() * STEP ** 2
+                share = (np.isin(parts, list(main)) & inside).sum() * STEP ** 2
                 if share < (0.12 if r.kind in ("bathroom", "store") else 0.25) and r.kind != "stairs":
                     faults.append("storey %d: %s has only %.2f m2 to walk on" % (s, r.name, share))
         im = np.full((*X.shape, 3), 245, np.uint8)
         im[wall] = (150, 150, 150)
         im[solid] = (90, 80, 70)
         im[free] = (190, 200, 235)
-        im[(parts == main) & free & (main > 0)] = (150, 215, 150)
+        im[np.isin(parts, list(main)) & free] = (150, 215, 150)
         I = Image.fromarray(im).resize((im.shape[1] * 3, im.shape[0] * 3), Image.NEAREST)
         D = ImageDraw.Draw(I)
         at = lambda x, z: ((x - X[0, 0]) / STEP * 3, (z - Z[0, 0]) / STEP * 3)

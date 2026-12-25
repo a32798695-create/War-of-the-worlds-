@@ -63,6 +63,11 @@ class Room:
         self.solid = np.zeros((nz, nx), bool)
         self.front, self.keep = self.solid.copy(), self.solid.copy()
         self.targets = []
+        for z in self.zones:                    # openings between two parts of a room stay free
+            a, b = z.poly.min(0), z.poly.max(0)
+            if min(b - a) < 0.25 and len(z.poly) == 4 and len(self.zones) > 1:
+                g = np.array([0.70, 0.0] if b[0] - a[0] < b[1] - a[1] else [0.0, 0.70])
+                self.keep |= (self.X > a[0] - g[0]) & (self.X < b[0] + g[0]) & (self.Z > a[1] - g[1]) & (self.Z < b[1] + g[1]) & self.inside
         self.walls = self._walls()
         self._openings()
         self.placed = []

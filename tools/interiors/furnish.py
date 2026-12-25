@@ -221,6 +221,11 @@ def living(h, room, seed=0, fire=None, tv=True, eat=0, lamp="cone", arms="roll",
 
 def eat_at(r, focus):
     """The part of the room farthest from the fire."""
+    parts = [z.poly for z in r.zones if np.ptp(z.poly[:, 0]) * np.ptp(z.poly[:, 1]) > 5.0]
+    if len(parts) > 1:
+        # A room of two parts: one to sit in, one to eat in.
+        d = [np.linalg.norm(p.mean(0) - (r.centre if focus is None else focus)) for p in parts]
+        return parts[int(np.argmax(d))].mean(0) if focus is not None else min(parts, key=lambda p: np.ptp(p[:, 0]) * np.ptp(p[:, 1])).mean(0)
     if focus is None:
         return r.centre
     d = r.centre - focus
