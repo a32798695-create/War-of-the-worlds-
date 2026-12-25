@@ -2,6 +2,8 @@
 out so that the same bodies serve the drivable GLB files (see vehicle_glb.py)."""
 import numpy as np
 
+import cars
+
 from parts import *
 
 
@@ -375,87 +377,6 @@ def fittings(k, spec, P, Z, L, W, sill):
             k.tube([(s, 0.24, r - 0.3), (s, 0.24, r + 0.05)], 0.022, 6, "rust") if s > 0 else None
 
 
-def car_a(k, wheels=True, paint="PAINT", glass_="DARKGLASS", details=True):
-    """Four-door saloon."""
-    spec = dict(top=[(-2.16, 0.70), (-2.05, 0.77), (-1.15, 0.90), (-0.98, 0.92), (-0.32, 1.38), (0.10, 1.42), (0.72, 1.40), (1.32, 0.98), (1.45, 0.95), (2.06, 0.90), (2.16, 0.84)],
-                belt=[(-2.16, 0.68), (-2.05, 0.75), (-0.98, 0.88), (1.40, 0.93), (2.06, 0.88), (2.16, 0.82)], width=[(-2.16, 0.68), (-2.08, 0.77), (-1.8, 0.83), (-0.8, 0.86), (1.0, 0.86), (1.9, 0.82), (2.10, 0.76), (2.16, 0.70)],
-                roof=[(-0.98, 0.72), (-0.32, 0.60), (0.72, 0.60), (1.32, 0.68)], axles=(-1.36, 1.28), front=(-0.98, -0.32), rear=(0.72, 1.32), glass=[(-0.56, 0.12), (0.18, 0.80)], doors=(0.15, 0.98))
-    body(k, 4.32, 1.72, spec, paint, glass_, wheels, details=details)
-
-
-def car_b(k, wheels=True, details=True):
-    """Small hatchback."""
-    spec = dict(top=[(-1.85, 0.72), (-1.74, 0.80), (-1.06, 0.92), (-0.92, 0.94), (-0.30, 1.42), (0.15, 1.46), (1.25, 1.42), (1.70, 0.96), (1.80, 0.90), (1.85, 0.84)], belt=[(-1.85, 0.70), (-0.92, 0.90), (1.70, 0.94), (1.85, 0.82)],
-                width=[(-1.85, 0.66), (-1.76, 0.75), (-1.45, 0.80), (-0.6, 0.83), (1.0, 0.83), (1.7, 0.78), (1.85, 0.70)], roof=[(-0.92, 0.70), (-0.30, 0.58), (1.25, 0.58), (1.70, 0.68)], axles=(-1.18, 1.14), front=(-0.92, -0.30),
-                rear=(1.25, 1.70), glass=[(-0.52, 0.30), (0.38, 1.10)], doors=(0.34,), plain=True, bumper=0.44)
-    body(k, 3.7, 1.66, spec, wheels=wheels, wr=0.29, details=details)
-
-
-def car_c(k, wheels=True, details=True):
-    """Estate car with a roof rack."""
-    spec = dict(top=[(-2.24, 0.72), (-2.12, 0.79), (-1.18, 0.93), (-1.0, 0.95), (-0.36, 1.43), (0.10, 1.47), (1.80, 1.44), (2.10, 0.98), (2.20, 0.90), (2.24, 0.84)], belt=[(-2.24, 0.70), (-1.0, 0.91), (2.10, 0.95), (2.24, 0.82)],
-                width=[(-2.24, 0.70), (-2.14, 0.79), (-1.8, 0.85), (-0.6, 0.875), (1.4, 0.875), (2.1, 0.82), (2.24, 0.74)], roof=[(-1.0, 0.74), (-0.36, 0.62), (1.80, 0.62), (2.10, 0.72)], axles=(-1.40, 1.36), front=(-1.0, -0.36), rear=(1.80, 2.10),
-                glass=[(-0.60, 0.10), (0.16, 0.82), (0.90, 1.72)], doors=(0.13, 0.96))
-    body(k, 4.48, 1.75, spec, wheels=wheels, wr=0.315, details=details)
-    if k.lod < 2 and details:
-        for s in (-1, 1):
-            k.beam((s * 0.52, 1.54, -0.1), (s * 0.52, 1.54, 1.6), 0.03, 0.03, "CHROME")
-            for z in (0.0, 0.75, 1.5):
-                k.beam((s * 0.52, 1.44, z), (s * 0.52, 1.55, z), 0.025, 0.025, "CHROME", up=np.array([0, 0, 1.0]))
-        for z in (0.15, 0.6, 1.05, 1.5):
-            k.beam((-0.52, 1.555, z), (0.52, 1.555, z), 0.03, 0.02, "CHROME")
-
-
-def pickup(k, wheels=True):
-    spec = dict(top=[(-2.42, 0.86), (-2.30, 0.95), (-1.20, 1.08), (-1.04, 1.10), (-0.52, 1.66), (-0.20, 1.70), (0.30, 1.69), (0.42, 1.10), (0.45, 1.08)], belt=[(-2.42, 0.84), (-1.04, 1.05), (0.45, 1.07)],
-                width=[(-2.42, 0.72), (-2.32, 0.82), (-2.0, 0.88), (-0.6, 0.91), (0.45, 0.91)], roof=[(-1.04, 0.80), (-0.52, 0.68), (0.30, 0.68), (0.42, 0.80)], axles=(-1.55,), front=(-1.04, -0.52), rear=(0.30, 0.42), glass=[(-0.72, 0.18)], sill=0.34, doors=(0.24,), bumper=0.55, moulding=0.74, bed=True)
-    wr = 0.37
-    P, Z = body(k, 4.9, 1.84, spec, wheels=False, wr=wr, details=False)
-    # Load bed.
-    x, z0, z1, y0, y1 = 0.91, 0.50, 2.42, 0.62, 1.06
-    R, c = wr + 0.07, 1.42
-    for s in (-1, 1):
-        a, b = ((-x, z0), (-x, z1)) if s < 0 else ((x, z1), (x, z0))
-        with k.on_wall(a, b, 0.0) as L:
-            u = (c - z0) if s < 0 else (z1 - c)
-            if k.lod < 2:
-                q = np.linspace(np.pi, 0, 9 if k.lod == 0 else 5)
-                arch = [(u + R * np.cos(t), max(wr + R * np.sin(t), 0.36)) for t in q]
-                k.face([(0, 0.36, 0), arch[0] + (0,), (arch[0][0], y1, 0), (0, y1, 0)], "PAINT")
-                k.face([arch[-1] + (0,), (L, 0.36, 0), (L, y1, 0), (arch[-1][0], y1, 0)], "PAINT")
-                for m, n in zip(arch[:-1], arch[1:]):
-                    k.face([(m[0], m[1], 0), (n[0], n[1], 0), (n[0], y1, 0), (m[0], y1, 0)], "PAINT")
-            else:
-                k.rect(0, L, 0.36, y1, 0, "PAINT")
-            k.box(0, L, y1 - 0.02, y1 + 0.02, -0.09, 0.01, "PAINT", skip="b")
-            k.face([(L, y0, -0.08), (0, y0, -0.08), (0, y1, -0.08), (L, y1, -0.08)], "PAINT", ao=0.7, tint=(0.8, 0.8, 0.8))
-    k.face([(-x + 0.08, y0, z1), (x - 0.08, y0, z1), (x - 0.08, y0, z0), (-x + 0.08, y0, z0)], "RUBBER", ao=0.7, tint=(2, 2, 2))
-    k.box(-x, x, 0.42, y1, z1 - 0.05, z1, "PAINT")
-    k.face([(-x, 0.36, z0), (x, 0.36, z0), (x, y1, z0), (-x, y1, z0)], "PAINT", ao=0.7)
-    if k.lod < 2:
-        liner(k, 0.88, c, R, wr)
-        full = dict(spec, width=spec["width"] + [(2.42, 0.91)], top=spec["top"] + [(2.42, 1.06)], belt=spec["belt"] + [(2.42, 1.06)])
-        fittings(k, full, P, np.array([Z[0], z1]), 4.9, 1.84, 0.34)
-    if k.lod == 0:
-        seams(k, spec, P, Z, wr)
-    if wheels:
-        for zc in (-1.55, c):
-            for s in (-1, 1):
-                wheel(k, s * 0.76, zc, wr, 0.23, side=s, rim="galvanised")
-
-
-def van(k, wheels=True):
-    spec = dict(top=[(-2.42, 0.86), (-2.30, 0.98), (-1.86, 1.12), (-1.74, 1.16), (-1.02, 2.04), (-0.60, 2.14), (2.34, 2.12), (2.42, 2.02)], belt=[(-2.42, 0.84), (-1.74, 1.10), (2.42, 1.14)],
-                width=[(-2.42, 0.76), (-2.32, 0.87), (-2.0, 0.93), (-1.0, 0.95), (2.3, 0.95), (2.42, 0.90)], roof=[(-1.74, 0.86), (-1.02, 0.80), (2.42, 0.82)], axles=(-1.60, 1.42), front=(-1.74, -1.02), rear=(9.0, 9.1), glass=[(-1.32, -0.48)], sill=0.28,
-                doors=(-0.42, 1.0), plain=True, bumper=0.48)
-    P, Z = body(k, 4.84, 1.9, spec, wheels=wheels, wr=0.34)
-    if k.lod < 2:
-        for s in (-1, 1):
-            q = [(s * 0.42 - 0.30, 1.28, 2.43), (s * 0.42 + 0.30, 1.28, 2.43), (s * 0.42 + 0.27, 1.82, 2.43), (s * 0.42 - 0.27, 1.82, 2.43)]
-            k.face(q, "DARKGLASS")
-        k.box(-0.006, 0.006, 0.5, 2.05, 2.41, 2.432, "RUBBER", skip="k")
-
-
 def box_wheels(k, axles, x, r, w=0.26, twin=(), rim="galvanised"):
     for z in axles:
         for s in (-1, 1):
@@ -624,10 +545,18 @@ def trailer(k, wheels=True):
             wheel(k, s * 0.86, 0.3, 0.38, 0.22, "rust", s, 0.6)
 
 
+def hulk(k):
+    """What is left of a saloon after a fire."""
+    spec = dict(top=[(-2.16, 0.70), (-2.05, 0.77), (-1.15, 0.90), (-0.98, 0.92), (-0.32, 1.38), (0.10, 1.42), (0.72, 1.40), (1.32, 0.98), (1.45, 0.95), (2.06, 0.90), (2.16, 0.84)],
+                belt=[(-2.16, 0.68), (-2.05, 0.75), (-0.98, 0.88), (1.40, 0.93), (2.06, 0.88), (2.16, 0.82)], width=[(-2.16, 0.68), (-2.08, 0.77), (-1.8, 0.83), (-0.8, 0.86), (1.0, 0.86), (1.9, 0.82), (2.10, 0.76), (2.16, 0.70)],
+                roof=[(-0.98, 0.72), (-0.32, 0.60), (0.72, 0.60), (1.32, 0.68)], axles=(-1.36, 1.28), front=(-0.98, -0.32), rear=(0.72, 1.32), glass=[(-0.56, 0.12), (0.18, 0.80)], doors=(0.15, 0.98))
+    body(k, 4.32, 1.72, spec, "rust", "SOOT", False, details=False)
+
+
 def car_wreck(k):
     """Burnt-out saloon on its rims."""
     with k.at(0, -0.10, 0, 0, 0.02, 0.03):
-        car_a(k, wheels=False, paint="rust", glass_="SOOT", details=False)
+        hulk(k)
     for z in (-1.36, 1.28):
         for s in (-1, 1):
             with k.at(s * 0.73, 0.18, z, 0, 0, -np.pi / 2 * s):
@@ -714,5 +643,6 @@ def wagon_tank(k):
                 k.beam((x * (1 - 0.28 * f), 1.1 + 2.36 * f, -0.2), (x * (1 - 0.28 * f), 1.1 + 2.36 * f, 0.2), 0.03, 0.03, "rust")
 
 
-ALL = dict(car_a=car_a, car_b=car_b, car_c=car_c, pickup=pickup, van=van, truck=truck, bus=bus, tractor=tractor, trailer=trailer, car_wreck=car_wreck, wagon_flat=wagon_flat, wagon_open=wagon_open, wagon_tank=wagon_tank)
+# The cars one can drive are made by cars.py, parked and driven ones from the same description.
+ALL = dict({name: cars.model(name) for name in cars.SPECS}, truck=truck, bus=bus, tractor=tractor, trailer=trailer, car_wreck=car_wreck, wagon_flat=wagon_flat, wagon_open=wagon_open, wagon_tank=wagon_tank)
 OPTIONS = {}

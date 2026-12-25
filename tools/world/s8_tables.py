@@ -67,7 +67,7 @@ def basis(yaw, tilt=None):
     return np.column_stack([x, y, z])
 
 
-TILTED = {"car", "van", "bus", "pickup", "truck", "tractor", "trailer", "bale_round", "bale_square", "barrels", "crates", "pallet_stack", "log_pile", "muck_heap", "coal_heap", "scrap_heap", "gravel_heap", "container",
+TILTED = {"car", "van", "bus", "pickup", "utility", "truck", "tractor", "trailer", "bale_round", "bale_square", "barrels", "crates", "pallet_stack", "log_pile", "muck_heap", "coal_heap", "scrap_heap", "gravel_heap", "container",
           "bench", "gravestone", "water_trough", "hay_feeder", "plough_tool", "car_wreck", "beam_stack", "container_stack", "container_pair", "semi_box", "semi_flat", "forklift", "skip", "spoil_heap", "stone_blocks", "billet_row", "beam_row", "pipe_row", "coil_row",
           "pipe_stack", "steel_coils", "cable_drums",
           "goal", "swings", "slide", "climbing_dome", "roundabout", "picnic_table", "stall", "molehills", "allotment_a", "allotment_b", "allotment_c",
@@ -367,11 +367,95 @@ def walls(info):
 
 
 # Things that stop whoever walks into them: half width, half depth, height.
-SOLID = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.6, 2.1), "pickup": (0.98, 2.55, 1.8), "truck": (1.25, 4.3, 3.2), "bus": (1.25, 4.8, 3.0), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "container_stack": (3.75, 3.08, 7.8), "container_pair": (2.5, 3.08, 5.2), "semi_box": (1.25, 5.0, 3.7), "semi_flat": (1.25, 5.0, 1.3), "skip": (0.95, 1.9, 1.35),
+SOLID = {"car": (0.95, 2.2, 1.45), "van": (1.0, 2.55, 2.1), "pickup": (0.98, 2.5, 1.68), "utility": (0.95, 2.1, 1.95), "truck": (1.25, 4.3, 3.2), "bus": (1.25, 4.8, 3.0), "tractor": (1.0, 1.9, 2.6), "container": (1.22, 3.05, 2.6), "container_stack": (3.75, 3.08, 7.8), "container_pair": (2.5, 3.08, 5.2), "semi_box": (1.25, 5.0, 3.7), "semi_flat": (1.25, 5.0, 1.3), "skip": (0.95, 1.9, 1.35),
             "spoil_heap": (6.4, 5.0, 3.6), "stone_blocks": (2.6, 0.9, 1.9), "billet_row": (7.0, 1.7, 1.0), "beam_row": (5.2, 3.9, 1.1), "pipe_row": (4.2, 3.1, 1.5), "coil_row": (4.5, 0.7, 2.3), "forklift": (0.55, 1.0, 2.1), "wagon_open": (1.4, 4.6, 2.6), "wagon_tank": (1.4, 4.6, 3.4),
             "wagon_flat": (1.4, 5.0, 1.4), "muck_heap": (2.2, 2.2, 1.6), "coal_heap": (5.0, 5.0, 3.6), "scrap_heap": (3.4, 3.4, 2.6), "gravel_heap": (5.0, 5.0, 3.4), "steel_coils": (2.2, 1.6, 1.6), "beam_stack": (1.1, 4.0, 1.2), "pipe_stack": (1.3, 3.2, 1.5),
             "bandstand": (2.9, 2.9, 4.6), "stall": (1.5, 0.95, 2.3), "climbing_dome": (1.4, 1.4, 1.6), "slide": (0.4, 1.9, 1.9), "roundabout": (0.9, 0.9, 0.8),
             "bale_round": (0.62, 0.7, 1.3), "stooks": (0.6, 0.6, 1.3), "tent": (1.1, 1.5, 1.4), "phone_box": (0.48, 0.48, 2.5), "village_pump": (0.45, 0.45, 1.9), "sail_boat": (0.8, 2.4, 1.0), "rowing_boat": (0.6, 1.7, 0.5)}
+
+
+# --- Parked cars ------------------------------------------------------------------------------------
+
+# Half width and half length of what one can drive, and how much room one that is moved gets on both
+# sides: enough to open a door, less only where there is no such place.
+PARKED = {"car": (0.86, 2.24), "pickup": (0.92, 2.48), "van": (0.95, 2.48), "utility": (0.90, 2.05)}
+ROOM = (0.80, 0.45, 0.10)
+# How much of a boundary's middle line is solid to either side.
+THICK = {"hedge": 0.45, "hedge_field": 0.55, "hedge_low": 0.28, "wall_stone": 0.25, "wall_field": 0.3}
+
+
+def fleet(P, runs, hedge_trees):
+    """Turns some of the parked cars into utility vehicles, as people have them on farms and out in the
+    country, and moves those that stand in a wall, a hedge or a tree: in the drives beside the houses
+    about every second one stood half in the house. All of it by the place alone: no
+    row is added, taken away or renumbered."""
+    props = P["props"]
+    farms = np.array([(b["x"], b["z"]) for b in P["buildings"] if cat.B[b["type"]]["group"] in ("farm", "yard")])
+    homes = np.array([(b["x"], b["z"]) for b in P["buildings"] if cat.B[b["type"]]["group"] in ("home", "shop")])
+    mine = [i for i, q in enumerate(props) if q[0] in PARKED]
+    turned = 0
+    for i in mine:
+        name, x, z, *rest = props[i]
+        if name == "van":
+            continue
+        dice = (int(round(x * 10)) * 73856093 ^ int(round(z * 10)) * 19349663) % 1000 / 1000
+        crowd = int((np.hypot(homes[:, 0] - x, homes[:, 1] - z) < 90).sum())
+        rural = np.hypot(farms[:, 0] - x, farms[:, 1] - z).min() < 70 or crowd < 6
+        if dice < ({"pickup": 0.55, "car": 0.16} if rural else {"pickup": 0.30, "car": 0.035})[name]:
+            props[i] = ("utility", x, z, *rest)
+            turned += 1
+    # What is solid: boxes, the pieces of the boundaries as thin boxes, trunks.
+    boxes = [tuple(q[:5]) for q in blockers(P)]
+    first = len(boxes) - sum(1 for q in props if q[0] in SOLID)
+    own = {i: first + n for n, i in enumerate(i for i, q in enumerate(props) if q[0] in SOLID)}
+    for i, n in own.items():
+        if props[i][0] in PARKED:
+            boxes[n] = (*boxes[n][:2], *PARKED[props[i][0]], boxes[n][4])
+    for kind, rows in runs.items():
+        for q in rows:
+            boxes.append((q[0], q[1], RUNS[kind] * q[3] / 2, THICK.get(kind, 0.12), q[2]))
+    trunks = np.array([q[:2] for q in list(P["trees"]) + list(hedge_trees) if not (q[2].startswith("shrub") or q[2] in ("bramble", "hawthorn", "gorse", "fern"))], float)
+    boxes += [(q[1], q[2], 0.6 if q[0] == "gate_small" else 1.8, 0.15, q[3]) for q in props if q[0] in ("gate_small", "gate_field")]
+    boxes = np.array(boxes, float)
+    boxes = np.vstack([boxes, np.column_stack([trunks, np.full((len(trunks), 2), 0.28), np.zeros(len(trunks))])])
+    moved, stuck, tight = [], [], 0
+    ways = [(r * np.sin(a), r * np.cos(a)) for r in np.concatenate([np.arange(0.15, 3.05, 0.15), np.arange(3.3, 7.0, 0.3)]) for a in np.arange(16) / 16 * 2 * np.pi]
+    for i in mine:
+        name, x, z, yaw, *rest = props[i]
+        near = np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 9.0 + np.maximum(boxes[:, 2], boxes[:, 3])
+        near[own[i]] = False
+        here = boxes[near]
+        half = PARKED[name]
+        if not touches(x, z, yaw, half, here):
+            continue
+        c, s = np.cos(yaw), np.sin(yaw)
+        for room, (u, v) in ((r, w) for r in ROOM for w in ways):
+            a, b = x + u * c + v * s, z - u * s + v * c
+            # In another square of the map it would get another number, and all after it as well.
+            if chunk_of(a, b) == chunk_of(x, z) and not touches(a, b, yaw, (half[0] + room, half[1] + 0.10), here):
+                props[i] = (name, a, b, yaw, *rest)
+                boxes[own[i], :2] = a, b
+                moved.append(float(np.hypot(u, v)))
+                tight += room < ROOM[0]
+                break
+        else:
+            stuck.append((name, round(x, 1), round(z, 1)))
+    log("fleet: utility vehicles", turned, "moved", len(moved), "metres (half, nine tenths, most) %.2f %.2f %.2f," % tuple(np.quantile(moved or [0.0], (0.5, 0.9, 1.0))), "narrow", tight, "no room for", stuck)
+
+
+def touches(x, z, yaw, half, boxes):
+    """Whether a turned box on the ground overlaps any of the others."""
+    if not len(boxes):
+        return False
+    d = np.column_stack([boxes[:, 0] - x, boxes[:, 1] - z])
+    axes = lambda t: (np.stack([np.cos(t), -np.sin(t)], -1), np.stack([np.sin(t), np.cos(t)], -1))
+    mu, mv = axes(np.float64(yaw))
+    ou, ov = axes(boxes[:, 4])
+    free = np.zeros(len(boxes), bool)
+    for ax in (np.broadcast_to(mu, d.shape), np.broadcast_to(mv, d.shape), ou, ov):
+        reach = half[0] * np.abs(ax @ mu) + half[1] * np.abs(ax @ mv) + boxes[:, 2] * np.abs((ax * ou).sum(1)) + boxes[:, 3] * np.abs((ax * ov).sum(1))
+        free |= np.abs((ax * d).sum(1)) > reach
+    return not free.all()
 
 
 def blockers(P):
@@ -496,6 +580,8 @@ def main():
         doors = [w for b in P["buildings"] if np.hypot(b["x"] - t["center"][0], b["z"] - t["center"][1]) < R and b["type"] not in NO_DOOR and cat.B[b["type"]]["group"] != "ruin" for w, _ in doors_of(b)]
         doors = [outside(x, z, boxes[np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 40]) for x, z in doors]
         P["props"] += [("gate_small", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in open_up(runs, RUNS, boxes, doors, t["center"], t["radius"], t["name"], trunks)]
+    # Last, so that nothing else in the valley changes its place or its number.
+    fleet(P, runs, hedge_trees)
     log("boundary pieces", {k: len(v) for k, v in runs.items()}, "gates", len(gates), "hedgerow trees", len(hedge_trees))
     names, rows, look, kind, start, order, nb = objects(P, h, paved)
     A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)

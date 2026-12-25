@@ -11,7 +11,7 @@ from sheets import N, P, Q, T, WIDTH, Sheet, join, smooth
 # How far apart points lie along the outline, over the flank, and how round the edges are, by level.
 STEP = (0.17, 0.34, 0.9, 3.0)
 FLANK = ((0.20, 0.13), (0.42, 0.24), (1.1, 0.5), (9.0, 9.0))
-FILLET = (3, 2, 1, 0)
+FILLET = (3, 2, 0, 0)
 EDGE = (np.array([0.0, 0.13, 0.40, 0.68, 1.0]), np.array([0.0, 0.5, 1.0]), np.array([0.0, 1.0]), np.array([0.0]))
 ACROSS = (np.array([0.86, 0.60, 0.30, 0.0]), np.array([0.62, 0.0]), np.array([0.0]), np.array([0.0]))
 

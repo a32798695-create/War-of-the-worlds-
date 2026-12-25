@@ -95,12 +95,12 @@ def pane(shape, z0, z1, low=0.020, margin=0.032, r=0.030):
     room = shape.top(zz) - margin - (shape.belt_at(np.clip(zz, shape.belt_at.x[0], shape.belt_at.x[-1])) + low)
     ok = zz[room > 0.012]
     a, b = ok.min() + 0.02 if z0 is None else z0, ok.max() - 0.02 if z1 is None else z1
-    zs = np.linspace(a, b, 9)
+    zs = np.linspace(a, b, (9, 5, 3, 3)[shape.lod])
     pts = np.vstack([np.column_stack([zs[[0, -1]], shape.belt_at(zs[[0, -1]]) + low]), np.column_stack([zs, shape.top(zs) - margin])])
     q = pts[ConvexHull(pts).vertices]
     way = lambda i: q[(i + 1) % len(q)] - q[i]
     turn = [abs(np.arctan2(way(i - 1)[0] * way(i)[1] - way(i - 1)[1] * way(i)[0], way(i - 1) @ way(i))) for i in range(len(q))]
-    return rounded(q, [r if t > 0.45 else 0.0 for t in turn], 3 if shape.lod == 0 else 1)
+    return rounded(q, [r if t > 0.45 else 0.0 for t in turn], 3 if shape.lod == 0 else 1) if shape.lod < 2 else q
 
 
 def glazing(sheet, q, ax=(2, 1), where=None, lod=0, trim="black"):
@@ -195,8 +195,8 @@ def car(k, s, wheels=True):
     R = wr + s.get("clear", 0.052)
     trim = s.get("trim", "black")
     # Windows first: everything else is cut from what is left.
-    seats = []
-    for w in s["windows"]:
+    # Far away the side windows are one dark band.
+    for w in s["windows"] if lod < 3 else [(s["windows"][0][0], s["windows"][-1][1])]:
         q = pane(shape, *w)
         flank, g = glazing(flank, q, lod=lod, trim=trim)
         if lod == 0 and not drive:
@@ -224,7 +224,7 @@ def car(k, s, wheels=True):
         band = s["special"](k, shape, band, s, glass)
     skin = join(flank, band, *glass)
     if lod < 3:
-        skin = thin(skin, *((0.0011, 8.0, 0.0012), (0.004, 14.0, 0.005), (0.014, 25.0, 0.02))[lod])
+        skin = thin(skin, *((0.0011, 8.0, 0.0012), (0.004, 14.0, 0.005), (0.03, 40.0, 0.05))[lod])
     k.skin = skin
     if not drive:
         add_to(k, skin)
@@ -701,6 +701,8 @@ def utility():
              bumper=dict(front=(0.48, 0.682), rear=(0.48, 0.705), finish=GREY), front=dict(band=(0.725, 1.000), grille=(0.40, BLACK, 5), lamps=[(0.465, 0.705, "head"), (0.725, 9.0, "turn")], bowls=1, mouths=()),
              tail=dict(band=(0.745, 1.080), lamps=[(0.775, 9.0, "tail")], more=[(0.775, 9.0, 0.885, 0.950, "turn"), (0.775, 9.0, 0.745, 0.810, "reverse")]), moulding=(0.83, 0.07, BLACK), exhaust=(0.52, 0.475))
     s["extra"] = _outfit
+    # How far rack and spare wheel stand over roof and tail.
+    s["proud"] = (0.148, 0.174)
     s["cabin"] = dict(seat=(-0.38, 0.84, -0.02), floor=0.56, back=1.74, floor_end=0.60, rear=((0.84, 0.80), 0.66, dict(back=0.46)), tone=(0.13, 0.135, 0.125), low_tone=(0.10, 0.10, 0.095), cloth=(0.19, 0.20, 0.17), carpet=(0.06, 0.06, 0.055), lining=(0.46, 0.45, 0.41))
     return s
 
