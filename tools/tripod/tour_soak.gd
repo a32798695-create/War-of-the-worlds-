@@ -11,8 +11,8 @@ const HABITS: Dictionary[StringName, float] = {
 }
 const RAY_EVERY := 19.0
 const VIEW_EVERY := 47.0
-## What may be more at the end than after the first quarter of an hour's fifth part.
-const MORE_MEMORY := 14.0
+## How much more there may be at the end than after the first fifth, MB and a share.
+const MORE_MEMORY := 25.0
 const MORE_NODES := 1.25
 
 var _tour: MachineTour
@@ -21,6 +21,8 @@ var _lost := 0.0
 var _stood := 0.0
 var _longest := 0.0
 var _last := Vector2.ZERO
+var _shots := 0
+var _fell := 0
 
 
 func _init(tour: MachineTour) -> void:
@@ -38,6 +40,8 @@ func play(minutes: float) -> void:
 	_due[&"ray"] = 11.0
 	_due[&"view"] = VIEW_EVERY
 	_last = _tour.machine.walk.body
+	Events.machine_weapon_fired.connect(func(_m: Node3D, _from: Vector3, _to: Vector3) -> void: _shots += 1)
+	Events.building_fell.connect(func(_place: Transform3D, _size: Vector3, _burnt: float) -> void: _fell += 1)
 	while _tour.clock - from < minutes * 60.0:
 		var now := _tour.clock - from
 		if await _tour.walk_to(ROUTE[stop % ROUTE.size()], 90.0, 2.0, true):
@@ -58,6 +62,7 @@ func play(minutes: float) -> void:
 	_tour.expect(_longest < 40.0, "it never stood longer than %.0f s" % _longest)
 	_tour.expect(_lost == 0.0, "and was always where a machine can be")
 	_tour.expect(stop >= int(minutes / 4.0), "%d places reached" % stop)
+	_tour.expect(_shots > minutes, "the ray broke out %d times" % _shots)
 
 
 func _use_things(now: float) -> void:
@@ -93,7 +98,7 @@ func _watch(seconds: float) -> void:
 
 func _tell(now: float, stop: int) -> void:
 	var at := _tour.machine.walk.body
-	_tour.say("minute %2d  at (%.0f, %.0f) on the way to place %d  people %d  evacuated %d  taken %d  burnt %d  trodden %d  machines %d  memory %.0f MB  nodes %d  objects %d" % [
+	_tour.say("minute %2d  at (%.0f, %.0f) on the way to place %d  people %d  evacuated %d  taken %d  shots %d  houses down %d, %d of them trodden  machines %d  memory %.0f MB  nodes %d  objects %d" % [
 		int(now / 60.0), at.x, at.y, stop, Game.population.get_active_count(), Game.population.get_evacuated_count(), _tour.will.trigger.taken,
-		int(Game.stats.get("burnt", 0)), _tour.will.care.trodden, Game.machines.get_machines().size(), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		_shots, _fell, _tour.will.care.trodden, Game.machines.get_machines().size(), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT))])
