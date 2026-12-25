@@ -110,11 +110,23 @@ def layout(d, item_of):
         baked = corner[at:end].copy()
         room = d["verts"]["room"][at:end]
         baked[:, 3] = np.minimum(np.round(baked[:, 3] / 17.0), 15) * 16 + room
-        arrays["light%d" % s] = baked
+        # Furniture comes room by room: the game draws only rooms that can be seen.
+        spans, o = [], len(P)
+        for p in b["placed"]:
+            spans.append((p["room"], o, o + len(h.pieces[p["item"]].P), p))
+            o = spans[-1][2]
+        spans.sort(key=lambda q: q[0])
+        arrays["light%d" % s] = np.concatenate([baked[:len(P)]] + [baked[q[1]:q[2]] for q in spans])
+        groups, o = [], len(P)
+        for q in spans:
+            if not groups or groups[-1]["room"] != q[0]:
+                groups.append(dict(room=q[0], start=o, placed=[]))
+            groups[-1]["placed"].append([item_of[(h.name, q[3]["item"])], q[3]["first"], *q[3]["M"][:3].ravel()])
+            o += q[2] - q[1]
         w = walls(d, s)
         for k, v, t in zip(("pos", "nrm", "uv", "uv2", "mark", "idx"), w, (np.float32, np.float32, np.float32, np.float32, np.uint8, np.int32)):
             arrays["wall%d_%s" % (s, k)] = v.astype(t)
-        storeys.append(dict(placed=[[item_of[(h.name, p["item"])], p["first"], *p["M"][:3].ravel()] for p in b["placed"]]))
+        storeys.append(dict(groups=groups))
         at = end
     out = io.BytesIO()
     Image.fromarray(smooth(d["sheet"], h.charts), "RGBA").save(out, "WEBP", lossless=True, exact=True, quality=90, method=5)
@@ -132,7 +144,8 @@ def layout(d, item_of):
     panes = [dict(kind=p["kind"], pts=p["pts"], room=p["room"], storey=p["storey"], mover=p.get("mover", -1)) for p in h.panes]
     outer = [dict(id=o["id"], frame=o["M"][:3].ravel(), x=o["x"], y=o["y"], w=o["w"], h=o["h"], depth=o["depth"]) for o in h.open if o["kind"] == "door" and o["room"] is not None]
     air = [{k: g[k] for k in ("x0", "z0", "nx", "nz", "step")} for g in h.probes]
-    meta = plain(dict(name=h.name, air=air, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
+    ways = [[a, b] for _, _, _, a, b in h.passages]
+    meta = plain(dict(name=h.name, air=air, ways=ways, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
                       flights=[dict(f, M=f["M"][:3].ravel()) for f in h.flights]))
     tables(h.name, arrays, meta)
 

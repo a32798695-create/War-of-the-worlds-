@@ -16,6 +16,7 @@ var mover := 0
 var angle := 0.0
 var goal := 0.0
 var is_outer := false
+var rooms := Vector2i(-1, -1)      ## On its two sides, -1 outside.
 
 var _pivot := Vector3.ZERO         ## In the house: the middle of the hinged edge at the foot.
 var _along := Vector3.RIGHT        ## From the hinge to the handle when shut.
@@ -36,6 +37,7 @@ func set_up(p_house: InteriorHouse, p_index: int, d: Dictionary) -> void:
 	index = p_index
 	mover = int(d["mover"])
 	is_outer = int(d["outer"]) >= 0
+	rooms = Vector2i(int(d["a"]), int(d["b"]))
 	_height = d["height"]
 	_pivot = InteriorPlan.vector(d["pivot"])
 	_pivot.y = float(d["middle"][1]) - _height * 0.5

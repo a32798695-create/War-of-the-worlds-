@@ -173,10 +173,12 @@ func _light(delta: float) -> void:
 		_sky_share = day.get_luminance() / maxf(lighting.land_fill.get_luminance(), 0.0001)
 		gloom = clampf(1.0 - day.get_luminance() / 0.2, 0.0, 1.0)
 	var power := Game.weather.get_power()
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else _focus.global_position
 	for house in houses:
 		if house.is_open():
 			house.light(delta, day, gloom, power)
-			house.show_from(_focus.global_position + Vector3.UP * 0.4)
+			house.show_from(_focus.global_position + Vector3.UP * 0.4, eye)
 
 
 func _follow_player() -> void:

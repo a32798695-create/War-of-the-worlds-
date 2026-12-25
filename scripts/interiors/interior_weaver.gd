@@ -8,7 +8,8 @@ const WALLS := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 const GLASS_KINDS: Dictionary[String, int] = {"pane": 0, "mirror": 1, "glass": 2, "frost": 2, "tv": 3}
 
 var things: Array[ArrayMesh] = []          ## Joinery, doors and curtains of each storey.
-var furniture: Array[ArrayMesh] = []
+var furniture: Array[ArrayMesh] = []       ## Of one room each: see rooms.
+var rooms := PackedInt32Array()
 var walls: Array[ArrayMesh] = []
 var glass: ArrayMesh
 var sheet: ImageTexture
@@ -39,7 +40,9 @@ func _weave() -> void:
 	var storeys: Array = _plan["storeys"]
 	for s in storeys.size():
 		things.append(_trim(s))
-		furniture.append(_furnish(s, storeys[s]["placed"]))
+		for group: Dictionary in storeys[s]["groups"]:
+			furniture.append(_furnish(s, int(group["start"]), group["placed"]))
+			rooms.append(int(group["room"]))
 		walls.append(_enclose(s))
 	glass = _glaze()
 	var picture := Image.new()
@@ -77,7 +80,7 @@ func _mesh(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedFloat32Ar
 	return mesh
 
 
-func _furnish(s: int, placed: Array) -> ArrayMesh:
+func _furnish(s: int, start_at: int, placed: Array) -> ArrayMesh:
 	var pos := PackedVector3Array()
 	var nrm := PackedVector3Array()
 	var uv := PackedFloat32Array()
@@ -110,7 +113,7 @@ func _furnish(s: int, placed: Array) -> ArrayMesh:
 		for i in more.size():
 			more[i] += base
 		idx.append_array(more)
-	return _mesh(pos, nrm, uv, (_plan["light%d" % s] as PackedByteArray).slice(_vectors(_plan["fit%d_pos" % s]).size() * 4), mark, idx)
+	return _mesh(pos, nrm, uv, (_plan["light%d" % s] as PackedByteArray).slice(start_at * 4, (start_at + pos.size()) * 4), mark, idx)
 
 
 func _enclose(s: int) -> ArrayMesh:
