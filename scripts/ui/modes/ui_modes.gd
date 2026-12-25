@@ -52,7 +52,7 @@ func _ready() -> void:
 		card.went_on.connect(_go_on)
 		card.chapters_asked.connect(chapters_asked.emit)
 		_table.add_child(card)
-	page.add_child(UiHints.make([[&"ui_accept", "Go on"], [&"ui_left", "Human"], [&"ui_right", "Tripod"], [&"ui_cancel", "Back"]]))
+	page.add_child(UiHints.make([[&"ui_accept", "Go on"], [&"ui_left", ""], [&"ui_right", "Other side"], [&"ui_cancel", "Back"]]))
 
 
 ## Take a side. It is remembered from now on.

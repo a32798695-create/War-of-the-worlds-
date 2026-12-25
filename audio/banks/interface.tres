@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=23 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=29 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -12,6 +12,9 @@
 [ext_resource type="AudioStream" path="res://audio/interface/urgent.ogg" id="s8"]
 [ext_resource type="AudioStream" path="res://audio/interface/objective.ogg" id="s9"]
 [ext_resource type="AudioStream" path="res://audio/interface/reject.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/interface/mode_open.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/interface/mode_human.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/interface/mode_tripod.ogg" id="s13"]
 
 [sub_resource type="Resource" id="ui_hover"]
 script = ExtResource("entry")
@@ -113,6 +116,36 @@ max_distance = 100.0
 volume_jitter_db = 0.5
 pitch_jitter = 0.015
 
+[sub_resource type="Resource" id="mode_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s11")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="mode_human"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s12")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="mode_tripod"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s13")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
 [resource]
 script = ExtResource("bank")
 entries = Dictionary[StringName, ExtResource("entry")]({
@@ -125,5 +158,8 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"ui_notice": SubResource("ui_notice"),
 &"ui_urgent": SubResource("ui_urgent"),
 &"ui_objective": SubResource("ui_objective"),
-&"ui_reject": SubResource("ui_reject")
+&"ui_reject": SubResource("ui_reject"),
+&"mode_open": SubResource("mode_open"),
+&"mode_human": SubResource("mode_human"),
+&"mode_tripod": SubResource("mode_tripod")
 })

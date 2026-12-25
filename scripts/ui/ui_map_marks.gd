@@ -48,17 +48,24 @@ func _draw() -> void:
 	for event: EmergenceEvent in Emergence.active:
 		if event.strikes_done > 0 or event.phase == EmergenceEvent.Phase.COMPLETE:
 			pit(self, at(event.position()), maxf(event.site.radius / metres_per_pixel, 17.0))
-	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
-		way_out(self, at(site.position), 1.0)
-		_take(at(site.position), 20.0)
-	for gauge: Node in get_tree().get_nodes_in_group(&"gauge"):
-		var here := at((gauge as Node3D).global_position)
-		reading(self, here, 1.0, bool(gauge.call(&"is_done")))
-		_take(here, 16.0)
+	var machine_played := Game.mode == Game.Mode.TRIPOD
+	if machine_played:
+		for goal: Vector3 in UiGameHud.goals():
+			way_out(self, at(goal), 1.0)
+			_take(at(goal), 20.0)
+	else:
+		for site: SiteInfo in Game.world.get_sites(&"evacuation"):
+			way_out(self, at(site.position), 1.0)
+			_take(at(site.position), 20.0)
+		for gauge: Node in get_tree().get_nodes_in_group(&"gauge"):
+			var here := at((gauge as Node3D).global_position)
+			reading(self, here, 1.0, bool(gauge.call(&"is_done")))
+			_take(here, 16.0)
 	if Game.player:
 		_take(at(Game.player.global_position), 22.0)
-	for site: SiteInfo in Game.world.get_sites(&"evacuation"):
-		_write(&"label", at(site.position), 24.0, site.name, UiStyle.color(&"accent"), BESIDE, true)
+	if not machine_played:
+		for site: SiteInfo in Game.world.get_sites(&"evacuation"):
+			_write(&"label", at(site.position), 24.0, site.name, UiStyle.color(&"accent"), BESIDE, true)
 	var places := Game.world.get_settlements()
 	for large: bool in [true, false]:
 		for place: SettlementInfo in places:
@@ -73,9 +80,14 @@ func _draw() -> void:
 	if knowledge:
 		for machine: Node3D in knowledge.machines:
 			_draw_machine(machine)
+	if machine_played:
+		# They hear one another across the whole valley.
+		var own := (Game.player as MachinePlayer).get_machine() if Game.player is MachinePlayer else null
+		for machine in Game.machines.get_machines():
+			if machine != own:
+				foot(self, at(machine.global_position), 1.0)
 	if Game.player:
-		var body := Game.player as PlayerBody
-		you(self, at(body.global_position), body.view.yaw if body else 0.0)
+		you(self, at(Game.player.global_position), Game.view.yaw if Game.view else 0.0)
 
 
 func _take(here: Vector2, reach: float) -> void:
@@ -185,20 +197,35 @@ static func reading(on: Control, here: Vector2, alpha: float, done: bool) -> voi
 ## The key to the signs.
 class Legend:
 	extends Control
-	const ROWS: Array[String] = ["You", "Way out of the valley", "Machine, last seen or heard", "Tremor gauge", "Where the lightning struck"]
+	const ROWS: Dictionary[StringName, String] = {
+		&"you": "You", &"way_out": "Way out of the valley", &"foot": "Machine, last seen or heard",
+		&"reading": "Tremor gauge", &"pit": "Where the lightning struck",
+	}
+	## The same signs mean other things to a machine.
+	const ORDERS: Dictionary[StringName, String] = {
+		&"you": "You", &"way_out": "Where you are expected", &"foot": "Another machine", &"pit": "Where the lightning struck",
+	}
 	const HIGH := 52.0
+
+	var _rows := ROWS
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		custom_minimum_size = Vector2(600, ROWS.size() * HIGH)
 
+	func recall() -> void:
+		_rows = ORDERS if Game.mode == Game.Mode.TRIPOD else ROWS
+		custom_minimum_size.y = _rows.size() * HIGH
+		queue_redraw()
+
 	func _draw() -> void:
-		for i in ROWS.size():
-			var here := Vector2(24, i * HIGH + HIGH * 0.5)
-			match i:
-				0: UiMapMarks.you(self, here + Vector2(0, 2), 0.0)
-				1: UiMapMarks.way_out(self, here, 1.0)
-				2: UiMapMarks.foot(self, here + Vector2(0, 2), 1.0)
-				3: UiMapMarks.reading(self, here + Vector2(0, 2), 1.0, false)
-				4: UiMapMarks.pit(self, here, 17.0)
-			UiStyle.draw_text(self, &"small", here + Vector2(44, 0), ROWS[i], UiStyle.color(&"paper", 0.85))
+		var here := Vector2(24, HIGH * 0.5)
+		for sign_ in _rows:
+			match sign_:
+				&"you": UiMapMarks.you(self, here + Vector2(0, 2), 0.0)
+				&"way_out": UiMapMarks.way_out(self, here, 1.0)
+				&"foot": UiMapMarks.foot(self, here + Vector2(0, 2), 1.0)
+				&"reading": UiMapMarks.reading(self, here + Vector2(0, 2), 1.0, false)
+				&"pit": UiMapMarks.pit(self, here, 17.0)
+			UiStyle.draw_text(self, &"small", here + Vector2(44, 0), _rows[sign_], UiStyle.color(&"paper", 0.85))
+			here.y += HIGH
