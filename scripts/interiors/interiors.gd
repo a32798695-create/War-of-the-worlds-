@@ -312,6 +312,9 @@ func _keep(house: InteriorHouse) -> void:
 
 func load_state(state: Dictionary) -> void:
 	_saved = state.duplicate()
+	for house in houses:
+		if house.is_open():
+			_restore(house)
 
 
 func _restore(house: InteriorHouse) -> void:
