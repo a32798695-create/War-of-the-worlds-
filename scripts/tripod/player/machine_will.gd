@@ -11,6 +11,10 @@ extends MachinePlayer
 const WAKES := 4.2
 ## Before that, when a march begins: seconds one sees the town, and what stands over it.
 const OPENS := 3.6
+## Metres from the machine to the farthest ground that its lamps light well, and seconds after the
+## last touch for which they go on looking where the player looked.
+const SHINES := 120.0
+const LOOKS := 5.0
 ## The gaze is followed to the ground at every third step: twenty times a second.
 const AIMS_EVERY := 3
 
@@ -29,7 +33,8 @@ var aim := MachineAim.new()
 var _machine: Harrow
 var _awake := false
 var _waking := 0.0
-var _untouched := false
+## What the lamps are led to, or INF.
+var _shown := Vector3.INF
 var _tick := 0
 var _over := false
 var _said: Dictionary[StringName, bool] = {}
@@ -68,7 +73,8 @@ func _on_machine_spawned(machine: Node3D) -> void:
 func _wake(from: float) -> void:
 	_awake = false
 	_waking = from
-	_untouched = false
+	if not get_window().window_input.is_connected(_on_any_input):
+		get_window().window_input.connect(_on_any_input)
 	if from < 0.0:
 		view.film = MachineView.Film.OPEN
 	else:
@@ -86,21 +92,22 @@ func get_rising() -> Harrow:
 
 ## The first moment of a machine that has just stood up: its lamps come on, it takes breath, and
 ## then it is the player's.
-##
-## Whoever cannot wait presses anything.
 func _wake_up(delta: float) -> void:
 	var opened := _waking < 0.0
 	_waking += delta
 	if opened and _waking >= 0.0:
 		_wake(0.0)
-	if not Input.is_anything_pressed():
-		_untouched = true
-	elif _untouched:
-		skip_film()
 	_machine.breath.agitation = maxf(_machine.breath.agitation, smoothstep(0.5, 2.0, _waking) * 0.8)
 	_machine.walk.pose.caps = maxf(_machine.walk.pose.caps, smoothstep(1.0, 1.6, _waking) * (1.0 - smoothstep(2.8, 3.8, _waking)))
 	if _waking >= WAKES:
 		_hand_over()
+
+
+## Whoever cannot wait presses anything: a key, a button, or a finger on the glass. The finger that
+## has lain there since the menu does not count, as it does not come down anew.
+func _on_any_input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo() and not event is InputEventJoypadMotion and not get_tree().paused:
+		skip_film()
 
 
 ## From the opening or the waking straight to the player's own hand.
@@ -120,6 +127,8 @@ func let_go() -> void:
 
 
 func _hand_over() -> void:
+	if get_window().window_input.is_connected(_on_any_input):
+		get_window().window_input.disconnect(_on_any_input)
 	view.film = MachineView.Film.NONE
 	view.face(driver.heading)
 	_awake = true
@@ -161,16 +170,29 @@ func _physics_process(delta: float) -> void:
 	if _tick % AIMS_EVERY == 0:
 		var sight := view.get_sight()
 		aim.look(sight[0], sight[1], _machine, delta * AIMS_EVERY)
+		_shown = _place_to_light()
 	driver.armed = trigger.is_open()
-	# Bell and lamps go after the gaze as long as the player looks somewhere, and always with the ray.
-	var looks := view.untouched < 5.0 and not aim.in_the_sky and not view.is_filmed()
-	driver.focus = aim.point if driver.armed or looks else Vector3.INF
+	driver.focus = aim.point if driver.armed else _shown
 	trigger.advance(delta, aim.point)
 	horn.advance(delta)
 	powers.advance(delta)
 	care.advance(delta)
 	if _tick % 6 == 0:
 		_tell_ready()
+
+
+## Bell and lamps go after the gaze as long as the player looks somewhere, and from the crown all the
+## time. Who looks into the distance has the ground lit as far as the lamps shine.
+func _place_to_light() -> Vector3:
+	if view.is_filmed() or view.untouched > LOOKS and view.get_mode() != &"eyes":
+		return Vector3.INF
+	var own := Vector3(_machine.walk.body.x, 0.0, _machine.walk.body.y)
+	var off := (aim.point - own) * Vector3(1.0, 0.0, 1.0)
+	if off.length() <= SHINES:
+		return aim.point
+	var to := own + off.limit_length(SHINES)
+	to.y = Game.world.get_height(to.x, to.z)
+	return to
 
 
 func _unhandled_input(event: InputEvent) -> void:

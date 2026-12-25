@@ -28,7 +28,7 @@ func _trees(at: Vector3) -> PackedFloat32Array:
 	if here.distance_to(_middle) > STAYS or now - _asked > int(KEEPS * 1000.0):
 		_middle = here
 		_asked = now
-		_list = Game.world.call(&"get_trees", at, ASKS) if Game.world.has_method(&"get_trees") else PackedFloat32Array()
+		_list = Game.world.get_trees(at, ASKS)
 	return _list
 
 

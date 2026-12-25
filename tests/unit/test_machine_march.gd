@@ -146,11 +146,31 @@ func test_a_march_begins_in_the_street_and_nobody_has_to_wait() -> void:
 	check((will.get_machine() as Harrow).lamps.lit, "with its lamps")
 	await wait_physics(int(MachineWill.WAKES * 60.0))
 	check(will.is_in_control(), "and is the player's")
-	await after_each()
+
+
+func test_a_finger_on_the_glass_ends_the_opening() -> void:
+	await wait_physics(1)
+	_finger(0, true)
 	await _start(&"march", false)
-	await wait_physics(20)
-	await _tap(&"machine_halt")
-	check(will.is_in_control(), "whoever presses anything has it at once")
+	await wait_physics(30)
+	check(not will.is_in_control(), "the finger that has pressed Begin may stay where it is")
+	_finger(0, false)
+	await wait_physics(5)
+	check(not will.is_in_control(), "and leave the glass")
+	_finger(0, true)
+	await wait_physics(2)
+	check(will.is_in_control(), "a new one says that somebody cannot wait")
+	check((will.get_machine() as Harrow).lamps.lit, "with the lamps lit")
+	_finger(0, false)
+
+
+func _finger(index: int, down: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.position = Vector2(400, 300)
+	touch.pressed = down
+	Input.parse_input_event(touch)
+	Input.flush_buffered_events()
 
 
 func test_a_rising_can_be_left_half_way() -> void:
