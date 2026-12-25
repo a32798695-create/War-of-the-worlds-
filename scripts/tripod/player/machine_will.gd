@@ -8,10 +8,15 @@ extends MachinePlayer
 ## that follows the player follows the machine.
 
 @export var view: MachineView
+## The rings that run over the ground: the light of the scan, the shock of a stomp.
+@export var light: MachineWave
+@export var shock: MachineWave
 
 var driver: MachineDriver
 var trigger: MachineTrigger
 var horn: MachineHorn
+var powers: MachinePowers
+var care: MachineCare
 var aim := MachineAim.new()
 
 var _machine: Harrow
@@ -52,6 +57,9 @@ func take(machine: Harrow) -> void:
 	trigger.changed.connect(func(state: Weapon) -> void: weapon_changed.emit(state))
 	horn = MachineHorn.new(machine)
 	horn.sounded.connect(func(_id: StringName) -> void: ability_changed.emit(&"horn"))
+	powers = MachinePowers.new(machine, driver, light, shock)
+	powers.changed.connect(func(id: StringName) -> void: ability_changed.emit(id))
+	care = MachineCare.new(machine)
 	global_position = machine.global_position
 	view.face(driver.heading)
 	_awake = true
@@ -72,6 +80,8 @@ func _physics_process(delta: float) -> void:
 	driver.focus = aim.point if driver.armed or looks else Vector3.INF
 	trigger.advance(delta, aim.point)
 	horn.advance(delta)
+	powers.advance(delta)
+	care.advance(delta)
 	_tell_ready()
 
 
@@ -85,12 +95,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"machine_halt"):
 		driver.halt()
 	elif event.is_action_pressed(&"machine_horn"):
-		horn.sound()
+		_try(horn.sound())
 	elif event.is_action_pressed(&"machine_signal"):
 		horn.choose_next()
 		ability_changed.emit(&"signal")
 	elif event.is_action_pressed(&"machine_lamps"):
 		switch_lamps()
+	elif event.is_action_pressed(&"machine_scan"):
+		_try(powers.start_scan())
+	elif event.is_action_pressed(&"machine_stomp"):
+		_try(powers.start_stomp(aim.point if not aim.in_the_sky else Vector3.INF))
+	elif event.is_action_pressed(&"machine_stride"):
+		_try(powers.toggle_strides())
+
+
+## A dull knock for an order that cannot be carried out now.
+func _try(done: bool) -> void:
+	if not done:
+		Sfx.play_ui(&"weapon_refused")
 
 
 func switch_lamps() -> void:
@@ -150,11 +172,13 @@ func is_aim_in_reach() -> bool:
 func get_abilities() -> Array[Dictionary]:
 	if _machine == null:
 		return []
-	return [
+	var all: Array[Dictionary] = [
 		{"id": &"horn", "action": &"machine_horn", "title": "Horn", "ready": horn.is_ready(), "active": horn.is_sounding(), "share": horn.get_share()},
 		{"id": &"signal", "action": &"machine_signal", "title": horn.get_signal().title, "ready": true, "active": false, "share": 1.0},
 		{"id": &"lamps", "action": &"machine_lamps", "title": "Lamps", "ready": true, "active": _machine.lamps.lit, "share": 1.0},
 	]
+	all.append_array(powers.get_entries())
+	return all
 
 
 func get_horn_signal() -> Dictionary:
@@ -169,7 +193,8 @@ func save_state() -> Dictionary:
 		return {}
 	return {
 		"machine": Game.machines.get_machines().find(_machine), "heading": driver.heading, "yaw": view.yaw, "pitch": view.pitch,
-		"signal": horn.chosen, "lamps": _machine.lamps.lit, "taken": trigger.taken, "warned": horn.warned,
+		"signal": horn.chosen, "lamps": _machine.lamps.lit, "taken": trigger.taken, "warned": horn.warned, "trodden": care.trodden,
+		"powers": powers.save_state(),
 	}
 
 
@@ -186,9 +211,11 @@ func load_state(state: Dictionary) -> void:
 	_machine.brain.pilot.stop()
 	driver.take(state.get("heading", _machine.walk.face_yaw))
 	view.yaw = state.get("yaw", driver.heading)
-	view.pitch = state.get("pitch", MachineView.CALM_PITCH)
+	view.pitch = state.get("pitch", view.calm_pitch)
 	view.settle()
 	horn.chosen = state.get("signal", 0)
 	horn.warned = state.get("warned", 0)
 	trigger.taken = state.get("taken", 0)
+	care.trodden = state.get("trodden", 0)
+	powers.load_state(state.get("powers", {}))
 	_machine.lamps.lit = state.get("lamps", true)

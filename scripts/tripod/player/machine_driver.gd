@@ -28,6 +28,8 @@ const TURN_COSTS := 0.4
 ## Braking, m/s²: let go of the stick, or ordered to halt.
 const COAST := 2.0
 const HALT := 3.3
+## It stands up to fire, so many metres: from there the ray passes over the nearest roofs.
+const RISES := 3.8
 ## The bell looks at most this far away from where the machine goes, except to aim.
 const ASIDE := 0.9
 
@@ -56,6 +58,7 @@ var crouch := 0.0
 var lean := Vector2.ZERO
 
 var _clock := 0.0
+var _risen := 0.0
 var _still := 0.0
 var _order := Vector2i.ZERO
 var _dip := 0.0
@@ -182,7 +185,8 @@ func _carry(dt: float) -> void:
 	_puff = move_toward(_puff, 0.0, 2.2 * dt)
 	var settled := 1.4 * smoothstep(1.2, 3.5, _still)
 	# In long strides it stands high, or its legs could not pass under it.
-	walk.crouch = 1.3 * sin(_dip * PI) + settled - 1.5 * walk.stretch + crouch
+	_risen = move_toward(_risen, 1.0 if armed else 0.0, dt * 0.8)
+	walk.crouch = 1.3 * sin(_dip * PI) + settled * (1.0 - _risen) - 1.5 * walk.stretch - RISES * smoothstep(0.0, 1.0, _risen) + crouch
 	# It leans into where it wants to go.
 	var push := (walk.desired - walk.velocity) * 0.012
 	walk.bell_lean = walk.bell_lean.move_toward((push + lean).limit_length(0.16), 0.5 * dt)

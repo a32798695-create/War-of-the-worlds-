@@ -51,12 +51,17 @@ func forget() -> void:
 
 ## Top of the house a foot would tread down at a point, or -INF.
 func roof_under(at: Vector3) -> float:
-	var top := -INF
+	var house := house_under(at)
+	return -INF if house.is_empty() else house[5]
+
+
+## The house a foot would tread down at a point: x, z, half width, half depth, yaw, top. Empty if
+## there is none.
+func house_under(at: Vector3) -> PackedFloat32Array:
 	for i in range(0, _blockers.size(), 6):
-		if absf(_blockers[i] - at.x) < 24.0 and absf(_blockers[i + 1] - at.z) < 24.0:
-			if distance_to_box(at.x, at.z, _blockers, i) < ON_ROOF and _gives_way(i):
-				top = maxf(top, _blockers[i + 5])
-	return top
+		if absf(_blockers[i] - at.x) < 24.0 and absf(_blockers[i + 1] - at.z) < 24.0 and distance_to_box(at.x, at.z, _blockers, i) < ON_ROOF and _gives_way(i):
+			return _blockers.slice(i, i + 6)
+	return PackedFloat32Array()
 
 
 ## Whether a building is low and small enough to give way: halls, towers and churches are not.
