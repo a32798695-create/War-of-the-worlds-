@@ -7,6 +7,11 @@
 
 models: heads and outfits into tools/humans/_cache/models. clips: motion data. export: pictures into
 textures/humans and one binary for build_resources.gd, which saves the Godot resources.
+
+The movements of single figures (the player, drivers) are made apart from the crowd's:
+
+    tools/common/heavy.sh /opt/art/bin/python -I tools/humans/build_people.py moves
+    tools/common/heavy.sh "$GODOT" --headless --path . -s tools/humans/build_moves.gd
 """
 import os
 import sys
@@ -26,6 +31,10 @@ def main():
     elif step == "clips":
         from people import clips
         clips.build()
+    elif step == "moves":
+        from people import export, moves
+        moves.build()
+        export.build_moves()
     elif step == "export":
         from people import export
         export.build()

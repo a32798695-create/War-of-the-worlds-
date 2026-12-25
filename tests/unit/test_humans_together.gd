@@ -145,7 +145,7 @@ func test_stepping_aside_is_cheap() -> void:
 		var at := eye + Vector3(sin(i * 2.4), 0.0, cos(i * 2.4)) * (1.0 + i % 9)
 		crowd.put_down(i, at, 0.0)
 		crowd.go(i, eye + (eye - at), 3.0, crowd.clip_run[0])
-		keys.append(int(at.distance_to(eye) * 1000.0) * 4096 + i)
+		keys.append((int(at.distance_to(eye) * 1000.0) << 13) + i)
 	keys.sort()
 	crowd.advance(0.05, 0)
 	var began := Time.get_ticks_usec()
