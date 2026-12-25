@@ -9,7 +9,7 @@ extends GameView
 ## ends above the land, never inside it: it is held by the heights the world knows, so it does
 ## not jump at every roof.
 
-enum Film { NONE, RISE, WAKE, END }
+enum Film { NONE, RISE, OPEN, WAKE, END }
 
 ## Kept in Settings as 0, 1, 2.
 const MODES: Array[StringName] = [&"behind", &"eyes", &"cinema"]
@@ -21,6 +21,10 @@ const LENS := 0.8
 const COME_BACK := 3.2
 ## Nobody films from closer than this while the ground opens, metres.
 const KEEP_OFF := 72.0
+## Metres beside the machine's middle between which one looks past it to aim, and the half width of
+## the bell with its lamps.
+const GAP := Vector2(12.0, 32.0)
+const BELL := 7.0
 ## Where a machine without a gaze of its own aims: so many metres ahead for one of height.
 const AHEAD := 4.6
 
@@ -39,7 +43,7 @@ const AHEAD := 4.6
 @export var calm_pitch := -0.05
 @export_group("Crown")
 ## Place of the eye over the yoke, seen from the gaze: right, up, back.
-@export var crown_eye := Vector3(0.0, 13.0, -9.0)
+@export var crown_eye := Vector3(6.5, 10.0, 1.0)
 
 ## Seconds since the player last turned the picture.
 var untouched := 100.0
@@ -50,7 +54,13 @@ var film := Film.NONE:
 			film = value
 			_filmed = 0.0
 			_glance = Vector2.ZERO
-			cinema.kinds = MachineCinema.LAST if film == Film.END else MachineCinema.KINDS
+			match film:
+				Film.OPEN:
+					cinema.kinds = MachineCinema.FIRST
+				Film.END:
+					cinema.kinds = MachineCinema.LAST
+				_:
+					cinema.kinds = MachineCinema.KINDS
 			cinema.restart()
 var cinema := MachineCinema.new()
 
@@ -59,6 +69,7 @@ var _heading := 0.0
 var _follow := false
 var _aimed := 0.0
 var _stamped := 0.0
+var _gap := 18.0
 var _short := 1.0
 var _lift := 0.0
 ## Buildings near the camera, and where it was when they were asked for.
@@ -216,7 +227,12 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	_at.y = lerpf(_at.y, foot.y, 1.0 - exp(-delta * 1.5))
 	var turned := level * Basis(Vector3.RIGHT, pitch)
 	_stamped = move_toward(_stamped, 1.0 if will.powers != null and will.powers.is_stomping() else 0.0, delta * 0.8)
-	var aside := shoulder.lerp(shoulder_armed, smoothstep(0.0, 1.0, _aimed)).lerp(shoulder_stomp, smoothstep(0.0, 1.0, _stamped))
+	var gap := _find_gap(machine, level, delta) if machine and _aimed > 0.0 else shoulder_armed.x
+	if _aimed >= 1.0:
+		# Whoever steps aside keeps looking at the same place.
+		yaw += atan2(gap - _gap, clampf(camera.global_position.distance_to(will.aim.point), 80.0, 400.0))
+	_gap = gap
+	var aside := shoulder.lerp(Vector2(_gap, shoulder_armed.y), smoothstep(0.0, 1.0, _aimed)).lerp(shoulder_stomp, smoothstep(0.0, 1.0, _stamped))
 	var middle := _at + Vector3.UP * (pivot + aside.y) + level.x * aside.x
 	var far := back * float(Settings.get_value(&"gameplay", &"machine_distance"))
 	# Nearer at once when a hill comes in between, farther out again slowly.
@@ -227,6 +243,38 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	at.y += _lift_over_roofs(at, delta)
 	camera.global_position = at + turned * Vector3(tremble.z, tremble.x, 0.0) * 9.0
 	camera.global_basis = turned * Basis.from_euler(tremble)
+
+
+## Metres to the right of the machine's middle where one aims past it: beside the bell, and with no
+## leg before the target. Legs move, so the gap is followed slowly.
+func _find_gap(machine: Harrow, level: Basis, delta: float) -> float:
+	var high := _at.y + pivot + shoulder_armed.y
+	var legs := PackedFloat32Array()
+	for leg in 3:
+		var knee := machine.rig.knee[leg]
+		var foot := machine.shown.feet[leg].origin
+		var before := 0.0
+		for k in 7:
+			var p := knee.lerp(foot, k / 6.0)
+			# The gaze sinks on its way past the machine.
+			var over := p.y - high - tan(pitch) * (_at - p).dot(level.z)
+			if over <= 0.0 and k > 0:
+				p = knee.lerp(foot, (k - over / (over - before)) / 6.0) if over != before else p
+				legs.append((p - _at).dot(level.x))
+				break
+			before = over
+	var best := _gap
+	var most := -INF
+	for k in 13:
+		var x := lerpf(GAP.x, GAP.y, k / 12.0)
+		var room := minf(x - BELL, 9.0)
+		for leg in legs:
+			room = minf(room, absf(x - leg))
+		room -= 0.10 * absf(x - _gap) + 0.06 * absf(x - shoulder_armed.x)
+		if room > most:
+			most = room
+			best = x
+	return move_toward(_gap, best, delta * 6.0)
 
 
 ## Metres a low camera has to rise so that it goes over the houses in its way, not through them.

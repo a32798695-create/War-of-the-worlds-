@@ -42,17 +42,40 @@ class Air:
 		return rain
 
 
+## People who stand where they are and never step aside.
+class Statues:
+	extends PopulationProvider
+	var stand: Array[Vector3] = []
+	var warned := 0
+
+	func make_way(from: Vector3, to: Vector3, width: float, _seconds: float) -> int:
+		warned += 1
+		var line := Vector2(to.x - from.x, to.z - from.z)
+		var in_way := 0
+		for at in stand:
+			var off := Vector2(at.x - from.x, at.z - from.z)
+			var along := off.dot(line.normalized())
+			in_way += int(along > -1.0 and along < line.length() and absf(off.dot(line.normalized().orthogonal())) < width + 0.3)
+		return in_way
+
+
 var ground: Ground
 var air: Air
+var people: Statues
 var car: CarBody
 
 var _world: WorldProvider
 var _weather: WeatherProvider
+var _people: PopulationProvider
 
 
 func before_each() -> void:
 	_world = Game.world
 	_weather = Game.weather
+	_people = Game.population
+	people = Statues.new()
+	add_child(people)
+	Game.population = people
 	ground = Ground.new()
 	air = Air.new()
 	add_child(ground)
@@ -64,6 +87,7 @@ func before_each() -> void:
 func after_each() -> void:
 	Game.world = _world
 	Game.weather = _weather
+	Game.population = _people
 
 
 ## Builds the ground as it is set now.

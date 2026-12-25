@@ -5,6 +5,9 @@ extends WorldProvider
 ## WorldData holds the arrays, WorldGround answers questions about them, WorldStreamer
 ## brings the scenery in and out layer by layer, WorldImpacts applies what the machines do.
 
+## Lower than this it is no tree to get_trees().
+const SHRUB := 2.5
+
 var data := WorldData.new()
 var materials := WorldMaterials.new()
 var levels := WorldLevels.current()
@@ -353,6 +356,29 @@ func get_biome(x: float, z: float) -> Biome:
 
 func get_blockers(center: Vector3, radius: float) -> PackedFloat32Array:
 	return ground.blockers(center, radius) if _knows else PackedFloat32Array()
+
+
+func get_trees(center: Vector3, radius: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	if not _knows:
+		return out
+	var key := -1
+	var hurt: Dictionary[int, Vector3] = {}
+	for i in forest.near(center.x, center.z, radius):
+		var model := forest.model_of(i)
+		var size := forest.size_of(i)
+		if model < 0 or forest.tall[model] * size < SHRUB:
+			continue
+		if trees.damage_key(i) != key:
+			key = trees.damage_key(i)
+			hurt = damage.cell(key).trees
+		var state: Vector3 = hurt.get(i, Vector3.ZERO)
+		if state.x != 0.0 or state.z != 0.0 or state.y > 0.7:
+			continue
+		var at := forest.spot(i)
+		var foot := data.ground(at.x, at.y)
+		out.append_array([at.x, at.y, forest.broad[model] * size, foot, foot + forest.tall[model] * size])
+	return out
 
 
 func has_line_of_sight(from: Vector3, to: Vector3) -> bool:

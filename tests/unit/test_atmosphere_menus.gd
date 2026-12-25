@@ -191,6 +191,41 @@ func test_names_on_the_map_leave_each_other_room() -> void:
 	await _settle()
 
 
+## Who leaves a car finds it on the map, also after a break; who takes it again does not.
+func test_cars_that_were_left_stand_on_the_map() -> void:
+	await start(&"free_roam")
+	var knowledge := hud().knowledge
+	var cars: Array[Node3D] = []
+	for i in 5:
+		var car := Node3D.new()
+		add_child(car)
+		car.global_position = player.global_position + Vector3(30.0 * (i + 1), 0.0, 20.0)
+		cars.append(car)
+	await tap(&"map")
+	await _settle()
+	var map := hud().stack.top() as UiMap
+	var legend := map.find_children("*", "UiMapMarks", true, false)[0].get_parent().find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is UiMapMarks.Legend)[0] as UiMapMarks.Legend
+	check(not legend.get(&"_rows").has(&"car"), "no car yet, and nothing about cars in the key")
+	await tap(&"map")
+	await _settle()
+	for car in cars:
+		Events.vehicle_left.emit(car)
+	check_eq(knowledge.cars.size(), UiKnowledge.CARS, "the latest ones are remembered")
+	check(knowledge.cars[-1].is_equal_approx(cars[4].global_position), "the last one last")
+	await tap(&"map")
+	await _settle()
+	check(legend.get(&"_rows").has(&"car"), "now the key explains the sign")
+	await tap(&"map")
+	await _settle()
+	var later := UiKnowledge.new()
+	later.load_state(knowledge.save_state())
+	check(later.cars == knowledge.cars, "they are still there after a break")
+	Events.vehicle_entered.emit(cars[4])
+	check_eq(knowledge.cars.size(), UiKnowledge.CARS - 1, "the one that is driven is not left any more")
+	for car in cars:
+		car.queue_free()
+
+
 func test_photo_mode_gives_everything_back() -> void:
 	await start(&"free_roam")
 	var camera := get_viewport().get_camera_3d()

@@ -62,6 +62,7 @@ func enter_now(to: Car) -> void:
 	view.follow(car)
 	view.take_over()
 	view.settle()
+	car.admit(player)
 	player.sit_down(car.seat)
 	car.start()
 	_go(Phase.DRIVE)
@@ -155,6 +156,7 @@ func _climb_in() -> void:
 			return
 		_moved = true
 		_clock = 0.0
+		car.admit(player)
 		player.sit_down(car.seat)
 	if _clock > DriverSeat.GET_IN * 0.8:
 		car.shut_door()

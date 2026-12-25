@@ -13,6 +13,12 @@ const VOICES: PackedInt32Array = [14, 20, 28, 48]
 const UI_VOICES := 6
 ## The same caption is not repeated within this time.
 const CAPTION_GAP := 9.0
+## A loop below this many decibels is silent.
+const UNHEARD := -50.0
+## So many loops of machines, people and places the voices of the pool leave room for. A car brings more: then
+## the pool gets smaller, down to this many.
+const LOOPS := 6
+const FEWEST := 9
 const BANKS: PackedStringArray = [
 	"res://audio/banks/tripod.tres",
 	"res://audio/banks/environment.tres",
@@ -36,6 +42,11 @@ var _captioned: Dictionary[String, float] = {}
 var _clock := 0.0
 var _reported: Dictionary[StringName, bool] = {}
 var _limit := POOL_SIZE
+## Voices that others own (attach), and how much of a voice came through the walls when last asked.
+var _lent: Array[AudioStreamPlayer3D] = []
+var _next_wall := 0
+var _next_rest := 0
+var _walls_until := 0.0
 
 
 func _ready() -> void:
@@ -80,6 +91,53 @@ func _process(delta: float) -> void:
 			var item: Dictionary = _delayed[i]
 			_delayed.remove_at(i)
 			_start(item.id, item.position, item.volume, item.pitch)
+	_hear_through_walls()
+	_let_the_silent_rest()
+
+
+## A loop that nobody can hear, because its owner holds it down or it is too far away, is not mixed.
+## A few are looked at in each picture.
+func _let_the_silent_rest() -> void:
+	for i in mini(6, _lent.size()):
+		_next_rest = (_next_rest + 1) % _lent.size()
+		var voice := _lent[_next_rest]
+		if not is_instance_valid(voice):
+			_lent.remove_at(_next_rest)
+			return
+		if voice.is_inside_tree():
+			voice.stream_paused = voice.volume_db < UNHEARD or voice.global_position.distance_to(director.scene.ears) > voice.max_distance * 1.1
+
+
+## Voices that go on while the listener walks in or out of a house: a few of them in each picture.
+func _hear_through_walls() -> void:
+	var scene := director.scene
+	if scene.walled > 0.0 or scene.cabin > 0.0:
+		_walls_until = _clock + 1.0
+	if _clock > _walls_until:
+		return
+	var all := _pool.size() + _lent.size()
+	for i in 4:
+		_next_wall = (_next_wall + 1) % all
+		if _next_wall < _pool.size():
+			var voice := _pool[_next_wall]
+			if _playing.has(voice):
+				_wall_off(voice, _entries[_playing[voice]])
+			continue
+		var lent := _lent[_next_wall - _pool.size()]
+		if not is_instance_valid(lent):
+			_lent.remove_at(_next_wall - _pool.size())
+			return
+		if lent.is_inside_tree():
+			_wall_off(lent, lent.get_meta(&"entry") as SoundEntry)
+
+
+## What a wall leaves of a voice: less of it, and nothing of its upper half.
+func _wall_off(voice: AudioStreamPlayer3D, entry: SoundEntry) -> void:
+	var share := director.scene.passes(voice.global_position)
+	if entry.muffled and share >= 1.0:
+		return
+	voice.unit_size = entry.unit_size * lerpf(0.22, 1.0, share)
+	voice.attenuation_filter_cutoff_hz = entry.distance_cutoff_hz if share >= 1.0 else minf(entry.distance_cutoff_hz, 700.0 * pow(12.0, share))
 
 
 func register_bank(bank: SoundBank) -> void:
@@ -134,6 +192,11 @@ func attach(id: StringName, parent: Node3D, autoplay := true) -> AudioStreamPlay
 	_prepare(voice)
 	parent.add_child(voice)
 	_configure(voice, entry, 0.0, 1.0)
+	voice.set_meta(&"entry", entry)
+	for i in range(_lent.size() - 1, -1, -1):
+		if not is_instance_valid(_lent[i]):
+			_lent.remove_at(i)
+	_lent.append(voice)
 	if autoplay:
 		voice.play(randf() * voice.stream.get_length() * 0.9)
 	return voice
@@ -156,6 +219,8 @@ func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -
 		return null
 	_configure(voice, entry, volume_db, pitch)
 	voice.global_position = position
+	if _clock <= _walls_until:
+		_wall_off(voice, entry)
 	voice.play()
 	_playing[voice] = id
 	if entry.muffled and not Game.world.has_line_of_sight(Game.get_focus_position(), position):
@@ -257,12 +322,21 @@ func _claim(id: StringName, entry: SoundEntry, position: Vector3) -> AudioStream
 			return null
 		spent_same.stop()
 		return spent_same
-	if free and _playing.size() < _limit:
+	if free and _playing.size() < _room():
 		return free
 	if float(entry.priority) - position.distance_to(listener) * 0.002 <= weakest_score:
 		return null
 	weakest.stop()
 	return weakest
+
+
+## How many voices of the pool may sound now, next to the loops of others.
+func _room() -> int:
+	var loops := 0
+	for lent in _lent:
+		if is_instance_valid(lent) and lent.playing:
+			loops += 1
+	return maxi(_limit - maxi(loops - LOOPS, 0), FEWEST)
 
 
 func _release(voice: AudioStreamPlayer3D) -> void:

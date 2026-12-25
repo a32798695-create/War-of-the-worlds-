@@ -123,3 +123,28 @@ func test_impacts_are_cheap() -> void:
 		await get_tree().process_frame
 	spent.sort()
 	check(spent[-3] < 6000, "a touch of the beam takes up to %d microseconds" % spent[-3])
+
+
+## What the Tripod's cinema camera asks, not to end up in a crown.
+func test_trees_are_told_until_they_fall() -> void:
+	check(await go(-150, 480), "the street is ready")
+	var here := walker.global_position
+	var before := world.get_trees(here, 60.0)
+	check(before.size() > 10 and before.size() % 5 == 0, "%d trees stand near by" % (before.size() / 5))
+	for k in range(0, before.size(), 5):
+		check(Vector2(before[k] - here.x, before[k + 1] - here.z).length() < 60.0 and before[k + 2] > 0.4 and before[k + 2] < 14.0, "a crown of %.1f m" % before[k + 2])
+		check(before[k + 4] - before[k + 3] >= ValleyWorld.SHRUB and before[k + 4] - before[k + 3] < 40.0, "a tree of %.1f m" % (before[k + 4] - before[k + 3]))
+	var row := -1
+	for k in range(0, before.size(), 5):
+		var at := Vector3(before[k], before[k + 3], before[k + 1])
+		if world.get_trees(at, 1.5).size() == 5:
+			row = k
+			world.apply_impact(at, 1.8, 1.0, &"foot")
+			break
+	check(row >= 0, "a tree stands by itself")
+	check(world.get_trees(Vector3(before[row], 0.0, before[row + 1]), 1.5).is_empty(), "a felled tree is no longer told of")
+	var started := TestCase.work_clock()
+	for i in 20:
+		world.get_trees(here, 40.0)
+	var each := (TestCase.work_clock() - started) / 20.0
+	check(each < 1500.0, "asking takes %.0f microseconds" % each)

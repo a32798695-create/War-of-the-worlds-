@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CarKind" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/car_kind.gd" id="1"]
+[ext_resource type="Resource" path="res://models/vehicles/van_shape.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Van"
+thing = &"van"
+shape = ExtResource("2")
+mass = 1900.0
+front_share = 0.57
+mass_height = 0.72
+front_beat = 1.35
+rear_beat = 1.6
+damping = 0.4
+front_bar = 1.1
+rear_bar = 0.6
+bump = 0.11
+power = 68.0
+power_revs = 4000.0
+torque = 205.0
+torque_revs = 2000.0
+idle_revs = 800.0
+top_revs = 4700.0
+gears = PackedFloat32Array(4.1, 2.2, 1.4, 0.98)
+reverse_gear = 4.0
+final_drive = 4.3
+brakes = 0.98
+lock = 0.61087
+drag = 1.6
+road_grip = 0.93
+engine_sound = &"engine_van_loop"
+load_sound = &"engine_van_load_loop"
+horn = &"car_horn_c"

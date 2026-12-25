@@ -14,6 +14,8 @@ const FOOT := &"foot"
 const AIR := &"air"
 const RIDE := &"ride"
 const KINDS: Array[StringName] = [STREET, WINDOW, SLOPE, FOOT, AIR, RIDE]
+## A march begins among the people in the street.
+const FIRST: Array[StringName] = [STREET, WINDOW]
 ## The end of a march is seen from above, with everybody in the picture.
 const LAST: Array[StringName] = [AIR]
 ## Seconds one place is kept, and the shortest time when the view is lost.
@@ -71,6 +73,7 @@ var _lost := 0.0
 var _check := 0.0
 var _recent: Array[StringName] = []
 var _rng := RandomNumberGenerator.new()
+var _leaves := MachineLeaves.new()
 
 
 func _init() -> void:
@@ -155,9 +158,13 @@ func _towards(to: Vector3) -> Basis:
 ## The camera turns after the machine like a hand on a tripod's handle: a little late.
 func _follow(delta: float) -> void:
 	var goal := _stand()
-	at = goal if _place.beside == Vector3.INF else at.lerp(goal, 1.0 - exp(-delta * 1.6))
-	if _place.beside != Vector3.INF:
-		at.y = maxf(at.y, Game.world.get_height(at.x, at.z) + 2.5)
+	if _place.beside == Vector3.INF:
+		at = goal
+	else:
+		# Over trees and roofs that come, and never through them.
+		goal.y = maxf(goal.y, _leaves.clear_height(at + velocity * 1.4))
+		at = at.lerp(goal, 1.0 - exp(-delta * 1.6))
+		at.y = maxf(at.y, _leaves.clear_height(at, 0.8))
 	gaze = Basis(gaze.get_rotation_quaternion().slerp(_towards(_target()).get_rotation_quaternion(), 1.0 - exp(-delta * 2.6)))
 	fov = _place.fov - 3.0 * smoothstep(0.0, _lasts, _time)
 
@@ -169,6 +176,8 @@ func _is_good() -> bool:
 	for foot in feet:
 		if foot.distance_to(at) < 5.0:
 			return false
+	if _leaves.is_in(at, 0.3):
+		return false
 	return _sees(at, crown) or _sees(at, ground.lerp(crown, 0.5))
 
 
@@ -228,6 +237,7 @@ func _propose(wanted: StringName) -> Place:
 			var side := 1.0 if _rng.randf() < 0.5 else -1.0
 			one.beside = Vector3(side * _rng.randf_range(30.0, 48.0), _rng.randf_range(7.0, 15.0), _rng.randf_range(-52.0, 38.0))
 			one.at = _on_land(ground + Basis(Vector3.UP, heading) * (one.beside * Vector3(1.0, 0.0, 1.0)), one.beside.y)
+			one.at.y = maxf(one.at.y, _leaves.clear_height(one.at))
 			one.fov = 60.0
 	return one
 
@@ -298,9 +308,9 @@ func _judge(one: Place) -> void:
 		if foot.distance_to(p) < 7.0:
 			return
 	var middle := ground.lerp(crown, 0.55)
-	if not _sees(p, middle):
+	if not _sees(p, middle) or _leaves.is_in(p):
 		return
-	var score := 1.5 + (1.0 if _sees(p, crown) else 0.0) + (0.7 if _sees(p, ground + Vector3.UP * 5.0) else 0.0)
+	var score := 1.5 - 3.0 * _leaves.covers(p, middle) + (1.0 if _sees(p, crown) else 0.0) + (0.7 if _sees(p, ground + Vector3.UP * 5.0) else 0.0)
 	var later := p + soon if one.beside != Vector3.INF else p
 	score += 1.6 if _sees(later, middle + soon) else -1.5
 	if one.kind == STREET:

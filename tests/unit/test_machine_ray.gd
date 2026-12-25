@@ -98,6 +98,7 @@ func test_aiming_finds_ground_walls_and_the_sky() -> void:
 	to = _ground(0.0, -330.0)
 	aim.look(eye, (to - eye).normalized(), machine, 1.0)
 	check(not aim.in_reach, "too far away")
+	check(Vector2(aim.ends.x - machine.walk.body.x, aim.ends.z - machine.walk.body.y).length() < machine.config.weapon_range, "the ray ends on the way there")
 	to = _ground(4.0, 4.0)
 	aim.look(eye, (to - eye).normalized(), machine, 1.0)
 	check(not aim.in_reach, "too close to its own feet")

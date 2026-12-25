@@ -42,6 +42,7 @@ func _meet(player: Node3D) -> void:
 	_map.setup(null, objective)
 	_touch.watch(_player)
 	_lessons.watch(_player, _touch)
+	_buzz.player = _player
 	_player.ability_changed.connect(func(id: StringName) -> void:
 		if id == &"signal":
 			_said = str(_player.get_horn_signal().title)

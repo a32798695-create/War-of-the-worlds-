@@ -1,7 +1,12 @@
 extends VehiclesCase
 ## How cars drive, in numbers.
 
-const KINDS: Array[String] = ["car_a"]
+const KINDS: Array[String] = ["car_a", "car_b", "car_c", "pickup", "van", "utility"]
+## What such a car does in life, with some room: seconds from 0 to 60 km/h, metres to stop from 60,
+## and across the circle its middle drives at full lock.
+const LIFE := {
+	"car_a": [5.0, 8.0, 15.0, 21.0, 7.0, 10.0], "car_b": [5.5, 9.0, 15.0, 21.0, 6.5, 9.5], "car_c": [4.5, 7.5, 15.0, 21.0, 7.5, 10.5],
+	"pickup": [5.0, 9.0, 16.0, 23.0, 8.5, 12.0], "van": [6.0, 10.0, 16.0, 24.0, 8.5, 12.0], "utility": [4.5, 8.5, 16.0, 23.0, 7.5, 11.5]}
 
 
 func _kind(named: String) -> CarKind:
@@ -57,13 +62,17 @@ func test_speed_and_brakes() -> void:
 			await get_tree().physics_frame
 		var stop_fast := apart(from, car.global_position)
 		car.brake = 0.0
-		print("RIDE %s 0-60 %.1f s, 60-0 %.1f m, 100-0 %.1f m, strayed %.2f" % [named, quick, stop, stop_fast, car.global_position.x])
-		check(quick > 3.0 and quick < 9.0, "%s: 0 to 60 km/h in %.1f s" % [named, quick])
-		check(stop > 12.0 and stop < 22.0, "%s: stops from 60 km/h within %.1f m" % [named, stop])
+		var life: Array = LIFE[named]
+		check(quick > life[0] and quick < life[1], "%s: 0 to 60 km/h in %.1f s" % [named, quick])
+		check(stop > life[2] and stop < life[3], "%s: stops from 60 km/h within %.1f m" % [named, stop])
+		check(stop_fast > stop * 2.2 and stop_fast < 65.0, "%s: stops from 100 km/h within %.1f m" % [named, stop_fast])
+		check(absf(car.global_position.x) < 0.5, "%s: runs straight, %.2f m aside" % [named, car.global_position.x])
 		car.queue_free()
 
 
 func test_wet_and_soft_ground_hold_less() -> void:
+	var stops := PackedFloat32Array()
+	var starts := PackedFloat32Array()
 	for case: Array in [[WorldProvider.Surface.ASPHALT, 0.0], [WorldProvider.Surface.ASPHALT, 1.0], [WorldProvider.Surface.GRAVEL, 0.0], [WorldProvider.Surface.GRASS, 0.0], [WorldProvider.Surface.GRASS, 1.0], [WorldProvider.Surface.FIELD, 1.0]]:
 		ground.under = case[0]
 		air.rain = case[1]
@@ -74,9 +83,13 @@ func test_wet_and_soft_ground_hold_less() -> void:
 		car.brake = 1.0
 		while car.speed > 0.05:
 			await get_tree().physics_frame
-		print("RIDE surface %d rain %.0f: 0-50 %.1f s, 50-0 %.1f m" % [case[0], case[1], quick, apart(from, car.global_position)])
-		check(true, "ran")
+		starts.append(quick)
+		stops.append(apart(from, car.global_position))
 		car.queue_free()
+	check(stops[1] > stops[0] * 1.15, "a wet road takes longer to stop on: %.1f and %.1f m" % [stops[0], stops[1]])
+	check(stops[2] > stops[0] * 1.2, "so does gravel: %.1f m" % stops[2])
+	check(stops[4] > stops[3] * 1.15 and stops[3] > stops[0], "grass, and more so in the rain: %.1f and %.1f m" % [stops[3], stops[4]])
+	check(starts[5] > starts[0] * 2.0 and starts[5] < 40.0, "a wet field holds the car back, but it gets on: %.1f s to 50 km/h" % starts[5])
 
 
 func test_turning() -> void:
@@ -93,7 +106,8 @@ func test_turning() -> void:
 				var at := Vector2(car.global_position.x, car.global_position.z)
 				low = low.min(at)
 				high = high.max(at)
-		print("RIDE %s turning circle %.1f x %.1f m" % [named, high.x - low.x, high.y - low.y])
+		var life: Array = LIFE[named]
+		check(high.x - low.x > life[4] and high.x - low.x < life[5], "%s: turns in %.1f m" % [named, high.x - low.x])
 		car.queue_free()
 		for fast: float in [40.0, 70.0, 100.0]:
 			await bring(_kind(named), Vector3(0, 0, 1200))
@@ -109,9 +123,11 @@ func test_turning() -> void:
 				worst = maxf(worst, absf(slip))
 				side = maxf(side, absf(car.angular_velocity.y * car.speed))
 				lean = maxf(lean, absf(car.rotation.z))
-			print("RIDE %s full lock at %.0f km/h: drift angle %.1f deg, %.1f m/s2 sideways, lean %.1f deg, now %.0f km/h, turned %.0f deg, footing %d" % [named, fast, rad_to_deg(worst), side, rad_to_deg(lean), kmh(), rad_to_deg(car.rotation.y), car.footing])
+			var at := "%s, full lock at %.0f km/h" % [named, fast]
+			check(rad_to_deg(worst) < 30.0, "%s: the tail stays where a thumb can catch it, %.0f degrees" % [at, rad_to_deg(worst)])
+			check(car.basis.y.y > 0.95 and car.footing == 4 and rad_to_deg(lean) < 9.0, "%s: stays on its wheels, leans %.1f degrees" % [at, rad_to_deg(lean)])
+			check(side > 6.0, "%s: and it does turn, %.1f m/s2" % [at, side])
 			car.queue_free()
-		check(true, "ran")
 
 
 func test_slope() -> void:
@@ -122,7 +138,6 @@ func test_slope() -> void:
 			await bring(_kind("car_a"), Vector3.ZERO, yaw)
 			var from := car.global_position
 			await wait_physics(600)
-			print("RIDE slope %.0f%% yaw %.1f: moved %.4f m in 10 s, speed %.4f" % [slope * 100.0, yaw, car.global_position.distance_to(from), car.speed])
 			check(car.global_position.distance_to(from) < 0.02, "does not roll away on a slope of %.0f in 100" % (slope * 100.0))
 			car.queue_free()
 		for child in get_children():

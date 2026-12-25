@@ -41,7 +41,6 @@ func _start_with_rooms() -> void:
 	_rooms = OneRoom.new()
 	add_child(_rooms)
 	Game.interiors = _rooms
-	people.crowd.rooms = null
 	await _live(1.0)
 
 

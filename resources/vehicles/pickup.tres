@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="CarKind" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/car_kind.gd" id="1"]
+[ext_resource type="Resource" path="res://models/vehicles/pickup_shape.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Pickup"
+thing = &"pickup"
+shape = ExtResource("2")
+mass = 1520.0
+front_share = 0.57
+mass_height = 0.64
+front_beat = 1.35
+rear_beat = 1.75
+damping = 0.38
+front_bar = 0.9
+bump = 0.125
+drive = 1
+power = 65.0
+power_revs = 4000.0
+torque = 196.0
+torque_revs = 2000.0
+idle_revs = 780.0
+top_revs = 4600.0
+gears = PackedFloat32Array(4.0, 2.2, 1.4, 1.0, 0.82)
+reverse_gear = 3.9
+final_drive = 3.9
+brakes = 1.0
+lock = 0.61087
+drag = 1.25
+road_grip = 0.96
+soft_grip = 1.12
+engine_sound = &"engine_diesel_loop"
+load_sound = &"engine_diesel_load_loop"
+horn = &"car_horn_b"

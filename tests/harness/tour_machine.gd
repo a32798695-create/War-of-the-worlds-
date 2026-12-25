@@ -4,10 +4,16 @@ extends Node
 ## it should, and takes pictures on the way. Use through tools/tripod/tour.sh.
 ##
 ## Options: --chapter=quiet|march|rising, --acts=walk,weapon,... (default: all that belong to the
-## chapter), --quality=0..3; with a screen also --pictures=/abs/folder.
+## chapter), --quality=0..3; with a screen also --pictures=/abs/folder. For the act `soak`:
+## --minutes=15 of play, --speed=4 times as fast.
 ## Every line of the result begins with TOUR.
 
-const STEP := 1.0 / 60.0
+## Longer acts have a file of their own.
+const THUMBS := preload("res://tools/tripod/tour_thumbs.gd")
+const SOAK := preload("res://tools/tripod/tour_soak.gd")
+
+## Seconds of play in one step of the physics.
+var step := 1.0 / 60.0
 
 var will: MachineWill
 var machine: Harrow
@@ -21,6 +27,7 @@ var _checks := 0
 var _quality := 1
 var _axes: Dictionary[int, float] = {}
 var _drawn := 0.0
+var _minutes := 15.0
 var _session: GameSession
 
 
@@ -42,6 +49,11 @@ func _run() -> void:
 			_acts = value.split(",", false)
 		elif argument.begins_with("--quality="):
 			_quality = int(value)
+		elif argument.begins_with("--minutes="):
+			_minutes = float(value)
+		elif argument.begins_with("--speed="):
+			Engine.time_scale = float(value)
+			step *= Engine.time_scale
 		elif argument == "--stage":
 			Game.on_test_ground = true
 		elif argument.begins_with("--pictures=") and DisplayServer.get_name() != "headless":
@@ -205,6 +217,16 @@ func act_views() -> void:
 	stick(0.0, 0.0)
 
 
+## The same with two thumbs on the glass of a phone: every button does what it says.
+func act_thumbs() -> void:
+	await THUMBS.new(self).play()
+
+
+## Half an hour of a restless hand, squeezed into minutes, looking whether anything grows or gets lost.
+func act_soak() -> void:
+	await SOAK.new(self).play(_minutes)
+
+
 ## The whole march, from the first step to the last note.
 func act_march() -> void:
 	var story := get_tree().get_first_node_in_group(&"story") as MachineStory
@@ -319,7 +341,7 @@ func look_until(goal: Callable, seconds: float) -> void:
 		_axis(JOY_AXIS_RIGHT_X, push.x)
 		_axis(JOY_AXIS_RIGHT_Y, push.y)
 		await _tick()
-		left -= STEP
+		left -= step
 	_axis(JOY_AXIS_RIGHT_X, 0.0)
 	_axis(JOY_AXIS_RIGHT_Y, 0.0)
 
@@ -343,6 +365,9 @@ func _button(action: StringName, down: bool) -> void:
 		if event is InputEventKey or event is InputEventMouseButton:
 			var copy := event.duplicate() as InputEvent
 			copy.set(&"pressed", down)
+			# In the list it belongs to every device, which is also the number of a mouse made out of a finger.
+			if copy is InputEventMouse:
+				copy.device = InputEvent.DEVICE_ID_MOUSE
 			Input.parse_input_event(copy)
 			return
 	expect(false, "a key for %s" % action)
@@ -354,7 +379,7 @@ func wait(seconds: float) -> void:
 	var left := seconds
 	while left > 1e-4:
 		await _tick()
-		left -= STEP
+		left -= step
 
 
 ## Go on until something is true. Says whether it became true in time.
@@ -364,14 +389,14 @@ func until(what: Callable, seconds: float) -> bool:
 		if what.call():
 			return true
 		await _tick()
-		left -= STEP
+		left -= step
 	return what.call()
 
 
 func _tick() -> void:
 	await get_tree().physics_frame
-	clock += STEP
-	_drawn += STEP
+	clock += step
+	_drawn += step
 	if not _pictures.is_empty() and _drawn >= 1.0:
 		_drawn = 0.0
 		await ViewPoint.draw_empty()
@@ -399,7 +424,7 @@ func picture(title: String, frames := 6, with_hud := false) -> void:
 	Engine.time_scale = 0.001
 	while not Game.world.is_ready_at(Game.get_focus_position()) and Time.get_ticks_msec() < guard:
 		await get_tree().process_frame
-	Engine.time_scale = 1.0
+	Engine.time_scale = step * 60.0
 	ViewPoint.draw(true)
 	for i in frames:
 		await get_tree().process_frame

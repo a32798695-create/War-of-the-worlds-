@@ -56,6 +56,7 @@ var _once: Dictionary[StringName, bool] = {}
 ## Others that have answered the present call.
 var _answers := 0
 var _end := -1.0
+var _begun := false
 var _resumed := false
 
 
@@ -107,6 +108,7 @@ func _on_took_control(machine: Node3D) -> void:
 
 ## The first minute of a new day.
 func _begin() -> void:
+	_begun = true
 	if Game.chapter == &"quiet":
 		company.settle(_open(PackedVector2Array([Vector2(740, -850), Vector2(-1130, -480)])))
 		set_goal(&"free")
@@ -329,9 +331,10 @@ func _finish(delta: float) -> void:
 # --- Saved games ---------------------------------------------------------------------------------------------
 
 func save_state() -> Dictionary:
+	# Whoever leaves during the last note sounds it again.
 	return {
-		"goal": String(goal), "time": _time, "crowd": _crowd, "lit": _lit, "fire": _fire_at, "said": PackedStringArray(_once.keys()),
-		"record": record.save_state(), "company": company.save_state(), "began": _will.is_in_control(),
+		"goal": "note" if _end >= 0.0 else String(goal), "time": _time, "crowd": _crowd, "lit": _lit, "fire": _fire_at, "said": PackedStringArray(_once.keys()),
+		"record": record.save_state(), "company": company.save_state(), "began": _begun,
 	}
 
 
@@ -342,6 +345,7 @@ func load_state(state: Dictionary) -> void:
 		if _will.is_in_control():
 			_begin()
 		return
+	_begun = true
 	for id: String in state.said:
 		_once[StringName(id)] = true
 	record.load_state(state.record)
