@@ -101,4 +101,5 @@ func _path(key: String) -> String:
 	var path := SHARED[key]
 	if not path.contains("%s"):
 		return path
-	return path % ("" if int(Settings.get_value(&"graphics", &"render_lines")) > 600 and ResourceLoader.exists(path % "") else "_half")
+	# Relief needs less than colour does: half the size is enough for every screen.
+	return path % ("" if key == "pictures" and int(Settings.get_value(&"graphics", &"render_lines")) > 600 else "_half")

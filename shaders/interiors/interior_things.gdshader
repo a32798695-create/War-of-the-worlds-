@@ -61,7 +61,7 @@ void vertex() {
 		float d = dot(p, out_);
 		float wide = (span.y - span.x) * 0.5 + 0.02;
 		float heap = clamp(UV.x / wide, 0.0, 1.0) * (0.09 + 0.10 * wide);
-		bool left = abs(s - span.x - UV.x) < abs(s - span.y + UV.x);
+		bool left = par < 0.5;
 		s = mix(left ? span.x + heap : span.y - heap, s, span.z);
 		d = 0.075 + (d - 0.075) * mix(1.5, 1.0, span.z);
 		VERTEX.xz = line.xy + line.zw * s + out_ * d;

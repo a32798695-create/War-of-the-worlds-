@@ -1345,7 +1345,7 @@ def pack(sizes=(False, True)):
     os.makedirs(folder, exist_ok=True)
     for file, names, ext, extra in (("interior_albedo", ALBEDO, "a", imports.FINE), ("interior_relief", RELIEF, "n", imports.FINE)):
         im, rows = sheet([n for n, _ in names], ext, 4)
-        for half in sizes:
+        for half in sizes if ext == "a" else (True,):         # relief needs less than colour
             path = "textures/interiors/%s%s.webp" % (file, "_half" if half else "")
             q = im.resize((im.width // 2, im.height // 2), Image.BOX) if half else im
             q.save(os.path.join(ROOT, path), quality=92, method=4) if ext == "a" else q.save(os.path.join(ROOT, path), lossless=True, method=4)
