@@ -371,10 +371,36 @@ func test_left_when_a_machine_comes() -> void:
 	check_eq((stored.left as Array).size(), 1, "kept in a stored day")
 	check(var_to_bytes(stored).size() < 2000, "which stays small")
 	var stood := one.global_position
+	var id := one.id
+	focus.global_position = stood + Vector3(20, 0, 0)
 	# A new day begins with the car parked where it always was.
 	town.out.clear()
 	traffic.load_state(bytes_to_var(var_to_bytes(stored)))
+	await wait_physics(80)
 	check(traffic.cars.size() == 1 and traffic.cars[0].global_position.distance_to(stood) < 0.01 and traffic.cars[0].door > 0.9, "and there again with its door open")
+	# Going away and coming back changes nothing.
+	focus.global_position = stood + Vector3(3000, 0, 0)
+	await wait_physics(80)
+	check_eq(traffic.cars.size(), 0, "far away the world has it")
+	check(not town.out.has(id) and town.parked[id].place.origin.distance_to(stood) < 0.01, "where it was left")
+	focus.global_position = stood + Vector3(20, 0, 0)
+	await wait_physics(80)
+	check(traffic.cars.size() == 1 and traffic.cars[0].door > 0.9, "and open again when one comes back")
+	var mine := fleet.fetch(id)
+	check(mine != null and traffic.cars.is_empty(), "the player can take it")
+	check(mine.global_position.distance_to(stood) < 0.05 and mine.door_goal.x > 0.9, "as it stands there, door open")
 	Events.machine_footfall.emit(machine, stood + Vector3(1.0, 0.0, 0.5), 1.0)
-	check_eq(traffic.cars.size(), 0, "a foot comes down on it")
-	check_eq(town.wrecks, 1, "and a wreck stays")
+	check(fleet.cars.is_empty() and not town.out.has(id), "a foot comes down on it: the world has it, and flattens it")
+
+
+func test_a_foot_on_a_driven_car() -> void:
+	traffic.set_physics_process(false)
+	var one := _send(&"pickup", Vector3(-460, 0, 0), Vector3(600, 0, 0), 1)
+	for i in 300:
+		traffic.look_ahead(one)
+		await get_tree().physics_frame
+	var foot := one.global_position + Vector3(1.0, 0.0, 1.0)
+	Events.machine_footfall.emit(null, foot, 1.0)
+	check_eq(traffic.cars.size(), 0, "the world has the car")
+	check_eq(crowd.came_out.size(), 1, "its driver is out")
+	check(apart(crowd.came_out[0], foot) > 6.5, "%.1f m from the foot" % apart(crowd.came_out[0], foot))

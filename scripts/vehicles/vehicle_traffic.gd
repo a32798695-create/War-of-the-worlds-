@@ -31,6 +31,9 @@ var _driver := TrafficDriver.new(self)
 var _ends: Dictionary[TrafficCar, Vector2i] = {}
 var _turn := 0
 var _wait := 2.0
+## Cars that stand open on the roads while they are out of sight and the world has them: place, and
+## whether the lamps are on.
+var _open: Dictionary[int, Array] = {}
 var _strewn := false
 var _strew_left := 0
 
@@ -38,6 +41,7 @@ var _strew_left := 0
 func _ready() -> void:
 	Events.machine_footfall.connect(_on_footfall)
 	Events.alarm_raised.connect(_on_alarm)
+	Events.object_hurt.connect(func(id: int, _burnt: float, _wrecked: bool) -> void: _open.erase(id))
 	Events.game_phase_changed.connect(func(phase: int, _was: int) -> void:
 		if phase == Game.Phase.INVASION and not _strewn:
 			_strewn = true
@@ -163,18 +167,55 @@ func _manage(here: Vector3) -> void:
 		var far := car.global_position.distance_to(here)
 		if car.state == TrafficCar.State.LEFT:
 			left += 1
-			if far > LEFT_FAR and (left > LEFT_MOST or far > 320.0) and not _is_seen(car.global_position):
+			if car.is_empty() and far > LEFT_FAR and not _is_seen(car.global_position):
+				var record := [car.global_position, car.lights]
+				var id := car.id
 				give_back(car, car.global_transform)
+				if not cars.has(car):
+					_open[id] = record
 			continue
 		driving += 1
 		if far > GONE or car.left_ahead() < 8.0 or (car.speed < 0.1 and far > OUTER):
 			if not _is_seen(car.global_position) and not _send(car, here):
 				give_back(car, car.home)
+	_open_near(here, LEFT_MOST - left)
 	if _strew_left > 0:
 		_strew_left -= 1
 		_strew(here)
 	elif driving < MOST[clampi(Settings.level(), 0, 3)] and may_drive():
 		_set_out(here)
+
+
+## Cars that were left on the road stand there with their door open again when the player comes back.
+func _open_near(here: Vector3, most: int) -> void:
+	for id: int in _open.keys():
+		if most <= 0:
+			return
+		if (_open[id][0] as Vector3).distance_to(here) > LEFT_FAR - 25.0:
+			continue
+		var record := _open[id]
+		_open.erase(id)
+		var object := Game.world.get_object(id)
+		if object == null or not object.is_sound() or fleet.get_look(object.model) == null or object.place.origin.distance_to(record[0]) > 1.0:
+			continue
+		var place := object.place
+		var model := object.model
+		if Game.world.take_object(id):
+			var car := bring(id, model)
+			car.lights = record[1]
+			car.stand_left(place, 1.0)
+			most -= 1
+			return
+
+
+## The player takes a car that somebody has left.
+func hand_over(id: int) -> TrafficCar:
+	for car in cars:
+		if car.id == id and car.is_empty():
+			cars.erase(car)
+			_ends.erase(car)
+			return car
+	return null
 
 
 func may_drive() -> bool:
@@ -272,8 +313,8 @@ func _is_taken(at: Vector3) -> bool:
 
 
 ## Out of the traffic and into the world, at this place.
-func give_back(car: TrafficCar, at: Transform3D, wrecked := false) -> void:
-	if car.id >= 0 and not Game.world.place_object(car.id, at, wrecked):
+func give_back(car: TrafficCar, at: Transform3D) -> void:
+	if car.id >= 0 and not Game.world.place_object(car.id, at):
 		return
 	drop(car)
 
@@ -299,12 +340,13 @@ func _on_alarm(at: Vector3, radius: float, level: float) -> void:
 			_scare(car)
 
 
-## A foot flattens the car it comes down on. Nobody is in it any more.
+## A foot comes down on a car. The world flattens what stands there in the same moment, so it gets the
+## car back. Nobody is in it any more.
 func _on_footfall(_machine: Node3D, at: Vector3, _strength: float) -> void:
 	for car: TrafficCar in cars.duplicate():
-		if Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length() < 4.4:
-			car.leave_now(at, 5.6)
-			give_back(car, car.global_transform, true)
+		if Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length() < VehicleFleet.UNDERFOOT:
+			car.leave_now(at, VehicleFleet.UNDERFOOT + 1.5)
+			give_back(car, car.global_transform)
 
 
 ## Cars left on the roads before the player gets there: at the side, across the lane, at odd angles.
@@ -330,23 +372,29 @@ func _strew(here: Vector3) -> void:
 				var place := _graph.lane_at(i, way) + way.cross(Vector3.UP) * (_graph.half[i] * 0.5 - 0.7)
 				place.y = Game.world.get_floor_height(place.x, place.z)
 				var turn := Basis.looking_at(way.rotated(Vector3.UP, _rng.randfn(0.0, 0.28)), Game.world.get_normal(place.x, place.z))
-				Game.world.place_object(object.id, Transform3D(turn, place))
+				# Most left in a hurry: door open, some with their lamps still on.
+				if Game.world.place_object(object.id, Transform3D(turn, place)) and _rng.randf() < 0.7:
+					_open[object.id] = [place, _rng.randf() < 0.6]
 				return
 
 
 # --- A stored day --------------------------------------------------------------------------------------------------
 
 func save_state() -> Dictionary:
-	var out := {"strewn": _strewn, "strew_left": _strew_left}
-	var drives: Array = []
+	var out := {}
+	if _strewn:
+		out["strewn"] = _strew_left
+	var home: Array = []
 	var left: Array = []
 	for car in cars:
-		if car.state == TrafficCar.State.DRIVES:
-			drives.append([car.id, car.home])
-		else:
+		if car.state == TrafficCar.State.LEFT:
 			left.append([car.id, car.global_transform, car.look.kind.shape.model, car.lights])
-	if not drives.is_empty():
-		out["drives"] = drives
+		else:
+			home.append([car.id, car.home])
+	for id in _open:
+		left.append([id, _open[id][0], &"", _open[id][1]])
+	if not home.is_empty():
+		out["home"] = home
 	if not left.is_empty():
 		out["left"] = left
 	return out
@@ -355,13 +403,15 @@ func save_state() -> Dictionary:
 func load_state(state: Dictionary) -> void:
 	for car: TrafficCar in cars.duplicate():
 		drop(car)
-	_strewn = state.get("strewn", false)
-	_strew_left = state.get("strew_left", 0)
+	_open.clear()
+	_strewn = state.has("strewn")
+	_strew_left = state.get("strewn", 0)
 	# Who was on the road is parked at home again; others will drive soon.
-	for one: Array in state.get("drives", []):
+	for one: Array in state.get("home", []):
 		Game.world.place_object(one[0], one[1])
 	for one: Array in state.get("left", []):
-		if fleet.get_look(StringName(str(one[2]))) and Game.world.take_object(one[0]):
-			var car := bring(one[0], StringName(str(one[2])))
-			car.lights = one[3]
-			car.stand_left(one[1], 1.0)
+		if one[1] is Transform3D:
+			Game.world.place_object(one[0], one[1])
+			_open[one[0]] = [(one[1] as Transform3D).origin, one[3]]
+		else:
+			_open[one[0]] = [one[1], one[3]]

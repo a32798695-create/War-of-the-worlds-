@@ -7,6 +7,8 @@ extends VehicleProvider
 const REACH := 2.1
 ## An empty car goes back into the world when the player is this far away.
 const AWAY := 13.0
+## What stands so near the middle of a machine's foot is under it, metres.
+const UNDERFOOT := 5.8
 ## Seconds between two looks round for cars.
 const LOOK := 0.2
 
@@ -27,6 +29,7 @@ var _wait := 0.0
 
 func _ready() -> void:
 	ride.started.connect(func(_car: Car) -> void: _set_offer(null))
+	Events.machine_footfall.connect(_on_footfall)
 
 
 func prepare() -> void:
@@ -130,6 +133,16 @@ func fetch(id: int) -> Car:
 	for car in cars:
 		if car.id == id:
 			return car
+	var left := traffic.hand_over(id) if traffic else null
+	if left:
+		var again := bring(id, left.kind.shape.model, left.global_transform)
+		again.model.clear = 1.0
+		again.model.doors.x = left.door
+		again.door_goal.x = left.door
+		if left.lights:
+			again.lamps.toggle()
+		left.queue_free()
+		return again
 	var object := Game.world.get_object(id)
 	if object == null or not _looks.has(object.model) or not object.is_sound():
 		return null
@@ -173,6 +186,24 @@ func _physics_process(delta: float) -> void:
 			return_car(car)
 
 
+## A machine's foot comes down on a car. In the same moment the world flattens whatever stands there, so
+## the car is given back to it; and whoever sat in it is out of the way of the foot, unhurt.
+func _on_footfall(_machine: Node3D, at: Vector3, _strength: float) -> void:
+	for car: Car in cars.duplicate():
+		if Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length() > UNDERFOOT:
+			continue
+		if car == ride.car:
+			var beside := ride.escape(at, UNDERFOOT + 1.5)
+			ride.drop()
+			Game.player.place(beside)
+			Events.vehicle_crashed.emit(car, car.global_position, 1.0)
+		if car.id >= 0:
+			return_car(car)
+		else:
+			cars.erase(car)
+			car.queue_free()
+
+
 func _may_enter() -> bool:
 	var player := _focus as PlayerBody
 	return player != null and player.seat == null and player.can_move and not player.exposure.is_taken and not player.swimming
@@ -188,6 +219,11 @@ func _look_round() -> void:
 	for car in cars:
 		var far := _distance(here, car.global_transform, car.kind.shape.size)
 		if far < nearest and car.is_upright() and car.engine.health > 0.0:
+			nearest = far
+			best = car.describe()
+	for car in traffic.cars if traffic else ([] as Array[TrafficCar]):
+		var far := _distance(here, car.global_transform, car.kind.shape.size)
+		if far < nearest and car.state == TrafficCar.State.LEFT and car.is_empty():
 			nearest = far
 			best = car.describe()
 	for object in Game.world.find_objects([&"car", &"pickup", &"van", &"utility"], here, 5.0):
@@ -218,16 +254,23 @@ func _set_offer(object: WorldObject) -> void:
 # --- A stored day -----------------------------------------------------------------------------------------------------
 
 func save_state() -> Dictionary:
+	var state := {}
+	var others := traffic.save_state() if traffic else {}
+	if not others.is_empty():
+		state["traffic"] = others
 	if cars.is_empty():
-		return {}
+		return state
 	var out: Array = []
 	for car in cars:
 		out.append({"id": car.id, "model": car.look.kind.shape.model, "at": car.global_transform, "health": car.engine.health,
 			"driven": car == ride.car, "lights": car.lamps.on})
-	return {"cars": out}
+	state["cars"] = out
+	return state
 
 
 func load_state(state: Dictionary) -> void:
+	if traffic:
+		traffic.load_state(state.get("traffic", {}))
 	for one: Dictionary in state.get("cars", []):
 		if not _looks.has(StringName(str(one.model))):
 			continue

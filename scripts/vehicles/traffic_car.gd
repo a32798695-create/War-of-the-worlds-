@@ -18,6 +18,8 @@ const HEADWAY := 1.4
 const STAND := 2.6
 ## The model with an inside is shown up to this distance from the camera.
 const NEAR := 42.0
+## The same for one that stands with its door open: that shows from farther away.
+const NEAR_OPEN := 75.0
 
 var kind: CarKind
 var look: CarLook
@@ -141,10 +143,18 @@ func stand_left(at: Transform3D, open: float) -> void:
 
 
 func describe() -> WorldObject:
-	var object := Game.world.get_object(id)
-	if object:
-		object.place = global_transform
-	return object
+	var out := WorldObject.new()
+	out.id = id
+	out.kind = kind.thing
+	out.model = kind.shape.model
+	out.size = kind.shape.size
+	out.place = global_transform
+	return out
+
+
+## Whether its driver is gone.
+func is_empty() -> bool:
+	return state == State.LEFT and _driver == null
 
 
 # --- Every step ------------------------------------------------------------------------------------------------
@@ -268,7 +278,7 @@ func leave_now(foot: Vector3, clear: float) -> void:
 ## The model with doors, wheels and driver near the camera, the parked one farther away.
 func show_for(eye: Vector3) -> void:
 	var far := eye.distance_to(global_position)
-	var near := far < (NEAR if _model == null or not _model.visible else NEAR + 6.0)
+	var near := far < (NEAR if door < 0.05 else NEAR_OPEN) + (6.0 if _model and _model.visible else 0.0)
 	if near and _model == null:
 		_model = CarModel.new()
 		_model.setup(look, _wheels)

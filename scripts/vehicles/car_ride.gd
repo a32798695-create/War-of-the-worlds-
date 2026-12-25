@@ -259,6 +259,19 @@ func _find_exit() -> void:
 	Events.notice.emit("No room to get out here", 1)
 
 
+## Somewhere free this far from a place that no one should be at, on the driver's side if possible.
+func escape(from: Vector3, far: float) -> Vector3:
+	var first := car.global_transform * (car.seat.position + car.seat.beside) - from
+	var begin := atan2(first.x, first.z)
+	for more: float in [0.0, 1.5, 3.0]:
+		for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]:
+			var at := from + Vector3(sin(begin + turn), 0.0, cos(begin + turn)) * (far + more)
+			at.y = Game.world.get_floor_height(at.x, at.z)
+			if absf(at.y - from.y) < 3.0 and _is_free(at):
+				return at + Vector3.UP * 0.02
+	return Vector3(from.x, Game.world.get_floor_height(from.x, from.z) + 0.02, from.z) + first.normalized() * far
+
+
 func _is_free(at: Vector3) -> bool:
 	if Game.world.get_water_depth(at.x, at.z) > 1.1:
 		return false
