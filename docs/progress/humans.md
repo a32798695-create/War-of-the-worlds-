@@ -20,6 +20,7 @@ instanced figures. Sources and licences: `docs/credits/humans.md`.
 | Ways round things | `crowd_guides.gd` | Eight `NavigationAgent3D` for people who leave the pavement within 40 m of the player: fleeing, to a door, a shelter, somebody who fell, or home through the garden. |
 | Drawing | `crowd_renderer.gd`, `shaders/humans/crowd*.gdshader*` | Sorts ten times a second into near (24 m), middle (60 m) and far (210 m) figures and shadows: one draw call each. |
 | Near people | `crowd_avatars.gd`, `civ_avatar.gd`, `civ_look.gd` | A pool of skeletons with AnimationTree, blinking, glances, a look at the player, hands that open and close. |
+| Single figures | `civ_wardrobe.gd`, `civ_figure.gd`, `civ_pose.gd` | Somebody to pose from outside (`PersonFigure`): the player as the camera behind sees them, drivers. Two movements blend over the whole body, a third moves only the arms; feet on uneven ground, led hands, a turned chest, a look. About 0.04 ms per picture; a still one costs nothing. |
 | Capture | `crowd_dissolve.gd` | Sixteen slots of figures that turn into motes, one light. |
 | Saving | `crowd_memory.gd` | Who is gone, the people near the player, counts and clocks: a few kilobytes. |
 
@@ -27,6 +28,12 @@ The people themselves come from `tools/humans/build_people.py` (`models`, `clips
 `export`) and then `tools/humans/build_resources.gd`. The raw sources are not in the
 repository; without them the finished files in `models/`, `textures/` and
 `animations/humans/` stay as they are.
+
+The movements only single figures need (crouching, sprinting, jumping, swimming, climbing into a
+car, the wheel, throwing, calling, drinking) are made apart: `build_people.py moves` writes
+`tools/humans/_cache/moves.bin`, `tools/humans/build_moves.gd` turns it into
+`animations/humans/moves.res` without touching the people. Two are captured (standing, sprinting),
+the others are composed from keys in `tools/humans/people/moves.py` with the feet and hands led.
 
 ## Decisions
 

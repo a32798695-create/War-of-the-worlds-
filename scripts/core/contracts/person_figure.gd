@@ -24,8 +24,18 @@ func walk(_speed: float) -> void:
 	pass
 
 
+## A movement of chest and arms only, once, over whatever the legs do.
+func gesture(_clip: StringName, _blend := 0.15) -> void:
+	pass
+
+
 ## Look somewhere: turn to the left and up from straight ahead, in radians.
 func look(_turn: float, _lift: float) -> void:
+	pass
+
+
+## The chest turns to the left by this angle against the hips, in radians.
+func turn_chest(_turn: float) -> void:
 	pass
 
 
@@ -35,6 +45,35 @@ func set_lively(_on: bool) -> void:
 	pass
 
 
-## Where a hand is now, in the world: side -1 left, 1 right.
+## Seen, or only its shadow.
+func set_shown(_on: bool) -> void:
+	pass
+
+
+## The feet follow uneven ground: floor.call(place in the world) -> float is its height there.
+## An invalid Callable: flat ground at this node.
+func stand_on(_floor: Callable) -> void:
+	pass
+
+
+## Where a hand is now, in the world: side -1 left, 1 right. The middle of the palm, -Z along
+## the fingers, +Y towards the thumb.
 func get_hand(_side: int) -> Transform3D:
 	return global_transform
+
+
+## Bring a hand to a place in the world, as get_hand() gives it, by share 0 .. 1. Lasts until
+## it is called again.
+func lead_hand(_side: int, _to: Transform3D, _share: float) -> void:
+	pass
+
+
+## The node was just put somewhere else, from `was`, and began another movement there: let it go over
+## from where the body was seen last.
+func carry(_was: Transform3D) -> void:
+	pass
+
+
+## Where the eyes are, in the world.
+func get_eyes() -> Vector3:
+	return global_position + Vector3.UP * 1.6
