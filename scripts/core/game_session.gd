@@ -306,7 +306,7 @@ func _apply_chapter() -> void:
 		&"emergence":
 			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE)
 		&"invasion":
-			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+			_skip_into(EmergenceEvent.Phase.COMPLETE, 1.0)
 
 
 ## The machine that comes out of the ground is the player's (MachinePlayer waits for it). In the
@@ -314,11 +314,18 @@ func _apply_chapter() -> void:
 func _apply_machine_chapter() -> void:
 	match Game.chapter:
 		&"march":
-			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+			_skip_into(EmergenceEvent.Phase.COMPLETE, 1.0)
 		&"quiet":
 			pass
 		_:
-			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE, Game.config.rising_from)
+			_skip_into(EmergenceEvent.Phase.EMERGENCE, Game.config.rising_from)
+
+
+## Where the ground has already opened nobody goes for a stroll any more.
+func _skip_into(phase: EmergenceEvent.Phase, share: float) -> void:
+	var event := begin_emergence()
+	event.skip_to(phase, share if phase == EmergenceEvent.Phase.EMERGENCE else 0.0)
+	Game.population.catch_up(event.position(), share)
 
 
 func _on_emergence_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> void:
