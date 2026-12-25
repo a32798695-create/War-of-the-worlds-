@@ -1,9 +1,10 @@
+class_name VehicleTour
 extends Node
 ## Uses the cars of the valley the way a player does: stands beside one, presses the keys, drives real
 ## roads, brakes, reverses, parks and gets out, and says what went wrong. Use through
 ## tools/vehicles/tour.sh.
 ##
-## Options: --acts=ride,road,field,wall (default: ride), --cars=6123,6139 (objects of the world),
+## Options: --acts=ride,road,swap (default: ride) and those of tour_vehicles_rough.gd, --cars=6123,6139 (objects of the world),
 ## --to=x,z (where `road` goes); with a screen --pictures=/abs/folder. It never plays faster by
 ## Engine.time_scale: that makes the steps of the physics longer, and no spring survives it.
 

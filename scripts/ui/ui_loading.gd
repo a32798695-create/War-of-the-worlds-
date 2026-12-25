@@ -139,6 +139,8 @@ func _leave() -> void:
 	# A few frames for the first shadows and clouds before the curtain lifts.
 	for i in 4:
 		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	var fade := create_tween()
 	fade.tween_property(_root, "modulate:a", 0.0, 1.1).set_trans(Tween.TRANS_SINE)
 	await fade.finished

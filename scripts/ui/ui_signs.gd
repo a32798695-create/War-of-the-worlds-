@@ -8,6 +8,10 @@ const CELL := 192.0
 const COLUMNS := 8
 ## The circle of a button reaches this far into its cell.
 const RIM := 0.885
+## The straight part of the minus, and how wide its line is there. Around it lies the same soft shade as around
+## every sign.
+const BAR := Rect2(6 * 192 + 70, 2 * 192 + 85, 52, 22)
+const BAR_LINE := 7.2
 const ORDER: Array[StringName] = [
 	&"ring", &"ring_lit", &"knob", &"jump", &"crouch", &"stand", &"run", &"use",
 	&"glasses", &"lamp", &"flare", &"shout", &"drink", &"map", &"pause", &"back",
@@ -29,3 +33,12 @@ static func draw(on: CanvasItem, sign_: StringName, at: Vector2, radius: float, 
 	var half := radius / RIM
 	on.draw_texture_rect_region(PICTURE, Rect2(at - Vector2(half, half), Vector2(half, half) * 2.0),
 			Rect2(Vector2(index % COLUMNS, index / COLUMNS) * CELL, Vector2(CELL, CELL)), tint)
+
+
+## A straight stroke with a soft dark edge, out of the same picture: strokes and signs are drawn in one go.
+static func stroke(on: CanvasItem, from: Vector2, to: Vector2, width: float, tint: Color) -> void:
+	var along := to - from
+	var high := BAR.size.y * width / BAR_LINE
+	on.draw_set_transform(from, along.angle())
+	on.draw_texture_rect_region(PICTURE, Rect2(0.0, -high * 0.5, along.length(), high), BAR, tint)
+	on.draw_set_transform(Vector2.ZERO)

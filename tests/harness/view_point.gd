@@ -73,8 +73,17 @@ static func stand(far: float, what := "event", aim := 14.0) -> void:
 			if score > best_score:
 				best_score = score
 				best = p
-	(Game.player as PlayerBody).place(best + Vector3.UP * 0.1, 0.0)
+	put(best + Vector3.UP * 0.1)
 	face(what, aim)
+
+
+## Puts the player somewhere. Only a person can be put; a machine has to walk.
+static func put(at: Vector3, yaw := 0.0) -> void:
+	var person := Game.player as PlayerBody
+	if person:
+		person.place(at, yaw)
+	else:
+		push_error("A machine cannot be put somewhere: it stands where it stands")
 
 
 static func face(what := "event", aim := 14.0) -> void:
@@ -83,6 +92,43 @@ static func face(what := "event", aim := 14.0) -> void:
 	var away := Vector3(goal.x, Game.world.get_height(goal.x, goal.z) + aim, goal.z) - view.global_position
 	view.yaw = atan2(-away.x, -away.z)
 	view.pitch = asin(clampf(away.normalized().y, -1.0, 1.0))
+
+
+## Looks at one of the people at home in a house, from the place in the same room that shows most of
+## them. Prints who it is.
+static func visit(camera: Camera3D, building: int, number: int) -> void:
+	var crowd := (Game.population as CrowdPopulation).crowd
+	var who := crowd.rooms.get_guests(building)
+	var house := Game.world.get_object(building)
+	if number >= who.size() or house == null:
+		push_error("only %d at home in %d" % [who.size(), building])
+		return
+	var i := who[number]
+	var at := crowd.where(i)
+	var frame := Basis(Vector3.UP, house.place.basis.get_euler().y)
+	var ahead := -Basis(Vector3.UP, crowd.record[i * CrowdState.REC + CrowdState.YAW1]).z
+	var chest := at + Vector3.UP * (0.8 if crowd.rooms._guests[i].kind == &"sit" else 1.1)
+	var best := at + ahead * 2.0 + Vector3.UP * 1.6
+	var most := -INF
+	for room in Game.interiors.get_rooms(building):
+		var middle: Vector3 = room["place"]
+		var size: Vector2 = room["size"]
+		var inside := frame.inverse() * (at - middle)
+		if absf(inside.y) > 0.5 or absf(inside.x) > size.x * 0.5 or absf(inside.z) > size.y * 0.5:
+			continue
+		for a in 9:
+			for b in 9:
+				var p := middle + frame * Vector3((a / 8.0 - 0.5) * (size.x - 0.8), 1.55, (b / 8.0 - 0.5) * (size.y - 0.8))
+				var ray := PhysicsRayQueryParameters3D.create(p, chest, 1 | 2 | 512)
+				var clear := camera.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+				var far := p.distance_to(chest)
+				var fits := minf(far, 3.2) + 1.4 * (p - at).normalized().dot(ahead) + (2.5 if clear else 0.0) - (4.0 if far < 1.5 else 0.0)
+				if fits > most:
+					most = fits
+					best = p
+		print("SHOT person %d in the %s of %d" % [i, room["kind"], building])
+	camera.global_position = best
+	camera.look_at(chest)
 
 
 ## How lively it is here: people out of doors within `reach`, and how many of them can be seen from the camera.

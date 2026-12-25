@@ -279,4 +279,5 @@ func _on_session_ending() -> void:
 	_let_act(false)
 	_face.visible = false
 	await get_tree().create_timer(_get_farewell(), true).timeout
-	stack.push(_results)
+	if is_inside_tree():
+		stack.push(_results)

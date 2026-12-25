@@ -259,7 +259,7 @@ def steering(c, tone):
     right = np.array([1.0, 0, 0])
     a = np.linspace(0, 2 * np.pi, 27)[:-1]
     at = lambda r, t, d=0.0: m + right * r * np.cos(t) + up * r * np.sin(t) + axis * d
-    out = [rod([at(RIM_RADIUS, t) for t in a], 0.0145, 7, "soft", (0.55, 0.55, 0.56), RIM, True)]
+    out = [rod([at(RIM_RADIUS, t) for t in a], 0.0145, 7, "soft", (0.17, 0.17, 0.175), RIM, True)]
     spokes = c.get("spokes", (np.radians(172), np.radians(8), np.radians(270)))
     for t in spokes:
         d = right * np.cos(t) + up * np.sin(t)
@@ -268,18 +268,18 @@ def steering(c, tone):
         for r, w, k, th in ((0.040, 0.044, -0.010, 0.012), (0.085, 0.030, -0.012, 0.010), (0.140, 0.020, -0.006, 0.008), (RIM_RADIUS - 0.004, 0.018, 0.0, 0.007)):
             o = m + d * r + axis * k
             g.append([o - e * w - axis * th, o - e * w * 0.9 + axis * th * 0.6, o + axis * th, o + e * w * 0.9 + axis * th * 0.6, o + e * w - axis * th])
-        out.append(grid(np.array(g), "soft", (0.50, 0.50, 0.51), way=axis, angle=50.0, part=RIM))
+        out.append(grid(np.array(g), "soft", (0.16, 0.16, 0.165), way=axis, angle=50.0, part=RIM))
     # The pad in the middle.
     b = np.linspace(0, 2 * np.pi, 17)
     sq = lambda r, d, p=0.62: [m + right * r * np.sign(np.cos(t)) * abs(np.cos(t)) ** p + up * r * 0.82 * np.sign(np.sin(t)) * abs(np.sin(t)) ** p + axis * d for t in b]
-    out.append(grid(np.array([sq(0.070, -0.03), sq(0.074, 0.004), sq(0.066, 0.017), sq(0.040, 0.022), sq(0.001, 0.023)]), "soft", (0.46, 0.46, 0.47), angle=50.0, part=RIM))
+    out.append(grid(np.array([sq(0.070, -0.03), sq(0.074, 0.004), sq(0.066, 0.017), sq(0.040, 0.022), sq(0.001, 0.023)]), "soft", (0.15, 0.15, 0.155), angle=50.0, part=RIM))
     out.append(grid(np.array([sq(0.014, 0.0232, 1.0), sq(0.001, 0.0255, 1.0)]), "chrome", (0.8, 0.8, 0.8), part=RIM))
     # The column behind it.
     back = lambda r, d: [m + right * r * np.sign(np.cos(t)) * abs(np.cos(t)) ** 0.7 + up * r * 0.9 * np.sign(np.sin(t)) * abs(np.sin(t)) ** 0.7 - axis * d - up * 0.012 for t in b]
     out.append(grid(np.array([back(0.050, 0.26), back(0.054, 0.10), back(0.050, 0.036), back(0.001, 0.034)]), "plastic", tone, angle=50.0))
     for s, l in ((-1, 0.135), (1, 0.12)):
         p = m - axis * 0.055 + right * s * 0.045
-        out.append(rod([p, p + right * s * l * 0.6 + up * 0.012, p + right * s * l + up * 0.022], [0.0062, 0.0055, 0.0085], 6, "plastic", (0.45, 0.45, 0.46)))
+        out.append(rod([p, p + right * s * l * 0.6 + up * 0.012, p + right * s * l + up * 0.022], [0.0062, 0.0055, 0.0085], 6, "plastic", (0.14, 0.14, 0.145)))
     return join(*out), m, axis
 
 

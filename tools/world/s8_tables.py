@@ -93,7 +93,17 @@ def objects(P, h, paved):
             names.append(name)
         y = sample(h, [x], [z])[0] + lift + (0.12 if ground == "walk" and sample(paved, [x], [z])[0] < 0 else 0.0)
         tilt = None
-        if name in TILTED:
+        if name in PARKED:
+            # On its four wheels, two of them on the pavement for some.
+            c, sn = np.cos(yaw), np.sin(yaw)
+            wheels = np.array([(-0.72, -1.35), (0.72, -1.35), (-0.72, 1.35), (0.72, 1.35)])
+            wx, wz = x + wheels[:, 0] * c + wheels[:, 1] * sn, z - wheels[:, 0] * sn + wheels[:, 1] * c
+            wy = sample(h, wx, wz) + P.get("kerbed", {}).get((round(x, 3), round(z, 3)), np.zeros(4))
+            y = float(wy.mean()) + lift
+            corner = np.column_stack([wx, wy, wz])
+            tilt = np.cross(corner[2] - corner[1], corner[3] - corner[0])
+            tilt = tilt if tilt[1] > 0 else -tilt
+        elif name in TILTED:
             e = 1.6
             gx = (sample(h, [x + e], [z])[0] - sample(h, [x - e], [z])[0]) / (2 * e)
             gz = (sample(h, [x], [z + e])[0] - sample(h, [x], [z - e])[0]) / (2 * e)
@@ -384,7 +394,7 @@ ROOM = (0.80, 0.45, 0.10)
 THICK = {"hedge": 0.45, "hedge_field": 0.55, "hedge_low": 0.28, "wall_stone": 0.25, "wall_field": 0.3}
 
 
-def fleet(P, runs, hedge_trees):
+def fleet(P, net, runs, hedge_trees):
     """Turns some of the parked cars into utility vehicles, as people have them on farms and out in the
     country, and moves those that stand in a wall, a hedge or a tree: in the drives beside the houses
     about every second one stood half in the house. All of it by the place alone: no
@@ -441,6 +451,58 @@ def fleet(P, runs, hedge_trees):
         else:
             stuck.append((name, round(x, 1), round(z, 1)))
     log("fleet: utility vehicles", turned, "moved", len(moved), "metres (half, nine tenths, most) %.2f %.2f %.2f," % tuple(np.quantile(moved or [0.0], (0.5, 0.9, 1.0))), "narrow", tight, "no room for", stuck)
+    kerbside(P, net, mine, boxes, own)
+
+
+# How far a car at a kerb stands on the pavement, as people park where the street is narrow: beside it
+# two others can pass each other. Less where something is in the way.
+KERB = (0.55, 0.42, 0.28, 0.12)
+KERB_THINGS = {"lamp_street": 0.12, "lamp_old": 0.15, "sign_street": 0.1, "sign_road": 0.1, "sign_bus": 0.1, "sign_arm": 0.12, "bin_wheeled": 0.35, "bin_litter": 0.3, "litter_bin": 0.3, "hydrant": 0.2, "junction_box": 0.4, "bollard": 0.12, "bench": 0.8, "post_box": 0.35,
+               "phone_box": 0.6, "flower_tub": 0.5, "pole_wood": 0.18, "cafe_table": 0.8, "notice_board": 0.6, "road_works": 1.2, "gate_small": 0.6}
+
+
+def kerbside(P, net, mine, boxes, own):
+    """Puts the cars that are parked along a street with two wheels on the pavement."""
+    props = P["props"]
+    q, u, wide = [], [], []
+    for road in net["roads"]:
+        if road["kind"] in ("street", "high_street"):
+            p = np.asarray(road["p"], float)[:, :2]
+            d = np.gradient(p, axis=0)
+            q.append(p)
+            u.append(d / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-6)[:, None])
+            wide.append(np.full(len(p), road["half"]))
+    q, u, wide = np.vstack(q), np.vstack(u), np.concatenate(wide)
+    small = np.array([(o[1], o[2], KERB_THINGS[o[0]], KERB_THINGS[o[0]], o[3]) for o in props if o[0] in KERB_THINGS], float)
+    done, left, P["kerbed"] = [], [], {}
+    for i in mine:
+        name, x, z, yaw, *rest = props[i]
+        j = int(np.argmin(np.hypot(q[:, 0] - x, q[:, 1] - z)))
+        n = np.array([-u[j][1], u[j][0]])
+        r = np.array([x, z]) - q[j]
+        beside, along = float(r @ n), float(r @ u[j])
+        ahead = np.array([-np.sin(yaw), -np.cos(yaw)])
+        if abs(along) > 4.0 or not 1.0 < abs(beside) < wide[j] + 0.4 or abs(ahead @ u[j]) < 0.95:
+            continue
+        side, half = np.sign(beside), PARKED[name]
+        near = np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 12.0 + np.maximum(boxes[:, 2], boxes[:, 3])
+        near[own[i]] = False
+        here = np.vstack([boxes[near], small[np.hypot(small[:, 0] - x, small[:, 1] - z) < 9.0]])
+        for up, step in ((k, a) for k in KERB for a in (0.0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.6, -2.6, 3.4, -3.4)):
+            a, b = q[j] + n * side * (wide[j] - half[0] + up) + u[j] * (along + step)
+            if chunk_of(a, b) == chunk_of(x, z) and not touches(a, b, yaw, (half[0] + 0.12, half[1] + 0.4), here):
+                props[i] = (name, float(a), float(b), yaw, *rest)
+                boxes[own[i], :2] = a, b
+                done.append(up)
+                # The wheels on the side of the pavement stand higher; which one that is depends on
+                # the way the car points.
+                right = np.array([np.cos(yaw), -np.sin(yaw)]) @ n * side > 0
+                up_there = 0.12 if up > 0.2 else 0.0
+                P["kerbed"][(round(float(a), 3), round(float(b), 3))] = np.array([0.0, up_there] * 2 if right else [up_there, 0.0] * 2)
+                break
+        else:
+            left.append((name, round(x, 1), round(z, 1)))
+    log("at the kerb with two wheels on the pavement", len(done), "metres on it %.2f," % np.mean(done or [0.0]), "no room", len(left), left[:4])
 
 
 def touches(x, z, yaw, half, boxes):
@@ -581,7 +643,7 @@ def main():
         doors = [outside(x, z, boxes[np.hypot(boxes[:, 0] - x, boxes[:, 1] - z) < 40]) for x, z in doors]
         P["props"] += [("gate_small", x, z, yaw, int(rng.integers(0, 255)), 0.0, "terrain") for x, z, yaw in open_up(runs, RUNS, boxes, doors, t["center"], t["radius"], t["name"], trunks)]
     # Last, so that nothing else in the valley changes its place or its number.
-    fleet(P, runs, hedge_trees)
+    fleet(P, net, runs, hedge_trees)
     log("boundary pieces", {k: len(v) for k, v in runs.items()}, "gates", len(gates), "hedgerow trees", len(hedge_trees))
     names, rows, look, kind, start, order, nb = objects(P, h, paved)
     A.update(object_xform=rows, object_look=look, object_kind=kind, object_start=start)

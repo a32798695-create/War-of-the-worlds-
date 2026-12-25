@@ -216,12 +216,12 @@ func _follow_road(car: Node3D, metres: float, seconds: float) -> void:
 		var here := car.global_position
 		gone += here.distance_to(last)
 		last = here
-		while next < way.size() - 1 and _flat(way[next], here) < clampf(_speed() * 0.7, 5.0, 14.0):
+		while next < way.size() - 1 and _flat(way[next], here) < clampf(_speed() * 0.6, 4.5, 9.0):
 			next += 1
 		var to := car.global_transform.affine_inverse() * way[next]
 		var off := atan2(to.x, -to.z)
 		_hand.steer(int(signf(off)) if absf(off) > 0.05 else 0)
-		var slow := 11.0 if absf(off) < 0.25 else 6.0
+		var slow := 9.0 if absf(off) < 0.2 else 4.5
 		if _speed() < slow - 1.0 and not _hand.is_down(Fingers.PRESS):
 			_hand.press_button(&"go")
 		elif _speed() > slow:
@@ -288,10 +288,10 @@ func _lane_ahead(graph: RoadGraph, car: Node3D) -> PackedVector3Array:
 			var at := from.lerp(to, k / 3.0)
 			var side := graph.half[points[i]] * 0.5
 			# Pull out round what is parked at the kerb.
-			for thing in Game.world.find_objects(PARKED, at, 8.0):
+			for thing in Game.world.find_objects(PARKED, at, 12.0):
 				var off := thing.place.origin - at
-				if absf(off.dot(along)) < 6.5 and off.dot(right) > -1.0 and off.dot(right) < side + 2.5:
-					side = minf(side, off.dot(right) - 2.6)
+				if absf(off.dot(along)) < 10.0 and off.dot(right) > -1.0 and off.dot(right) < side + 2.5:
+					side = minf(side, off.dot(right) - 3.1)
 			out.append(at + right * side)
 	return out
 
@@ -306,9 +306,12 @@ func goes_on() -> void:
 	if _left_at != Vector3.ZERO:
 		_main.expect(_player.global_position.distance_to(_left_at) < 0.6, "at the place where one had left (%.1f m)" % _player.global_position.distance_to(_left_at))
 	if _car >= 0:
+		# Either as a thing of the world again, or still as the car that was driven.
 		var object := Game.world.get_object(_car)
-		_main.expect(object.place.origin.distance_to(_car_at) < 1.0 or Game.vehicles.get_vehicles().any(func(c: Node3D) -> bool: return c.global_position.distance_to(_car_at) < 1.0),
-				"and the car stands where it was parked (%.1f m)" % object.place.origin.distance_to(_car_at))
+		var off := object.place.origin.distance_to(_car_at) if object else INF
+		for car in Game.vehicles.get_vehicles():
+			off = minf(off, car.global_position.distance_to(_car_at))
+		_main.expect(off < 1.0, "and the car stands where it was parked (%.1f m)" % off)
 	await _main.picture("back_again")
 
 
