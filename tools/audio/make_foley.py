@@ -70,6 +70,17 @@ def contact(surface, rng, force, toe):
         table = [(rng.uniform(150, 185), 0.050, 0.9), (rng.uniform(265, 330), 0.034, 0.7), (rng.uniform(520, 640), 0.018, 0.45), (rng.uniform(1100, 1400), 0.007, 0.35)]
         add(out, modes(table, 0.22, 3600, int(rng.integers(1 << 30))), 0, 0.55 * k * force)
         add(out, scuff(rng, 500, 3200, 0.05, 0.05), 0, 0.14)
+    elif surface == "carpet":
+        # Wool over boards: the floor below is felt more than heard.
+        add(out, thud(rng, rng.uniform(66, 84), 0.042), 0, 0.85 * k * force)
+        add(out, modes([(rng.uniform(150, 180), 0.040, 0.8), (rng.uniform(260, 320), 0.022, 0.4)], 0.2, 700, int(rng.integers(1 << 30))), 0, 0.30 * k * force)
+        add(out, scuff(rng, 300, 2600, rng.uniform(0.08, 0.14), 0.3), 0, 0.20 * force)
+    elif surface == "tile":
+        # Hard and small: glazed clay on concrete, in a room of the same.
+        add(out, thud(rng, rng.uniform(110, 140), 0.014), 0, 0.42 * k * force)
+        table = [(rng.uniform(980, 1180), 0.0085, 0.8), (rng.uniform(1900, 2300), 0.0060, 0.9), (rng.uniform(3500, 4200), 0.0034, 0.6), (rng.uniform(5600, 6600), 0.0018, 0.3)]
+        add(out, modes(table, 0.08, 8500, int(rng.integers(1 << 30))), 0, 0.50 * k * force)
+        add(out, scuff(rng, 1200, 7500, rng.uniform(0.03, 0.06), 0.05), seconds(0.003), 0.18 * force)
     elif surface == "forest":
         add(out, thud(rng, rng.uniform(58, 74), 0.032), 0, 0.50 * k * force)
         add(out, grains(rng, int(70 * force), rng.uniform(0.15, 0.24), 1300, 9000, 0.0014, 2.6, 1.2), 0, 0.40)
@@ -94,7 +105,9 @@ def step(surface, seed, running):
     add(out, contact(surface, rng, force * (0.85 if running else 0.62), True), seconds(0.004 + gap))
     cloth = scuff(rng, 500, 3600, 0.24, 0.5)
     add(out, cloth, seconds(0.03), 0.030 * force)
-    bright = {"grass": 7500, "dirt": 4200, "gravel": 9500, "asphalt": 7000, "concrete": 8500, "wood": 5200, "forest": 8800, "water": 7500}[surface]
+    bright = {"grass": 7500, "dirt": 4200, "gravel": 9500, "asphalt": 7000, "concrete": 8500, "wood": 5200, "forest": 8800, "water": 7500, "carpet": 2400, "tile": 9500}[surface]
+    if surface == "tile":
+        out = out + 0.5 * np.pad(reverb(out, space(0.5, 77, 0.45, 5200, 0.004, width=0.4), 0.5, 0.0).mean(axis=1), 0)[:len(out)]
     return fade(level(lowpass(out, bright * (1.15 if running else 1.0), 1), -23 if not running else -20, -3), 0.001, 0.12)
 
 
@@ -202,7 +215,7 @@ def dry_whistle_shout(seed):
 
 def main():
     jobs = {}
-    for s, surface in enumerate(["grass", "dirt", "gravel", "asphalt", "concrete", "wood", "forest", "water"]):
+    for s, surface in enumerate(["grass", "dirt", "gravel", "asphalt", "concrete", "wood", "forest", "water", "carpet", "tile"]):
         for i in range(7):
             jobs[f"steps/walk_{surface}_{i + 1}"] = lambda surface=surface, s=s, i=i: step(surface, 1000 + s * 50 + i, False)
             jobs[f"steps/run_{surface}_{i + 1}"] = lambda surface=surface, s=s, i=i: step(surface, 2000 + s * 50 + i, True)

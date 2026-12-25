@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=204 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=236 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -166,6 +166,34 @@
 [ext_resource type="AudioStream" path="res://audio/steps/run_water_5.ogg" id="s162"]
 [ext_resource type="AudioStream" path="res://audio/steps/run_water_6.ogg" id="s163"]
 [ext_resource type="AudioStream" path="res://audio/steps/run_water_7.ogg" id="s164"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_1.ogg" id="s165"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_2.ogg" id="s166"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_3.ogg" id="s167"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_4.ogg" id="s168"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_5.ogg" id="s169"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_6.ogg" id="s170"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_carpet_7.ogg" id="s171"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_1.ogg" id="s172"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_2.ogg" id="s173"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_3.ogg" id="s174"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_4.ogg" id="s175"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_5.ogg" id="s176"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_6.ogg" id="s177"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_carpet_7.ogg" id="s178"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_1.ogg" id="s179"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_2.ogg" id="s180"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_3.ogg" id="s181"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_4.ogg" id="s182"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_5.ogg" id="s183"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_6.ogg" id="s184"]
+[ext_resource type="AudioStream" path="res://audio/steps/walk_tile_7.ogg" id="s185"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_1.ogg" id="s186"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_2.ogg" id="s187"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_3.ogg" id="s188"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_4.ogg" id="s189"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_5.ogg" id="s190"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_6.ogg" id="s191"]
+[ext_resource type="AudioStream" path="res://audio/steps/run_tile_7.ogg" id="s192"]
 
 [sub_resource type="Resource" id="cloth"]
 script = ExtResource("entry")
@@ -540,6 +568,54 @@ priority = 3
 volume_jitter_db = 2.0
 pitch_jitter = 0.07
 
+[sub_resource type="Resource" id="footstep_carpet"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s165"), ExtResource("s166"), ExtResource("s167"), ExtResource("s168"), ExtResource("s169"), ExtResource("s170"), ExtResource("s171")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_carpet"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s172"), ExtResource("s173"), ExtResource("s174"), ExtResource("s175"), ExtResource("s176"), ExtResource("s177"), ExtResource("s178")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="footstep_tile"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s179"), ExtResource("s180"), ExtResource("s181"), ExtResource("s182"), ExtResource("s183"), ExtResource("s184"), ExtResource("s185")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.2
+max_distance = 38.0
+max_voices = 10
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="run_tile"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s186"), ExtResource("s187"), ExtResource("s188"), ExtResource("s189"), ExtResource("s190"), ExtResource("s191"), ExtResource("s192")])
+volume_db = -3.0
+bus = &"Effects"
+unit_size = 4.5
+max_distance = 60.0
+max_voices = 12
+priority = 3
+volume_jitter_db = 2.0
+pitch_jitter = 0.07
+
 [resource]
 script = ExtResource("bank")
 entries = Dictionary[StringName, ExtResource("entry")]({
@@ -579,5 +655,9 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"footstep_forest": SubResource("footstep_forest"),
 &"run_forest": SubResource("run_forest"),
 &"footstep_water": SubResource("footstep_water"),
-&"run_water": SubResource("run_water")
+&"run_water": SubResource("run_water"),
+&"footstep_carpet": SubResource("footstep_carpet"),
+&"run_carpet": SubResource("run_carpet"),
+&"footstep_tile": SubResource("footstep_tile"),
+&"run_tile": SubResource("run_tile")
 })

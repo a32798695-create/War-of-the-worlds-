@@ -228,8 +228,32 @@ def water(length, seed, rate, low, high, rush, body):
     return out * 0.6 + hiss * rush * flow[:, None] ** 0.6 + deep * body
 
 
+def flock_rise(seed):
+    """Thirty rooks leave a field at once. Each beats hard at first, then evenly, and is soon too far
+    away to be told from the others."""
+    rng = np.random.default_rng(seed)
+    x = np.zeros(seconds(3.2))
+    for bird in range(32):
+        at = 0.02 + rng.exponential(0.16)
+        pace = rng.uniform(7.2, 9.4)
+        near = rng.uniform(0.35, 1.0)
+        tone = rng.uniform(0.75, 1.3)
+        beats = int(rng.integers(9, 19))
+        for k in range(beats):
+            away = k / beats
+            n = seconds(rng.uniform(0.045, 0.075))
+            u = np.linspace(0, 1, n)
+            flap = bandpass(rng.normal(size=n + 400), 170 * tone, (2600 - 1700 * away) * tone, 1)[400:] * np.sin(np.pi * u ** 0.55) ** 1.5
+            add(x, flap, seconds(at), near * (1 - away) ** 1.5)
+            if rng.random() < 0.5:  # feathers click at the top of the stroke
+                add(x, bandpass(rng.normal(size=600), 1500, 5200, 1) * np.exp(-np.arange(600) / 110), seconds(at + 0.035), 0.4 * near * (1 - away) ** 2)
+            at += 1 / pace * rng.uniform(0.94, 1.06)
+            pace = max(pace * 0.985, 5.4)
+    return fade(level(reverb(x / np.max(np.abs(x)), WOOD(60 + seed % 7), 0.18, 0.95).mean(axis=1)[:seconds(3.2)], -20, -2), 0.002, 0.7)
+
+
 def main():
-    jobs = {
+    jobs = {f"nature/flock_rise_{i + 1}": (lambda i=i: flock_rise(1301 + i * 17)) for i in range(3)} | {
         "nature/birds_day": lambda: level(dawn_chorus(64, 5), -30, -6),
         "nature/insects_night": lambda: level(night_insects(30, 9), -31, -9),
         "nature/river": lambda: level(water(30, 14, 900, 220, 3200, 0.75, 0.75), -22, -4),

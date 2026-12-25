@@ -19,6 +19,9 @@ const BANKS: PackedStringArray = [
 	"res://audio/banks/crowd.tres",
 	"res://audio/banks/player.tres",
 	"res://audio/banks/interface.tres",
+	"res://audio/banks/houses.tres",
+	"res://audio/banks/cars.tres",
+	"res://audio/banks/machine.tres",
 ]
 
 var _entries: Dictionary[StringName, SoundEntry] = {}
