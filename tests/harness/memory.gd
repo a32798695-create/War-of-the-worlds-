@@ -59,7 +59,7 @@ func _run() -> void:
 	_say("after loading")
 	if _options.has("at"):
 		var at := (_options["at"] as String).split_floats(",")
-		(Game.player as PlayerBody).place(Vector3(at[0], Game.world.get_height(at[0], at[1]) + 0.2, at[1]), 0.0)
+		ViewPoint.put(Vector3(at[0], Game.world.get_height(at[0], at[1]) + 0.2, at[1]))
 	if _options.has("drawn"):
 		ViewPoint.draw(true)
 		for i in int(float(_options.get("advance", "20")) * Engine.physics_ticks_per_second):

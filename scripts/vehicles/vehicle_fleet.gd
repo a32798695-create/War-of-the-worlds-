@@ -325,9 +325,10 @@ func save_state() -> Dictionary:
 	if cars.is_empty():
 		return state
 	var out: Array = []
+	var player := Game.player as PlayerBody
 	for car in cars:
 		out.append({"id": car.id, "model": car.look.kind.shape.model, "at": car.global_transform, "marks": car.damage.save_state(),
-			"driven": car == ride.car, "lights": car.lamps.on})
+			"driven": player != null and player.seat == car.seat, "lights": car.lamps.on})
 	state["cars"] = out
 	return state
 
@@ -339,12 +340,11 @@ func load_state(state: Dictionary) -> void:
 	for one: Dictionary in state.get("cars", []):
 		if not _looks.has(StringName(str(one.model))):
 			continue
-		var object := Game.world.get_object(one.id)
-		if object == null:
+		# While it was out of the world, the stored world had it no longer: first it stands there again.
+		if not Game.world.place_object(one.id, one.at) or not Game.world.take_object(one.id):
 			continue
-		Game.world.take_object(one.id)
 		var car := bring(one.id, StringName(str(one.model)), one.at)
-		car.damage.load_state(one.marks)
+		car.damage.load_state(one.get("marks", PackedFloat32Array()))
 		car.release()
 		if one.lights:
 			car.lamps.toggle()

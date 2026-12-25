@@ -226,10 +226,10 @@ func _ram(what: String, at: Transform3D, breaks: bool) -> void:
 	var least := INF
 	var slow := 0.0
 	var passed := false
-	var hit := ""
+	var hits := PackedStringArray()
 	car.struck.connect(func(where: Vector3, change: Vector3) -> void:
 		if change.length() > 1.0:
-			hit = "%s by %.1f m/s, %s" % [where.snapped(Vector3.ONE * 0.1), change.length(), _touches(car)])
+			hits.append("%s by %.1f m/s, %s" % [where.snapped(Vector3.ONE * 0.1), change.length(), _touches(car)]))
 	Input.action_press(&"drive_accelerate")
 	for i in 600:
 		await get_tree().physics_frame
@@ -247,8 +247,8 @@ func _ram(what: String, at: Transform3D, breaks: bool) -> void:
 			break
 	Input.action_release(&"drive_accelerate")
 	var here := at.affine_inverse() * car.global_position
-	if hit != "":
-		_say("%s: struck %s" % [what, hit])
+	if not hits.is_empty():
+		_say("%s: struck %s" % [what, "; ".join(hits.slice(0, 3))])
 	if not breaks:
 		await _wait(0.3)
 	_say("%s: %.1f m/s before, at least %.1f after, ended %.1f m behind it, longest step %.1f ms, %d dents, health %.2f" % [what, before, least, -here.z, slow, car.damage.dents.size(), car.engine.health])
