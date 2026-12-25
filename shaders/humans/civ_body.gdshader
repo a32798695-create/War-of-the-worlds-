@@ -41,7 +41,7 @@ void fragment() {
 	SPECULAR = mix(0.15, 0.27, max(look.z, wet));
 	// Seen along its surface, skin would mirror the bright sky: a pale line along the jaw of a dark face in the shade.
 	SPECULAR *= smoothstep(0.0, 0.5, dot(NORMAL, VIEW));
-	AO = open;
+	AO = open * (1.0 - civ_dim);
 	AO_LIGHT_AFFECT = 0.25;
 	// Blood under the skin: light leaks a little round the edge. The engine gives it to the whole side
 	// turned away, which by lamplight would be all there is to see of it.
