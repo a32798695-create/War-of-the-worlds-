@@ -135,6 +135,22 @@ static func draw_text(on: Control, style: StringName, at: Vector2, content: Stri
 	on.draw_string(face, baseline, content, align, width, height, tint)
 
 
+## Several words at once, each [style, at, content, tint, width]: first the dark edges of all, then all letters.
+## Edges and letters are two pictures; changing between them for every word would cost a draw each time.
+static func draw_words(on: Control, words: Array[Array], halo_share: float) -> void:
+	for edge: bool in [true, false]:
+		for word in words:
+			var face := font(word[0] as StringName)
+			var height := font_size(word[0] as StringName)
+			var width: float = word[4]
+			var baseline: Vector2 = word[1] + Vector2(-width * 0.5, (face.get_ascent(height) - face.get_descent(height)) * 0.5)
+			var tint: Color = word[3]
+			if edge:
+				on.draw_string_outline(face, baseline, word[2] as String, HORIZONTAL_ALIGNMENT_CENTER, width, height, HALO, color(&"ink", tint.a * halo_share))
+			else:
+				on.draw_string(face, baseline, word[2] as String, HORIZONTAL_ALIGNMENT_CENTER, width, height, tint)
+
+
 ## Give a label a soft dark edge, so that it reads on a bright sky without a
 ## panel behind it.
 static func halo(label: Label, share := 0.42) -> Label:
@@ -146,7 +162,7 @@ static func halo(label: Label, share := 0.42) -> Label:
 ## Shade with soft edges for words that stand straight on the world.
 static func ground(strength: float) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(color(&"ink"), 0.0)
+	box.draw_center = false
 	box.shadow_color = color(&"ink", strength)
 	box.shadow_size = 30
 	box.set_corner_radius_all(14)

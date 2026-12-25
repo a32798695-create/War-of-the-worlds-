@@ -15,8 +15,8 @@ uniform vec4 ink : source_color = vec4(0.035, 0.047, 0.055, 1.0);
 void fragment() {
 	vec3 c = texture(TEXTURE, (UV - 0.5) * part + 0.5).rgb;
 	float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	c = mix(mix(vec3(grey), c, 0.55) * 0.42, c, lit);
-	float dark = smoothstep(ground - 0.24, min(ground + 0.26, 1.0), UV.y) * 0.90;
+	c = mix(mix(vec3(grey), c, 0.65) * 0.58, c, lit);
+	float dark = smoothstep(ground - 0.16, min(ground + 0.24, 1.0), UV.y) * 0.90;
 	// The corners fall off a little, more so while it waits.
 	vec2 q = UV * 2.0 - 1.0;
 	dark = max(dark, dot(q, q) * mix(0.24, 0.10, lit));

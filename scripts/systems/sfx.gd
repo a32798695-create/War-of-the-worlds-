@@ -13,6 +13,10 @@ const VOICES: PackedInt32Array = [14, 20, 28, 48]
 const UI_VOICES := 6
 ## The same caption is not repeated within this time.
 const CAPTION_GAP := 9.0
+## Whoever is a machine reads nothing about its own steps, pipes and ray: what sounds nearer than this, metres,
+## is its own. And of the others only now and then: they are no danger.
+const OWN_REACH := 130.0
+const COMPANY_GAP := 60.0
 ## A loop below this many decibels is silent.
 const UNHEARD := -50.0
 ## So many loops of machines, people and places the voices of the pool leave room for. A car brings more: then
@@ -232,7 +236,14 @@ func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -
 
 func _caption(entry: SoundEntry, position: Vector3) -> void:
 	var text := entry.caption
-	if text.is_empty() or not Settings.get_value(&"gameplay", &"captions") or _clock - _captioned.get(text, -INF) < CAPTION_GAP:
+	if text.is_empty() or not Settings.get_value(&"gameplay", &"captions"):
+		return
+	var gap := CAPTION_GAP
+	if director.scene.leads and entry.bus == &"Machines":
+		if position.distance_to(Game.get_focus_position()) < OWN_REACH:
+			return
+		gap = COMPANY_GAP
+	if _clock - _captioned.get(text, -INF) < gap:
 		return
 	_captioned[text] = _clock
 	# Where a machine is matters more than what it does.

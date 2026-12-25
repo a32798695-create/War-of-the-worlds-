@@ -172,6 +172,8 @@ func _take() -> void:
 	visible = false
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
+	if not is_inside_tree():
+		return
 	var picture := get_viewport().get_texture().get_image()
 	visible = true
 	_said.text = "The picture could not be saved."

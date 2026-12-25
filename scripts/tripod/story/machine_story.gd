@@ -38,6 +38,7 @@ var goal: StringName = &""
 var title := ""
 var detail := ""
 var company := MachineCompany.new()
+var beacons := MachineBeacons.new()
 var record := MachineRecord.new()
 
 var _will: MachineWill
@@ -57,6 +58,9 @@ var _once: Dictionary[StringName, bool] = {}
 var _answers := 0
 var _end := -1.0
 var _begun := false
+## Lines that wait for a quiet moment, and seconds until it comes.
+var _lines: Array[String] = []
+var _quiet := 0.0
 var _resumed := false
 
 
@@ -177,6 +181,8 @@ func get_goals() -> PackedVector3Array:
 func _process(delta: float) -> void:
 	if not Game.is_in_session() or _will.get_machine() == null:
 		return
+	beacons.advance(delta, _will.get_machine() as Harrow)
+	_speak(delta)
 	if _end >= 0.0:
 		_finish(delta)
 		return
@@ -242,10 +248,19 @@ func _check_town(here: Vector3) -> void:
 		set_goal(&"works")
 
 
+## A line, once. While the ray is out, and for a moment after another line, it waits.
 func _say(id: StringName, text: String) -> void:
 	if not _once.has(id):
 		_once[id] = true
-		Events.notice.emit(_fill(text), 0)
+		_lines.append(_fill(text))
+
+
+func _speak(delta: float) -> void:
+	_quiet -= delta
+	if _lines.is_empty() or _quiet > 0.0 or _will.trigger != null and _will.trigger.is_open():
+		return
+	_quiet = 4.0
+	Events.notice.emit(_lines.pop_front(), 0)
 
 
 # --- What the player does -------------------------------------------------------------------------------
@@ -334,7 +349,7 @@ func save_state() -> Dictionary:
 	# Whoever leaves during the last note sounds it again.
 	return {
 		"goal": "note" if _end >= 0.0 else String(goal), "time": _time, "crowd": _crowd, "lit": _lit, "fire": _fire_at, "said": PackedStringArray(_once.keys()),
-		"record": record.save_state(), "company": company.save_state(), "began": _begun,
+		"record": record.save_state(), "company": company.save_state(), "began": _begun, "beacons": beacons.save_state(),
 	}
 
 
@@ -350,6 +365,7 @@ func load_state(state: Dictionary) -> void:
 		_once[StringName(id)] = true
 	record.load_state(state.record)
 	company.load_state(state.company)
+	beacons.load_state(state.get("beacons", []))
 	_lit = state.lit
 	_fire_at = state.fire
 	var was := StringName(state.goal)
