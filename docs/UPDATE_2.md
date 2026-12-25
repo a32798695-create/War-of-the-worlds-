@@ -79,6 +79,9 @@ cars, benches, bins ... with number, place, size, finish and damage.
   there is trodden down.
 - `can_be_trodden(at, margin) -> bool`: whether a building stands there that a foot of more than
   strength 1 (`apply_impact(.., &"foot")`) brings down.
+- `Events.ground_impact(position, radius, strength)`: a heavy foot, a stomp, a house that falls.
+  Everything that stands on the ground answers by itself: crowns, hedges and grass shake, wires
+  swing, water throws rings (`WorldTremor`), birds take off (`WorldBirds`).
 - `Events.object_hurt(id, burnt, wrecked)`: something burns, was crushed or came down.
 - `get_road_graph() -> RoadGraph`: every road that can be driven, with width, usual speed and
   direction. **One drives on the right.** `lane_at()` gives the middle of the lane.
@@ -94,6 +97,12 @@ that walks or drives collides with 1, 2, 7 and 10.
 - `make_figure(who) -> PersonFigure`: a dressed person to pose; below 0 the player's own
   (-1 .. -6), from 0 on anybody. It may be null: do without it then.
 - `scatter_light(at, height)`: the specks of light where the beam took somebody.
+- `Game.interiors.opened(building)`: whoever lives there is at home (`CrowdRooms`): they sit,
+  stand about, look out of a window at the places of `get_spots()`, greet whoever comes in, and
+  duck when it gets loud. Three houses out of ten are empty. People who flee into the house or
+  leave it call `pass_door()`.
+- `Game.interiors.get_dimness(at)`: how much of the sky's light is missing there. People and the
+  player's figure are shaded by it (`PersonFigure.set_dim`).
 - People fear every machine in `Game.machines.get_machines()`, the player's too.
 
 ### The player in a seat
