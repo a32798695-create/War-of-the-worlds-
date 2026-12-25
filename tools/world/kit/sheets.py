@@ -314,6 +314,48 @@ def border(sheet, others=None):
     return np.array(out).reshape(-1, 2, WIDTH)
 
 
+def outline(sheet, tol=0.0025, least=0.0008):
+    """The border of a sheet without its seams: where one triangle has a corner on the edge of another,
+    both have an edge without a neighbour, though nothing ends there. What runs back along another
+    edge is taken away, by length."""
+    e = border(sheet)
+    if not len(e):
+        return e
+    a, b = e[:, 0, P], e[:, 1, P]
+    way = b - a
+    size = np.linalg.norm(way, axis=1)
+    way = way / np.maximum(size, 1e-12)[:, None]
+    out = []
+    for i in range(len(e)):
+        t0, t1 = (a - a[i]) @ way[i], (b - a[i]) @ way[i]
+        lo, hi = np.minimum(t0, t1), np.maximum(t0, t1)
+        beside = (way @ way[i] < -0.9) & (hi > 1e-6) & (lo < size[i] - 1e-6)
+        beside[i] = False
+        free = [(0.0, size[i])]
+        for j in np.nonzero(beside)[0]:
+            # How far apart they are where they lie side by side.
+            c0, c1 = max(lo[j], 0.0), min(hi[j], size[i])
+            far = 0.0
+            for t in (c0, c1):
+                u = (t - t0[j]) / (t1[j] - t0[j]) if abs(t1[j] - t0[j]) > 1e-9 else 0.0
+                far = max(far, np.linalg.norm(a[j] + (b[j] - a[j]) * u - (a[i] + way[i] * t)))
+            if far > tol:
+                continue
+            rest = []
+            for f0, f1 in free:
+                if c0 > f0 + least:
+                    rest.append((f0, min(c0, f1)))
+                if c1 < f1 - least:
+                    rest.append((max(c1, f0), f1))
+                if c1 <= f0 or c0 >= f1:
+                    rest = [r for r in rest if r != (f0, f1)] + [(f0, f1)]
+            free = [r for r in rest if r[1] - r[0] > least]
+        for f0, f1 in free:
+            u0, u1 = f0 / size[i], f1 / size[i]
+            out.append(np.stack([e[i, 0] * (1 - u0) + e[i, 1] * u0, e[i, 0] * (1 - u1) + e[i, 1] * u1]))
+    return np.array(out).reshape(-1, 2, WIDTH)
+
+
 def wall(e, to, code, face_out=True, **kw):
     """A strip from edges to where `to` moves their corners: the reveal of an opening, the edge of a
     door, the lip of a wheel arch. face_out: seen from beyond the edge of the sheet, otherwise from

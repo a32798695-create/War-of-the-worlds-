@@ -138,6 +138,11 @@ func _dismiss() -> void:
 	_guest = null
 
 
+## Left by its driver and at rest: it may become a part of the world again.
+func is_parked() -> bool:
+	return freeze or (_guest == null and not is_on and handbrake > 0.5 and rested > PARKED)
+
+
 ## From now on it moves by itself.
 func release() -> void:
 	freeze = false
@@ -169,7 +174,7 @@ func _physics_process(delta: float) -> void:
 		_apart = _apart + delta if is_instance_valid(_guest) and _guest.seat != seat else 0.0
 		if _apart > APART or not is_instance_valid(_guest):
 			_dismiss()
-	elif not freeze and not is_on and rested > PARKED and handbrake > 0.5:
+	elif not freeze and is_parked():
 		# Parked for good: nothing pushes it about any more, and it costs nothing.
 		freeze = true
 	if _wedged:

@@ -157,7 +157,7 @@ func _physics_process(delta: float) -> void:
 	_wait = LOOK
 	_look_round()
 	for car in cars.duplicate():
-		if car != ride.car and car.id >= 0 and car.rested > 1.0 and car.global_position.distance_to(_focus.global_position) > AWAY:
+		if car != ride.car and car.id >= 0 and car.is_parked() and car.global_position.distance_to(_focus.global_position) > AWAY:
 			return_car(car)
 
 

@@ -113,6 +113,7 @@ func test_gets_out_on_the_other_side_of_a_wall() -> void:
 	tap(&"vehicle")
 	var knock := await _knock(210)
 	check_eq(fleet.ride.phase, NONE, "gets out")
+	check(car.is_parked(), "the car is parked, and may go back into the world")
 	var beside := car.global_transform.affine_inverse() * player.global_position
 	check(beside.x > 1.0, "through the other door (%s)" % beside)
 	check(knock < 0.6, "the car stays where it is as he climbs out through it (knock of %.2f m/s)" % knock)
