@@ -1,42 +1,64 @@
 class_name MachineView
 extends GameView
-## What the player sees as a machine: from behind it on a long pole, or from its crown.
+## What the player sees as a machine: from behind it on a long pole, from its crown, or as a
+## cameraman who follows it through the valley sees it (MachineCinema). The same cameraman films
+## the machine while it is still coming out of the ground.
 ##
 ## The gaze belongs to the world, not to the machine; when the machine turns, the picture turns
 ## with it a little later. Left alone for a while on the march it comes back behind it. The pole
 ## ends above the land, never inside it: it is held by the heights the world knows, so it does
 ## not jump at every roof.
 
+enum Film { NONE, RISE, WAKE }
+
 ## Kept in Settings as 0, 1, 2.
-const MODES: Array[StringName] = [&"behind", &"eyes"]
+const MODES: Array[StringName] = [&"behind", &"eyes", &"cinema"]
 const PITCH := Vector2(-1.22, 0.55)
 const CLEARANCE := 3.5
 ## The picture is calmer than that of a person: share of the field of view chosen in the settings.
 const LENS := 0.8
 ## Seconds without a touch after which the gaze comes back.
 const COME_BACK := 3.2
+## Nobody films from closer than this while the ground opens, metres.
+const KEEP_OFF := 72.0
+## Where a machine without a gaze of its own aims: so many metres ahead for one of height.
+const AHEAD := 4.6
 
 @export var will: MachineWill
 @export_group("Behind")
 ## Metres from the pivot to the camera at the usual distance.
-@export var back := 98.0
+@export var back := 82.0
 ## The pivot over the ground, and how far the picture is moved aside and up, so that the middle
 ## of it is free: usually, and while the ray is out.
-@export var pivot := 27.0
-@export var shoulder := Vector2(13.0, 11.0)
-@export var shoulder_armed := Vector2(19.0, 9.0)
+@export var pivot := 20.0
+@export var shoulder := Vector2(12.0, 7.0)
+@export var shoulder_armed := Vector2(18.0, 13.0)
 ## The slope the gaze comes back to.
-@export var calm_pitch := -0.2
+@export var calm_pitch := -0.05
+@export_group("Crown")
+## Place of the eye over the yoke, seen from the gaze: right, up, back.
+@export var crown_eye := Vector3(0.0, 13.0, -9.0)
 
 ## Seconds since the player last turned the picture.
 var untouched := 100.0
+## The machine is not the player's yet: its rising is filmed, or its awakening.
+var film := Film.NONE:
+	set(value):
+		if film != value:
+			film = value
+			_filmed = 0.0
+			_glance = Vector2.ZERO
+			cinema.restart()
+var cinema := MachineCinema.new()
 
 var _at := Vector3.INF
 var _heading := 0.0
 var _follow := false
 var _aimed := 0.0
 var _short := 1.0
-var _roll := 0.0
+var _filmed := 0.0
+## How far the player looks aside from what the cameraman shows, radians.
+var _glance := Vector2.ZERO
 var _shakes: Array[Dictionary] = []
 var _noise := FastNoiseLite.new()
 
@@ -64,6 +86,8 @@ func get_mode() -> StringName:
 func set_mode(mode: StringName) -> void:
 	Settings.set_value(&"gameplay", &"machine_view", maxi(MODES.find(mode), 0))
 	Settings.save_settings()
+	_glance = Vector2.ZERO
+	cinema.restart()
 	mode_changed.emit(mode)
 
 
@@ -85,9 +109,18 @@ func settle() -> void:
 	_place(0.0)
 
 
-## The way through the middle of the picture.
-func get_gaze() -> Vector3:
-	return -camera.global_basis.z
+func is_filmed() -> bool:
+	return film != Film.NONE or get_mode() == &"cinema"
+
+
+## Where the player aims from, and along which way. Filmed from somewhere else the machine aims
+## at the ground ahead of it.
+func get_sight() -> Array[Vector3]:
+	if not is_filmed() or will.driver == null:
+		return [camera.global_position, -camera.global_basis.z]
+	var ahead := HarrowLocomotion.direction(will.driver.heading)
+	var from := will.get_eye_position()
+	return [from, Vector3(ahead.x, -1.0 / AHEAD, ahead.y).normalized()]
 
 
 ## strength about 1 is a foot that lands close by.
@@ -110,8 +143,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	var turn := take_turn(delta) if is_in_charge() else Vector2.ZERO
 	untouched = 0.0 if turn.length_squared() > 1e-9 else untouched + delta
-	yaw -= turn.x
-	pitch = clampf(pitch - turn.y, PITCH.x, PITCH.y)
+	if is_filmed():
+		_glance = Vector2(clampf(_glance.x - turn.x, -2.6, 2.6), clampf(_glance.y - turn.y, -0.9, 0.9))
+		if untouched > COME_BACK:
+			_glance *= exp(-delta * 1.5)
+	else:
+		yaw -= turn.x
+		pitch = clampf(pitch - turn.y, PITCH.x, PITCH.y)
 	_go_along(delta)
 	_place(delta)
 
@@ -136,10 +174,16 @@ func _go_along(delta: float) -> void:
 
 func _place(delta: float) -> void:
 	var machine := will.get_machine() as Harrow
+	var tremble := _tremble(delta)
+	if film == Film.WAKE and machine:
+		_from_before(machine, tremble, delta)
+		return
+	if is_filmed():
+		_through_cinema(machine, tremble, delta)
+		return
 	var armed := will.driver != null and will.driver.armed
 	_aimed = move_toward(_aimed, 1.0 if armed else 0.0, delta * 0.9)
 	var level := Basis(Vector3.UP, yaw)
-	var tremble := _tremble(delta)
 	if get_mode() == &"eyes" and machine:
 		_from_crown(machine, level, tremble)
 	else:
@@ -149,6 +193,8 @@ func _place(delta: float) -> void:
 	var goal := wide + hurry - 6.0 * smoothstep(0.0, 1.0, _aimed)
 	camera.fov = goal if delta <= 0.0 else lerpf(camera.fov, goal, 1.0 - exp(-delta * 4.0))
 
+
+# --- Behind it and from its crown -------------------------------------------------------------------
 
 func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float) -> void:
 	var world := Game.world
@@ -170,7 +216,7 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	var at := middle + turned.z * far * _short
 	at.y = maxf(at.y, world.get_height(at.x, at.z) + CLEARANCE)
 	camera.global_position = at + turned * Vector3(tremble.z, tremble.x, 0.0) * 9.0
-	camera.global_basis = turned * Basis.from_euler(Vector3(tremble.x, tremble.y, tremble.z))
+	camera.global_basis = turned * Basis.from_euler(tremble)
 
 
 ## Share of the pole that stays above the land.
@@ -196,10 +242,53 @@ static func _free_share(from: Vector3, pole: Vector3) -> float:
 ## High up between the stacks, carried along by every step.
 func _from_crown(machine: Harrow, level: Basis, tremble: Vector3) -> void:
 	var yoke := machine.shown.yoke
-	var way := level * Vector3(0.0, 0.0, -1.0)
-	camera.global_position = yoke.origin + yoke.basis.y * 13.0 + way * 9.0 + Vector3.UP * tremble.x * 4.0
+	camera.global_position = yoke.origin + yoke.basis.y * crown_eye.y + level * Vector3(crown_eye.x, tremble.x * 4.0, crown_eye.z)
 	var sway := Basis(Quaternion(Vector3.UP, Vector3.UP.lerp(yoke.basis.y, 0.6).normalized()))
 	camera.global_basis = sway * level * Basis(Vector3.RIGHT, pitch) * Basis.from_euler(tremble)
+
+
+# --- Filmed by somebody else ---------------------------------------------------------------------------
+
+func _through_cinema(machine: Harrow, tremble: Vector3, delta: float) -> void:
+	_filmed += delta
+	var subject := machine if machine else will.get_rising()
+	cinema.feet.clear()
+	cinema.velocity = Vector3.ZERO
+	cinema.keep_off = 0.0 if machine else KEEP_OFF
+	if subject and subject.visible:
+		cinema.ground = Vector3(subject.shown.yoke.origin.x, subject.global_position.y, subject.shown.yoke.origin.z)
+		cinema.crown = subject.get_crown()
+		cinema.crown.y = maxf(cinema.crown.y, cinema.ground.y + 9.0)
+	else:
+		cinema.ground = will.global_position
+		cinema.crown = cinema.ground + Vector3.UP * 9.0
+	if machine:
+		for foot in machine.shown.feet:
+			cinema.feet.append(foot.origin)
+		cinema.velocity = Vector3(machine.walk.velocity.x, 0.0, machine.walk.velocity.y)
+		cinema.heading = will.driver.heading if will.driver else machine.walk.face_yaw
+	cinema.advance(delta)
+	camera.global_position = cinema.at + cinema.gaze * Vector3(tremble.z, tremble.x, 0.0) * 2.0
+	camera.global_basis = _glanced(cinema.gaze) * Basis.from_euler(tremble)
+	camera.fov = cinema.fov
+
+
+## The player looks round from where the cameraman stands.
+func _glanced(gaze: Basis) -> Basis:
+	return Basis(Vector3.UP, _glance.x) * gaze * Basis(Vector3.RIGHT, _glance.y)
+
+
+## Its first moment: seen from below, before its lamps, while they come on.
+func _from_before(machine: Harrow, tremble: Vector3, delta: float) -> void:
+	_filmed += delta
+	var yoke := machine.shown.yoke.origin
+	var side := HarrowLocomotion.direction(machine.walk.face_yaw + 0.42)
+	var near := 47.0 - 5.0 * smoothstep(0.0, 4.0, _filmed)
+	var at := Vector3(yoke.x + side.x * near, 0.0, yoke.z + side.y * near)
+	at.y = maxf(Game.world.get_height(at.x, at.z) + 5.0, machine.global_position.y + 8.0)
+	camera.global_position = at
+	camera.global_basis = _glanced(Basis.looking_at(yoke + Vector3.UP * 1.5 - at)) * Basis.from_euler(tremble)
+	camera.fov = 58.0
 
 
 func _tremble(delta: float) -> Vector3:

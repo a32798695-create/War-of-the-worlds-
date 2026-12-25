@@ -7,6 +7,9 @@ extends MachinePlayer
 ## MachineDriver sits in its place. This node goes along on the ground beneath it, so everything
 ## that follows the player follows the machine.
 
+## Seconds from standing up to the player's first order.
+const WAKES := 4.2
+
 @export var view: MachineView
 ## The rings that run over the ground: the light of the scan, the shock of a stomp.
 @export var light: MachineWave
@@ -21,6 +24,7 @@ var aim := MachineAim.new()
 
 var _machine: Harrow
 var _awake := false
+var _waking := 0.0
 var _said: Dictionary[StringName, bool] = {}
 
 
@@ -39,10 +43,40 @@ func _begin() -> void:
 		Game.machines.spawn_machine(global_position, global_rotation.y)
 
 
-## The first machine is the player's.
+## The first machine is the player's. When he has seen it rise, it wakes before his eyes.
 func _on_machine_spawned(machine: Node3D) -> void:
-	if _machine == null and machine is Harrow:
-		take(machine as Harrow)
+	if _machine != null or not machine is Harrow:
+		return
+	take(machine as Harrow)
+	if view.film == MachineView.Film.RISE:
+		_awake = false
+		view.film = MachineView.Film.WAKE
+		_waking = 0.0
+		Sfx.play_3d(&"machine_wake" if Sfx.has_sound(&"machine_wake") else &"machine_groan", _machine.shown.yoke.origin, 3.0)
+
+
+## While it rises: the machine that is still half under the ground, or null.
+func get_rising() -> Harrow:
+	var director := Game.machines as MachineDirector
+	var rising := director.get_emergence(Emergence.primary) if director and Emergence.primary else null
+	return rising.machine if rising else null
+
+
+## The first moment of a machine that has just stood up: its lamps come on, it takes breath, and
+## then it is the player's.
+func _wake_up(delta: float) -> void:
+	_waking += delta
+	_machine.breath.agitation = maxf(_machine.breath.agitation, smoothstep(0.5, 2.0, _waking) * 0.8)
+	_machine.walk.pose.caps = maxf(_machine.walk.pose.caps, smoothstep(1.0, 1.6, _waking) * (1.0 - smoothstep(2.8, 3.8, _waking)))
+	if _waking >= WAKES:
+		_hand_over()
+
+
+func _hand_over() -> void:
+	view.film = MachineView.Film.NONE
+	view.face(driver.heading)
+	_awake = true
+	took_control.emit(_machine)
 
 
 ## Take this machine over, as it stands.
@@ -61,22 +95,25 @@ func take(machine: Harrow) -> void:
 	powers.changed.connect(func(id: StringName) -> void: ability_changed.emit(id))
 	care = MachineCare.new(machine)
 	global_position = machine.global_position
-	view.face(driver.heading)
-	_awake = true
-	took_control.emit(machine)
+	if view.film != MachineView.Film.RISE:
+		_hand_over()
 
 
 func _physics_process(delta: float) -> void:
 	if _machine == null:
+		view.film = MachineView.Film.RISE if Emergence.primary else MachineView.Film.NONE
 		return
 	global_position = _machine.global_position
+	if not _awake:
+		_wake_up(delta)
 	var steers := is_in_control()
 	var stick := Input.get_vector(&"machine_left", &"machine_right", &"machine_back", &"machine_forward") if steers else Vector2.ZERO
 	driver.steer(stick.y, stick.x)
-	aim.look(view.camera.global_position, view.get_gaze(), _machine, delta)
+	var sight := view.get_sight()
+	aim.look(sight[0], sight[1], _machine, delta)
 	driver.armed = trigger.is_open()
 	# Bell and lamps go after the gaze as long as the player looks somewhere, and always with the ray.
-	var looks := view.untouched < 5.0 and not aim.in_the_sky
+	var looks := view.untouched < 5.0 and not aim.in_the_sky and not view.is_filmed()
 	driver.focus = aim.point if driver.armed or looks else Vector3.INF
 	trigger.advance(delta, aim.point)
 	horn.advance(delta)
