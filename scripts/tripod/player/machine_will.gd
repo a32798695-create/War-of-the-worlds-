@@ -56,7 +56,7 @@ func _on_machine_spawned(machine: Node3D) -> void:
 		_awake = false
 		view.film = MachineView.Film.WAKE
 		_waking = 0.0
-		Sfx.play_3d(&"machine_wake" if Sfx.has_sound(&"machine_wake") else &"machine_groan", _machine.shown.yoke.origin, 3.0)
+		Sfx.play_3d(&"machine_wake", _machine.shown.yoke.origin, 3.0)
 
 
 ## While it rises: the machine that is still half under the ground, or null.
@@ -177,7 +177,7 @@ func _try(done: bool) -> void:
 
 func switch_lamps() -> void:
 	_machine.lamps.lit = not _machine.lamps.lit
-	Sfx.play_3d(&"lamp_switch" if Sfx.has_sound(&"lamp_switch") else &"machine_lamp", _machine.shown.yoke.origin)
+	Sfx.play_3d(&"lamp_switch", _machine.shown.yoke.origin)
 	ability_changed.emit(&"lamps")
 
 

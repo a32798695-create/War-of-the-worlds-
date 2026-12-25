@@ -68,7 +68,7 @@ func sound() -> void:
 	_horn = 0.0
 	var at := machine.get_crown()
 	var ear := Game.get_focus_position()
-	Sfx.play_3d(&"horn_answer" if Sfx.has_sound(&"horn_answer") else &"machine_horn", ear + (at - ear).limit_length(900.0), 0.0, 0.94 + 0.04 * (machine.seed_value % 4))
+	Sfx.play_3d(&"horn_answer", ear + (at - ear).limit_length(900.0), 0.0, 0.94 + 0.04 * (machine.seed_value % 4))
 	Events.machine_horn.emit(machine, at)
 
 
