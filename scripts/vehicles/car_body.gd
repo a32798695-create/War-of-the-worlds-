@@ -41,6 +41,8 @@ var back := 0.0
 ## -1 left .. 1 right.
 var wheel := 0.0
 var handbrake := 0.0
+## Brakes by itself, 0..1, against its driver's will: somebody is in the way (CarWatch).
+var held := 0.0
 
 # --- What the car does ---------------------------------------------------------------------------
 var engine: CarEngine
@@ -237,7 +239,7 @@ func _drive_and_brake(step: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(8)
 	var give := 0.0
-	var stop := brake
+	var stop := maxf(brake, held)
 	var wish := signi(engine.gear)
 	if back > 0.05 and pedal < 0.05:
 		if speed > 0.8:
