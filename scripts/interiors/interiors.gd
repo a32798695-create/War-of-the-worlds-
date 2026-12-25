@@ -13,7 +13,7 @@ const KEPT := 60                   ## Houses whose doors and lamps are remembere
 const HIGHEST_LIFT := 0.14         ## Ground that stands higher above the floor keeps a house shut.
 
 ## Light on open ground that also comes from sunlit ground and clouds.
-@export var ground_share := 0.22
+@export var ground_share := 0.40
 
 var houses: Array[InteriorHouse] = []
 

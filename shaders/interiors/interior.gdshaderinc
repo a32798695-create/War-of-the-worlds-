@@ -25,7 +25,7 @@ float raised(float y) {
 // already is held back. level: main lamps, small ones, those of the room next door.
 vec3 light_of(vec4 stored, vec3 level, float exposure) {
 	float day = 9.6 * stored.r * stored.r;
-	float lamps = 3.4 * dot(stored.gba * stored.gba * stored.gba, level);
+	float lamps = 1.9 * dot(stored.gba * stored.gba * stored.gba, level);
 	return day_light * (day / ((1.0 + 0.2 * day) * exposure)) + lamp_tint * (lamps / (1.0 + 0.25 * lamps));
 }
 

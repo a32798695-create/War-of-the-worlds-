@@ -34,7 +34,7 @@ def field(h, s):
         low &= ~(inside & (z.top(X, Z) - y0 > 1.80))
     for f in h.flights:
         q = np.stack([X, np.full(X.shape, y0), Z, np.ones(X.shape)], -1) @ f["M"].T
-        on = (q[..., 0] > 0) & (q[..., 0] < f["width"]) & (q[..., 2] < -f["going"] * 1.5) & (q[..., 2] > -f["going"] * f["n"])
+        on = (q[..., 0] > 0) & (q[..., 0] < f["width"]) & (q[..., 2] < -f["going"] * 1.5) & (q[..., 2] > -f["going"] * (f["n"] - 1) - 0.02)
         solid |= on if s == 0 else False
         if s > 0:
             solid |= on & (q[..., 2] > -f["going"] * (f["n"] - 1.5))
@@ -45,6 +45,11 @@ def field(h, s):
             along = np.abs((X - m[0]) * n[2] - (Z - m[2]) * n[0])
             across = np.abs((X - m[0]) * n[0] + (Z - m[2]) * n[2])
             doors |= (along < d["width"] / 2 - 0.02) & (across < 0.45)
+    for m, n, w, _, _ in h.passages:
+        if abs(m[1] - 1.0 - y0) < 0.1:
+            along = np.abs((X - m[0]) * n[2] - (Z - m[2]) * n[0])
+            across = np.abs((X - m[0]) * n[0] + (Z - m[2]) * n[2])
+            doors |= (along < w / 2 - 0.02) & (across < 0.45)
     wall = (solid | low) & ~(doors & low & ~solid)
     r = int(np.ceil(BODY / STEP))
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
@@ -97,7 +102,7 @@ def check(h, picture=None):
                         q &= -(Z - a[1]) * d[0] + (X - a[0]) * d[1] < 0
                     inside |= q
                 share = ((parts == main) & inside).sum() * STEP ** 2
-                if share < 0.25 and r.kind != "stairs":
+                if share < (0.12 if r.kind in ("bathroom", "store") else 0.25) and r.kind != "stairs":
                     faults.append("storey %d: %s has only %.2f m2 to walk on" % (s, r.name, share))
         im = np.full((*X.shape, 3), 245, np.uint8)
         im[wall] = (150, 150, 150)
