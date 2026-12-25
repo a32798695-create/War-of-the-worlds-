@@ -16,7 +16,7 @@ extends Node
 ## capture, default 10), advance (seconds simulated first without rendering),
 ## ground (true: cam/look heights are above the terrain), hud (default false),
 ## run (expression evaluated first with Game, Events, Emergence, Settings, scene, tree,
-## RenderingServer, Input), press (list of actions held down until the picture is taken),
+## RenderingServer, Input, ResourceLoader), press (list of actions held down until the picture is taken),
 ## tell (expression evaluated and printed after the picture was taken),
 ## stand (put the player this many metres from the event, with a free view of it),
 ## at ("event" or "machine"), aim (metres above its foot to look at, default 14),
@@ -106,10 +106,10 @@ func _shots() -> Array:
 
 func _evaluate(text: String) -> Variant:
 	var expression := Expression.new()
-	if expression.parse(text, ["Game", "Events", "Emergence", "Settings", "scene", "tree", "RenderingServer", "Input"]) != OK:
+	if expression.parse(text, ["Game", "Events", "Emergence", "Settings", "scene", "tree", "RenderingServer", "Input", "ResourceLoader"]) != OK:
 		push_error("shot: %s" % expression.get_error_text())
 		return null
-	var result: Variant = expression.execute([Game, Events, Emergence, Settings, _scene, get_tree(), RenderingServer, Input], self)
+	var result: Variant = expression.execute([Game, Events, Emergence, Settings, _scene, get_tree(), RenderingServer, Input, ResourceLoader], self)
 	if expression.has_execute_failed():
 		push_error("shot: run failed: %s" % expression.get_error_text())
 		return null

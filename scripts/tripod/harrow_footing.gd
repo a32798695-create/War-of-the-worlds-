@@ -9,12 +9,18 @@ extends RefCounted
 ## Rings of candidates tried after the centre, in units of the search step.
 const RINGS := 3
 const SPOKES := 8
+## A foot this close to the wall of a house takes the house with it.
+const ON_ROOF := 2.4
+## Highest and widest house (half its width) that gives way under a foot, metres.
+const FRAIL := Vector2(12.6, 11.2)
 
 var spot := Vector3.ZERO
 var normal := Vector3.UP
 var cost := 0.0
 ## Tallest obstacle on the last checked path, metres over the straight line.
 var climb := 0.0
+## While true a house that gives way counts as ground.
+var treads := false
 
 var _config: HarrowConfig
 var _rig: HarrowRig
@@ -36,6 +42,31 @@ func refresh(center: Vector3) -> void:
 	if _blockers_at.distance_squared_to(center) > 625.0:
 		_blockers_at = center
 		_blockers = Game.world.get_blockers(center, 105.0)
+
+
+## Something near has fallen: look again.
+func forget() -> void:
+	_blockers_at = Vector3.INF
+
+
+## Top of the house a foot would tread down at a point, or -INF.
+func roof_under(at: Vector3) -> float:
+	var house := house_under(at)
+	return -INF if house.is_empty() else house[5]
+
+
+## The house a foot would tread down at a point: x, z, half width, half depth, yaw, top. Empty if
+## there is none.
+func house_under(at: Vector3) -> PackedFloat32Array:
+	for i in range(0, _blockers.size(), 6):
+		if absf(_blockers[i] - at.x) < 24.0 and absf(_blockers[i + 1] - at.z) < 24.0 and distance_to_box(at.x, at.z, _blockers, i) < ON_ROOF and _gives_way(i):
+			return _blockers.slice(i, i + 6)
+	return PackedFloat32Array()
+
+
+## Whether a building is low and small enough to give way: halls, towers and churches are not.
+func _gives_way(i: int) -> bool:
+	return _blockers[i + 5] - Game.world.get_height(_blockers[i], _blockers[i + 1]) < FRAIL.x and maxf(_blockers[i + 2], _blockers[i + 3]) < FRAIL.y
 
 
 ## Buildings within about 100 m of the machine, as get_blockers() of the world.
@@ -92,6 +123,11 @@ func _try(at: Vector3, wanted: Vector3, center: Vector3, other_a: Vector3, other
 		return
 	for i: int in _near:
 		var d := distance_to_box(at.x, at.z, _blockers, i)
+		if treads and _gives_way(i):
+			# Right on it or clear of it, but not half against its wall.
+			if d > ON_ROOF and d < _config.wall_margin:
+				score += 0.35
+			continue
 		if d < 1.2:
 			return
 		if d < _config.wall_margin:

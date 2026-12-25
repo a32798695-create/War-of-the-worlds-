@@ -157,6 +157,17 @@ func lowest_yoke(flat: float) -> float:
 	return sqrt(maxf(reach.x * reach.x - h * h, 0.0)) - _pin_y
 
 
+## Where the coxa of a leg turns, in the world.
+func pin_of(leg: int, yoke: Transform3D) -> Vector3:
+	return yoke.origin + yoke.basis * _leg_basis[leg] * Vector3(_pin_r, _pin_y, 0.0)
+
+
+## How far beside that pin an ankle has to stay that hangs `fall` metres below it, or the leg
+## would fold past its limit.
+func least_beside(fall: float) -> float:
+	return sqrt(maxf(reach.x * reach.x - fall * fall, 0.0)) + _hinge_x
+
+
 ## World position of a hip hinge for a yoke and an ankle: the coxa always faces
 ## the ankle.
 func hinge_of(leg: int, yoke: Transform3D, ankle: Vector3) -> Vector3:
