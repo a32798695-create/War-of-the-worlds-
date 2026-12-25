@@ -154,3 +154,30 @@ func test_stepping_aside_is_cheap() -> void:
 	var took := (Time.get_ticks_usec() - began) / 50.0
 	print("%d people look out for each other in %.0f microseconds, ten times a second" % [keys.size(), took])
 	check(took < 2500.0, "takes %.0f microseconds" % took)
+
+
+## Somebody who gave up their place to help another keeps no hold on any place, whoever calls them next.
+func test_who_helps_books_no_place() -> void:
+	await _start()
+	var crowd := people.crowd
+	var here: CrowdPlace
+	var who := -1
+	for i in crowd.count:
+		here = crowd.places[crowd.home[i]]
+		if crowd.mode[i] > CrowdState.Mode.INSIDE and here.spots.size() > 3:
+			who = i
+			break
+	check(who >= 0, "somebody is out of doors")
+	crowd._release_spot(who)
+	crowd._errand(who, 0, CrowdDaily.Plan.CHAT)
+	crowd.startle(who, crowd.where(who) + Vector3.FORWARD * 8.0, 60.0)
+	var used := here.spot_used.duplicate()
+	used[1] += 1
+	here.spot_used[1] += 1
+	# As in _trip(): from now on the goal is a person or a shelter.
+	crowd.goal[who] = 1
+	crowd.call_out(who)
+	check_eq(here.spot_used, used, "nobody else's place is given away")
+	crowd.goal[who] = crowd.count - 1
+	crowd.start_leaving(who)
+	check_eq(here.spot_used, used, "nor one that is none")
