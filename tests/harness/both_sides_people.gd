@@ -306,9 +306,12 @@ func goes_on() -> void:
 	if _left_at != Vector3.ZERO:
 		_main.expect(_player.global_position.distance_to(_left_at) < 0.6, "at the place where one had left (%.1f m)" % _player.global_position.distance_to(_left_at))
 	if _car >= 0:
+		# Either as a thing of the world again, or still as the car that was driven.
 		var object := Game.world.get_object(_car)
-		_main.expect(object.place.origin.distance_to(_car_at) < 1.0 or Game.vehicles.get_vehicles().any(func(c: Node3D) -> bool: return c.global_position.distance_to(_car_at) < 1.0),
-				"and the car stands where it was parked (%.1f m)" % object.place.origin.distance_to(_car_at))
+		var off := object.place.origin.distance_to(_car_at) if object else INF
+		for car in Game.vehicles.get_vehicles():
+			off = minf(off, car.global_position.distance_to(_car_at))
+		_main.expect(off < 1.0, "and the car stands where it was parked (%.1f m)" % off)
 	await _main.picture("back_again")
 
 
