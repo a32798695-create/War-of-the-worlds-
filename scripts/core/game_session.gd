@@ -316,7 +316,8 @@ func _apply_machine_chapter() -> void:
 		&"march":
 			_skip_into(EmergenceEvent.Phase.COMPLETE, 1.0)
 		&"quiet":
-			pass
+			# No storm; but nobody strolls about between legs like these.
+			Game.population.catch_up(Game.player.global_position, 0.6)
 		_:
 			_skip_into(EmergenceEvent.Phase.EMERGENCE, Game.config.rising_from)
 
