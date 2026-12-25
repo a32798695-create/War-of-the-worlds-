@@ -1,6 +1,6 @@
 class_name MachineCinema
 extends RefCounted
-## A cameraman who follows the machine through the valley: he stands in a street, at a window, on
+## A camera operator who follows the machine through the valley: stands in a street, at a window, on
 ## a slope, right beside a foot, or hangs in the air, keeps the machine in the picture and moves on
 ## every few seconds.
 ##

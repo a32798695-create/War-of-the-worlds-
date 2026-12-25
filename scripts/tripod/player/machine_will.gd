@@ -44,7 +44,7 @@ func _begin() -> void:
 		Game.machines.spawn_machine(global_position, global_rotation.y)
 
 
-## The first machine is the player's. When he has seen it rise, it wakes before his eyes.
+## The first machine is the player's. When they have seen it rise, it wakes before their eyes.
 func _on_machine_spawned(machine: Node3D) -> void:
 	if _machine != null or not machine is Harrow:
 		return
@@ -92,6 +92,9 @@ func _hand_over() -> void:
 ## Take this machine over, as it stands.
 func take(machine: Harrow) -> void:
 	_machine = machine
+	if Game.chapter == &"march" and Game.resume_state.is_empty():
+		# Nobody has seen how it came here: let it stand ready to walk, one leg ahead.
+		machine.start_at(machine.global_position, machine.walk.face_yaw)
 	machine.thinking = false
 	machine.brain.pilot.stop()
 	machine.walk.hold = false

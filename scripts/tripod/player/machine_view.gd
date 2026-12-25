@@ -33,6 +33,8 @@ const AHEAD := 4.6
 @export var pivot := 20.0
 @export var shoulder := Vector2(12.0, 7.0)
 @export var shoulder_armed := Vector2(18.0, 13.0)
+## While it stamps the camera goes far enough aside to see the foot in front of the bell.
+@export var shoulder_stomp := Vector2(30.0, 9.0)
 ## The slope the gaze comes back to.
 @export var calm_pitch := -0.05
 @export_group("Crown")
@@ -56,6 +58,7 @@ var _at := Vector3.INF
 var _heading := 0.0
 var _follow := false
 var _aimed := 0.0
+var _stamped := 0.0
 var _short := 1.0
 var _lift := 0.0
 ## Buildings near the camera, and where it was when they were asked for.
@@ -212,7 +215,8 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	_at.z = lerpf(_at.z, foot.z, 1.0 - exp(-delta * 3.4))
 	_at.y = lerpf(_at.y, foot.y, 1.0 - exp(-delta * 1.5))
 	var turned := level * Basis(Vector3.RIGHT, pitch)
-	var aside := shoulder.lerp(shoulder_armed, smoothstep(0.0, 1.0, _aimed))
+	_stamped = move_toward(_stamped, 1.0 if will.powers != null and will.powers.is_stomping() else 0.0, delta * 0.8)
+	var aside := shoulder.lerp(shoulder_armed, smoothstep(0.0, 1.0, _aimed)).lerp(shoulder_stomp, smoothstep(0.0, 1.0, _stamped))
 	var middle := _at + Vector3.UP * (pivot + aside.y) + level.x * aside.x
 	var far := back * float(Settings.get_value(&"gameplay", &"machine_distance"))
 	# Nearer at once when a hill comes in between, farther out again slowly.
