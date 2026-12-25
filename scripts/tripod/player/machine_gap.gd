@@ -27,6 +27,12 @@ var aloft := 6.5
 var _goal := 6.5
 var _pace := 0.0
 var _due := 0.0
+var _jumps := true
+
+
+## The picture is cut to another place: be at the best one at once.
+func cut() -> void:
+	_jumps = true
 
 
 ## For a camera behind the machine, `high` over the sea and with `at` as its pivot. level is the
@@ -56,10 +62,14 @@ func go_beside(machine: Harrow, level: Basis, pitch: float, at: Vector3, high: f
 ## For the eye at the crown: from is the place on the machine's axis beside which it moves.
 func go_aloft(machine: Harrow, level: Basis, pitch: float, from: Vector3, usual: float, delta: float) -> float:
 	_due -= delta
-	if _due <= 0.0 or delta <= 0.0:
+	_jumps = _jumps or delta <= 0.0
+	if _jumps:
+		aloft = usual
+	if _due <= 0.0 or _jumps:
 		_due = OFTEN
 		_goal = _best_aloft(machine, level, tan(pitch), from, usual)
-	if delta <= 0.0:
+	if _jumps:
+		_jumps = false
 		aloft = _goal
 		_pace = 0.0
 	_pace = move_toward(_pace, clampf((_goal - aloft) * 1.1, -PACE, PACE), GAIN * delta)

@@ -10,7 +10,7 @@ const PLUME := preload("res://effects/tripod/machine_plume.tscn")
 ## What the ribbon of a crown would have to change: colour of fresh and of old smoke, the glow at its
 ## foot, how thick its middle is, and how much of it has thinned out at the end.
 const LOOKS: Dictionary[Kind, Dictionary] = {
-	Kind.SMOKE: {&"fresh": Color(0.15, 0.135, 0.125), &"stale": Color(0.27, 0.26, 0.255), &"ember": Color(5.0, 1.7, 0.35), &"heart": 1.7, &"thins": 0.5},
+	Kind.SMOKE: {&"fresh": Color(0.15, 0.135, 0.125), &"stale": Color(0.27, 0.26, 0.255), &"ember": Color(1.7, 1.0, 0.4), &"heart": 1.7, &"thins": 0.5},
 	Kind.STEAM: {&"fresh": Color(0.93, 0.94, 0.95), &"stale": Color(0.80, 0.82, 0.84), &"ember": Color.BLACK, &"heart": 2.0, &"thins": 0.8},
 }
 ## Upward speed, m/s, share of the wind they drift with, and size: steeper and broader than behind a
