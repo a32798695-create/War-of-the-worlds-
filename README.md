@@ -1,11 +1,17 @@
 # Hollow Ground
 
-An original first-person invasion game for phones, made with Godot 4.8.
+An original invasion game for phones, made with Godot 4.8. One valley, two ways to live
+through the same day.
 
 Something has been asleep under the Corrow Valley for a very long time. One autumn
 afternoon the sky goes black, lightning strikes the same patch of ground 26 times,
-and three minutes later the ground opens. You cannot fight what climbs out. Explore,
-watch, warn people, hide, and get out.
+and three minutes later the ground opens.
+
+- **HUMAN.** You cannot fight what climbs out. Explore the valley, go into its houses, take a
+  car, warn people, hide, and get out.
+- **TRIPOD.** You are what climbs out: fifty metres tall, on three legs. Walk through the same
+  valley, call the others with your horn, search it with your lamps, burn it with your ray, and
+  watch it run.
 
 Story, machine, places, sounds and pictures are original work. Nothing is taken from
 a film, series or other game.
@@ -46,22 +52,43 @@ Capabilities*, connect the iPhone and press *Run*. An iPhone XS or newer is need
 
 ## Controls
 
-| Touch | |
+**Play** in the main menu opens a page with two large cards, one for each side. The game
+remembers which one you chose. In all three layouts the thumb on the free half of the
+picture turns the camera, two fingers change its distance, and the button with the eye
+changes the view.
+
+| On foot | |
 |---|---|
-| Thumb on one side | Walk. Push past the ring to run, and you keep running. Tap to stop. |
-| Thumb on the other side | Look around, anywhere on that half |
+| Thumb on the left | Walk. Push past the ring to run, and you keep running. Tap to stop. |
 | Buttons | Jump, crouch, use, field glasses, map, pause |
-| Field glasses | Tap to raise them, hold for a quick look, pull two fingers apart to come closer |
-| Only when useful | Lamp in the dark, flare, shout to people in danger, drink when out of breath |
+| Only when useful | Open a door, sit down, switch, get into a car, lamp in the dark, flare, shout to people in danger, drink when out of breath |
+| View | From behind, or through your own eyes |
+
+| At the wheel | |
+|---|---|
+| Steering | Two arrows, a wheel, or tilting the phone (**Settings, Touch**) |
+| Pedals | Accelerator, brake, reverse, handbrake |
+| Buttons | Lights, horn, get out |
+| View | From behind, or from the driver's seat |
+
+| As the machine | |
+|---|---|
+| Thumb on the left | Up to walk, down to step back, sideways to turn. The farther, the faster. |
+| Large button | Hold to charge the ray and burn where the mark is. Then it has to cool. |
+| Buttons | Horn and its four signals, search lamps, scan, stamp, long strides, halt |
+| View | From behind, from the crown, or as a film sees it |
 
 Size, strength, look speed and left-handed play are under **Settings, Touch**. A
 gamepad or keyboard works too and hides the touch controls while you use it.
 
-The story takes about a quarter of an hour, from the first gauge to the road out of the
-valley. In **Free Roam** nothing happens until you let it begin from the pause menu.
+The story on foot takes about a quarter of an hour, from the first gauge to the road out of
+the valley. The machine's own way through the valley begins with its climb out of the ground.
+Both sides have a chapter without any goals: **Free Roam** on foot, where nothing happens until
+you let it begin from the pause menu, and **Quiet Valley** as the machine.
 
-The game saves itself. When a call comes in or the phone closes the app, choose
-**Continue** in the menu and you stand where you stood, at the same second.
+The game saves itself, one day for each side. When a call comes in or the phone closes the
+app, choose **Continue** on the card and you stand where you stood, at the same second: in a
+bedroom, at the wheel, or in the middle of a stride.
 
 ## Build it yourself
 
@@ -72,6 +99,7 @@ export templates. On Linux, `godot` must be on the path.
 tools/common/import.sh                 # once, and after adding files
 godot --path .                         # play on this computer
 godot --path . -- --chapter=storm      # start later: lightning, wait, emergence, invasion
+godot --path . -- --mode=tripod --chapter=march    # as the machine: rising, march, quiet
 tools/common/package_android.sh        # makes build/phone/HollowGround.apk and checks it
 ```
 
@@ -85,7 +113,9 @@ update that is signed with the same key as the first install, so keep one key.
 |---|---|
 | `tools/common/check.sh` | Loads every script, shader, scene and resource |
 | `tools/common/test.sh [filter]` | Automatic tests |
+| `tools/common/both_sides.sh` | Plays both sides with fingers only, from the main menu: a house up to its bedroom, a car, the machine with every button, and both saved days |
 | `tools/common/playthrough.sh` | A computer player plays the story to the end and reports where it got stuck |
+| `tools/tripod/tour.sh`, `tools/vehicles/tour.sh` | Long automatic tours of the machine and of every kind of car, with pictures |
 | `tools/common/soak.sh` | Runs the whole event and checks its clock: 26 strikes, 180 s, 120 s |
 | `tools/common/perf.sh` | Time and memory per picture, against what a phone can take |
 | `PHONE=1 tools/common/shot.sh ...` | Pictures in a phone's screen shape, with their cost |
@@ -96,7 +126,8 @@ update that is signed with the same key as the first install, so keep one key.
 | `tools/common/test_export.sh` | Plays the exported game, the way a phone gets it |
 
 How the game is put together, who owns which files and what a phone can take is in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The two sides, the houses, the cars and the
+machine one plays are described in [docs/UPDATE_2.md](docs/UPDATE_2.md).
 
 ## Sources and licences
 
