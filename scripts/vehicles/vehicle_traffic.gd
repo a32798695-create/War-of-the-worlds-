@@ -22,9 +22,7 @@ const SIGHT := 240.0
 
 var cars: Array[TrafficCar] = []
 
-var _graph: RoadGraph
-var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
-var _rng := RandomNumberGenerator.new()
+var _roads: TrafficRoads
 var _driver := TrafficDriver.new(self)
 ## Car -> the last two points of its way.
 var _ends: Dictionary[TrafficCar, Vector2i] = {}
@@ -48,26 +46,17 @@ func _ready() -> void:
 
 
 func prepare() -> void:
-	_rng.seed = 4711
-	_graph = Game.world.get_road_graph()
-	if _graph == null:
+	var graph := Game.world.get_road_graph()
+	if graph == null:
 		return
-	for i in _graph.points.size():
-		var cell := _cell(_graph.points[i])
-		if not _cells.has(cell):
-			_cells[cell] = PackedInt32Array()
-		_cells[cell].append(i)
-		if i % 1500 == 1499:
-			await get_tree().process_frame
-
-
-static func _cell(at: Vector3) -> Vector2i:
-	return Vector2i(floori(at.x / 128.0), floori(at.z / 128.0))
+	var roads := TrafficRoads.new(graph)
+	await roads.survey(get_tree())
+	_roads = roads
 
 
 func _physics_process(delta: float) -> void:
 	var focus := fleet.get_focus()
-	if _graph == null or focus == null:
+	if _roads == null or focus == null:
 		return
 	_turn += 1
 	if not cars.is_empty():
@@ -103,7 +92,8 @@ func look_ahead(car: TrafficCar, again := 0.1) -> void:
 
 ## Of two cars whose ways cross: the one on the wider road, else the one that comes from the right.
 func goes_first(other: TrafficCar, car: TrafficCar) -> bool:
-	var wide := _graph.half[_ends[other].x] - _graph.half[_ends[car].x]
+	var half := _roads.graph.half
+	var wide := half[_ends[other].x] - half[_ends[car].x]
 	if absf(wide) > 0.4:
 		return wide > 0.0
 	return (other.global_position - car.global_position).dot(car.global_basis.x) > 0.0
@@ -111,49 +101,17 @@ func goes_first(other: TrafficCar, car: TrafficCar) -> bool:
 
 ## Half the width of the road at a place.
 func half_at(at: Vector3) -> float:
-	var i := _graph.nearest_point(at, 2)
-	return _graph.half[i] if i >= 0 else 3.0
+	return _roads.half_at(at)
 
 
-## Another piece of road at the end of its way: mostly straight on, sometimes round a corner.
+## Another piece of road at the end of its way.
 func _go_on(car: TrafficCar) -> void:
-	var ends := _ends[car]
 	var points := PackedVector3Array()
 	var fast := PackedFloat32Array()
-	for n in 14:
-		var next := _choose(ends.x, ends.y)
-		if next < 0:
-			break
-		points.append(_lane(ends.x, ends.y, next))
-		fast.append(_graph.pace[ends.y] * 0.94)
-		ends = Vector2i(ends.y, next)
-	_ends[car] = ends
+	_ends[car] = _roads.go_on(_ends[car], 14, points, fast)
 	if not points.is_empty():
 		car.go_on(points, fast)
 		car.unseen = 0.0
-
-
-func _lane(before: int, at: int, after: int) -> Vector3:
-	var way := _graph.points[after] - _graph.points[before]
-	way.y = 0.0
-	return _graph.lane_at(at, way.normalized())
-
-
-func _choose(before: int, at: int) -> int:
-	var came := (_graph.points[at] - _graph.points[before]).normalized()
-	var best := -1
-	var most := -INF
-	for next in _graph.neighbors(at):
-		if next == before or not _graph.may_drive(at, next):
-			continue
-		var straight := came.dot((_graph.points[next] - _graph.points[at]).normalized())
-		if straight < -0.1:
-			continue
-		var wish := straight + _graph.half[next] * 0.04 + _rng.randf() * 0.75
-		if wish > most:
-			most = wish
-			best = next
-	return best
 
 
 # --- Who drives ----------------------------------------------------------------------------------------------------
@@ -237,7 +195,7 @@ func _set_out(here: Vector3) -> void:
 	var road := _find_road(here)
 	if road.x < 0:
 		return
-	var at := _graph.points[road.x]
+	var at := _roads.graph.points[road.x]
 	for object in Game.world.find_objects(KINDS, at, 260.0):
 		if object.moved or not object.is_sound() or fleet.get_look(object.model) == null or object.place.origin.distance_to(here) < INNER or _is_seen(object.place.origin):
 			continue
@@ -268,16 +226,9 @@ func _send(car: TrafficCar, here: Vector3) -> bool:
 
 
 func _begin(car: TrafficCar, road: Vector2i) -> bool:
-	var points := PackedVector3Array([_lane(road.x, road.x, road.y)])
-	var fast := PackedFloat32Array([_graph.pace[road.x]])
-	var ends := road
-	for n in 16:
-		var next := _choose(ends.x, ends.y)
-		if next < 0:
-			break
-		points.append(_lane(ends.x, ends.y, next))
-		fast.append(_graph.pace[ends.y] * 0.94)
-		ends = Vector2i(ends.y, next)
+	var points := PackedVector3Array([_roads.lane(road.x, road.x, road.y)])
+	var fast := PackedFloat32Array([_roads.graph.pace[road.x]])
+	var ends := _roads.go_on(road, 16, points, fast)
 	if points.size() < 5:
 		return false
 	_ends[car] = ends
@@ -288,19 +239,17 @@ func _begin(car: TrafficCar, road: Vector2i) -> bool:
 
 ## Two points of a road out of sight, that lead roughly towards the player and where nobody is.
 func _find_road(here: Vector3) -> Vector2i:
+	var graph := _roads.graph
 	for attempt in 6:
-		var a := _rng.randf() * TAU
-		var spot := here + Vector3(sin(a), 0.0, cos(a)) * _rng.randf_range(INNER + 30.0, OUTER - 30.0)
-		var cell: PackedInt32Array = _cells.get(_cell(spot), PackedInt32Array())
-		if cell.is_empty():
+		var i := _roads.somewhere(here, INNER + 30.0, OUTER - 30.0)
+		if i < 0:
 			continue
-		var i := cell[_rng.randi() % cell.size()]
-		var at := _graph.points[i]
+		var at := graph.points[i]
 		var far := at.distance_to(here)
 		if far < INNER or far > OUTER or _is_seen(at) or _is_taken(at):
 			continue
-		for next in _graph.neighbors(i):
-			if _graph.may_drive(i, next) and (_graph.points[next] - at).dot(here - at) > 0.0:
+		for next in graph.neighbors(i):
+			if graph.may_drive(i, next) and (graph.points[next] - at).dot(here - at) > 0.0:
 				return Vector2i(i, next)
 	return Vector2i(-1, -1)
 
@@ -330,8 +279,7 @@ func drop(car: TrafficCar) -> void:
 # --- When the machines come -----------------------------------------------------------------------------------------
 
 func _scare(car: TrafficCar) -> void:
-	var i := _graph.nearest_point(car.global_position, 2) if _graph else -1
-	car.flee(_graph.half[i] * 0.5 if i >= 0 else 1.6)
+	car.flee(_roads.half_at(car.global_position) * 0.5 if _roads else 1.6)
 
 
 func _on_alarm(at: Vector3, radius: float, level: float) -> void:
@@ -353,30 +301,29 @@ func _on_footfall(_machine: Node3D, at: Vector3, _strength: float) -> void:
 
 ## Cars left on the roads before the player gets there: at the side, across the lane, at odd angles.
 func _strew(here: Vector3) -> void:
+	var graph := _roads.graph
+	var rng := _roads.rng
 	for attempt in 8:
-		var a := _rng.randf() * TAU
-		var spot := here + Vector3(sin(a), 0.0, cos(a)) * _rng.randf_range(INNER, 1500.0)
-		var cell: PackedInt32Array = _cells.get(_cell(spot), PackedInt32Array())
-		if cell.is_empty():
+		var i := _roads.somewhere(here, INNER, 1500.0)
+		if i < 0:
 			continue
-		var i := cell[_rng.randi() % cell.size()]
-		var at := _graph.points[i]
-		if _graph.half[i] < 2.6 or at.distance_to(here) < INNER or _is_seen(at):
+		var at := graph.points[i]
+		if graph.half[i] < 2.6 or at.distance_to(here) < INNER or _is_seen(at):
 			continue
-		for next in _graph.neighbors(i):
-			if not _graph.may_drive(i, next):
+		for next in graph.neighbors(i):
+			if not graph.may_drive(i, next):
 				continue
 			for object in Game.world.find_objects(KINDS, at, 380.0):
 				if object.moved or not object.is_sound() or object.place.origin.distance_to(here) < INNER or _is_seen(object.place.origin):
 					continue
-				var way := (_graph.points[next] - at).normalized()
+				var way := (graph.points[next] - at).normalized()
 				# Farther out than one drives: past it there is room for a car.
-				var place := _graph.lane_at(i, way) + way.cross(Vector3.UP) * (_graph.half[i] * 0.5 - 0.7)
+				var place := graph.lane_at(i, way) + way.cross(Vector3.UP) * (graph.half[i] * 0.5 - 0.7)
 				place.y = Game.world.get_floor_height(place.x, place.z)
-				var turn := Basis.looking_at(way.rotated(Vector3.UP, _rng.randfn(0.0, 0.28)), Game.world.get_normal(place.x, place.z))
+				var turn := Basis.looking_at(way.rotated(Vector3.UP, rng.randfn(0.0, 0.28)), Game.world.get_normal(place.x, place.z))
 				# Most left in a hurry: door open, some with their lamps still on.
-				if Game.world.place_object(object.id, Transform3D(turn, place)) and _rng.randf() < 0.7:
-					_open[object.id] = [place, _rng.randf() < 0.6]
+				if Game.world.place_object(object.id, Transform3D(turn, place)) and rng.randf() < 0.7:
+					_open[object.id] = [place, rng.randf() < 0.6]
 				return
 
 
