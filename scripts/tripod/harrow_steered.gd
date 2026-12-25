@@ -17,8 +17,11 @@ const STAMP_LIFT := 17.0
 const STAMP_SECONDS := 2.1
 ## The feet stand so much farther apart in long strides, metres.
 const SPREAD := 5.0
-## A foot is lifted before it comes closer to its own hip than this, seen from above.
+## A foot is lifted before it comes closer to its own hip than this, seen from above: standing,
+## and more for every m/s.
 const HIP_ROOM := 9.5
+const HIP_ROOM_FAST := 0.32
+const WIDEST_BOW := 13.0
 
 ## True while a hand steers.
 var driven := false
@@ -36,8 +39,8 @@ var drive := 1.7
 var brakes := 2.3
 var grip := 3.0
 ## Fastest turn of the stance, rad/s, and how quickly it builds up; the same for the bell.
-var spin_limit := 0.30
-var spin_gain := 0.45
+var spin_limit := 0.42
+var spin_gain := 0.6
 var ring_rate := 0.42
 var ring_gain := 0.30
 
@@ -104,9 +107,28 @@ func _drive(dt: float) -> void:
 	var want := Vector2.ZERO if hold else desired * _brake
 	velocity = ahead * _towards(velocity.dot(ahead), want.dot(ahead), dt) + aside * move_toward(velocity.dot(aside), want.dot(aside), grip * dt)
 	center += velocity * dt
-	var want_rate := clampf(spin + _misaligned() * 0.8, -spin_limit, spin_limit)
+	var lag := _misaligned()
+	# Standing, a foot is not worth moving for the last few degrees.
+	if spin == 0.0 and absf(lag) < 0.09 and velocity.length_squared() < 0.5:
+		lag = 0.0
+	var want_rate := clampf(spin + lag * 0.9, -spin_limit, spin_limit)
 	yaw_rate = move_toward(yaw_rate, 0.0 if hold else want_rate * _brake, spin_gain * dt)
 	yaw += yaw_rate * dt
+
+
+## How far the stance is behind the heading, radians, positive to the left. Three legs look alike
+## every 60 degrees: whichever leg was nearest to the front stays there as long as it keeps up.
+func _misaligned() -> float:
+	if not driven:
+		return super()
+	if not _aligned or absf(angle_difference(yaw, heading + _align)) > SIXTH * 0.85:
+		_align = roundf(angle_difference(heading, yaw) / SIXTH) * SIXTH
+		_aligned = true
+	return angle_difference(yaw, heading + _align)
+
+
+func get_lag() -> float:
+	return _misaligned()
 
 
 func _towards(speed: float, goal: float, dt: float) -> float:
@@ -156,10 +178,13 @@ func _schedule(dt: float) -> void:
 		var off := foot - home
 		var along := off.dot(flow / speed) if moves else 0.0
 		var aside := (off - flow / speed * along).length() if moves else off.length()
+		# Only a leg that is left behind is in need, not one that has just reached far ahead.
 		var far := 1.0 + (foot.distance_to(body) - 41.0 - 6.0 * stretch) * 0.25
+		if moves and (foot - body).dot(flow) > 0.0:
+			far = 0.0
 		# A foot that ends up under its own hip could not be lifted any more.
 		var pin := _rig.pin_of(i, pose.yoke)
-		var folded := 1.0 + maxf((_rig.reach.x + 2.4 - _span[i]) * 0.3, (HIP_ROOM - foot.distance_to(Vector2(pin.x, pin.z))) * 0.14)
+		var folded := 1.0 + maxf((_rig.reach.x + 2.4 - _span[i]) * 0.3, (HIP_ROOM + HIP_ROOM_FAST * speed - foot.distance_to(Vector2(pin.x, pin.z))) * 0.14)
 		var need := maxf(maxf(maxf(-along / maxf(_half_sweep(speed), 3.6), aside / (5.5 if moves else 4.4)), far), folded)
 		strain = maxf(strain, maxf(maxf(-along / (13.0 + 4.0 * stretch), aside / 10.0), maxf(far, folded)))
 		if need > worst and step.stance_time > 0.3:
@@ -214,24 +239,37 @@ func _send(leg: int, wanted: Vector2, ahead: Vector2, turn: float, later: float,
 	_roof[leg] = footing.roof_under(steps[leg].to.origin) if footing.treads else -INF
 	footing.treads = false
 	if driven:
-		_swing_wide(leg, ahead, turn)
+		_swing_wide(leg, ahead, turn, seconds, unload)
 
 
-## Half way through a step the foot is high and passes its own hip. Lead it past in a bow that is
-## wide enough for the folded leg, however the machine turns meanwhile.
-func _swing_wide(leg: int, ahead: Vector2, turn: float) -> void:
+## Half way through a step the foot is high, and in a fast walk or a turn it can come close to its
+## own hip, where the leg would have to fold too far. Lead it past in a bow that is wide enough.
+func _swing_wide(leg: int, ahead: Vector2, turn: float, seconds: float, unload: float) -> void:
 	var step := steps[leg]
-	var there := center.lerp(ahead, 0.55)
-	var yoke := Transform3D(Basis(Vector3.UP, lerpf(yaw, turn, 0.55)), Vector3(there.x, height, there.y))
-	var pin := _rig.pin_of(leg, yoke)
-	var middle := (step.from.origin + step.to.origin) * 0.5
-	var out := Vector3(middle.x - pin.x, 0.0, middle.z - pin.z)
-	var need := _rig.least_beside(pin.y - middle.y - step.apex) + 2.0
-	var home := Vector3(pin.x - there.x, 0.0, pin.z - there.y).normalized()
-	var have := out.length()
-	# Close to the hip itself only the direction of the leg tells where outside is.
-	var beside := (out / maxf(have, 0.01)).lerp(home, 1.0 - smoothstep(4.0, 12.0, have)).normalized()
-	step.bow = beside * maxf(need - out.dot(beside), 0.8 + step.apex * 0.13)
+	var over := (step.from.origin + step.to.origin) * 0.5
+	var beside := Vector3(over.x - (center.x + ahead.x) * 0.5, 0.0, over.z - (center.y + ahead.y) * 0.5)
+	var way := step.to.origin - step.from.origin
+	way.y = 0.0
+	if way.length_squared() > 100.0:
+		# Out to the side of its own way, not along it.
+		var across := Vector3(-way.z, 0.0, way.x).normalized()
+		var off := beside.dot(across)
+		beside = across * (signf(off) if absf(off) > 1.0 else 1.0)
+	beside = beside.normalized()
+	var most := 0.8 + step.apex * 0.13
+	for k in 8:
+		var t := 0.2 + k * 0.08
+		var there := center.lerp(ahead, (unload + t * step.duration) / (unload + seconds))
+		var pin := _rig.pin_of(leg, Transform3D(Basis(Vector3.UP, lerpf(yaw, turn, t)), Vector3(there.x, height, there.y)))
+		var foot := HarrowStep.swing(step.from, step.to, t, step.apex, Vector3.ZERO, step.square).origin
+		var out := Vector3(foot.x - pin.x, 0.0, foot.z - pin.z)
+		var need := _rig.least_beside(pin.y - foot.y) + 1.5
+		var room := out.length_squared() - need * need
+		if room >= 0.0:
+			continue
+		var along := out.dot(beside)
+		most = maxf(most, (sqrt(along * along - room) - along) / maxf(sin(HarrowStep.travel(t, step.square) * PI), 0.35))
+	step.bow = beside * minf(most, WIDEST_BOW)
 
 
 func _strength_of(leg: int) -> float:

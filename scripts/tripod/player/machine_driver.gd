@@ -16,10 +16,15 @@ const PACE_BACK := 5.0
 const PACE_STRIDES := 17.0
 ## With the ray gathered it only creeps.
 const PACE_ARMED := 4.0
-## Fastest turn, rad/s, how it builds up, and the pull to the side (m/s²) that a fast walk allows.
-const TURN := 0.44
+## Fastest turn, rad/s, and how it builds up.
+const TURN := 0.38
 const TURN_GAIN := 0.55
-const PULL := 2.4
+## The outer leg of a turn has the longest way. It walks at most this fast (m/s), so many metres
+## from the middle: the faster the machine, the wider its turns.
+const OUTER := 16.5
+const ARM := 27.0
+## A hard turn costs this share of the speed.
+const TURN_COSTS := 0.4
 ## Braking, m/s²: let go of the stick, or ordered to halt.
 const COAST := 2.0
 const HALT := 3.3
@@ -134,7 +139,7 @@ func advance(dt: float) -> void:
 	_turn(0.0 if stands and not armed else right, dt)
 	var speed := 0.0
 	if not stands:
-		speed = pace_of(forward)
+		speed = pace_of(forward) * (1.0 - TURN_COSTS * absf(right) * smoothstep(0.3, 0.8, absf(forward)))
 		if forward < 0.0:
 			speed = -minf(speed, PACE_BACK)
 		elif strides > 0.0:
@@ -150,8 +155,9 @@ func advance(dt: float) -> void:
 
 
 func _turn(push: float, dt: float) -> void:
-	var fast := walk.velocity.length()
-	var most := minf(TURN, PULL / maxf(fast, 0.1))
+	var most := clampf((OUTER - walk.velocity.length()) / ARM, 0.06, TURN)
+	# It turns no faster than its legs come round.
+	most *= clampf(remap(-walk.get_lag() * signf(push), 0.35, 0.8, 1.0, 0.0), 0.0, 1.0)
 	var gain := TURN_GAIN * (1.6 if push == 0.0 else 1.0)
 	# A yaw grows to the left.
 	turning = move_toward(turning, -push * most, gain * dt)
@@ -175,7 +181,8 @@ func _carry(dt: float) -> void:
 	_dip = move_toward(_dip, 0.0, 1.5 * dt)
 	_puff = move_toward(_puff, 0.0, 2.2 * dt)
 	var settled := 1.4 * smoothstep(1.2, 3.5, _still)
-	walk.crouch = 1.3 * sin(_dip * PI) + settled + 3.6 * walk.stretch + crouch
+	# In long strides it stands high, or its legs could not pass under it.
+	walk.crouch = 1.3 * sin(_dip * PI) + settled - 1.5 * walk.stretch + crouch
 	# It leans into where it wants to go.
 	var push := (walk.desired - walk.velocity) * 0.012
 	walk.bell_lean = walk.bell_lean.move_toward((push + lean).limit_length(0.16), 0.5 * dt)

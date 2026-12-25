@@ -58,7 +58,8 @@ func _look(at: Vector2, way: Vector2, speed: float, brakes: float, footing: Harr
 		return
 	var why := stopped_by
 	var best := straight
-	for turn in TURNS:
+	# Nothing leads round the edge of the valley: there it just stops.
+	for turn in TURNS if why != Stop.EDGE else []:
 		var free := _free(at, way.rotated(turn * _side))
 		if free >= need * cos(turn * 0.8):
 			_turn = turn * _side
@@ -72,19 +73,41 @@ func _look(at: Vector2, way: Vector2, speed: float, brakes: float, footing: Harr
 	_most = sqrt(2.0 * brakes * maxf(best - 5.0, 0.0))
 
 
-## Metres one gets along a direction. Whoever stands in a bad place already may leave it.
+## Metres one gets along a direction. Whoever stands in a bad place already may leave it, but
+## not go deeper into it.
 func _free(at: Vector2, way: Vector2) -> float:
 	var inside := what_stops(at) != Stop.NONE
 	var last := 0.0
 	for far in PROBES:
-		var why := what_stops(at + way * far)
+		var there := at + way * far
+		var why := what_stops(there)
 		if why == Stop.NONE:
 			inside = false
-		elif not inside or far > 30.0:
+		elif not inside or far > 30.0 or _is_worse(why, at, there):
 			stopped_by = why
 			return last
 		last = far
 	return 1e6
+
+
+## Whether the second of two bad places is worse than the first.
+func _is_worse(why: Stop, first: Vector2, second: Vector2) -> bool:
+	match why:
+		Stop.EDGE:
+			return maxf(absf(second.x), absf(second.y)) >= maxf(absf(first.x), absf(first.y))
+		Stop.TALL:
+			return _to_tall(second) <= _to_tall(first)
+		Stop.DEEP:
+			return Game.world.get_water_depth(second.x, second.y) > Game.world.get_water_depth(first.x, first.y)
+	return false
+
+
+## Metres to the nearest tall building around.
+func _to_tall(at: Vector2) -> float:
+	var nearest := INF
+	for i in range(0, _tall.size(), 6):
+		nearest = minf(nearest, HarrowFooting.distance_to_box(at.x, at.y, _tall, i))
+	return nearest
 
 
 ## What keeps the middle of a machine away from a point, or NONE.
@@ -92,9 +115,8 @@ func what_stops(at: Vector2) -> Stop:
 	var world := Game.world
 	if maxf(absf(at.x), absf(at.y)) > world.get_half_extent() - BORDER:
 		return Stop.EDGE
-	for i in range(0, _tall.size(), 6):
-		if HarrowFooting.distance_to_box(at.x, at.y, _tall, i) < ROOM:
-			return Stop.TALL
+	if _to_tall(at) < ROOM:
+		return Stop.TALL
 	if world.get_water_depth(at.x, at.y) > DEEPEST:
 		return Stop.DEEP
 	const REACH := 11.0
