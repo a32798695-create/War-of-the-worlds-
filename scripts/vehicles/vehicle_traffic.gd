@@ -22,7 +22,6 @@ const SIGHT := 240.0
 
 var cars: Array[TrafficCar] = []
 
-var _parked: WorldMeshLibrary
 var _graph: RoadGraph
 var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _rng := RandomNumberGenerator.new()
@@ -50,7 +49,6 @@ func _ready() -> void:
 
 func prepare() -> void:
 	_rng.seed = 4711
-	_parked = load("res://models/world/kit/vehicles.res") as WorldMeshLibrary
 	_graph = Game.world.get_road_graph()
 	if _graph == null:
 		return
@@ -256,7 +254,7 @@ func _set_out(here: Vector3) -> void:
 
 func bring(object: int, model: StringName) -> TrafficCar:
 	var car := TrafficCar.new()
-	car.dress_up(fleet.get_look(model), _parked.mesh(model), object)
+	car.dress_up(fleet.get_look(model), object)
 	add_child(car)
 	cars.append(car)
 	_ends[car] = Vector2i(-1, -1)
