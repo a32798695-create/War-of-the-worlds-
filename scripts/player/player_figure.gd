@@ -34,6 +34,7 @@ var _lamp_up := 0.0
 var _hand_up := 0.0
 var _hand_at := Transform3D.IDENTITY
 var _gone := 0.0
+var _dim := 0.0
 ## The seat under the figure; it stays there while climbing out, when the body has left it already.
 var _seat: Node3D
 var _seat_time := 0.0
@@ -103,6 +104,9 @@ func _process(delta: float) -> void:
 			_step_away()
 		_follow(delta)
 	_use_hands(delta)
+	# It takes a moment to walk out of the light.
+	_dim = lerpf(_dim, Game.interiors.get_dimness(_figure.global_position + Vector3.UP) if Game.interiors else 0.0, 1.0 - exp(-7.0 * delta))
+	_figure.set_dim(_dim)
 
 
 # -- on foot ------------------------------------------------------------------------------------

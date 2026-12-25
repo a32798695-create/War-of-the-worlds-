@@ -116,6 +116,7 @@ func _sort(camera: Camera3D) -> void:
 	var head := crowd.cell_head
 	var next := crowd.cell_next
 	var mode := crowd.mode
+	var room := crowd.room
 	var close := PackedInt64Array()
 	var far_buffer := PackedFloat32Array()
 	var far_room := _layers[2].multimesh.instance_count
@@ -131,7 +132,7 @@ func _sort(camera: Camera3D) -> void:
 		if away > 60.0 and (cx * flat.x + cz * flat.y + 30.0) / away < narrow:
 			continue
 		while i >= 0:
-			if mode[i] > CrowdState.Mode.INSIDE:
+			if mode[i] > CrowdState.Mode.INSIDE or room[i] == 1:
 				var k := i * FLOATS
 				var dx := 0.5 * (record[k] + record[k + 4]) - eye.x
 				var dz := 0.5 * (record[k + 2] + record[k + 6]) - eye.z

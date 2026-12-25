@@ -28,6 +28,8 @@ var tuning: CrowdTuning
 var places: Array[CrowdPlace] = []
 ## Leads people round houses and fences where the player can see it.
 var guides: CrowdGuides
+## Who can be seen at home; null while there are no houses one can enter.
+var rooms: CrowdRooms
 var rng := RandomNumberGenerator.new()
 ## Clip numbers by use.
 var clip_idle := PackedInt32Array()
@@ -123,6 +125,8 @@ func settle(i: int) -> void:
 func put_down(i: int, at: Vector3, yaw: float) -> void:
 	if mode[i] == Mode.INSIDE:
 		inside_count -= 1
+	if room[i] == 1:
+		rooms.forget(i)
 	_release_spot(i)
 	place(i, at, yaw)
 	mode[i] = Mode.STAND
@@ -530,9 +534,13 @@ func _go_inside(i: int, door: int) -> void:
 	inside_count += 1
 	var at := here.doors[door] if door < here.doors.size() else here.info.center
 	place(i, at, 0.0)
+	if rooms != null:
+		rooms.came_in(i)
 
 
 func _leave_house(i: int) -> void:
+	if room[i] == 1:
+		rooms.forget(i)
 	inside_count -= 1
 	mode[i] = Mode.STAND
 	var door := goal[i]
@@ -542,6 +550,8 @@ func _leave_house(i: int) -> void:
 	var here := places[home[i]]
 	if door >= 0 and door < here.doors.size() and is_seen(here.doors[door], 45.0) and here.behind(door) != Vector3.INF:
 		var from := here.behind(door)
+		if Game.interiors != null:
+			Game.interiors.pass_door(here.doors[door])
 		place(i, from, atan2(from.x - here.doors[door].x, from.z - here.doors[door].z))
 		play(i, gait[i], 0.0)
 		wake_in(i, go(i, here.doors[door], 1.1, gait[i]) - 0.05)

@@ -31,6 +31,7 @@ var _size := 1.0
 var _lively := true
 var _shown := true
 var _headless := false
+var _dim := 0.0
 
 var _new: Layer
 var _old: Layer
@@ -216,6 +217,14 @@ func look(turn: float, lift: float) -> void:
 
 func turn_chest(turn: float) -> void:
 	_chest_want = turn
+
+
+func set_dim(share: float) -> void:
+	if absf(share - _dim) < 0.01:
+		return
+	_dim = share
+	for part: MeshInstance3D in [_body, _head, _hair]:
+		part.set_instance_shader_parameter(&"civ_dim", share)
 
 
 func stand_on(floor: Callable) -> void:
