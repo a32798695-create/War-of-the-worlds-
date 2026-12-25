@@ -15,6 +15,8 @@ var burnt: int:
 	get:
 		return _before + _alight.size()
 var others := 0
+## While true, what catches fire is not the machine's doing.
+var deaf := false
 var _last := Vector2.INF
 var _alight: Dictionary[int, bool] = {}
 var _before := 0
@@ -24,7 +26,7 @@ func follow(machine: Harrow) -> void:
 	_last = machine.walk.body
 	machine.walk.foot_landed.connect(func(_leg: int, _strength: float) -> void: steps += 1)
 	Events.object_hurt.connect(func(id: int, fire: float, _wrecked: bool) -> void:
-		if fire > 0.0:
+		if fire > 0.0 and not deaf:
 			_alight[id] = true)
 
 

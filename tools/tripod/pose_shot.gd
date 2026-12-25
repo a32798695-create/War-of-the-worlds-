@@ -59,7 +59,7 @@ func people(x: float, z: float, count: int, spread: float, fright := 1.0) -> voi
 
 
 ## The emblem: the machine turned to a viewer at (x, z), two legs like a gate, the
-## third behind it, the ray gathered under the bell and a lamp to either side of him.
+## third behind it, the ray gathered under the bell and a lamp to either side of them.
 func portrait(i: int, x: float, z: float, hour: float) -> void:
 	Game.weather.set_time_of_day(hour)
 	var m := machine(i)

@@ -39,6 +39,9 @@ var title := ""
 var detail := ""
 var company := MachineCompany.new()
 var beacons := MachineBeacons.new()
+var embers := MachineEmbers.new()
+var steam := MachineSteam.new()
+var columns := MachineColumns.new()
 var record := MachineRecord.new()
 
 var _will: MachineWill
@@ -94,6 +97,7 @@ func _find_places() -> void:
 	if works:
 		_works = works.center
 		_works_name = works.name
+		steam.find(_works)
 	else:
 		_works = _town
 
@@ -182,6 +186,11 @@ func _process(delta: float) -> void:
 	if not Game.is_in_session() or _will.get_machine() == null:
 		return
 	beacons.advance(delta, _will.get_machine() as Harrow)
+	if _begun and Game.chapter != &"quiet":
+		var machine := _will.get_machine() as Harrow
+		embers.advance(delta, machine, record, columns, self)
+		steam.advance(delta, (goal == &"works" or goal == &"light") and _lit < LIGHT_SECONDS, columns, self, machine.global_position)
+		columns.advance(delta, machine.fx)
 	_speak(delta)
 	if _end >= 0.0:
 		_finish(delta)
@@ -350,6 +359,7 @@ func save_state() -> Dictionary:
 	return {
 		"goal": "note" if _end >= 0.0 else String(goal), "time": _time, "crowd": _crowd, "lit": _lit, "fire": _fire_at, "said": PackedStringArray(_once.keys()),
 		"record": record.save_state(), "company": company.save_state(), "began": _begun, "beacons": beacons.save_state(),
+		"embers": embers.save_state(),
 	}
 
 
@@ -366,6 +376,7 @@ func load_state(state: Dictionary) -> void:
 	record.load_state(state.record)
 	company.load_state(state.company)
 	beacons.load_state(state.get("beacons", []))
+	embers.load_state(state.get("embers", {}))
 	_lit = state.lit
 	_fire_at = state.fire
 	var was := StringName(state.goal)

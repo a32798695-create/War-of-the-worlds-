@@ -34,7 +34,7 @@ Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the 
 - The world presses the ground down by up to 0.45 m where a foot lands. `Harrow.land()` returns by how much, and the
   foot follows (`HarrowStep.sink`, `HarrowRise.sink`), or it would hang above its own print.
 
-- `HarrowShins`: the legs are solid for the player within 120 m; a landing foot throws him aside.
+- `HarrowShins`: the legs are solid for the player within 120 m; a landing foot throws them aside.
 
 ## Hunt
 - State table at the top of `harrow_brain.gd`: AWAKEN, TRAVEL, SEARCH, INVESTIGATE, STALK, HUNT, HORN, CHARGE, FIRE, RECOVER.
@@ -77,9 +77,10 @@ The player takes over one of the valley's own machines; there is no second model
 | `player/machine_aim.gd`, `machine_trigger.gd` | where the gaze ends and whether the ray gets there; the ray under a finger |
 | `player/machine_horn.gd`, `machine_powers.gd`, `machine_wave.gd` | four signals; stomp, long strides, scan; the ring that runs over the land |
 | `player/machine_care.gd` | nobody gets under a foot, and people run out of a house before it is trodden down |
-| `player/machine_view.gd`, `machine_cinema.gd`, `machine_leaves.gd` | behind, crown, cinema; films the rising, the waking and the end; keeps out of houses and tree crowns |
+| `player/machine_view.gd`, `machine_cinema.gd`, `machine_leaves.gd`, `machine_gap.gd` | behind, crown, cinema; films the rising, the waking and the end; keeps out of houses and tree crowns, and its own legs out of the middle of the picture |
 | `player/machine_fellow.gd`, `story/machine_company.gd` | the others: walk far away, answer, come |
 | `story/machine_story.gd`, `machine_lines.gd`, `machine_record.gd` | the march: goals, texts, figures for the results |
+| `story/machine_beacons.gd`, `machine_embers.gd`, `machine_steam.gd`, `machine_columns.gd` | how the valley answers from afar: red signal rockets, fires the storm has left, steam over the works; the columns are `MachinePlume` ribbons, one draw call and 10 us each |
 | `harrow_steered.gd` | the walk under a hand: turns on the spot, brakes, strides, stamps, treads on houses. With `driven = false` it is `HarrowLocomotion` to the last bit |
 
 - **Speeds**: a third of the stick 4 m/s, two thirds 8, all of it 13, back 5, long strides 17, with the ray out 4.
@@ -92,6 +93,16 @@ The player takes over one of the valley's own machines; there is no second model
 - **Story**: walk, call, town, works, light, others, note, then `Game.end_session(&"done")`. Every goal has more than
   one way and a patience of its own, so nobody can get stuck. `Game.stats`: people, evacuated, taken, left, warned, time,
   distance, steps, houses, burnt, others.
+- **Opening**: a march begins in the street (3.6 s) and before the waking machine (4.2 s), a rising with the waking alone.
+  Any new press ends it: key, button, mouse or a finger (`window_input`; the finger that still lies on the glass from the
+  menu does not count). A saved game comes back straight into the player's hand.
+- **Lamps** go where the player looks, side by side, as far as they shine (120 m): from the crown always, from behind for
+  5 s after a touch, then they sweep by themselves again.
+- **The valley answers**: a settlement (radius from 90 m) that sees the machine within 260 m of its edge sends up a red signal rocket, a town
+  two, where the player will see them; once each, also across a break. In march and rising three houses burn at the start and
+  one more every 34 to 58 s, at most 8 in a place; they do not count as burnt by the machine. While the works are the goal, their two
+  tallest chimneys blow off steam that shows the way from 3 km. Heavy steps shake dust and tiles from houses within 17 m.
+- **Lines** of the story wait while the ray is out and come at least 4 s apart.
 - **Long strides** are one press: it strides on by itself until the breath is out, the stick is pulled back or Halt.
 - **Reticle**: `get_aim()` is the point looked at; behind a house or while the ray burns, where the ray really ends.
 - **Input**: the engine makes a mouse out of every finger; `MachineWill` ignores it, or the first finger would fire.
@@ -140,6 +151,7 @@ The player takes over one of the valley's own machines; there is no second model
 - Nobody has listened to the sounds: only their spectrograms and levels were looked at. Nothing has run on a real phone.
 
 ## Tests
-`tools/common/test.sh machine`: emergence (6), hunt (6), ten minutes in the real valley (1), walk, budget and solid legs (3),
-smoke ribbon (1), far shadow (2), menu display (1), saved session (1, core). Paths are awaited after every tick, so a busy computer changes
+`tools/common/test.sh machine`: emergence (6), crater (1), hunt (8), ten minutes in the real valley (1), walk, budget and solid legs (4),
+smoke ribbon (1), far shadow (2), menu display (1), saved session (1, core); the player's machine: hand (8), ray (5), powers (6),
+signals (5), march and views (13). Paths are awaited after every tick, so a busy computer changes
 nothing.

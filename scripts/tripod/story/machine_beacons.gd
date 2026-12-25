@@ -90,7 +90,7 @@ func _light_up(one: Rocket) -> void:
 		var off := Vector2.from_angle(_rng.randf() * TAU) * one.place.radius * _rng.randf_range(0.15, 0.85)
 		var spot := Vector3(one.place.center.x + off.x, 0.0, one.place.center.z + off.y)
 		spot.y = Game.world.get_height(spot.x, spot.z) + 2.0
-		var score := _rng.randf() * 0.3 - _out_of_sight(spot + Vector3.UP * HEIGHT)
+		var score := _rng.randf() * 0.3 - out_of_sight(spot + Vector3.UP * HEIGHT)
 		if score > most:
 			most = score
 			one.from = spot
@@ -99,7 +99,7 @@ func _light_up(one: Rocket) -> void:
 
 
 ## How far from the middle of the picture something will be, radians; a little over it is right.
-static func _out_of_sight(at: Vector3) -> float:
+static func out_of_sight(at: Vector3) -> float:
 	if Game.view == null or Game.view.camera == null:
 		return 0.0
 	var eye := Game.view.camera
