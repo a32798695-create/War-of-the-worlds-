@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CarKind" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/car_kind.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/vehicles/car_shape.gd" id="2"]
+
+[sub_resource type="Resource" id="shape"]
+script = ExtResource("2")
+model = &"car_a"
+
+[resource]
+script = ExtResource("1")
+title = "Saloon"
+shape = SubResource("shape")
