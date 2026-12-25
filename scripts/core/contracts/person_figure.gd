@@ -50,6 +50,11 @@ func set_shown(_on: bool, _headless := false) -> void:
 	pass
 
 
+## Share of the sky's light that is missing where the figure is: 0 in the open, towards 1 in a room.
+func set_dim(_share: float) -> void:
+	pass
+
+
 ## The feet follow uneven ground: floor.call(place in the world) -> float is its height there.
 ## An invalid Callable: flat ground at this node.
 func stand_on(_floor: Callable) -> void:

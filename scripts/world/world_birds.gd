@@ -234,7 +234,7 @@ func _on_emergence_started(event: EmergenceEvent) -> void:
 	for flock in _flocks:
 		if flock.state == State.GONE:
 			continue
-		startle(event.global_position, 4000.0)
+		startle(event.position(), 4000.0)
 	for flock in _flocks:
 		flock.wait = _rng.randf_range(0.0, 9.0) if flock.wait >= 0.0 else flock.wait
 		flock.leaves = true

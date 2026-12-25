@@ -8,7 +8,7 @@ instanced figures. Sources and licences: `docs/credits/humans.md`.
 
 | Part | Where | What |
 |---|---|---|
-| Records | `crowd_state.gd` | 20 floats per person: from, to, start, seconds, two clips with their phases. Written only when somebody decides something; the shader works out place and pose in between, so a person who walks costs nothing until the stretch ends. |
+| Records | `crowd_state.gd` | 20 floats per person: from, to, start, seconds, two clips with their phases, how dark it is where they are. Written only when somebody decides something; the shader works out place and pose in between, so a person who walks costs nothing until the stretch ends. |
 | Places | `crowd_place.gd` | Ways, spots, doors and the way out of one settlement; street corners to meet at. |
 | Afternoon | `crowd_daily.gd` | Strolls, errands, talks in a ring with one speaker at a time, work, time indoors (55 %). |
 | Benches | `crowd_benches.gd` | Two seats each: walk to the front, turn round, sit down; up and a step forward before anything else. |
@@ -21,6 +21,7 @@ instanced figures. Sources and licences: `docs/credits/humans.md`.
 | Drawing | `crowd_renderer.gd`, `shaders/humans/crowd*.gdshader*` | Sorts ten times a second into near (24 m), middle (60 m) and far (210 m) figures and shadows: one draw call each. |
 | Near people | `crowd_avatars.gd`, `civ_avatar.gd`, `civ_look.gd` | A pool of skeletons with AnimationTree, blinking, glances, a look at the player, hands that open and close. |
 | Single figures | `civ_wardrobe.gd`, `civ_figure.gd`, `civ_pose.gd` | Somebody to pose from outside (`PersonFigure`): the player as the camera behind sees them, drivers. Two movements blend over the whole body, a third moves only the arms; feet on uneven ground, led hands, a turned chest, a look. About 0.04 ms per picture; a still one costs nothing. |
+| At home | `crowd_rooms.gd` | When a house is set up for the player, whoever is indoors there sits, stands or looks out of a window in its rooms; neighbours from farther away fill it up to the number that belongs to this house (0 to 3), three houses in ten are empty. They turn to whoever comes in, duck when it gets loud, and people who flee through the door are inside. For everything else they stay "inside a house". |
 | Capture | `crowd_dissolve.gd` | Sixteen slots of figures that turn into motes, one light. |
 | Saving | `crowd_memory.gd` | Who is gone, the people near the player, counts and clocks: a few kilobytes. |
 

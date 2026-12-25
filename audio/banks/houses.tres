@@ -1,0 +1,228 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=56 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_open_1.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_open_2.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_open_3.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_close_1.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_close_2.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_close_3.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_locked_1.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/houses/door_locked_2.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/houses/cupboard_open_1.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/houses/cupboard_open_2.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/houses/cupboard_close_1.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/houses/cupboard_close_2.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/houses/drawer_open_1.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/houses/drawer_open_2.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/houses/switch_click_1.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/houses/switch_click_2.ogg" id="s16"]
+[ext_resource type="AudioStream" path="res://audio/houses/tap_water_1.ogg" id="s17"]
+[ext_resource type="AudioStream" path="res://audio/houses/tap_water_2.ogg" id="s18"]
+[ext_resource type="AudioStream" path="res://audio/houses/toilet_flush.ogg" id="s19"]
+[ext_resource type="AudioStream" path="res://audio/houses/clock_tick.ogg" id="s20"]
+[ext_resource type="AudioStream" path="res://audio/houses/fridge_hum.ogg" id="s21"]
+[ext_resource type="AudioStream" path="res://audio/houses/tv_static.ogg" id="s22"]
+[ext_resource type="AudioStream" path="res://audio/houses/radio_murmur.ogg" id="s23"]
+[ext_resource type="AudioStream" path="res://audio/houses/stair_creak_1.ogg" id="s24"]
+[ext_resource type="AudioStream" path="res://audio/houses/stair_creak_2.ogg" id="s25"]
+[ext_resource type="AudioStream" path="res://audio/houses/stair_creak_3.ogg" id="s26"]
+[ext_resource type="AudioStream" path="res://audio/houses/stair_creak_4.ogg" id="s27"]
+[ext_resource type="AudioStream" path="res://audio/houses/curtain_1.ogg" id="s28"]
+[ext_resource type="AudioStream" path="res://audio/houses/curtain_2.ogg" id="s29"]
+[ext_resource type="AudioStream" path="res://audio/houses/sofa_sit_1.ogg" id="s30"]
+[ext_resource type="AudioStream" path="res://audio/houses/sofa_sit_2.ogg" id="s31"]
+[ext_resource type="AudioStream" path="res://audio/houses/window_rattle_1.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://audio/houses/window_rattle_2.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://audio/houses/window_rattle_3.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://audio/houses/house_burning.ogg" id="s35"]
+
+[sub_resource type="Resource" id="door_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1"), ExtResource("s2"), ExtResource("s3")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 2.5
+max_distance = 32.0
+
+[sub_resource type="Resource" id="door_close"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s4"), ExtResource("s5"), ExtResource("s6")])
+volume_db = -5.0
+bus = &"Effects"
+unit_size = 3.0
+max_distance = 48.0
+pitch_jitter = 0.06
+
+[sub_resource type="Resource" id="door_locked"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s7"), ExtResource("s8")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 2.5
+max_distance = 30.0
+
+[sub_resource type="Resource" id="cupboard_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s9"), ExtResource("s10")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 20.0
+
+[sub_resource type="Resource" id="cupboard_close"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s11"), ExtResource("s12")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 24.0
+
+[sub_resource type="Resource" id="drawer_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s13"), ExtResource("s14")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 20.0
+
+[sub_resource type="Resource" id="switch_click"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s15"), ExtResource("s16")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 1.6
+max_distance = 15.0
+
+[sub_resource type="Resource" id="tap_water"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s17"), ExtResource("s18")])
+volume_db = -5.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 20.0
+
+[sub_resource type="Resource" id="toilet_flush"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s19")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 2.5
+max_distance = 26.0
+caption = "[water rushes in the pipes]"
+
+[sub_resource type="Resource" id="clock_tick"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s20")])
+volume_db = -2.0
+bus = &"Effects"
+unit_size = 1.6
+max_distance = 10.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+priority = 2
+
+[sub_resource type="Resource" id="fridge_hum"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s21")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 1.5
+max_distance = 9.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+priority = 2
+
+[sub_resource type="Resource" id="tv_static"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s22")])
+volume_db = -9.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 16.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="radio_murmur"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s23")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 20.0
+max_voices = 1
+caption = "[a voice on the radio, too far away]"
+
+[sub_resource type="Resource" id="stair_creak"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s24"), ExtResource("s25"), ExtResource("s26"), ExtResource("s27")])
+volume_db = -9.0
+bus = &"Effects"
+unit_size = 2.5
+max_distance = 24.0
+pitch_jitter = 0.1
+volume_jitter_db = 2.5
+
+[sub_resource type="Resource" id="curtain"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s28"), ExtResource("s29")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 18.0
+
+[sub_resource type="Resource" id="sofa_sit"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s30"), ExtResource("s31")])
+volume_db = -5.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 16.0
+
+[sub_resource type="Resource" id="window_rattle"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s32"), ExtResource("s33"), ExtResource("s34")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 4.0
+max_distance = 40.0
+max_voices = 4
+pitch_jitter = 0.1
+caption = "[the windows rattle]"
+
+[sub_resource type="Resource" id="house_burning"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s35")])
+volume_db = 2.0
+bus = &"Effects"
+unit_size = 12.0
+max_distance = 280.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 3500.0
+max_voices = 3
+caption = "[a house is burning]"
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"door_open": SubResource("door_open"),
+&"door_close": SubResource("door_close"),
+&"door_locked": SubResource("door_locked"),
+&"cupboard_open": SubResource("cupboard_open"),
+&"cupboard_close": SubResource("cupboard_close"),
+&"drawer_open": SubResource("drawer_open"),
+&"switch_click": SubResource("switch_click"),
+&"tap_water": SubResource("tap_water"),
+&"toilet_flush": SubResource("toilet_flush"),
+&"clock_tick": SubResource("clock_tick"),
+&"fridge_hum": SubResource("fridge_hum"),
+&"tv_static": SubResource("tv_static"),
+&"radio_murmur": SubResource("radio_murmur"),
+&"stair_creak": SubResource("stair_creak"),
+&"curtain": SubResource("curtain"),
+&"sofa_sit": SubResource("sofa_sit"),
+&"window_rattle": SubResource("window_rattle"),
+&"house_burning": SubResource("house_burning")
+})

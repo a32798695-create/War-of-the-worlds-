@@ -39,6 +39,12 @@ func setup_fear(cast: CivCast) -> void:
 
 
 func decide(i: int) -> void:
+	if room[i] == 1:
+		var at := where(i)
+		var threat := nearest_threat(at)
+		_feel(i, at, threat)
+		rooms.decide(i, threat)
+		return
 	if sells(i):
 		_mind_or_leave(i)
 		return

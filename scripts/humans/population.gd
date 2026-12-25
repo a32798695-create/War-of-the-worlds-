@@ -140,9 +140,13 @@ func _process(delta: float) -> void:
 	if _threat_wait <= 0.0:
 		_threat_wait = 0.25
 		_look_for_machines()
+	if crowd.rooms == null and Game.interiors != null:
+		_open_rooms()
 	_second += delta
 	if _second >= 1.0:
 		crowd.pass_second(_second)
+		if crowd.rooms != null:
+			crowd.rooms.pass_second()
 		_second = 0.0
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
@@ -157,6 +161,15 @@ func _process(delta: float) -> void:
 	if _changed:
 		_changed = false
 		Events.population_changed.emit(get_active_count(), evacuated, captured)
+
+
+## Houses one can enter come later than the people who live in them.
+func _open_rooms() -> void:
+	crowd.rooms = CrowdRooms.new(crowd)
+	Game.interiors.opened.connect(crowd.rooms.open)
+	Game.interiors.closed.connect(crowd.rooms.close)
+	if is_instance_valid(Game.player) and Game.interiors.is_inside(Game.player.global_position + Vector3.UP):
+		crowd.rooms.open(Game.interiors.get_building_at(Game.player.global_position + Vector3.UP))
 
 
 func _look_for_machines() -> void:
