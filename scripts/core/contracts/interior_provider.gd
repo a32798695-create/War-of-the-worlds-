@@ -52,6 +52,12 @@ func get_openness(_position: Vector3) -> float:
 	return 1.0
 
 
+## Share of the sky's light that is missing for whoever stands at a point: 0 in the open.
+## People and other things that are not part of the house are shaded by this much.
+func get_dimness(position_: Vector3) -> float:
+	return 1.0 - clampf(0.18 + 0.82 * get_openness(position_), 0.0, 1.0)
+
+
 ## The rooms of a house that is set up, one Dictionary for each: kind (see get_room), place
 ## (Vector3: the middle of its floor), size (Vector2: along the house's x and z). Empty when it is
 ## not set up.

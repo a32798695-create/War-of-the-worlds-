@@ -84,6 +84,8 @@ for surface in SURFACES:
 INTERFACE = {
     "ui_" + name: (f"interface/{name}", "Interface", 0, 10, 100, {"volume_jitter_db": 0.5, "pitch_jitter": 0.015})
     for name in ["hover", "press", "back", "slide", "open", "start", "notice", "urgent", "objective", "reject"]
+} | {
+    name: (f"interface/{name}", "Interface", 0, 10, 100, {"volume_jitter_db": 0.0, "pitch_jitter": 0.0}) for name in ["mode_open", "mode_human", "mode_tripod"]
 }
 FIELDS = {"near_db": 3.0, "volume_jitter_db": 1.0, "pitch_jitter": 0.05, "distance_cutoff_hz": 5000.0, "travel_delay": False, "max_voices": 6, "priority": 5, "caption": "", "muffled": False}
 

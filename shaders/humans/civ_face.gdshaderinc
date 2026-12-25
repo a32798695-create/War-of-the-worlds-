@@ -9,6 +9,9 @@ instance uniform vec4 civ_face = vec4(0.0);
 // Glance (to its right, up), index finger closed, unused.
 instance uniform vec4 civ_gaze = vec4(0.0);
 
+// Share of the sky's light that is missing where the person is, as in a room.
+instance uniform float civ_dim : hint_range(0.0, 1.0) = 0.0;
+
 void move_face(vec4 delta, vec3 n, vec3 t, vec3 b, inout vec3 place, inout vec2 uv) {
 	int kind = int(delta.w + 0.5);
 	if (kind == 0) {

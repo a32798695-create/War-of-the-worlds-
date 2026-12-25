@@ -28,4 +28,5 @@ void fragment() {
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);
 	ROUGHNESS = 0.55;
 	SPECULAR = 0.2;
+	AO = 1.0 - civ_dim;
 }

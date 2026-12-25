@@ -322,6 +322,8 @@ func _slip_in(i: int, at: Vector3) -> void:
 	if legs[i] != THROUGH and inner != Vector3.INF and is_seen(at, 45.0):
 		legs[i] = THROUGH
 		mode[i] = Mode.FLEE
+		if Game.interiors != null:
+			Game.interiors.pass_door(at)
 		wake_in(i, go(i, inner, 2.4, run_clip(i, 2.4)) + 0.02)
 		return
 	legs[i] = 0

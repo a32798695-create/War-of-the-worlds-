@@ -16,7 +16,7 @@ const ENOUGH := [1.6, 70.0, 0.7, 0.4]
 const KEY := &"lessons"
 const LINE := 50.0
 
-var _player: PlayerBody
+var _player: Node3D
 var _touch: UiTouch
 var _current := -1
 var _alpha := 0.0
@@ -30,7 +30,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func watch(player: PlayerBody, touch: UiTouch) -> void:
+func watch(player: Node3D, touch: UiTouch) -> void:
 	_player = player
 	_touch = touch
 	touch.looked.connect(func(by: Vector2) -> void: _practise(Lesson.LOOK, by.length()))
@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 
 ## What to show now, or -1.
 func _next() -> int:
-	if _touch.can_pinch:
+	if _touch.is_raised():
 		return Lesson.CLOSER if not is_learned(Lesson.CLOSER) else -1
 	if _wait > 0.0:
 		return -1

@@ -33,6 +33,7 @@ class Finger:
 	var slid := false
 
 
+## What the walking hand holds. A pad with several exchanges them with `take_stick`.
 var stick := UiTouchStick.new()
 ## Whether the pad may be used now. It also waits until fingers are used at all.
 var open := false:
@@ -69,6 +70,16 @@ func add_button(button: UiTouchButton) -> UiTouchButton:
 	return button
 
 
+## Put another stick under the walking hand. It must be a child of the pad already.
+func take_stick(other: UiTouchStick) -> void:
+	if other == stick:
+		return
+	let_go()
+	stick.visible = false
+	other.visible = true
+	stick = other
+
+
 func is_active() -> bool:
 	return open and UiDevice.is_touch()
 
@@ -99,7 +110,8 @@ func _input(event: InputEvent) -> void:
 			_up(touch.index, not touch.canceled)
 	elif event is InputEventScreenDrag:
 		_move((event as InputEventScreenDrag).index, (event as InputEventScreenDrag).position)
-	else:
+	elif not (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION):
+		# The engine makes a mouse out of every finger, and a mouse button fires the ray: it ends here.
 		return
 	get_viewport().set_input_as_handled()
 
@@ -150,10 +162,27 @@ func _move(index: int, at: Vector2) -> void:
 			if can_pinch and leader and not _on_stick_side(finger.start):
 				_pinch(before, at, leader.at)
 		Role.BUTTON:
-			if finger.slid:
+			if not finger.button.family.is_empty():
+				_change_button(finger)
+			elif finger.slid:
 				_dragged += at - before
 			elif at.distance_to(finger.start) > SLIDE:
 				finger.slid = true
+
+
+## A foot moves from one pedal to the other: so does a thumb. The old one holds until the new one is
+## reached.
+func _change_button(finger: Finger) -> void:
+	if finger.button.distance_to(finger.at) <= 0.0:
+		return
+	var other := _button_at(finger.at)
+	if other == null or other.family != finger.button.family:
+		return
+	finger.button.held = false
+	finger.button.let_go.emit(false)
+	finger.button = other
+	other.held = true
+	other.pushed.emit()
 
 
 func _up(index: int, meant: bool) -> void:

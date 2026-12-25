@@ -242,7 +242,7 @@ func _process(_delta: float) -> void:
 	for machine: Harrow in _machines:
 		var d := eye.distance_to(machine.global_position + Vector3.UP * 25.0)
 		# The player's own machine is always the one that matters, wherever the camera is.
-		var own := machine.driver != null
+		var own := machine.driver is MachineDriver
 		machine.real_lamps = own or d < lit_distance and lit < lit_machines
 		if machine.real_lamps:
 			lit += 1

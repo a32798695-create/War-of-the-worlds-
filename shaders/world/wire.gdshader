@@ -17,6 +17,9 @@ void vertex() {
 	float gust = wind_gust(w.xz * 0.4, 1.0);
 	w.xz += wind_direction * swing * wind_strength * (0.25 + 0.55 * gust + 0.12 * sin(wind_phase * 2.1 + w.x * 0.05 + w.z * 0.07));
 	w.y += swing * wind_strength * 0.08 * sin(wind_phase * 1.7 + w.x * 0.11);
+	// A shock runs along it as a wave.
+	vec2 shake = ground_tremble(w.xz, 0.4);
+	w += vec3(shake.x * 0.5, shake.x + shake.y, shake.y * 0.5) * swing * 0.45;
 	vec3 v = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	vec3 along = normalize((VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 side = cross(along, normalize(v));

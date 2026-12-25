@@ -12,6 +12,8 @@ were not opened.
 | Slabs, soil and crack map of the emergence: `emergence_ground.glb`, `emergence_marks.png` | `tools/tripod/make_emergence.py` |
 | Smoke, dust and noise: `machine_puffs.webp`, `machine_noise.png` | `tools/tripod/make_fx_textures.py` |
 | Lamp cone and stones: `beam_cone.obj`, `stone.obj` | `tools/tripod/make_fx_meshes.py` |
+| Rings of the scan and the stomp | built and drawn in code: `scripts/tripod/player/machine_wave.gd`, `shaders/tripod/machine_sweep.gdshader` |
+| Goals and lines of the march | written for the game: `scripts/tripod/story/machine_lines.gd` |
 | All 55 sounds in `audio/tripod/` and `audio/banks/tripod.tres` | `tools/tripod/make_sounds.py` on the synthesis toolkit `tools/audio/synth.py` |
 
 - **Design.** A foundry bell hung in a spider's frame: three trussed legs with knees
