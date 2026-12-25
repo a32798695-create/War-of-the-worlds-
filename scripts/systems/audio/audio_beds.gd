@@ -11,6 +11,8 @@ const LAYERS: Array[StringName] = [
 
 ## Seconds a silent layer stays ready.
 const KEEP := 25.0
+## A layer so much weaker than the loudest one cannot be told from it, and rests.
+const MASKED := 0.09
 
 var _voices: Dictionary[StringName, AudioStreamPlayer] = {}
 var _idle: Dictionary[StringName, float] = {}
@@ -54,8 +56,12 @@ func update(delta: float, scene: AudioScene, muted: float) -> void:
 	var wanted: Dictionary[StringName, float] = {}
 	if scene.in_session:
 		wanted = levels_for(scene)
+	var loudest := 0.0
+	for id in wanted:
+		loudest = maxf(loudest, wanted[id])
 	for id: StringName in LAYERS:
-		_targets[id] = float(wanted.get(id, 0.0)) * (1.0 - muted)
+		var loud: float = wanted.get(id, 0.0)
+		_targets[id] = loud * (1.0 - muted) if loud > loudest * MASKED else 0.0
 		var level := lerpf(_levels[id], _targets[id], 1.0 - exp(-delta * 1.4))
 		_levels[id] = level
 		_apply(id, level)

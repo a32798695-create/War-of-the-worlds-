@@ -290,6 +290,27 @@ func test_walls_and_car_doors_keep_the_world_out() -> void:
 		node.queue_free()
 
 
+## A loop that its owner holds down, or that is far away, is not mixed; it goes on when it can be heard.
+func test_silent_loops_rest() -> void:
+	await start(&"free_roam")
+	var place := Node3D.new()
+	add_child(place)
+	place.global_position = player.global_position + Vector3(3, 1, 0)
+	var engine := Sfx.attach(&"engine_car_loop", place)
+	await seconds(0.5)
+	check(engine.playing, "a loop beside the listener sounds")
+	engine.volume_db = -60.0
+	await seconds(0.5)
+	check(not engine.playing and engine.stream_paused, "held down it rests")
+	engine.volume_db = 0.0
+	await seconds(0.5)
+	check(engine.playing, "and goes on")
+	place.global_position += Vector3(engine.max_distance * 2.0, 0, 0)
+	await seconds(0.5)
+	check(not engine.playing, "far away it rests, too")
+	place.queue_free()
+
+
 ## For a machine its own steps are no danger: no chase, no heart in the ears.
 func test_a_machine_does_not_run_from_itself() -> void:
 	Game.mode = Game.Mode.TRIPOD
