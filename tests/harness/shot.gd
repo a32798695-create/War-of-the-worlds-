@@ -12,7 +12,7 @@ extends Node
 ##   --touch                   behave like a phone: touch controls on screen
 ##   --mode=human|tripod       who the player is (default: human)
 ##
-## Shot keys: name, cam [x,y,z], look [x,y,z], fov, frames (rendered before the
+## Shot keys: name, cam and look ([x,y,z] or an expression that gives a Vector3), fov, frames (rendered before the
 ## capture, default 10), advance (seconds simulated first without rendering),
 ## ground (true: cam/look heights are above the terrain), hud (default false),
 ## run (expression evaluated first with Game, Events, Emergence, Settings, scene, tree,
@@ -176,8 +176,12 @@ func _take(shot: Dictionary) -> void:
 		PhoneBudget.verdict(int(_options.get("quality", "1")), draws, triangles, memory), ViewPoint.company(view.get_camera_3d())])
 
 
-func _vector(a: Array) -> Vector3:
-	return Vector3(a[0], a[1], a[2])
+## Three numbers, or an expression for a place that is only known when the game runs.
+func _vector(place: Variant) -> Vector3:
+	if place is String:
+		var found: Variant = _evaluate(place)
+		return found if found is Vector3 else Vector3.ZERO
+	return Vector3(place[0], place[1], place[2])
 
 
 func _set_hud_visible(on: bool) -> void:
