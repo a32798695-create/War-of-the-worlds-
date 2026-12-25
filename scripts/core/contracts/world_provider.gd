@@ -99,6 +99,13 @@ func get_blockers(_center: Vector3, _radius: float) -> PackedFloat32Array:
 	return PackedFloat32Array()
 
 
+## Trees standing within the circle, flattened as
+## [x, z, radius of the crown, y of the foot, y of the top] * n. Neither felled ones nor shrubs.
+## For cameras: ask for a wide circle now and then instead of a small one in every frame.
+func get_trees(_center: Vector3, _radius: float) -> PackedFloat32Array:
+	return PackedFloat32Array()
+
+
 ## True when nothing solid (terrain, building) blocks the segment.
 func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
 	var steps := clampi(int(from.distance_to(to) / 12.0), 2, 64)

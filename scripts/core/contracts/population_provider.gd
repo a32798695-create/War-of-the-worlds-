@@ -62,6 +62,12 @@ func step_out(_position: Vector3, _yaw: float, _fright := 0.0) -> bool:
 	return false
 
 
+## The session begins in the middle of it: something has come out of the ground there, share 0..1,
+## 1 when it stands. Everybody is where they would be by now, had they run from it.
+func catch_up(_from: Vector3, _share := 1.0) -> void:
+	pass
+
+
 ## A car comes along from one point to the other and will need so many seconds: whoever stands
 ## within `width` metres of its way jumps aside in time. Call it a few times a second for the
 ## next two or three seconds of the way. Returns how many are in the way at this moment.

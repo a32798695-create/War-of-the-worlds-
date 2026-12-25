@@ -9,6 +9,10 @@ extends MachinePlayer
 
 ## Seconds from standing up to the player's first order.
 const WAKES := 4.2
+## Before that, when a march begins: seconds one sees the town, and what stands over it.
+const OPENS := 3.6
+## The gaze is followed to the ground at every third step: twenty times a second.
+const AIMS_EVERY := 3
 
 @export var view: MachineView
 ## The rings that run over the ground: the light of the scan, the shock of a stomp.
@@ -25,6 +29,8 @@ var aim := MachineAim.new()
 var _machine: Harrow
 var _awake := false
 var _waking := 0.0
+var _untouched := false
+var _tick := 0
 var _over := false
 var _said: Dictionary[StringName, bool] = {}
 
@@ -44,16 +50,31 @@ func _begin() -> void:
 		Game.machines.spawn_machine(global_position, global_rotation.y)
 
 
-## The first machine is the player's. When they have seen it rise, it wakes before their eyes.
+## The first machine is the player's. When they have seen it rise, it wakes before their eyes. A
+## march begins in the street, among those who run.
 func _on_machine_spawned(machine: Node3D) -> void:
 	if _machine != null or not machine is Harrow:
 		return
 	take(machine as Harrow)
 	if view.film == MachineView.Film.RISE:
-		_awake = false
+		_wake(0.0)
+	elif Game.chapter == &"march" and Game.resume_state.is_empty():
+		_machine.lamps.lit = false
+		_wake(-OPENS)
+	else:
+		_hand_over()
+
+
+func _wake(from: float) -> void:
+	_awake = false
+	_waking = from
+	_untouched = false
+	if from < 0.0:
+		view.film = MachineView.Film.OPEN
+	else:
 		view.film = MachineView.Film.WAKE
-		_waking = 0.0
-		Sfx.play_3d(&"machine_wake" if Sfx.has_sound(&"machine_wake") else &"machine_groan", _machine.shown.yoke.origin, 3.0)
+		_machine.lamps.lit = true
+		Sfx.play_3d(&"machine_wake", _machine.shown.yoke.origin, 3.0)
 
 
 ## While it rises: the machine that is still half under the ground, or null.
@@ -65,12 +86,28 @@ func get_rising() -> Harrow:
 
 ## The first moment of a machine that has just stood up: its lamps come on, it takes breath, and
 ## then it is the player's.
+##
+## Whoever cannot wait presses anything.
 func _wake_up(delta: float) -> void:
+	var opened := _waking < 0.0
 	_waking += delta
+	if opened and _waking >= 0.0:
+		_wake(0.0)
+	if not Input.is_anything_pressed():
+		_untouched = true
+	elif _untouched:
+		skip_film()
 	_machine.breath.agitation = maxf(_machine.breath.agitation, smoothstep(0.5, 2.0, _waking) * 0.8)
 	_machine.walk.pose.caps = maxf(_machine.walk.pose.caps, smoothstep(1.0, 1.6, _waking) * (1.0 - smoothstep(2.8, 3.8, _waking)))
 	if _waking >= WAKES:
 		_hand_over()
+
+
+## From the opening or the waking straight to the player's own hand.
+func skip_film() -> void:
+	if view.film in [MachineView.Film.OPEN, MachineView.Film.WAKE]:
+		_machine.lamps.lit = true
+		_waking = WAKES
 
 
 ## The march is over: the machine stands, and somebody films it with the others.
@@ -89,7 +126,7 @@ func _hand_over() -> void:
 	took_control.emit(_machine)
 
 
-## Take this machine over, as it stands.
+## Take this machine, as it stands. It is the player's after _hand_over().
 func take(machine: Harrow) -> void:
 	_machine = machine
 	if Game.chapter == &"march" and Game.resume_state.is_empty():
@@ -108,8 +145,6 @@ func take(machine: Harrow) -> void:
 	powers.changed.connect(func(id: StringName) -> void: ability_changed.emit(id))
 	care = MachineCare.new(machine)
 	global_position = machine.global_position
-	if view.film != MachineView.Film.RISE:
-		_hand_over()
 
 
 func _physics_process(delta: float) -> void:
@@ -122,8 +157,10 @@ func _physics_process(delta: float) -> void:
 	var steers := is_in_control()
 	var stick := Input.get_vector(&"machine_left", &"machine_right", &"machine_back", &"machine_forward") if steers else Vector2.ZERO
 	driver.steer(stick.y, stick.x)
-	var sight := view.get_sight()
-	aim.look(sight[0], sight[1], _machine, delta)
+	_tick += 1
+	if _tick % AIMS_EVERY == 0:
+		var sight := view.get_sight()
+		aim.look(sight[0], sight[1], _machine, delta * AIMS_EVERY)
 	driver.armed = trigger.is_open()
 	# Bell and lamps go after the gaze as long as the player looks somewhere, and always with the ray.
 	var looks := view.untouched < 5.0 and not aim.in_the_sky and not view.is_filmed()
@@ -132,11 +169,16 @@ func _physics_process(delta: float) -> void:
 	horn.advance(delta)
 	powers.advance(delta)
 	care.advance(delta)
-	_tell_ready()
+	if _tick % 6 == 0:
+		_tell_ready()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _machine == null or not is_in_control():
+		return
+	# The engine makes a mouse out of every finger. The finger that changes from a gamepad to the glass
+	# must not fire.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event.is_action_pressed(&"machine_fire"):
 		trigger.press(aim.point)
@@ -167,7 +209,7 @@ func _try(done: bool) -> void:
 
 func switch_lamps() -> void:
 	_machine.lamps.lit = not _machine.lamps.lit
-	Sfx.play_3d(&"lamp_switch" if Sfx.has_sound(&"lamp_switch") else &"machine_lamp", _machine.shown.yoke.origin)
+	Sfx.play_3d(&"lamp_switch", _machine.shown.yoke.origin)
 	ability_changed.emit(&"lamps")
 
 
@@ -211,8 +253,9 @@ func get_weapon_wait() -> float:
 	return trigger.get_wait() if trigger else 0.0
 
 
+## The point looked at. Where the ray ends instead, when something stands in its way or it is out.
 func get_aim() -> Vector3:
-	return aim.point
+	return aim.ends if aim.hindered or (trigger and trigger.is_open()) else aim.point
 
 
 func is_aim_in_reach() -> bool:
@@ -257,6 +300,7 @@ func load_state(state: Dictionary) -> void:
 		return
 	if _machine != machines[index]:
 		take(machines[index] as Harrow)
+		_hand_over()
 	_machine.thinking = false
 	_machine.brain.pilot.stop()
 	driver.take(state.get("heading", _machine.walk.face_yaw))

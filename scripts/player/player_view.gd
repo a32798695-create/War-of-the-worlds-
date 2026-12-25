@@ -1,7 +1,7 @@
 class_name PlayerView
 extends GameView
-## The eyes: looking, breathing, bobbing, leaning, shaking, zooming; and the camera that
-## follows a few steps behind.
+## The eyes: looking, breathing, bobbing, leaning, shaking, zooming. The camera sits in them, or
+## follows a few steps behind (PlayerFollow).
 ##
 ## The body moves in physics steps; the view follows its interpolated position
 ## every frame, so motion stays smooth at any frame rate.
@@ -11,9 +11,12 @@ extends GameView
 
 const PITCH_LIMIT := deg_to_rad(87.0)
 const ZOOM_FOV := Vector2(24.0, 6.0)
-
-## From the eyes to the camera behind: to the right, up, and back (metres).
-const SHOULDER := Vector3(0.42, 0.22, 2.7)
+## So many degrees wider does the lens behind the person see in a room, where it cannot stand far away.
+const UNDER_ROOF := 6.0
+## Radians a second the view swings behind somebody who walks to the side, and the seconds it
+## waits after a thumb has turned it.
+const SWING := 0.95
+const HANDS_OFF := 0.7
 
 @export var body: PlayerBody
 
@@ -34,9 +37,11 @@ var _lean := 0.0
 var _clock := 0.0
 var _shakes: Array[Dictionary] = []
 var _noise := FastNoiseLite.new()
-var _boom := CameraBoom.new()
-## 0 in the eyes .. 1 all the way behind.
-var _out := 0.0
+var _follow: PlayerFollow
+## How far steps and trembling have moved the head from its place.
+var _nod := Vector3.ZERO
+var _widened := 0.0
+var _untouched := 0.0
 
 
 func _ready() -> void:
@@ -50,8 +55,7 @@ func _ready() -> void:
 	Events.camera_shake.connect(shake)
 	body.landed.connect(func(speed: float) -> void: _dip_speed -= minf(speed, 11.0) * 0.16)
 	body.jumped.connect(func() -> void: _dip_speed -= 0.25)
-	_boom.exclude = [body.get_rid()]
-	_out = 1.0 if get_mode() == &"behind" else 0.0
+	_follow = PlayerFollow.new(self)
 	settle()
 	take_over()
 
@@ -73,7 +77,7 @@ func set_mode(mode: StringName) -> void:
 ## Nobody sees their own back through field glasses, nor with a wall so close behind them that the
 ## camera touches the head.
 func shows_player() -> bool:
-	return _out > 0.25 and camera.position.length() > 0.55
+	return _follow.shows_figure()
 
 
 ## Metres the body was lifted over an edge and the eyes have not followed yet, below 0.
@@ -92,7 +96,8 @@ func settle() -> void:
 	_dip = 0.0
 	_dip_speed = 0.0
 	_place(body.global_position)
-	_hold_camera(0.0)
+	_follow.reset(_wants_behind())
+	camera.global_transform = _follow.place(global_transform, _nod, _wants_behind(), 0.0)
 
 
 func soften_step(height: float) -> void:
@@ -135,33 +140,25 @@ func _process(delta: float) -> void:
 	# Glasses slow the hand down in step with their magnification.
 	var turn := take_turn(delta, camera.fov / float(Settings.get_value(&"graphics", &"fov")))
 	if is_in_charge() and (body.can_move or raising_glasses):
-		_look(turn, delta)
+		_look(turn + _swing_behind(turn, delta), delta)
 	_spring(delta)
 	_place(body.get_global_transform_interpolated().origin)
-	_hold_camera(delta)
+	camera.global_transform = _follow.place(global_transform, _nod, _wants_behind(), delta)
 	_fit_lens(delta)
 
 
-## The camera sits in the eyes, or on a pole behind the shoulder that nothing comes between.
-func _hold_camera(delta: float) -> void:
-	var goal := 1.0 if get_mode() == &"behind" and not raising_glasses else 0.0
-	_out = move_toward(_out, goal, delta * 4.5)
-	if _out <= 0.0:
-		camera.transform = Transform3D.IDENTITY
-		return
-	var share := smoothstep(0.0, 1.0, _out)
-	var far := SHOULDER.z * float(Settings.get_value(&"gameplay", &"human_distance"))
-	_boom.length = far * share
-	if delta <= 0.0:
-		_boom.reset(far * share)
-	# First to the side of the head, as far as there is room, then back.
-	var level := Basis(Vector3.UP, yaw)
-	var pivot := global_position
-	var aside := level.x * SHOULDER.x + Vector3.UP * SHOULDER.y
-	pivot += aside.normalized() * _boom.room_towards(get_world_3d().direct_space_state, global_position, aside * share)
-	var back := (level * Basis(Vector3.RIGHT, pitch)).z
-	camera.global_position = _boom.place(get_world_3d().direct_space_state, pivot, back, delta)
-	camera.global_basis = global_basis
+func _wants_behind() -> bool:
+	return get_mode() == &"behind" and not raising_glasses
+
+
+## Whoever walks to the side with one thumb alone sees where they go: the view turns after them.
+func _swing_behind(turn: Vector2, delta: float) -> Vector2:
+	_untouched = 0.0 if turn != Vector2.ZERO else _untouched + delta
+	if _untouched < HANDS_OFF or _follow.out < 1.0 or body.seat or not bool(Settings.get_value(&"gameplay", &"swing_behind")):
+		return Vector2.ZERO
+	var side := Input.get_axis(&"move_left", &"move_right")
+	var hurry := clampf(body.get_ground_speed() / body.run_speed, 0.0, 1.0)
+	return Vector2(side * absf(side) * hurry * SWING * smoothstep(0.0, 0.6, _untouched - HANDS_OFF) * delta, 0.0)
 
 
 func _look(turn: Vector2, delta: float) -> void:
@@ -191,10 +188,10 @@ func _place(at: Vector3) -> void:
 	var bob := _bob()
 	var tremble := _tremble()
 	var turn := Basis(Vector3.UP, yaw)
-	global_position = at + Vector3.UP * (_eye + _step_offset + _dip + bob.y) + turn.x * bob.x
+	_nod = Vector3.UP * bob.y + turn.x * bob.x + turn * Vector3(tremble.z, tremble.x, 0.0) * 0.5
+	global_position = at + Vector3.UP * (_eye + _step_offset + _dip) + _nod
 	basis = turn * Basis(Vector3.RIGHT, pitch - _lean + tremble.x + bob.z * 0.35) * Basis(Vector3.BACK, _roll + tremble.z + bob.x * 0.22)
 	rotate(Vector3.UP, tremble.y)
-	global_position += turn * Vector3(tremble.z, tremble.x, 0.0) * 0.5
 
 
 ## Sideways, vertical and nodding motion of the head from the walking cycle.
@@ -232,5 +229,6 @@ func _fit_lens(delta: float) -> void:
 	var wide := float(Settings.get_value(&"graphics", &"fov"))
 	var hurry := smoothstep(body.walk_speed + 0.6, body.run_speed, body.get_ground_speed()) * 5.0
 	var close := lerpf(ZOOM_FOV.x, ZOOM_FOV.y, magnification)
-	var goal := lerpf(wide + hurry, close, smoothstep(0.35, 1.0, zoom))
+	_widened = move_toward(_widened, _follow.get_cover() * UNDER_ROOF, delta * 8.0)
+	var goal := lerpf(wide + hurry + _widened, close, smoothstep(0.35, 1.0, zoom))
 	camera.fov = lerpf(camera.fov, goal, 1.0 - exp(-delta * 16.0))

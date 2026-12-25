@@ -1,12 +1,14 @@
 """Packs what build.py worked out into resources the game opens near a house: the pieces of furniture once for all,
 one file for each layout, the shells with open doorways, the finishes in all styles."""
 import glob
+import io
 import json
 import os
 import pickle
 import sys
 
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -68,27 +70,67 @@ def walls(d, s):
     return [np.concatenate(v) for v in (P, N, U, V, M, I)]
 
 
+def smooth(sheet, charts):
+    """Takes the grain out of the light of walls and floors, but leaves the edges of shadows."""
+    v = np.clip(sheet.astype(np.float32), 0, None) ** 0.25
+    for c in charts:
+        x, y, w, h = (int(c[k]) for k in ("x", "y", "w", "h"))
+        w, h = w + 3, h + 3
+        q = v[y:y + h, x:x + w]
+        for _ in range(2):
+            p = np.pad(q, ((2, 2), (2, 2), (0, 0)), mode="edge")
+            total, weight = np.zeros_like(q), np.zeros_like(q)
+            for j in range(5):
+                for i in range(5):
+                    r = p[j:j + q.shape[0], i:i + q.shape[1]]
+                    k = np.exp(-((i - 2) ** 2 + (j - 2) ** 2) / 4.5 - ((r - q) / 0.05) ** 2)
+                    total += r * k
+                    weight += k
+            q = total / weight
+        v[y:y + h, x:x + w] = q
+    return np.clip(np.round(v / light.RANGE ** 0.25 * 255.0), 0, 255).astype(np.uint8)
+
+
+def rounded(v, steps):
+    """Numbers that take less room in the file."""
+    return (np.round(np.asarray(v) * steps) / steps).astype(np.float32)
+
+
 def layout(d, item_of):
     h = d["house"]
     arrays, storeys = {}, []
     at = 0
-    corner = light.store(d["corner"])
+    corner = np.round(light.store(d["corner"]) / 3.0).astype(np.uint8) * 3
     for s, b in enumerate(d["blocks"]):
         P, N, UV, code, par, shade, part, I = b["fit"]
         end = b["end"]
-        arrays["fit%d_pos" % s], arrays["fit%d_nrm" % s], arrays["fit%d_uv" % s] = P.astype(np.float32), N.astype(np.float32), UV.astype(np.float32)
+        arrays["fit%d_pos" % s], arrays["fit%d_nrm" % s], arrays["fit%d_uv" % s] = rounded(P, 1024), rounded(N, 32), rounded(UV, 512)
         arrays["fit%d_mark" % s] = marks(code, shade * 255 if shade.max() <= 1.01 else shade, part, par)
         arrays["fit%d_idx" % s] = I[:, ::-1].astype(np.int32)
         baked = corner[at:end].copy()
         room = d["verts"]["room"][at:end]
         baked[:, 3] = np.minimum(np.round(baked[:, 3] / 17.0), 15) * 16 + room
-        arrays["light%d" % s] = baked
+        # Furniture comes room by room: the game draws only rooms that can be seen.
+        spans, o = [], len(P)
+        for p in b["placed"]:
+            spans.append((p["room"], o, o + len(h.pieces[p["item"]].P), p))
+            o = spans[-1][2]
+        spans.sort(key=lambda q: q[0])
+        arrays["light%d" % s] = np.concatenate([baked[:len(P)]] + [baked[q[1]:q[2]] for q in spans])
+        groups, o = [], len(P)
+        for q in spans:
+            if not groups or groups[-1]["room"] != q[0]:
+                groups.append(dict(room=q[0], start=o, placed=[]))
+            groups[-1]["placed"].append([item_of[(h.name, q[3]["item"])], q[3]["first"], *q[3]["M"][:3].ravel()])
+            o += q[2] - q[1]
         w = walls(d, s)
         for k, v, t in zip(("pos", "nrm", "uv", "uv2", "mark", "idx"), w, (np.float32, np.float32, np.float32, np.float32, np.uint8, np.int32)):
             arrays["wall%d_%s" % (s, k)] = v.astype(t)
-        storeys.append(dict(placed=[[item_of[(h.name, p["item"])], p["first"], *p["M"][:3].ravel()] for p in b["placed"]]))
+        storeys.append(dict(groups=groups))
         at = end
-    arrays["sheet"] = light.store(d["sheet"])
+    out = io.BytesIO()
+    Image.fromarray(smooth(d["sheet"], h.charts), "RGBA").save(out, "WEBP", lossless=True, exact=True, quality=90, method=5)
+    arrays["sheet"] = np.frombuffer(out.getvalue(), np.uint8)
     for s, g in enumerate(h.probes):
         arrays["air%d" % s] = light.store(g["light"]).reshape(-1, 4)
     arrays["solids"] = np.array(h.solids, np.float32)
@@ -102,7 +144,8 @@ def layout(d, item_of):
     panes = [dict(kind=p["kind"], pts=p["pts"], room=p["room"], storey=p["storey"], mover=p.get("mover", -1)) for p in h.panes]
     outer = [dict(id=o["id"], frame=o["M"][:3].ravel(), x=o["x"], y=o["y"], w=o["w"], h=o["h"], depth=o["depth"]) for o in h.open if o["kind"] == "door" and o["room"] is not None]
     air = [{k: g[k] for k in ("x0", "z0", "nx", "nz", "step")} for g in h.probes]
-    meta = plain(dict(name=h.name, air=air, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
+    ways = [[a, b] for _, _, _, a, b in h.passages]
+    meta = plain(dict(name=h.name, air=air, ways=ways, model=h.model, levels=h.levels, storeys=storeys, zones=zones, rooms=rooms, doors=doors, movers=movers, uses=h.uses, lamps=h.lamps, spots=h.spots, curtains=curtains, panes=panes, outer=outer,
                       flights=[dict(f, M=f["M"][:3].ravel()) for f in h.flights]))
     tables(h.name, arrays, meta)
 
@@ -120,7 +163,7 @@ def library(all_):
             item_of[(h.name, i)] = found[key]
     first = np.cumsum([0] + [len(q.P) for q in pieces])
     start = np.cumsum([0] + [q.I.size for q in pieces])
-    arrays = dict(pos=np.concatenate([q.P for q in pieces]).astype(np.float32), nrm=np.concatenate([q.N for q in pieces]).astype(np.float32), uv=np.concatenate([q.UV for q in pieces]).astype(np.float32),
+    arrays = dict(pos=rounded(np.concatenate([q.P for q in pieces]), 2048), nrm=rounded(np.concatenate([q.N for q in pieces]), 32), uv=rounded(np.concatenate([q.UV for q in pieces]), 512),
                   mark=np.concatenate([marks(q.code, q.shade * 255 if q.shade.max() <= 1.01 else q.shade, q.part, q.par) for q in pieces]), idx=np.concatenate([q.I[:, ::-1].ravel() for q in pieces]).astype(np.int32),
                   first=first.astype(np.int32), start=start.astype(np.int32), moving=np.array([int(q.part.max() > 0) for q in pieces], np.int32))
     tables("pieces", arrays, dict(count=len(pieces)))

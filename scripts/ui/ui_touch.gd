@@ -14,6 +14,8 @@ const QUIET_AFTER := 5.0
 const ASKS := 0.12
 
 var kind := UiTouchLayouts.Kind.FOOT
+## While a first lesson points at them the controls do not step back.
+var teaches := false
 ## Who is played: a PlayerBody or a MachinePlayer.
 var subject: Node3D
 
@@ -163,7 +165,7 @@ func _process(delta: float) -> void:
 	elif not _pressed.is_empty():
 		let_go()
 	var strength := float(Settings.get_value(&"controls", &"touch_opacity")) if on else 0.0
-	if idle > QUIET_AFTER and count_fingers() == 0:
+	if idle > QUIET_AFTER and count_fingers() == 0 and not teaches:
 		strength *= 0.55
 	modulate.a = move_toward(modulate.a, strength, delta * (4.0 if idle < 0.2 else 1.6))
 	visible = modulate.a > 0.0

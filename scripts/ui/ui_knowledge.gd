@@ -1,12 +1,16 @@
 class_name UiKnowledge
 extends RefCounted
 ## What the player can know: machines seen or heard, and where. Compass and map
-## show this and never the truth, so losing sight of a machine matters.
+## show this and never the truth, so losing sight of a machine matters. And where the player's own
+## cars were left.
 
 ## Memory of a machine fades after this many seconds.
 const FORGET := 150.0
 const SIGHT := 1700.0
 const EARSHOT := 520.0
+## So many cars are remembered, and nearer than this it is the same one.
+const CARS := 3
+const SAME_CAR := 7.0
 
 
 class Sighting:
@@ -18,6 +22,8 @@ class Sighting:
 
 
 var machines: Dictionary[Node3D, Sighting] = {}
+## Where the player got out, the latest last.
+var cars := PackedVector3Array()
 
 var _next := 0
 var _wait := 0.0
@@ -27,6 +33,21 @@ func _init() -> void:
 	# Methods, not lambdas: a lambda would keep this object alive after its session.
 	Events.machine_horn.connect(_on_horn)
 	Events.machine_footfall.connect(_on_footfall)
+	Events.vehicle_entered.connect(_on_vehicle_entered)
+	Events.vehicle_left.connect(_on_vehicle_left)
+
+
+func _on_vehicle_entered(vehicle: Node3D) -> void:
+	for i in range(cars.size() - 1, -1, -1):
+		if cars[i].distance_to(vehicle.global_position) < SAME_CAR:
+			cars.remove_at(i)
+
+
+func _on_vehicle_left(vehicle: Node3D) -> void:
+	_on_vehicle_entered(vehicle)
+	cars.append(vehicle.global_position)
+	if cars.size() > CARS:
+		cars.remove_at(0)
 
 
 ## Known machines by their number, as the machine team counts and stores them.
@@ -38,13 +59,19 @@ func save_state() -> Array:
 		if number >= 0:
 			var known := machines[machine]
 			state.append([number, known.position, known.age, known.seen])
+	# A car stands in the same list, as machine -1.
+	for car in cars:
+		state.append([-1, car])
 	return state
 
 
 func load_state(state: Array) -> void:
 	var all := Game.machines.get_machines()
+	cars.clear()
 	for entry: Array in state:
-		if entry[0] < all.size():
+		if entry[0] < 0:
+			cars.append(entry[1])
+		elif entry[0] < all.size():
 			_note(all[entry[0]], entry[1], entry[3])
 			machines[all[entry[0]]].age = entry[2]
 

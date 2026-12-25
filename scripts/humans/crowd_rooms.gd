@@ -16,6 +16,8 @@ const GREETS := 4.0
 const AGAIN := 45.0
 ## Whoever is moved here from another house must have been farther from the camera than this.
 const ELSEWHERE := 70.0
+## So much darker or brighter can somebody become within a second.
+const DARKENS := 0.08
 ## Hips behind the feet of somebody who sits.
 const LAP := 0.42
 const AT_EASE: Array[StringName] = [&"sit", &"sit", &"stand", &"window"]
@@ -84,6 +86,11 @@ func close(building: int) -> void:
 		_crowd.wake_in(i, _crowd.rng.randf_range(4.0, 30.0))
 	_doors.erase(_key(_door_of[building]))
 	_door_of.erase(building)
+
+
+func close_all() -> void:
+	for building: int in _door_of.keys():
+		close(building)
 
 
 ## How many are at home when nothing else is known. In three houses out of ten nobody shows.
@@ -225,10 +232,13 @@ func decide(i: int, threat: Vector3) -> void:
 	_crowd.stay(i, guest.yaw + rng.randf_range(-0.35, 0.35), clips[rng.randi() % clips.size()], rng.randf_range(0.9, 1.1))
 
 
-## Once a second: whoever sees the player come into the room turns round and says something.
+## Once a second: the light on them follows that of the room, and whoever sees the player come in
+## turns round and says something.
 func pass_second() -> void:
 	for i: int in _guests:
 		var guest := _guests[i]
+		var dim := i * CrowdState.REC + CrowdState.DIM
+		_crowd.record[dim] = move_toward(_crowd.record[dim], Game.interiors.get_dimness(_crowd.where(i) + Vector3.UP), DARKENS)
 		if guest.kind == &"sit" or guest.kind == &"hide" or _crowd.fear[i] > 0.4 or _crowd.now - guest.greeted < AGAIN:
 			continue
 		var player := _near_player(i, guest)

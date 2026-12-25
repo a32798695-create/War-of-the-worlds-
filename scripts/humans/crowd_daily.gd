@@ -503,9 +503,12 @@ func _keep_talking(i: int) -> void:
 	wake_in(i, rng.randf_range(2.5, 6.0))
 
 
+## Whatever `goal` means after this (a door, somebody to help, a shelter), it is no spot any more.
 func _release_spot(i: int) -> void:
-	if goal[i] >= 0 and plan[i] in [Plan.CHAT, Plan.SIT, Plan.WORK, Plan.STAND, Plan.LOOK, Plan.SELL]:
-		places[home[i]].book(goal[i], -1)
+	if plan[i] in [Plan.CHAT, Plan.SIT, Plan.WORK, Plan.STAND, Plan.LOOK, Plan.SELL]:
+		if goal[i] >= 0:
+			places[home[i]].book(goal[i], -1)
+		plan[i] = Plan.STROLL
 	goal[i] = -1
 
 
