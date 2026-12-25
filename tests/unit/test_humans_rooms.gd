@@ -116,18 +116,25 @@ func test_they_live_there() -> void:
 func test_who_flees_into_the_house_is_there() -> void:
 	await _start_with_rooms()
 	var crowd := people.crowd
-	for house in _houses(14):
-		var before := _enter(house).size()
-		if before == 0:
+	# An empty house whose owner stands about somewhere: that changes from hour to hour.
+	for hour in 12:
+		for house in _houses(80):
 			var door := crowd.rooms.find_door(house)
+			var who := -1
 			for i in crowd.count:
 				if crowd.home[i] == door.x and crowd.mode[i] == CrowdState.Mode.STAND:
-					crowd.fear[i] = 0.8
-					crowd._go_inside(i, door.y)
-					check(crowd.rooms.get_guests(house.id) == PackedInt32Array([i]), "they are in the room")
-					crowd._leave_house(i)
-					check(crowd.rooms.get_guests(house.id).is_empty() and crowd.room[i] == 0, "and gone again")
-					_rooms.closed.emit(house.id)
-					return
-		_rooms.closed.emit(house.id)
+					who = i
+					break
+			if who < 0:
+				continue
+			if _enter(house).is_empty():
+				crowd.fear[who] = 0.8
+				crowd._go_inside(who, door.y)
+				check(crowd.rooms.get_guests(house.id) == PackedInt32Array([who]), "they are in the room")
+				crowd._leave_house(who)
+				check(crowd.rooms.get_guests(house.id).is_empty() and crowd.room[who] == 0, "and gone again")
+				_rooms.closed.emit(house.id)
+				return
+			_rooms.closed.emit(house.id)
+		await _live(2.0)
 	check(false, "no empty house")

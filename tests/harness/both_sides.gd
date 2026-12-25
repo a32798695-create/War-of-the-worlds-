@@ -79,10 +79,14 @@ func _act_people() -> void:
 
 
 func _act_house() -> void:
+	if not Game.is_in_session():
+		await _act_people()
 	await people.visit(COTTAGE)
 
 
 func _act_car() -> void:
+	if not Game.is_in_session():
+		await _act_people()
 	await people.drive(CAR)
 	await _leave_for_menu()
 
@@ -101,18 +105,21 @@ func _act_machine() -> void:
 
 ## Both interrupted days go on where they were left, and the game remembers whose side it was.
 func _act_again() -> void:
+	var last := Game.mode
 	Settings.save_settings()
-	Game.mode = Game.Mode.HUMAN
+	Game.mode = (Game.Mode.HUMAN if last == Game.Mode.TRIPOD else Game.Mode.TRIPOD) as Game.Mode
 	Settings.load_settings()
-	expect(int(Settings.get_value(&"gameplay", &"mode")) == Game.Mode.TRIPOD, "the side chosen last is remembered")
+	expect(int(Settings.get_value(&"gameplay", &"mode")) == last, "the side chosen last is remembered")
 	Game.mode = int(Settings.get_value(&"gameplay", &"mode")) as Game.Mode
-	await _choose_side(Game.Mode.TRIPOD)
-	await _begin("Continue")
-	await machine.goes_on()
-	await _leave_for_menu()
-	await _choose_side(Game.Mode.HUMAN)
-	await _begin("Continue")
-	await people.goes_on()
+	# Only the sides that were played in this run have a day to go on with.
+	for side: Game.Mode in [Game.Mode.TRIPOD, Game.Mode.HUMAN]:
+		if not SavedSession.exists(side):
+			continue
+		if hand.find_words("Play") == null:
+			await _leave_for_menu()
+		await _choose_side(side)
+		await _begin("Continue")
+		await (machine.goes_on() if side == Game.Mode.TRIPOD else people.goes_on())
 
 
 func _choose_side(side: Game.Mode) -> void:
