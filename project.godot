@@ -707,6 +707,10 @@ look_right={
 )]
 }
 
+[input_devices]
+
+sensors/enable_accelerometer=true
+
 [layer_names]
 
 3d_render/layer_1="world"

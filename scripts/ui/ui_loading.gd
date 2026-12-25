@@ -15,8 +15,20 @@ const TIPS: Array[String] = [
 	"The red boxes belong to the county. Take what you need.",
 	"Horns carry for miles. Count the seconds between the light and the sound.",
 	"The road markers point to the way out. The map shows where it is.",
+	"A car is fast and loud. The machines hear it before you see them.",
+	"Doors and cupboards are worth a look. So is the way out at the back.",
+]
+## For whoever is the machine.
+const ORDERS: Array[String] = [
+	"The farther you push the stick, the longer the stride. Halt sets all three feet down.",
+	"The ray needs time to gather. Aim first, then hold until the ring is full.",
+	"The horn says more than one thing. People run from some calls, the others come to one.",
+	"Your lamps lead you at night. Put them out and nobody sees where you look.",
+	"A scan shows for a while what hides behind walls.",
+	"A foot set down on a house goes through it. A stomp is felt three streets away.",
 ]
 
+var _tips: Array[String] = TIPS
 var _trace: UiTrace
 var _name: Label
 var _time: Label
@@ -72,7 +84,8 @@ func _ready() -> void:
 	var push := UiStyle.gap(0)
 	push.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(push)
-	_tip = UiStyle.text(TIPS.pick_random(), &"UiBody", true)
+	_tips = ORDERS if Game.mode == Game.Mode.TRIPOD else TIPS
+	_tip = UiStyle.text(_tips.pick_random(), &"UiBody", true)
 	_tip.custom_minimum_size.x = 1200.0
 	_tip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_tip)
@@ -92,10 +105,9 @@ func _ready() -> void:
 func _start(chapter: StringName, then: Callable) -> void:
 	UiSafe.refresh(get_viewport(), true)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	for known in UiChapters.CHAPTERS:
-		if known.id == chapter:
-			_name.text = known.name
-			_time.text = known.time
+	var known := UiChapters.find(chapter)
+	_name.text = known.get("name", "")
+	_time.text = known.get("time", "")
 	var fade := create_tween()
 	fade.tween_property(_root, "modulate:a", 1.0, UiStyle.seconds(&"slow"))
 	await fade.finished
@@ -116,7 +128,7 @@ func _process(delta: float) -> void:
 	_tip_time += delta
 	if _tip_time > 7.0:
 		_tip_time = 0.0
-		_tip.text = TIPS[(TIPS.find(_tip.text) + 1) % TIPS.size()]
+		_tip.text = _tips[(_tips.find(_tip.text) + 1) % _tips.size()]
 
 
 func _leave() -> void:

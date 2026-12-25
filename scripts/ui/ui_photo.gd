@@ -60,7 +60,7 @@ func _when_tapped(id: StringName, action: Callable) -> void:
 
 func _arrange() -> void:
 	var left := bool(Settings.get_value(&"controls", &"left_handed"))
-	var spots := UiTouch.places(size, UiSafe.margins, float(Settings.get_value(&"controls", &"touch_size")), left)
+	var spots := UiTouchLayouts.places(UiTouchLayouts.Kind.FOOT, size, UiSafe.margins, float(Settings.get_value(&"controls", &"touch_size")), left)
 	_pad.left_handed = left
 	_pad.look_speed = float(Settings.get_value(&"controls", &"touch_look"))
 	_pad.stick.home = Vector2(spots[&"stick"].x, spots[&"stick"].y)

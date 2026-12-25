@@ -36,6 +36,14 @@ var lit := false:
 		if lit != value:
 			lit = value
 			queue_redraw()
+## False while it rests after use: the sign is pale until the rim is full again.
+var ready_ := true:
+	set(value):
+		if ready_ != value:
+			ready_ = value
+			queue_redraw()
+## Fingers slide between buttons of the same family without leaving the glass.
+var family: StringName
 ## Text on a wide button; empty for a round one.
 var words := "":
 	set(value):
@@ -112,8 +120,8 @@ func _draw() -> void:
 	if not words.is_empty():
 		_draw_words(tint)
 		return
-	UiSigns.draw(self, &"ring_lit" if held or lit else &"ring", spot, radius, tint)
-	UiSigns.draw(self, sign_, spot, radius, paper if held else tint)
+	UiSigns.draw(self, &"ring_lit" if held or lit else &"ring", spot, radius, tint if ready_ else Color(paper, 0.55))
+	UiSigns.draw(self, sign_, spot, radius, Color(paper if held else tint, 1.0 if ready_ else 0.42))
 	if count >= 0:
 		UiStyle.draw_text(self, &"touch", spot + Vector2(radius * 0.42, radius * 0.52), str(count), paper, HORIZONTAL_ALIGNMENT_CENTER, 40.0, 0.7)
 	if share > 0.0:
