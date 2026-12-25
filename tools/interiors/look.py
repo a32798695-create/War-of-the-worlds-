@@ -1,6 +1,6 @@
 """Quick pictures of furniture without the game, with its finishes and a soft light from above left.
 
-  look.py out.jpg [--style cottage] [--pick 0] name[:key=value,...] ...     all pieces when none is named"""
+  look.py out.jpg [--style cottage] [--pick 0] [--turn 0.55] name[:key=value,...] ...     all pieces when none is named"""
 import os
 import sys
 
@@ -121,11 +121,8 @@ def solid_of(k):
 
 def shot(name, args, fins, turn=0.55, size=TILE):
     import furniture
-    for m in ("furniture_kitchen", "furniture_small"):
-        try:
-            __import__(m)
-        except ImportError:
-            pass
+    import furniture_kitchen
+    import furniture_small
     k = furniture.build(name, **args)
     P, N, UV, code, T = solid_of(k)
     lo, hi = P.min(0), P.max(0)
@@ -149,21 +146,14 @@ def main():
         elif key == "--turn":
             turn = float(value)
     import furniture
-    for m in ("furniture_kitchen", "furniture_small"):
-        try:
-            __import__(m)
-        except ImportError:
-            pass
+    import furniture_kitchen
+    import furniture_small
     names = args or list(furniture.PIECES)
     fins = table(style, pick)
     ims = []
     for a in names:
         n, _, kv = a.partition(":")
-        kw = {}
-        for item in filter(None, kv.split(",")):
-            key, _, v = item.partition("=")
-            kw[key] = eval(v, {}, {}) if v[:1] in "0123456789-TFN(['\"" else v
-        ims.append(shot(n, kw, fins, turn))
+        ims.append(shot(n, eval("dict(%s)" % kv), fins, turn))
     cols = min(5, max(int(np.ceil(np.sqrt(len(ims)))), 1))
     rows = (len(ims) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * TILE, rows * TILE))

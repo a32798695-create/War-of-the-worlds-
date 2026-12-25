@@ -341,6 +341,35 @@ class Maker(Kit):
             self.face(rings[0] if flip else rings[0][::-1], code, **kw)
             self.face(rings[-1][::-1] if flip else rings[-1], code, **kw)
 
+    def lathe(self, profile, sides, code, x=0.0, z=0.0, **kw):
+        """As in the kernel, but the profile is smooth wherever it bends less than 50 degrees."""
+        q = np.asarray(profile, float)
+        d = np.diff(q, axis=0)
+        keep = np.concatenate([[True], np.hypot(*d.T) > 1e-6])
+        codes = code if isinstance(code, (list, tuple)) else [code] * (len(q) - 1)
+        codes = [c for c, k in zip(codes, keep[1:]) if k]
+        q = q[keep]
+        d = np.diff(q, axis=0)
+        n = np.column_stack([d[:, 1], -d[:, 0]]) / np.hypot(*d.T)[:, None]
+        a = np.arange(sides + 1) / sides * 2 * np.pi
+        ring = np.column_stack([np.sin(a), np.cos(a)])
+        s = np.concatenate([[0], np.cumsum(np.hypot(*d.T))])
+        wide = 2 * np.pi * max(q[:, 0].max(), 1e-3) / sides
+        for i in range(len(d)):
+            ends = []
+            for j, o in ((i, i - 1), (i + 1, i + 1)):
+                m = n[i] + n[o] if 0 <= o < len(d) and np.dot(n[i], n[o]) > 0.64 else n[i]
+                ends.append(m / np.hypot(*m))
+            P = np.array([[(x + r[0] * q[j, 0], q[j, 1], z + r[1] * q[j, 0]) for j in (i, i + 1)] for r in ring])
+            N = np.array([[(r[0] * e[0], e[1], r[1] * e[0]) for e in ends] for r in ring])
+            U = np.array([[(t * wide, -s[j]) for j in (i, i + 1)] for t in range(sides + 1)])
+            k0 = np.arange(sides) * 2
+            T = [np.column_stack([k0, k0 + 2, k0 + 3])] if q[i, 0] > 1e-6 else []
+            if q[i + 1, 0] > 1e-6:
+                T.append(np.column_stack([k0, k0 + 3, k0 + 1]))
+            if T:
+                self._add(P.reshape(-1, 3), N.reshape(-1, 3), U.reshape(-1, 2), np.vstack(T), codes[i], **{k: v for k, v in kw.items() if k in ("tint", "ao", "par")})
+
     def leg(self, x, z, y0, y1, w, code, taper=0.7, splay=(0.0, 0.0)):
         """Square leg, thinner at the foot."""
         a, b = w * taper / 2, w / 2

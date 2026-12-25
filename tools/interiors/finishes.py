@@ -52,7 +52,7 @@ FIXED = dict(
     BRICKS=F("brick", relief="brick"), FLAGS=F("flags", relief="flags"), STONE=F("plain", "8f887a", relief="flags", bump=0.4), SLATE=F("plain", "4a4d52", relief="smooth", rough=1.3, bump=2.0), SOOT=F("plain", "161412", relief="paper"), COAL=F("coal", relief="artex", rough=0.7),
     LOG=F("bark", relief="beam"), ENDGRAIN=F("plain", "c49a66", relief="paper"), ASH=F("plain", "8a8680", relief="paper"), TWINE=F("weave", "a98f62", "8a7048", relief="weave"), GARDEN=F("plain", "4c5a3c", relief="paper"), BULB=F("plain", "fff1d8", glow=1.0),
     BULB2=F("plain", "fff1d8", glow=2.0), EMBER=F("coal", "ff8a40", glow=3.0), GLOWGREEN=F("plain", "58e07a", glow=3.0), SCREEN=F("plain", "14181a", rough=0.18, bump=0.1), LINEN=F("weave", "f1ede2", "e6e1d3", relief="weave", bump=0.6), TEATOWEL=F("tartan", "f2efe6", "7f9fb8", "b5473a", relief="weave", bump=0.6),
-    BLACKBOARD=F("plain", "2b332e", rough=1.4), BINBAG=F("plain", "202226", relief="wrinkle", rough=0.5), DOORMAT=F("pile", "8a6a42", "6a4f30", relief="pile", bump=1.4), BRISTLE=F("plain", "c9b27c", relief="cord"), BOOT=F("plain", "3f4a35", rough=0.85), BOOT2=F("leather", "3a281c", relief="leather", rough=0.8))
+    HANDS=F("plain", "1a1a1c", rough=0.8, bump=0.0), BLACKBOARD=F("plain", "2b332e", rough=1.4), BINBAG=F("plain", "202226", relief="wrinkle", rough=0.5), DOORMAT=F("pile", "8a6a42", "6a4f30", relief="pile", bump=1.4), BRISTLE=F("plain", "c9b27c", relief="cord"), BOOT=F("plain", "3f4a35", rough=0.85), BOOT2=F("leather", "3a281c", relief="leather", rough=0.8))
 
 # --- Filled per house ----------------------------------------------------------------------------------------
 
