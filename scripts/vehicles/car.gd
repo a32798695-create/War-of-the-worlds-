@@ -29,6 +29,7 @@ var door_goal := Vector2.ZERO
 var is_on := false
 
 var _start_left := 0.0
+var _told := -100
 var _watch := CarWatch.new()
 ## Who may pass through the body, and for how long he has not been in the seat.
 var _guest: PlayerBody
@@ -53,6 +54,7 @@ func dress_up(of: CarLook, object: int) -> void:
 	add_child(lamps)
 	voice.setup(self)
 	add_child(voice)
+	struck.connect(_on_struck)
 
 
 func _ready() -> void:
@@ -104,6 +106,17 @@ func get_door(right := false) -> Vector3:
 ## Up, and slower than somebody walks.
 func is_upright() -> bool:
 	return global_basis.y.y > 0.55
+
+
+## The player's car has hit something: whoever listens is told how hard, 0..1 for 1 to 10 m/s. One blow
+## is told once, even when it takes a few steps.
+func _on_struck(at: Vector3, change: Vector3) -> void:
+	var hard := change.length()
+	var now := Engine.get_physics_frames()
+	if _guest == null or hard < 1.0 or now < _told + 11:
+		return
+	_told = now
+	Events.vehicle_crashed.emit(self, at, clampf((hard - 1.0) / 9.0, 0.0, 1.0))
 
 
 ## The car as an object of the world, where it stands now.

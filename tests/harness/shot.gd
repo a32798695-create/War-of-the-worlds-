@@ -21,7 +21,8 @@ extends Node
 ## stand (put the player this many metres from the event, with a free view of it),
 ## at ("event" or "machine"), aim (metres above its foot to look at, default 14),
 ## view (without cam: which of the player's perspectives, see GameView.get_modes(); a
-## person's is "eyes" unless told otherwise).
+## person's is "eyes" unless told otherwise),
+## guest ([house, number]: with cam, look at one of the people at home there after the advance).
 
 var _options: Dictionary[String, String] = {}
 var _scene: Node
@@ -145,6 +146,8 @@ func _take(shot: Dictionary) -> void:
 	for action: String in shot.get("press", []):
 		Input.action_press(action)
 	await ViewPoint.play(float(shot.get("advance", 0.0)))
+	if shot.has("guest"):
+		ViewPoint.visit(_camera, int(shot["guest"][0]), int(shot["guest"][1]))
 	var guard := Time.get_ticks_msec() + 45000
 	if not shot.has("cam"):
 		# Ground nobody goes to never gets ready, and the story would run on while waiting for it.
