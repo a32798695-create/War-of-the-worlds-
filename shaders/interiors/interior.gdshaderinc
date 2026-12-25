@@ -1,0 +1,42 @@
+// What everything indoors shares: finishes looked up by number, relief, and light that was worked out beforehand
+// (tools/interiors/light.py) and is only multiplied by the weather, the hour and the switches here.
+#ifndef INTERIOR
+#define INTERIOR
+
+uniform sampler2DArray pictures : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray reliefs : filter_linear_mipmap, repeat_enable;
+// Four per finish: three colours with picture, relief and roughness behind them; then sizes, relief strength, metal and glow.
+uniform vec4 finish[512];
+// Per room: its main lamps, its small ones, the main lamps of the room it is open to.
+uniform vec4 levels[16];
+// Light of the open sky outside, as an evenly lit white floor would send it back.
+uniform vec3 day_light = vec3(0.5);
+uniform vec3 lamp_tint = vec3(1.0, 0.76, 0.50);
+
+// Metres the ground outside comes above the floor of this house: the floor is raised by them.
+uniform float lift = 0.0;
+
+float raised(float y) {
+	return y + lift * (1.0 - clamp(y * 2.0, 0.0, 1.0));
+}
+
+// What was baked is stored as fourth roots (1.0 stands for 2). Eyes get used to a dim room far more than a
+// camera does: daylight counts with its square root, lamplight with its power of three quarters, and what is bright
+// already is held back. level: main lamps, small ones, those of the room next door.
+vec3 light_of(vec4 stored, vec3 level, float exposure) {
+	float day = 9.6 * stored.r * stored.r;
+	float lamps = 3.4 * dot(stored.gba * stored.gba * stored.gba, level);
+	return day_light * (day / ((1.0 + 0.2 * day) * exposure)) + lamp_tint * (lamps / (1.0 + 0.25 * lamps));
+}
+
+vec3 tilted(vec3 n, vec3 dpx, vec3 dpy, vec2 dux, vec2 duy, vec2 slope) {
+	vec3 r1 = cross(dpy, n);
+	vec3 r2 = cross(n, dpx);
+	float det = dot(dpx, r1);
+	vec3 along_u = (r1 * dux.x + r2 * duy.x) * sign(det);
+	vec3 along_v = (r1 * dux.y + r2 * duy.y) * sign(det);
+	float size = max(dot(along_u, along_u), dot(along_v, along_v));
+	return normalize(n - (along_u * slope.x + along_v * slope.y) * inversesqrt(max(size, 1e-20)));
+}
+
+#endif

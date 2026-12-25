@@ -57,12 +57,13 @@ func test_somebody_gets_out_of_a_car() -> void:
 	var at := Vector3(12, 0, 34)
 	at.y = Game.world.get_floor_height(at.x, at.z)
 	var near := people.count_in_radius(at, 1.0)
-	check(people.step_out(at, 0.5, 0.9), "somebody was in it")
+	var who := people.traffic.step_out(at, 0.5, 0.9)
+	check(who >= 0, "somebody was in it")
 	check_eq(people.count_in_radius(at, 1.0), near + 1, "and stands beside it now")
 	var after := 0
 	for i in people.initial:
 		after += int(crowd.mode[i] == CrowdState.Mode.INSIDE)
 	check_eq(after, indoors - 1, "one of those who were indoors")
 	await _live(6.0)
-	check_eq(people.count_in_radius(at, 4.0) - near <= 0, true, "and runs")
+	check(crowd.where(who).distance_to(at) > 4.0, "and runs: %.1f m" % crowd.where(who).distance_to(at))
 	check_eq(people.get_active_count() + people.evacuated + people.captured, people.initial, "nobody is counted twice")

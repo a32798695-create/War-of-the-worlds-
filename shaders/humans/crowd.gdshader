@@ -4,7 +4,8 @@
 //
 // Record (rows of the instance matrix, then colour and custom data):
 //   from x, y, z, yaw | to x, y, z, yaw | start, seconds, person, old clip + 64 * clip
-//   old offset, old rate, offset, rate | clip change time, head turn, head lift, unused
+//   old offset, old rate, offset, rate | clip change time, head turn, head lift, share of the
+//   sky's light that is missing where they are (indoors)
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx, skip_vertex_transform;
 
@@ -13,7 +14,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 // Metres by which a figure is thinner than usual: those that only throw shadows must not shade themselves.
 uniform highp float thinner = 0.0;
 
-varying lowp vec3 shade;
+varying lowp vec4 shade;
 
 void vertex() {
 	vec3 place;
@@ -22,11 +23,12 @@ void vertex() {
 	int person = crowd_vertex(MODEL_MATRIX, COLOR, INSTANCE_CUSTOM, VERTEX.xy, place, facing, paint);
 	VERTEX = (VIEW_MATRIX * vec4(place - facing * thinner, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(facing, 0.0)).xyz;
-	shade = crowd_color(person, paint);
+	shade = vec4(crowd_color(person, paint), 1.0 - INSTANCE_CUSTOM.w);
 }
 
 void fragment() {
-	ALBEDO = shade;
+	ALBEDO = shade.rgb;
+	AO = shade.a;
 	NORMAL = normalize(NORMAL);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.15;

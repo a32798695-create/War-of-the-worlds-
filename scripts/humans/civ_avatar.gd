@@ -31,6 +31,7 @@ var _yaw := 0.0
 ## Metres beside the way, to let somebody pass.
 var _aside := Vector2.ZERO
 var _shape := CollisionShape3D.new()
+var _dim := 0.0
 
 
 func setup(cast: CivCast, skin: Skin, body_material: Material, head_material: Material, hair_material: Material) -> void:
@@ -158,6 +159,10 @@ func update(delta: float, crowd: CrowdFear, eye: Vector3, beside: Vector2) -> vo
 	var hands := HANDS[_cast.clip_hands[clips.y]]
 	if not _hands.is_equal_approx(hands):
 		_hold(_hands.move_toward(hands, delta * 3.0))
+	if absf(record[k + CrowdState.DIM] - _dim) > 0.01:
+		_dim = record[k + CrowdState.DIM]
+		for part: MeshInstance3D in [_body, _head, _hair]:
+			part.set_instance_shader_parameter(&"civ_dim", _dim)
 	_live(delta, at, eye, crowd)
 
 

@@ -13,6 +13,10 @@ the scripts in `tools/atmosphere/` and `tools/audio/`, except for the items belo
   `tools/audio/make_score.py`. No sample library, no quotation of any theme.
 - **Fair organ.** The waltz of the carousel is our own tune, written and rendered pipe by pipe
   in `tools/audio/make_organ.py`.
+- **Houses, cars, signals.** Everything in `audio/houses/`, `audio/cars/` and
+  `audio/machine/` is computed by `make_houses.py`, `make_cars.py` and
+  `make_signals.py`: struck panels, pulses through pipes, filtered noise. No
+  recordings of real cars or horns.
 - **Voices.** Radio, shouts and crowds are formant synthesis of nonsense
   syllables (`tools/audio/voice.py`). No recording of a person is used, and no
   text is spoken.

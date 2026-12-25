@@ -23,6 +23,8 @@ const RATE_B := 15
 const BLEND := 16
 const TURN := 17
 const LIFT := 18
+## How much less of the sky's light than outside reaches somebody: 0 in the open.
+const DIM := 19
 const CLIP_STRIDE := 64
 
 ## Fine cells of the map for neighbour queries, and coarse ones for counting.
@@ -43,6 +45,8 @@ var eye := Vector3.INF
 var gaze := Vector3.FORWARD
 var record := PackedFloat32Array()
 var mode := PackedByteArray()
+## 1: somebody inside a house whose rooms are set up, and there they can be seen (see CrowdRooms).
+var room := PackedByteArray()
 ## Settlement a person belongs to.
 var home := PackedInt32Array()
 var cell_of := PackedInt32Array()
@@ -72,6 +76,7 @@ func setup(people: int, clips: PackedVector4Array) -> void:
 		record[i * REC + WHO] = i
 		record[i * REC + SPAN] = 0.1
 	mode.resize(people)
+	room.resize(people)
 	for list: PackedInt32Array in [home, cell_of, cell_next, cell_prev, _slot_next, _slot_prev, _slot_of]:
 		list.resize(people)
 		list.fill(-1)

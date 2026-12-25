@@ -1,0 +1,378 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=75 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_car_loop.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_car_load_loop.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_van_loop.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_van_load_loop.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_diesel_loop.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_diesel_load_loop.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_start_1.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_start_2.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_fail_1.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_fail_2.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_stop_1.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/cars/engine_stop_2.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/cars/tyre_roll_asphalt.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/cars/tyre_roll_gravel.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/cars/tyre_roll_grass.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/cars/tyre_skid.ogg" id="s16"]
+[ext_resource type="AudioStream" path="res://audio/cars/tyre_skid_loose.ogg" id="s17"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_wind.ogg" id="s18"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_door_open_1.ogg" id="s19"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_door_open_2.ogg" id="s20"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_door_close_1.ogg" id="s21"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_door_close_2.ogg" id="s22"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_door_close_3.ogg" id="s23"]
+[ext_resource type="AudioStream" path="res://audio/cars/horn_a.ogg" id="s24"]
+[ext_resource type="AudioStream" path="res://audio/cars/horn_b.ogg" id="s25"]
+[ext_resource type="AudioStream" path="res://audio/cars/horn_c.ogg" id="s26"]
+[ext_resource type="AudioStream" path="res://audio/cars/handbrake.ogg" id="s27"]
+[ext_resource type="AudioStream" path="res://audio/cars/gear_shift_1.ogg" id="s28"]
+[ext_resource type="AudioStream" path="res://audio/cars/gear_shift_2.ogg" id="s29"]
+[ext_resource type="AudioStream" path="res://audio/cars/gear_shift_3.ogg" id="s30"]
+[ext_resource type="AudioStream" path="res://audio/cars/indicator.ogg" id="s31"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_crash_light_1.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_crash_light_2.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_crash_light_3.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_crash_heavy_1.ogg" id="s35"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_crash_heavy_2.ogg" id="s36"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_crash_heavy_3.ogg" id="s37"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_scrape_1.ogg" id="s38"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_scrape_2.ogg" id="s39"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_splash_1.ogg" id="s40"]
+[ext_resource type="AudioStream" path="res://audio/cars/car_splash_2.ogg" id="s41"]
+[ext_resource type="AudioStream" path="res://audio/cars/suspension_knock_1.ogg" id="s42"]
+[ext_resource type="AudioStream" path="res://audio/cars/suspension_knock_2.ogg" id="s43"]
+[ext_resource type="AudioStream" path="res://audio/cars/suspension_knock_3.ogg" id="s44"]
+
+[sub_resource type="Resource" id="engine_car_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 5.0
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 2600.0
+priority = 7
+
+[sub_resource type="Resource" id="engine_car_load_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s2")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 5.0
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 2600.0
+priority = 7
+
+[sub_resource type="Resource" id="engine_van_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s3")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 6.0
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 2600.0
+priority = 7
+
+[sub_resource type="Resource" id="engine_van_load_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s4")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 6.0
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 2600.0
+priority = 7
+
+[sub_resource type="Resource" id="engine_diesel_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s5")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 7.5
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 2600.0
+priority = 7
+
+[sub_resource type="Resource" id="engine_diesel_load_loop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s6")])
+volume_db = -6.0
+bus = &"Effects"
+unit_size = 7.5
+max_distance = 260.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 2600.0
+priority = 7
+
+[sub_resource type="Resource" id="engine_start"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s7"), ExtResource("s8")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 5.0
+max_distance = 120.0
+pitch_jitter = 0.03
+caption = "[an engine starts]"
+
+[sub_resource type="Resource" id="engine_fail"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s9"), ExtResource("s10")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 5.0
+max_distance = 110.0
+pitch_jitter = 0.03
+caption = "[an engine turns over and does not start]"
+
+[sub_resource type="Resource" id="engine_stop"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s11"), ExtResource("s12")])
+volume_db = -5.0
+bus = &"Effects"
+unit_size = 5.0
+max_distance = 90.0
+
+[sub_resource type="Resource" id="tyre_roll_asphalt"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s13")])
+volume_db = -10.0
+bus = &"Effects"
+unit_size = 4.0
+max_distance = 110.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 3500.0
+
+[sub_resource type="Resource" id="tyre_roll_gravel"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s14")])
+volume_db = -10.0
+bus = &"Effects"
+unit_size = 4.0
+max_distance = 110.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 4500.0
+
+[sub_resource type="Resource" id="tyre_roll_grass"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s15")])
+volume_db = -10.0
+bus = &"Effects"
+unit_size = 4.0
+max_distance = 90.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 3500.0
+
+[sub_resource type="Resource" id="tyre_skid"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s16")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 7.0
+max_distance = 220.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 4500.0
+
+[sub_resource type="Resource" id="tyre_skid_loose"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s17")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 6.0
+max_distance = 150.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 4500.0
+
+[sub_resource type="Resource" id="car_wind"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s18")])
+volume_db = -12.0
+bus = &"Effects"
+unit_size = 3.0
+max_distance = 24.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+priority = 3
+
+[sub_resource type="Resource" id="car_door_open"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s19"), ExtResource("s20")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.0
+max_distance = 45.0
+
+[sub_resource type="Resource" id="car_door_close"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s21"), ExtResource("s22"), ExtResource("s23")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 3.5
+max_distance = 70.0
+
+[sub_resource type="Resource" id="car_horn_a"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s24")])
+volume_db = -2.0
+bus = &"Effects"
+unit_size = 15.0
+max_distance = 460.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 3500.0
+caption = "[a car horn]"
+
+[sub_resource type="Resource" id="car_horn_b"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s25")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 18.0
+max_distance = 560.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 3200.0
+caption = "[a deep car horn]"
+
+[sub_resource type="Resource" id="car_horn_c"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s26")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 12.0
+max_distance = 360.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+distance_cutoff_hz = 4000.0
+caption = "[a small car horn]"
+
+[sub_resource type="Resource" id="handbrake"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s27")])
+volume_db = -8.0
+bus = &"Effects"
+unit_size = 1.8
+max_distance = 14.0
+
+[sub_resource type="Resource" id="gear_shift"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s28"), ExtResource("s29"), ExtResource("s30")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 2.0
+max_distance = 16.0
+
+[sub_resource type="Resource" id="indicator"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s31")])
+volume_db = 0.0
+bus = &"Effects"
+unit_size = 1.8
+max_distance = 12.0
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="car_crash_light"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s32"), ExtResource("s33"), ExtResource("s34")])
+volume_db = -2.0
+bus = &"Effects"
+unit_size = 7.0
+max_distance = 200.0
+pitch_jitter = 0.08
+distance_cutoff_hz = 4500.0
+caption = "[metal on metal]"
+
+[sub_resource type="Resource" id="car_crash_heavy"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s35"), ExtResource("s36"), ExtResource("s37")])
+volume_db = 2.0
+bus = &"Effects"
+unit_size = 16.0
+max_distance = 620.0
+pitch_jitter = 0.06
+distance_cutoff_hz = 3500.0
+travel_delay = true
+max_voices = 3
+priority = 8
+caption = "[a car crashes]"
+
+[sub_resource type="Resource" id="car_scrape"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s38"), ExtResource("s39")])
+volume_db = -5.0
+bus = &"Effects"
+unit_size = 6.0
+max_distance = 130.0
+pitch_jitter = 0.08
+
+[sub_resource type="Resource" id="car_splash"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s40"), ExtResource("s41")])
+volume_db = -4.0
+bus = &"Effects"
+unit_size = 6.0
+max_distance = 130.0
+pitch_jitter = 0.07
+
+[sub_resource type="Resource" id="suspension_knock"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s42"), ExtResource("s43"), ExtResource("s44")])
+volume_db = -7.0
+bus = &"Effects"
+unit_size = 3.0
+max_distance = 45.0
+pitch_jitter = 0.1
+volume_jitter_db = 2.0
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"engine_car_loop": SubResource("engine_car_loop"),
+&"engine_car_load_loop": SubResource("engine_car_load_loop"),
+&"engine_van_loop": SubResource("engine_van_loop"),
+&"engine_van_load_loop": SubResource("engine_van_load_loop"),
+&"engine_diesel_loop": SubResource("engine_diesel_loop"),
+&"engine_diesel_load_loop": SubResource("engine_diesel_load_loop"),
+&"engine_start": SubResource("engine_start"),
+&"engine_fail": SubResource("engine_fail"),
+&"engine_stop": SubResource("engine_stop"),
+&"tyre_roll_asphalt": SubResource("tyre_roll_asphalt"),
+&"tyre_roll_gravel": SubResource("tyre_roll_gravel"),
+&"tyre_roll_grass": SubResource("tyre_roll_grass"),
+&"tyre_skid": SubResource("tyre_skid"),
+&"tyre_skid_loose": SubResource("tyre_skid_loose"),
+&"car_wind": SubResource("car_wind"),
+&"car_door_open": SubResource("car_door_open"),
+&"car_door_close": SubResource("car_door_close"),
+&"car_horn_a": SubResource("car_horn_a"),
+&"car_horn_b": SubResource("car_horn_b"),
+&"car_horn_c": SubResource("car_horn_c"),
+&"handbrake": SubResource("handbrake"),
+&"gear_shift": SubResource("gear_shift"),
+&"indicator": SubResource("indicator"),
+&"car_crash_light": SubResource("car_crash_light"),
+&"car_crash_heavy": SubResource("car_crash_heavy"),
+&"car_scrape": SubResource("car_scrape"),
+&"car_splash": SubResource("car_splash"),
+&"suspension_knock": SubResource("suspension_knock")
+})

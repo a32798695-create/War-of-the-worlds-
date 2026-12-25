@@ -1,0 +1,203 @@
+[gd_resource type="Resource" script_class="SoundBank" load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
+[ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
+[ext_resource type="AudioStream" path="res://audio/machine/horn_call.ogg" id="s1"]
+[ext_resource type="AudioStream" path="res://audio/machine/horn_gather.ogg" id="s2"]
+[ext_resource type="AudioStream" path="res://audio/machine/horn_warning.ogg" id="s3"]
+[ext_resource type="AudioStream" path="res://audio/machine/horn_long.ogg" id="s4"]
+[ext_resource type="AudioStream" path="res://audio/machine/horn_answer_1.ogg" id="s5"]
+[ext_resource type="AudioStream" path="res://audio/machine/horn_answer_2.ogg" id="s6"]
+[ext_resource type="AudioStream" path="res://audio/machine/scan_pulse.ogg" id="s7"]
+[ext_resource type="AudioStream" path="res://audio/machine/scan_hit.ogg" id="s8"]
+[ext_resource type="AudioStream" path="res://audio/machine/lamp_switch_1.ogg" id="s9"]
+[ext_resource type="AudioStream" path="res://audio/machine/lamp_switch_2.ogg" id="s10"]
+[ext_resource type="AudioStream" path="res://audio/machine/stomp_1.ogg" id="s11"]
+[ext_resource type="AudioStream" path="res://audio/machine/stomp_2.ogg" id="s12"]
+[ext_resource type="AudioStream" path="res://audio/machine/stride_wind.ogg" id="s13"]
+[ext_resource type="AudioStream" path="res://audio/machine/weapon_ready.ogg" id="s14"]
+[ext_resource type="AudioStream" path="res://audio/machine/weapon_refused.ogg" id="s15"]
+[ext_resource type="AudioStream" path="res://audio/machine/machine_wake.ogg" id="s16"]
+
+[sub_resource type="Resource" id="horn_call"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s1")])
+volume_db = 5.0
+bus = &"Machines"
+unit_size = 330.0
+max_distance = 8000.0
+travel_delay = true
+distance_cutoff_hz = 2400.0
+max_voices = 3
+priority = 10
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[its horn: a call]"
+
+[sub_resource type="Resource" id="horn_gather"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s2")])
+volume_db = 5.0
+bus = &"Machines"
+unit_size = 330.0
+max_distance = 8000.0
+travel_delay = true
+distance_cutoff_hz = 2400.0
+max_voices = 3
+priority = 10
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[its horn: gather]"
+
+[sub_resource type="Resource" id="horn_warning"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s3")])
+volume_db = 5.0
+bus = &"Machines"
+unit_size = 330.0
+max_distance = 8000.0
+travel_delay = true
+distance_cutoff_hz = 2400.0
+max_voices = 3
+priority = 10
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[its horn: a warning]"
+
+[sub_resource type="Resource" id="horn_long"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s4")])
+volume_db = 6.0
+bus = &"Machines"
+unit_size = 360.0
+max_distance = 8000.0
+travel_delay = true
+distance_cutoff_hz = 2400.0
+max_voices = 3
+priority = 10
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[its horn: one long note]"
+
+[sub_resource type="Resource" id="horn_answer"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s5"), ExtResource("s6")])
+volume_db = 4.0
+bus = &"Machines"
+unit_size = 700.0
+max_distance = 9000.0
+travel_delay = true
+distance_cutoff_hz = 1800.0
+max_voices = 3
+priority = 10
+volume_jitter_db = 0.0
+pitch_jitter = 0.0
+caption = "[another machine answers]"
+
+[sub_resource type="Resource" id="scan_pulse"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s7")])
+volume_db = 2.0
+bus = &"Machines"
+unit_size = 70.0
+max_distance = 1200.0
+distance_cutoff_hz = 6000.0
+max_voices = 2
+priority = 8
+pitch_jitter = 0.02
+
+[sub_resource type="Resource" id="scan_hit"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s8")])
+volume_db = 0.0
+bus = &"Machines"
+unit_size = 80.0
+max_distance = 700.0
+distance_cutoff_hz = 8000.0
+max_voices = 5
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="lamp_switch"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s9"), ExtResource("s10")])
+volume_db = 0.0
+bus = &"Machines"
+unit_size = 60.0
+max_distance = 700.0
+max_voices = 2
+priority = 6
+
+[sub_resource type="Resource" id="stomp"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s11"), ExtResource("s12")])
+volume_db = 6.0
+bus = &"Machines"
+unit_size = 90.0
+max_distance = 3200.0
+travel_delay = true
+distance_cutoff_hz = 2600.0
+max_voices = 2
+priority = 9
+caption = "[a foot comes down with all its weight]"
+
+[sub_resource type="Resource" id="stride_wind"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s13")])
+volume_db = 1.0
+bus = &"Machines"
+unit_size = 70.0
+max_distance = 900.0
+distance_cutoff_hz = 3000.0
+max_voices = 2
+priority = 6
+
+[sub_resource type="Resource" id="weapon_ready"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s14")])
+volume_db = 0.0
+bus = &"Machines"
+unit_size = 70.0
+max_distance = 700.0
+max_voices = 1
+pitch_jitter = 0.0
+
+[sub_resource type="Resource" id="weapon_refused"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s15")])
+volume_db = 0.0
+bus = &"Interface"
+unit_size = 10.0
+max_distance = 100.0
+max_voices = 2
+pitch_jitter = 0.03
+
+[sub_resource type="Resource" id="machine_wake"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s16")])
+volume_db = 4.0
+bus = &"Machines"
+unit_size = 80.0
+max_distance = 2200.0
+travel_delay = true
+distance_cutoff_hz = 3000.0
+max_voices = 2
+priority = 9
+caption = "[something enormous wakes]"
+
+[resource]
+script = ExtResource("bank")
+entries = Dictionary[StringName, ExtResource("entry")]({
+&"horn_call": SubResource("horn_call"),
+&"horn_gather": SubResource("horn_gather"),
+&"horn_warning": SubResource("horn_warning"),
+&"horn_long": SubResource("horn_long"),
+&"horn_answer": SubResource("horn_answer"),
+&"scan_pulse": SubResource("scan_pulse"),
+&"scan_hit": SubResource("scan_hit"),
+&"lamp_switch": SubResource("lamp_switch"),
+&"stomp": SubResource("stomp"),
+&"stride_wind": SubResource("stride_wind"),
+&"weapon_ready": SubResource("weapon_ready"),
+&"weapon_refused": SubResource("weapon_refused"),
+&"machine_wake": SubResource("machine_wake")
+})

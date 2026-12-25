@@ -43,6 +43,13 @@ So a new bend does not reshuffle the valley.
   its own: `load()` inside a pool task leaves the pictures in ordinary memory.
 - `WorldImpacts`, `WorldScars`, `WorldDamage`, `WorldMemory`: craters, fires, felled trees, crushed cars,
   and their saved state.
+- `WorldTremor` keeps the two shocks of the ground that are felt most where the viewer stands
+  (`Events.ground_impact`, weaker with distance) as two global shader values. Leaves, grass, hedges and wires
+  shake by them, water shows rings that run outwards. Nothing is moved by script.
+- `WorldBirds`: three to seven flocks of up to 36 rooks, pigeons and gulls rest near the viewer: in fields, in
+  the crowns of trees, on water. A heavy step, a horn, the ray, thunder, a crash or somebody who comes close
+  makes them rise; they circle and settle elsewhere, and leave for good when the storm gathers. One mesh and
+  one draw call per flock, every bird is worked out in `bird.gdshader`; four flocks cost 0.03 ms a picture.
 - `NavLayer`: walking map round the settlements. Neighbouring cells share the corners along their border;
   joining them by distance, as the engine does by default, took seconds for each new cell. `NavPieces`
   puts its triangles together to large convex pieces. `NavLayer.layers_between(from, to)` limits a search
