@@ -30,6 +30,7 @@ var _row := 0
 var _size := 1.0
 var _lively := true
 var _shown := true
+var _headless := false
 
 var _new: Layer
 var _old: Layer
@@ -237,12 +238,14 @@ func set_lively(on: bool) -> void:
 	_rest(0.0)
 
 
-func set_shown(on: bool) -> void:
-	if on == _shown:
+func set_shown(on: bool, headless := false) -> void:
+	if on == _shown and headless == _headless:
 		return
 	_shown = on
-	for part: MeshInstance3D in [_body, _head, _hair]:
-		part.visible = on
+	_headless = headless
+	_body.visible = on
+	_head.visible = on and not headless
+	_hair.visible = on and not headless
 
 
 func _shade(on: bool) -> void:
@@ -386,7 +389,7 @@ func _put_feet(delta: float) -> void:
 
 ## Blinks and small glances.
 func _live(delta: float) -> void:
-	if not _shown:
+	if not _shown or _headless:
 		return
 	_blink -= delta
 	if _blink < -0.16:

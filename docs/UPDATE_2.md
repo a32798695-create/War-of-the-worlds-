@@ -77,6 +77,8 @@ cars, benches, bins ... with number, place, size, finish and damage.
   posts; the harder, the more gives way. Walls, trees and houses stop it.
 - `apply_impact(at, radius, strength, &"foot")`: with a strength above 1 the house that stands
   there is trodden down.
+- `can_be_trodden(at, margin) -> bool`: whether a building stands there that a foot of more than
+  strength 1 (`apply_impact(.., &"foot")`) brings down.
 - `Events.object_hurt(id, burnt, wrecked)`: something burns, was crushed or came down.
 - `get_road_graph() -> RoadGraph`: every road that can be driven, with width, usual speed and
   direction. **One drives on the right.** `lane_at()` gives the middle of the lane.
@@ -114,7 +116,8 @@ ignored.
 `walk(speed)` picks stroll, walk, jog or sprint and keeps the feet from sliding, `gesture(clip)`
 moves only the upper body, `look()` and `turn_chest()` turn head and chest, `lead_hand(side, to,
 share)` puts a palm somewhere, `stand_on(floor)` sets the feet on uneven ground, `set_shown(false)`
-leaves only the shadow, `set_lively(false)` makes a cheap still figure (drivers far away).
+leaves only the shadow, `set_shown(true, true)` hides the head alone (the driver's own view),
+`set_lively(false)` makes a cheap still figure (drivers far away).
 
 ### Sounds
 Every team calls `Sfx` with these names from the start; subagent 4 makes the sounds. A name

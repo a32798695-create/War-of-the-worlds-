@@ -26,7 +26,7 @@ const FRAMES: PackedInt32Array = [1, 1, 3]
 var fx: MachineFx
 var nav: MachineNav
 var rig: HarrowRig
-var walk: HarrowLocomotion
+var walk: HarrowSteered
 var lamps: HarrowLamps
 var breath: HarrowBreath
 var brain: HarrowBrain
@@ -34,6 +34,8 @@ var voice: HarrowVoice
 var shins: HarrowShins
 ## Set to false to steer the walk by hand, as tests and pictures do.
 var thinking := true
+## The player's hand on this machine, or null for one with a will of its own.
+var driver: MachineDriver
 var tier := Tier.NEAR
 ## True for the few machines whose lamps are true light sources.
 var real_lamps := false
@@ -54,7 +56,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	model.setup()
 	rig = HarrowRig.new(model.skeleton)
-	walk = HarrowLocomotion.new(config, rig, seed_value)
+	walk = HarrowSteered.new(config, rig, seed_value)
 	walk.foot_landed.connect(_on_foot_landed)
 	lamps = HarrowLamps.new(config, seed_value)
 	breath = HarrowBreath.new(config, seed_value)
@@ -114,6 +116,8 @@ func _physics_process(delta: float) -> void:
 	_before.copy_from(_after)
 	if thinking:
 		brain.advance(_elapsed)
+	elif driver:
+		driver.advance(_elapsed)
 	walk.tick(_elapsed)
 	brain.weapon.advance(_elapsed)
 	lamps.ahead = walk.face_yaw
