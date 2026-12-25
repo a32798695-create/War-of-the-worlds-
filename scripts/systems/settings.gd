@@ -78,7 +78,7 @@ const LIMITS: Dictionary[StringName, Vector2] = {
 	&"crowd": Vector2(0.2, 1.0), &"particles": Vector2(0.2, 1.0),
 	&"mouse_sensitivity": Vector2(0.02, 1.0), &"stick_sensitivity": Vector2(0.5, 6.0),
 	&"touch_look": Vector2(0.4, 2.5), &"touch_size": Vector2(0.8, 1.3), &"touch_opacity": Vector2(0.3, 1.0),
-	&"lessons": Vector2(0, 255),
+	&"lessons": Vector2(0, 65535),
 	&"camera_shake": Vector2(0, 1), &"head_bob": Vector2(0, 1), &"caption_size": Vector2(0, 2),
 	&"mode": Vector2(0, 1), &"drive_controls": Vector2(0, 2),
 	&"steer_speed": Vector2(0.5, 1.6), &"tilt_zero": Vector2(-45, 45),
