@@ -57,6 +57,10 @@ var _heading := 0.0
 var _follow := false
 var _aimed := 0.0
 var _short := 1.0
+var _lift := 0.0
+## Buildings near the camera, and where it was when they were asked for.
+var _walls := PackedFloat32Array()
+var _walls_at := Vector3.INF
 var _filmed := 0.0
 ## How far the player looks aside from what the cameraman shows, radians.
 var _glance := Vector2.ZERO
@@ -216,8 +220,28 @@ func _from_behind(machine: Harrow, level: Basis, tremble: Vector3, delta: float)
 	_short = free if free < _short or delta <= 0.0 else lerpf(_short, free, 1.0 - exp(-delta * 1.2))
 	var at := middle + turned.z * far * _short
 	at.y = maxf(at.y, world.get_height(at.x, at.z) + CLEARANCE)
+	at.y += _lift_over_roofs(at, delta)
 	camera.global_position = at + turned * Vector3(tremble.z, tremble.x, 0.0) * 9.0
 	camera.global_basis = turned * Basis.from_euler(tremble)
+
+
+## Metres a low camera has to rise so that it goes over the houses in its way, not through them.
+func _lift_over_roofs(at: Vector3, delta: float) -> float:
+	if _walls_at.distance_squared_to(at) > 225.0:
+		_walls_at = at
+		_walls = Game.world.get_blockers(at, 45.0)
+	var goal := 0.0
+	var least := 0.0
+	for i in range(0, _walls.size(), 6):
+		var over := _walls[i + 5] + 2.0 - at.y
+		if over <= 0.0:
+			continue
+		var beside := HarrowFooting.distance_to_box(at.x, at.z, _walls, i)
+		goal = maxf(goal, over * (1.0 - smoothstep(1.0, 11.0, beside)))
+		if beside < 1.0:
+			least = maxf(least, over - 1.0)
+	_lift = maxf(goal if delta <= 0.0 else lerpf(_lift, goal, 1.0 - exp(-delta * (5.0 if goal > _lift else 1.4))), least)
+	return _lift
 
 
 ## Share of the pole that stays above the land.
