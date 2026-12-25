@@ -335,7 +335,10 @@ class House:
 
     def _side(self, room, x, z, n):
         """Whether the room lies on the side of the point that n points to."""
-        c = np.mean([q.poly.mean(0) for q in room.zones], axis=0)
+        for d in (0.15, 0.25, 0.40):
+            on = [any(q.contains(x + n[0] * d * v, z + n[1] * d * v) for q in room.zones) for v in (1, -1)]
+            if on[0] != on[1]:
+                return on[0]
         near = min((q for q in room.zones), key=lambda q: np.linalg.norm(q.poly.mean(0) - (x, z)))
         return (near.poly.mean(0) - (x, z)) @ n > 0
 
