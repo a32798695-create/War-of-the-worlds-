@@ -114,6 +114,15 @@ func _build_hull() -> void:
 		var part := CollisionShape3D.new()
 		part.shape = form
 		add_child(part)
+	# Something round where each wheel is: kerbs pass under it, walls and steps stop the car.
+	for i in 4:
+		var hub := kind.shape.hub(i)
+		var ball := SphereShape3D.new()
+		ball.radius = kind.shape.wheel_radius * 0.78
+		var part := CollisionShape3D.new()
+		part.shape = ball
+		part.position = Vector3(hub.x - signf(hub.x) * (ball.radius - kind.shape.wheel_width * 0.5), hub.y + 0.05, hub.z)
+		add_child(part)
 
 
 ## Put somewhere at rest. The wheels stand on the ground there.

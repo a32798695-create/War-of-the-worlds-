@@ -20,6 +20,8 @@ const RELAX := 0.38
 const STIFF := 13.0
 ## At this many times what the road holds the whole tyre slides.
 const FULL := 3.0
+## What rises more than this above where a wheel can go is a wall, not a way.
+const WALL := 0.09
 ## What wheels stand on: ground, houses, and things that lie about.
 const MASK := 1 | 2
 
@@ -119,11 +121,20 @@ func feel(space: PhysicsDirectSpaceState3D, body: Transform3D, step: float) -> v
 			continue
 		var point: Vector3 = hit["position"]
 		var height := HEAD + bump + tall - (ray.from - point).dot(up)
-		if height > best:
+		if _is_better(height, best):
 			best = height
 			at = point
 			normal = hit["normal"]
 	press(best, step)
+
+
+## The highest ground counts, but nothing that is a wall for the wheel. With all rays on something
+## high the car has been pressed into the ground, and then the lowest does.
+func _is_better(height: float, best: float) -> bool:
+	var most := bump + WALL
+	if height > most:
+		return best == -INF or (best > most and height < best)
+	return best > most or height > best
 
 
 ## The ground would have the hub this high over its place at rest.

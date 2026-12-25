@@ -224,7 +224,7 @@ func load_state(state: Dictionary) -> void:
 		Game.world.take_object(one.id)
 		var car := bring(one.id, StringName(str(one.model)), one.at)
 		car.engine.health = one.health
-		car.freeze = false
+		car.release()
 		if one.lights:
 			car.lamps.toggle()
 		if one.driven:

@@ -7,6 +7,8 @@ extends CarBody
 const DOOR_TIME := 0.42
 ## Deeper water than this drowns the engine, metres above the wheels' lowest point.
 const DROWNS := 0.62
+## Houses, things, trunks and posts.
+const TIGHT := 1 << 0 | 1 << 1 | 1 << 6 | 1 << 9
 
 ## Which object of the world it was and will be again; -1: none.
 var id := -1
@@ -21,6 +23,10 @@ var door_goal := Vector2.ZERO
 var is_on := false
 
 var _start_left := 0.0
+## Stands in something solid, as cars parked tight against a hedge do: until it is out of there
+## neither houses nor things stop it.
+var _wedged := false
+var _look := 0
 
 
 ## Everything a car needs, still outside of the tree.
@@ -107,9 +113,33 @@ func get_condition() -> float:
 	return engine.health
 
 
+## From now on it moves by itself.
+func release() -> void:
+	freeze = false
+	_wedged = _is_in_something()
+	collision_mask = MASK & ~TIGHT if _wedged else MASK
+
+
+func _is_in_something() -> bool:
+	var s := look.kind.shape
+	var box := BoxShape3D.new()
+	box.size = Vector3(s.size.x - 0.06, s.size.y - 0.45, s.size.z - 0.06)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.collision_mask = TIGHT
+	query.exclude = [get_rid()]
+	query.transform = global_transform.translated_local(Vector3(0.0, 0.36 + box.size.y * 0.5, 0.0))
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 # --- Every step ---------------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	if _wedged:
+		_look += 1
+		if _look % 6 == 0 and not _is_in_something():
+			_wedged = false
+			collision_mask = MASK
 	if _start_left > 0.0:
 		_start_left -= delta
 		if _start_left <= 0.0 and is_on:

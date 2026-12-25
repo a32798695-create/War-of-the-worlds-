@@ -95,7 +95,7 @@ func _go(to: Phase) -> void:
 
 func _begin() -> void:
 	car.handbrake = 0.0
-	car.freeze = false
+	car.release()
 	_wants_out = false
 	started.emit(car)
 	Events.vehicle_entered.emit(car)
