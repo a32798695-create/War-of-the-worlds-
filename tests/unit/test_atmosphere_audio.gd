@@ -105,6 +105,35 @@ func test_captions_follow_the_setting() -> void:
 	check_eq(lines, PackedStringArray(["[a flare catches]"]), "one line, not repeated at once")
 
 
+## Never more than two captions, the newest below; what is far away gives way, and words that are spoken stay.
+func test_captions_leave_the_picture_free() -> void:
+	var messages := UiMessages.new()
+	add_child(messages)
+	add_child(messages.captions)
+	var lines := func() -> Array[String]:
+		var out: Array[String] = []
+		for plate in messages.captions.get_children():
+			if not plate.is_queued_for_deletion():
+				out.append((plate.get_child(0) as RichTextLabel).get_parsed_text())
+		return out
+	Events.caption.emit("[metal groans]", 3.0)
+	Events.caption.emit("[something heavy walks in the distance]", 3.0)
+	Events.caption.emit("[glass breaks]", 3.0)
+	check_eq(lines.call(), ["[metal groans]", "[glass breaks]"], "a near sound takes the place of the far one")
+	Events.caption.emit("[metal on metal, behind you, far away]", 3.0)
+	check_eq(lines.call().size(), 2, "a far one does not push away near ones")
+	Events.caption.emit("Radio: Stay away from the windows.", 3.0)
+	check_eq(lines.call().size(), 2, "two at most")
+	check(str(lines.call()[1]).contains("windows"), "the newest stands below")
+	Events.caption.emit("[a car horn]", 3.0)
+	Events.caption.emit("[a tremor]", 3.0)
+	check(str(lines.call()[0]).contains("windows"), "sounds do not push away words")
+	await seconds(4.0)
+	check(lines.call().is_empty(), "and all of them go")
+	messages.captions.queue_free()
+	messages.queue_free()
+
+
 func test_hearing() -> void:
 	await start(&"free_roam")
 	var director := Sfx.director

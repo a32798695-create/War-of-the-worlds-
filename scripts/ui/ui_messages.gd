@@ -5,6 +5,8 @@ extends Node
 ## along the bottom.
 
 const SIZES: Array[int] = [40, 46, 56]
+## Captions at once. More would hide what they are about.
+const CAPTIONS := 2
 
 var notes := UiLines.new()
 var urgent := UiLines.new()
@@ -18,7 +20,7 @@ var caption_width := 1000.0
 func _init() -> void:
 	notes.most = 3
 	urgent.most = 2
-	captions.most = 3
+	captions.most = CAPTIONS
 	captions.alignment = BoxContainer.ALIGNMENT_END
 
 
@@ -84,4 +86,11 @@ func _on_caption(text: String, seconds: float) -> void:
 	var rows := ceilf(wide / caption_width)
 	words.custom_minimum_size.x = wide if rows <= 1.0 else minf(wide / rows * 1.12, caption_width)
 	plate.add_child(words)
-	captions.push(text, plate, seconds)
+	captions.push(text, plate, seconds, weight_of(text))
+
+
+## Words that are spoken matter most; a sound that is far away gives way to one that is near.
+static func weight_of(text: String) -> int:
+	if not text.begins_with("["):
+		return 2
+	return 0 if text.contains("far away") or text.contains("distan") else 1
