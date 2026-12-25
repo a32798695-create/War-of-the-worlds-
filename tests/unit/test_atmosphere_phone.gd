@@ -48,8 +48,8 @@ func _press(page: Node, caption: String) -> void:
 ## nothing under a camera hole or the bar at the bottom.
 func test_pages_fit_every_glass() -> void:
 	await start(&"free_roam")
-	Game.outcome = &"escaped"
-	Game.stats = {"people": 400, "evacuated": 120, "warned": 60, "taken": 20, "time": 900.0, "distance": 5200.0, "readings": 2, "readings_total": 3, "times_taken": 1}
+	var by_foot := {"people": 400, "evacuated": 120, "warned": 60, "taken": 20, "time": 900.0, "distance": 5200.0, "readings": 2, "readings_total": 3, "times_taken": 1}
+	var by_machine := {"people": 1400, "evacuated": 1120, "warned": 660, "taken": 120, "left": 160, "time": 4900.0, "distance": 15200.0, "steps": 1382, "houses": 12, "burnt": 48, "others": 2}
 	SavedSession.write({"chapter": "storm", "weather": {"hour": 15.7}})
 	for glass in SCREENS:
 		UiSafe.margins = Vector4(100, 0, 60, 50)
@@ -64,11 +64,15 @@ func test_pages_fit_every_glass() -> void:
 		map.setup(hud().knowledge, hud().objective)
 		var question := UiQuestion.new()
 		var pages: Array[UiScreen] = [UiHome.new(), UiModes.new(), UiChapters.new(), UiCredits.new(), UiPause.new(), map, UiCapture.new(), UiResults.new(), UiReport.new(), question]
+		var march := UiResults.new()
 		for id: StringName in UiSettings.PAGES.slice(0, -1):
 			var settings := UiSettings.new()
 			settings.start_page = id
 			pages.append(settings)
+		pages.append(march)
 		for page in pages:
+			Game.outcome = &"done" if page == march else &"escaped"
+			Game.stats = by_machine if page == march else by_foot
 			stack.push(page)
 			if page == question:
 				question.ask("Begin a new day?", "You left one unfinished: The Emergence, 16:24. It will be lost.", "Keep it", "Begin anew", Callable())

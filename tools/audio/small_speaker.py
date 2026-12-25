@@ -35,6 +35,11 @@ MARKS = {
     "weather/thunder_close": (-26.0, "roar"), "player/heartbeat": (-33.0, "roar"), "places/tremor": (-32.0, "roar"),
     "interface/start": (-28.0, "tone"), "interface/mode_tripod": (-25.0, "tone"), "interface/reject": (-32.0, "tone"), "steps/walk_wood": (-31.0, ""),
     "steps/run_wood": (-28.0, ""), "steps/walk_dirt": (-30.0, ""), "steps/run_dirt": (-27.0, ""),
+    "steps/walk_carpet": (-32.0, ""), "steps/run_carpet": (-29.0, ""), "houses/door_close": (-26.0, ""), "houses/stair_creak": (-29.0, ""),
+    "cars/engine_car": (-25.0, "tone"), "cars/engine_van": (-25.0, "tone"), "cars/engine_diesel": (-25.0, "tone"),
+    "cars/car_door_close": (-26.0, ""), "cars/car_crash_heavy": (-19.0, "roar"), "cars/suspension_knock": (-28.0, "roar"),
+    "machine/horn": (-19.5, "tone"), "machine/horn_answer": (-24.0, "tone"), "machine/stomp": (-18.5, "roar"), "machine/stride_wind": (-28.0, "roar"),
+    "machine/machine_wake": (-23.0, "roar"), "machine/weapon": (-28.0, "tone"), "machine/lamp_switch": (-27.0, ""),
     "music/storm": (-29.0, ""), "music/emergence": (-24.0, ""), "music/pursuit": (-29.0, ""), "music/unease": (-33.0, ""),
 }
 

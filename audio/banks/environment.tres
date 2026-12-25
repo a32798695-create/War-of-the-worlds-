@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SoundBank" load_steps=100 format=3]
+[gd_resource type="Resource" script_class="SoundBank" load_steps=104 format=3]
 
 [ext_resource type="Script" path="res://scripts/systems/sound_bank.gd" id="bank"]
 [ext_resource type="Script" path="res://scripts/systems/sound_entry.gd" id="entry"]
@@ -33,37 +33,40 @@
 [ext_resource type="AudioStream" path="res://audio/nature/crow_1.ogg" id="s29"]
 [ext_resource type="AudioStream" path="res://audio/nature/crow_2.ogg" id="s30"]
 [ext_resource type="AudioStream" path="res://audio/nature/crow_3.ogg" id="s31"]
-[ext_resource type="AudioStream" path="res://audio/nature/owl_1.ogg" id="s32"]
-[ext_resource type="AudioStream" path="res://audio/nature/owl_2.ogg" id="s33"]
-[ext_resource type="AudioStream" path="res://audio/nature/owl_3.ogg" id="s34"]
-[ext_resource type="AudioStream" path="res://audio/places/bell_1.ogg" id="s35"]
-[ext_resource type="AudioStream" path="res://audio/places/bell_2.ogg" id="s36"]
-[ext_resource type="AudioStream" path="res://audio/places/bell_3.ogg" id="s37"]
-[ext_resource type="AudioStream" path="res://audio/places/tremor_1.ogg" id="s38"]
-[ext_resource type="AudioStream" path="res://audio/places/tremor_2.ogg" id="s39"]
-[ext_resource type="AudioStream" path="res://audio/places/tremor_3.ogg" id="s40"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_1.ogg" id="s41"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_2.ogg" id="s42"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_3.ogg" id="s43"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_4.ogg" id="s44"]
-[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_5.ogg" id="s45"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_1.ogg" id="s46"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_2.ogg" id="s47"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s48"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s49"]
-[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s50"]
-[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_1.ogg" id="s51"]
-[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_2.ogg" id="s52"]
-[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_3.ogg" id="s53"]
-[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s54"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s55"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s56"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s57"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s58"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s59"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s60"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s61"]
-[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s62"]
+[ext_resource type="AudioStream" path="res://audio/nature/flock_rise_1.ogg" id="s32"]
+[ext_resource type="AudioStream" path="res://audio/nature/flock_rise_2.ogg" id="s33"]
+[ext_resource type="AudioStream" path="res://audio/nature/flock_rise_3.ogg" id="s34"]
+[ext_resource type="AudioStream" path="res://audio/nature/owl_1.ogg" id="s35"]
+[ext_resource type="AudioStream" path="res://audio/nature/owl_2.ogg" id="s36"]
+[ext_resource type="AudioStream" path="res://audio/nature/owl_3.ogg" id="s37"]
+[ext_resource type="AudioStream" path="res://audio/places/bell_1.ogg" id="s38"]
+[ext_resource type="AudioStream" path="res://audio/places/bell_2.ogg" id="s39"]
+[ext_resource type="AudioStream" path="res://audio/places/bell_3.ogg" id="s40"]
+[ext_resource type="AudioStream" path="res://audio/places/tremor_1.ogg" id="s41"]
+[ext_resource type="AudioStream" path="res://audio/places/tremor_2.ogg" id="s42"]
+[ext_resource type="AudioStream" path="res://audio/places/tremor_3.ogg" id="s43"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_1.ogg" id="s44"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_2.ogg" id="s45"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_3.ogg" id="s46"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_4.ogg" id="s47"]
+[ext_resource type="AudioStream" path="res://audio/breakage/tree_break_5.ogg" id="s48"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_1.ogg" id="s49"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_2.ogg" id="s50"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_3.ogg" id="s51"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_4.ogg" id="s52"]
+[ext_resource type="AudioStream" path="res://audio/breakage/glass_break_5.ogg" id="s53"]
+[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_1.ogg" id="s54"]
+[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_2.ogg" id="s55"]
+[ext_resource type="AudioStream" path="res://audio/breakage/house_collapse_3.ogg" id="s56"]
+[ext_resource type="AudioStream" path="res://audio/places/static.ogg" id="s57"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_1.ogg" id="s58"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_2.ogg" id="s59"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_3.ogg" id="s60"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_4.ogg" id="s61"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_5.ogg" id="s62"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_6.ogg" id="s63"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_7.ogg" id="s64"]
+[ext_resource type="AudioStream" path="res://audio/radio/line_8.ogg" id="s65"]
 
 [sub_resource type="Resource" id="wind_calm"]
 script = ExtResource("entry")
@@ -301,9 +304,22 @@ max_voices = 3
 priority = 3
 pitch_jitter = 0.1
 
-[sub_resource type="Resource" id="owl_call"]
+[sub_resource type="Resource" id="flock_rise"]
 script = ExtResource("entry")
 streams = Array[AudioStream]([ExtResource("s32"), ExtResource("s33"), ExtResource("s34")])
+volume_db = -3.0
+bus = &"Ambience"
+unit_size = 25.0
+max_distance = 320.0
+max_voices = 2
+priority = 4
+distance_cutoff_hz = 6000.0
+muffled = true
+caption = "[a flock of rooks takes off]"
+
+[sub_resource type="Resource" id="owl_call"]
+script = ExtResource("entry")
+streams = Array[AudioStream]([ExtResource("s35"), ExtResource("s36"), ExtResource("s37")])
 volume_db = -11.0
 bus = &"Ambience"
 unit_size = 22.0
@@ -362,7 +378,7 @@ caption = "[a siren winds up over the town]"
 
 [sub_resource type="Resource" id="bell_church"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s35"), ExtResource("s36"), ExtResource("s37")])
+streams = Array[AudioStream]([ExtResource("s38"), ExtResource("s39"), ExtResource("s40")])
 volume_db = -4.0
 bus = &"Ambience"
 unit_size = 110.0
@@ -376,7 +392,7 @@ caption = "[a church bell]"
 
 [sub_resource type="Resource" id="ground_tremor"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s38"), ExtResource("s39"), ExtResource("s40")])
+streams = Array[AudioStream]([ExtResource("s41"), ExtResource("s42"), ExtResource("s43")])
 volume_db = 2.0
 bus = &"Effects"
 unit_size = 60.0
@@ -387,7 +403,7 @@ caption = "[the ground shivers]"
 
 [sub_resource type="Resource" id="tree_break"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s41"), ExtResource("s42"), ExtResource("s43"), ExtResource("s44"), ExtResource("s45")])
+streams = Array[AudioStream]([ExtResource("s44"), ExtResource("s45"), ExtResource("s46"), ExtResource("s47"), ExtResource("s48")])
 volume_db = 3.0
 bus = &"Effects"
 unit_size = 22.0
@@ -401,7 +417,7 @@ caption = "[a tree breaks]"
 
 [sub_resource type="Resource" id="glass_break"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s46"), ExtResource("s47"), ExtResource("s48"), ExtResource("s49"), ExtResource("s50")])
+streams = Array[AudioStream]([ExtResource("s49"), ExtResource("s50"), ExtResource("s51"), ExtResource("s52"), ExtResource("s53")])
 volume_db = -4.0
 bus = &"Effects"
 unit_size = 14.0
@@ -414,7 +430,7 @@ caption = "[glass breaks]"
 
 [sub_resource type="Resource" id="house_collapse"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s51"), ExtResource("s52"), ExtResource("s53")])
+streams = Array[AudioStream]([ExtResource("s54"), ExtResource("s55"), ExtResource("s56")])
 volume_db = 5.0
 bus = &"Effects"
 unit_size = 45.0
@@ -428,7 +444,7 @@ caption = "[a house comes down]"
 
 [sub_resource type="Resource" id="radio_static"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s54")])
+streams = Array[AudioStream]([ExtResource("s57")])
 volume_db = -4.0
 bus = &"Effects"
 unit_size = 3.0
@@ -438,7 +454,7 @@ pitch_jitter = 0.0
 
 [sub_resource type="Resource" id="radio_calm"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s55"), ExtResource("s56"), ExtResource("s57")])
+streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59"), ExtResource("s60")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -447,7 +463,7 @@ pitch_jitter = 0.03
 
 [sub_resource type="Resource" id="radio_broken"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s58"), ExtResource("s59"), ExtResource("s60")])
+streams = Array[AudioStream]([ExtResource("s61"), ExtResource("s62"), ExtResource("s63")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -456,7 +472,7 @@ pitch_jitter = 0.04
 
 [sub_resource type="Resource" id="radio_lost"]
 script = ExtResource("entry")
-streams = Array[AudioStream]([ExtResource("s61"), ExtResource("s62")])
+streams = Array[AudioStream]([ExtResource("s64"), ExtResource("s65")])
 volume_db = -3.0
 bus = &"Effects"
 unit_size = 3.0
@@ -486,6 +502,7 @@ entries = Dictionary[StringName, ExtResource("entry")]({
 &"bird_call": SubResource("bird_call"),
 &"dove_call": SubResource("dove_call"),
 &"crow_call": SubResource("crow_call"),
+&"flock_rise": SubResource("flock_rise"),
 &"owl_call": SubResource("owl_call"),
 &"traffic": SubResource("traffic"),
 &"ironworks": SubResource("ironworks"),

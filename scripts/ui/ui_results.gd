@@ -5,7 +5,10 @@ extends UiScreen
 const WORDS: Dictionary[StringName, Array] = {
 	&"escaped": ["Out of the valley", "The last bus climbs past the quarry and nobody speaks. Behind you, amber lamps go up and down the river, slowly, as if looking for something they dropped."],
 	&"captured": ["Gone into the light", "Someone finds your lamp the next morning, still burning, standing upright in the grass."],
+	&"done": ["The valley listens", "Four notes, and then the wind again. On the road out nobody looks back, and somewhere behind them the lamps walk on, slowly, from field to field."],
 }
+## Rows that fit below each other beside the title; more of them stand in two blocks.
+const ROWS := 7
 
 var _veil := ColorRect.new()
 var _beam := Control.new()
@@ -40,8 +43,7 @@ func _ready() -> void:
 	_trace.unrest = 0.03
 	page.add_child(_trace)
 	_table = GridContainer.new()
-	_table.columns = 2
-	_table.add_theme_constant_override(&"h_separation", 60)
+	_table.add_theme_constant_override(&"h_separation", 40)
 	_table.add_theme_constant_override(&"v_separation", 2)
 	page.add_child(_table)
 	var push := UiStyle.gap(0)
@@ -93,11 +95,15 @@ func _opened() -> void:
 	_figures.clear()
 	for child in _table.get_children():
 		child.queue_free()
-	for row in rows(Game.stats, inside):
+	var figures := march_rows(Game.stats) if Game.stats.has("steps") else rows(Game.stats, inside)
+	var twice := figures.size() > ROWS
+	_table.columns = 4 if twice else 2
+	for row in figures:
 		var name_ := UiStyle.text(row[0], &"UiBody")
 		name_.add_theme_color_override(&"font_color", UiStyle.color(&"dim"))
-		name_.custom_minimum_size.x = 560.0
+		name_.custom_minimum_size.x = 380.0 if twice else 560.0
 		var value := UiStyle.text("", &"UiSubheading")
+		value.custom_minimum_size.x = 150.0
 		_table.add_child(name_)
 		_table.add_child(value)
 		_figures.append({"label": value, "value": float(row[1]), "words": row[2]})
@@ -122,6 +128,29 @@ static func rows(stats: Dictionary, ended_inside: bool) -> Array[Array]:
 	var freed := int(stats.get("times_taken", 0)) - int(ended_inside)
 	if freed > 0:
 		out.append(["Times the light let you go", freed, plain])
+	return out
+
+
+## The same for a march. Read line by line: the people at the left, the machine at the right.
+static func march_rows(stats: Dictionary) -> Array[Array]:
+	var plain := func(v: float) -> String: return UiPeople.grouped(roundi(v))
+	var length := func(v: float) -> String: return "%.1f km" % (v / 1000.0)
+	var out: Array[Array] = []
+	var people := int(stats.get("people", 0)) > 0
+	var left: Array[Array] = [
+		["People who got out", stats.get("evacuated", 0), plain], ["Heard you in time", stats.get("warned", 0), plain],
+		["People taken", stats.get("taken", 0), plain], ["Still in the valley", stats.get("left", 0), plain],
+	]
+	var right: Array[Array] = [
+		["Distance walked", stats.get("distance", 0.0), length], ["Steps", stats.get("steps", 0), plain],
+		["Houses trodden down", stats.get("houses", 0), plain], ["Fires", stats.get("burnt", 0), plain],
+	]
+	for i in right.size():
+		if people:
+			out.append(left[i])
+		out.append(right[i])
+	out.append(["Time in the valley", stats.get("time", 0.0), func(v: float) -> String: return UiPause.duration(v)])
+	out.append(["Others who came", stats.get("others", 0), plain])
 	return out
 
 
