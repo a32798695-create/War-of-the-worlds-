@@ -117,7 +117,7 @@ func answer(at: Vector3) -> void:
 		_look_at(at)
 
 
-## The player has been taken: forget him and go on with the others.
+## The player has been taken: forget them and go on with the others.
 func forget_player() -> void:
 	senses.clear()
 	_tell_lost()

@@ -3,7 +3,7 @@ extends MachineCase
 ## firing, and getting on with it afterwards.
 
 
-## A player who stands where he is told and counts what hits him.
+## A player who stands where they are told and counts what hits them.
 class Prey:
 	extends Node3D
 
@@ -107,9 +107,9 @@ func test_a_player_in_the_open_is_noticed_warned_and_hit() -> void:
 			spotted.hit = t
 			break
 	check(spotted.at > 0.5, "seen after %.1f s, not at once" % spotted.at)
-	check(spotted.charge > spotted.at, "charges after it has seen him (%.1f s)" % spotted.charge)
+	check(spotted.charge > spotted.at, "charges after it has seen them (%.1f s)" % spotted.charge)
 	check(spotted.hit > spotted.charge + 3.4, "hit %.1f s after the charge began" % (spotted.hit - spotted.charge))
-	check(director.get_threat_at(prey.global_position) > 0.6, "and he knows it")
+	check(director.get_threat_at(prey.global_position) > 0.6, "and they know it")
 
 
 func test_a_hidden_player_is_left_alone() -> void:

@@ -26,6 +26,8 @@ const BROAD := 17.0
 ## Share of the wind the smoke drifts with, and the speed it goes on rising.
 @export var drift := 0.8
 @export var lift := 1.1
+## Times as broad as the trail of a crown.
+@export var bulk := 1.0
 
 var _knots := PackedVector4Array()
 var _carry := PackedFloat32Array()
@@ -93,7 +95,7 @@ func advance(crown: Vector3, smoke: float, eager: float, clock: float, wind: Vec
 	_material.set_shader_parameter(&"wind", away)
 	_material.set_shader_parameter(&"stray", clampf(0.05 * speed, 0.08, 0.38))
 	# In still air the trail is short: a broad end would make a wall of it.
-	_material.set_shader_parameter(&"half_width", Vector2(NARROW, clampf(0.3 * speed * LIFE, 6.0, BROAD)))
+	_material.set_shader_parameter(&"half_width", Vector2(NARROW, clampf(0.3 * speed * LIFE, 6.0, BROAD)) * bulk)
 	_material.set_shader_parameter(&"push", lerpf(3.6, 7.0, eager))
 
 
