@@ -70,9 +70,15 @@ func set_mode(mode: StringName) -> void:
 	mode_changed.emit(mode)
 
 
-## Nobody sees their own back through field glasses.
+## Nobody sees their own back through field glasses, nor with a wall so close behind them that the
+## camera touches the head.
 func shows_player() -> bool:
-	return _out > 0.25
+	return _out > 0.25 and camera.position.length() > 0.55
+
+
+## Metres the body was lifted over an edge and the eyes have not followed yet, below 0.
+func get_step_offset() -> float:
+	return _step_offset
 
 
 func set_heading(new_yaw: float) -> void:

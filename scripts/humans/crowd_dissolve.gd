@@ -86,12 +86,17 @@ func take(i: int, height: float) -> void:
 	row[CrowdState.REC - 1] = start
 	for k in CrowdState.REC:
 		_rows[_next * CrowdState.REC + k] = row[k]
+	_figures.multimesh.buffer = _rows
+	_figures.visible = true
+	glitter(at, height, start)
+
+
+## Only the specks and their light, for somebody whose figure is not the crowd's.
+func glitter(at: Vector3, height: float, start := _crowd.now) -> void:
 	_motes.multimesh.set_instance_transform(_next, Transform3D(Basis.IDENTITY, at))
 	_motes.multimesh.set_instance_custom_data(_next, Color(start, randf(), 1.72 * height, 0.0))
 	_next = (_next + 1) % FIGURES
 	_last = _crowd.now
-	_figures.multimesh.buffer = _rows
-	_figures.visible = true
 	_motes.visible = true
 	_light.global_position = at + Vector3(0.0, 1.3, 0.0)
 

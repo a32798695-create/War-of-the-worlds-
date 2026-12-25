@@ -57,7 +57,7 @@ const DEFAULTS: Dictionary[StringName, Dictionary] = {
 		# Game.Mode chosen last: 0 human, 1 tripod.
 		&"mode": 0,
 		# Which of GameView.get_modes() each player likes: 0 from outside, 1 from inside; for the
-		# machine 0 behind it, 1 cinema.
+		# machine 0 behind it, 1 from its crown, 2 cinema.
 		&"human_view": 0, &"drive_view": 0, &"machine_view": 0,
 		# How far away the camera stays, as a share of its usual distance.
 		&"human_distance": 1.0, &"drive_distance": 1.0, &"machine_distance": 1.0,
@@ -79,7 +79,7 @@ const LIMITS: Dictionary[StringName, Vector2] = {
 	&"lessons": Vector2(0, 255),
 	&"camera_shake": Vector2(0, 1), &"head_bob": Vector2(0, 1), &"caption_size": Vector2(0, 2),
 	&"mode": Vector2(0, 1), &"drive_controls": Vector2(0, 2),
-	&"human_view": Vector2(0, 1), &"drive_view": Vector2(0, 1), &"machine_view": Vector2(0, 1),
+	&"human_view": Vector2(0, 1), &"drive_view": Vector2(0, 1), &"machine_view": Vector2(0, 2),
 	&"human_distance": Vector2(0.5, 2.0), &"drive_distance": Vector2(0.5, 2.0), &"machine_distance": Vector2(0.5, 2.0),
 }
 

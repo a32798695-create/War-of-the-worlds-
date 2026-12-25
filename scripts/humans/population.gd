@@ -18,6 +18,7 @@ var avatars: CrowdAvatars
 var dissolve: CrowdDissolve
 var guides: CrowdGuides
 var traffic: CrowdTraffic
+var wardrobe: CivWardrobe
 var initial := 0
 var evacuated := 0
 var captured := 0
@@ -322,6 +323,20 @@ func rally(at: Vector3, radius: float) -> int:
 
 func step_out(at: Vector3, yaw: float, fright := 0.0) -> bool:
 	return _ready_to_run and traffic.step_out(at, yaw, fright) >= 0
+
+
+## One dressed person outside the crowd (see CivWardrobe).
+func make_figure(who := -1) -> PersonFigure:
+	if cast == null:
+		return null
+	if wardrobe == null:
+		wardrobe = CivWardrobe.new(cast, body_material, head_material, hair_material)
+	return wardrobe.make(who)
+
+
+func scatter_light(at: Vector3, height: float) -> void:
+	if _ready_to_run:
+		dissolve.glitter(at, height)
 
 
 func make_way(from: Vector3, to: Vector3, width: float, seconds: float) -> int:

@@ -89,8 +89,9 @@ that walks or drives collides with 1, 2, 7 and 10.
 - `Game.population.make_way(from, to, width, seconds)`: whoever stands in the way of a car jumps
   aside. **Nobody is ever run over.** Returns how many are still in the way: the car waits.
 - `step_out(position, yaw, fright)`: the driver of a car that is left behind appears beside it.
-- `make_figure(who) -> PersonFigure`: a dressed person to pose; below 0 the player's own.
-  It may be null: do without it then.
+- `make_figure(who) -> PersonFigure`: a dressed person to pose; below 0 the player's own
+  (-1 .. -6), from 0 on anybody. It may be null: do without it then.
+- `scatter_light(at, height)`: the specks of light where the beam took somebody.
 - People fear every machine in `Game.machines.get_machines()`, the player's too.
 
 ### The player in a seat
@@ -98,12 +99,22 @@ that walks or drives collides with 1, 2, 7 and 10.
 `Game.player` stays the same node, so people, machines, story and map go on working.
 `DriverSeat` holds the measures of a driver's place: every vehicle uses them, so that one pose
 fits all. Climbing in takes `DriverSeat.GET_IN` seconds, out `GET_OUT`; the door has to be open
-that long. The figure climbs by itself.
+that long. The figure climbs by itself: `PlayerFigure` (`Game.player.figure`) follows the body,
+picks the movement that fits, climbs in and out, turns the wheel by `DriverSeat.steer`, holds the
+lamp, throws, calls and drinks. Nobody else needs to pose the player.
 
 ### Movements of a `PersonFigure`
-`idle, idle_b, stroll, walk, jog, run, run_back, crouch, crouch_walk, jump, fall, land, swim,
-swim_idle, sit, drive, get_in, get_out, reach, look_up, shield, cower, stumble, wave, point, talk`.
-Unknown names are ignored.
+From the crowd: `idle, idle_b, stroll, walk, walk_brisk, jog, run, run_back, step_back, sit,
+look_up, shield, cower, stumble, wave, point, talk` and more (`CivCast.clip_names`). Made for
+single figures (`animations/humans/moves.res`): `stand, sprint, crouch, crouch_walk, leap, jump,
+fall, land, swim, swim_idle, drive, get_in, get_out, reach, throw, call, drink`. Unknown names are
+ignored.
+
+`play(clip, blend, rate, begin)` runs a movement, `hold(clip, share)` stays at a moment of it,
+`walk(speed)` picks stroll, walk, jog or sprint and keeps the feet from sliding, `gesture(clip)`
+moves only the upper body, `look()` and `turn_chest()` turn head and chest, `lead_hand(side, to,
+share)` puts a palm somewhere, `stand_on(floor)` sets the feet on uneven ground, `set_shown(false)`
+leaves only the shadow, `set_lively(false)` makes a cheap still figure (drivers far away).
 
 ### Sounds
 Every team calls `Sfx` with these names from the start; subagent 4 makes the sounds. A name

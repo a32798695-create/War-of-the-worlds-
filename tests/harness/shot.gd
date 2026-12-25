@@ -15,7 +15,9 @@ extends Node
 ## Shot keys: name, cam [x,y,z], look [x,y,z], fov, frames (rendered before the
 ## capture, default 10), advance (seconds simulated first without rendering),
 ## ground (true: cam/look heights are above the terrain), hud (default false),
-## run (expression evaluated first with Game, Events, Emergence, Settings, scene),
+## run (expression evaluated first with Game, Events, Emergence, Settings, scene, tree,
+## RenderingServer, Input), press (list of actions held down until the picture is taken),
+## tell (expression evaluated and printed after the picture was taken),
 ## stand (put the player this many metres from the event, with a free view of it),
 ## at ("event" or "machine"), aim (metres above its foot to look at, default 14),
 ## view (without cam: which of the player's perspectives, see GameView.get_modes(); a
@@ -102,17 +104,23 @@ func _shots() -> Array:
 	}]
 
 
+func _evaluate(text: String) -> Variant:
+	var expression := Expression.new()
+	if expression.parse(text, ["Game", "Events", "Emergence", "Settings", "scene", "tree", "RenderingServer", "Input"]) != OK:
+		push_error("shot: %s" % expression.get_error_text())
+		return null
+	var result: Variant = expression.execute([Game, Events, Emergence, Settings, _scene, get_tree(), RenderingServer, Input], self)
+	if expression.has_execute_failed():
+		push_error("shot: run failed: %s" % expression.get_error_text())
+		return null
+	return result
+
+
 func _take(shot: Dictionary) -> void:
 	if not str(shot.get("run", "")).is_empty():
-		var expression := Expression.new()
-		if expression.parse(shot["run"], ["Game", "Events", "Emergence", "Settings", "scene", "tree", "RenderingServer"]) == OK:
-			var result: Variant = expression.execute([Game, Events, Emergence, Settings, _scene, get_tree(), RenderingServer], self)
-			if expression.has_execute_failed():
-				push_error("shot: run failed: %s" % expression.get_error_text())
-			elif result is Signal:
-				await result
-		else:
-			push_error("shot: %s" % expression.get_error_text())
+		var result: Variant = _evaluate(shot["run"])
+		if result is Signal:
+			await result
 	var from := _vector(shot.get("cam", [0, 30, 80]))
 	var to := _vector(shot.get("look", [0, 5, 0]))
 	if shot.get("ground", false):
@@ -134,6 +142,8 @@ func _take(shot: Dictionary) -> void:
 	_set_hud_visible(shot.get("hud", false))
 	if shot.has("stand"):
 		ViewPoint.stand(float(shot["stand"]), str(shot.get("at", "event")), float(shot.get("aim", 14.0)))
+	for action: String in shot.get("press", []):
+		Input.action_press(action)
 	await ViewPoint.play(float(shot.get("advance", 0.0)))
 	var guard := Time.get_ticks_msec() + 45000
 	if not shot.has("cam"):
@@ -147,6 +157,10 @@ func _take(shot: Dictionary) -> void:
 	for i in int(shot.get("frames", 10)):
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
+	if shot.has("tell"):
+		print("SHOT %s tells %s" % [shot.get("name", "shot"), _evaluate(shot["tell"])])
+	for action: String in shot.get("press", []):
+		Input.action_release(action)
 	var image := get_viewport().get_texture().get_image()
 	ViewPoint.draw(false)
 	var file := "%s/%s.png" % [_options.get("out", OS.get_user_data_dir()), shot.get("name", "shot")]
