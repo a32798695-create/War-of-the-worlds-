@@ -10,7 +10,7 @@
   report, credits, question, loading, HUD, map, pause, capture, results, photo mode,
   debug overlay. Works by finger, keys and pad.
 - Continue: `save_state` / `load_state` on player, story and weather.
-- Sound: 283 files, 86 ids; peaks, seams and ends checked with
+- Sound: 471 files, 175 ids; peaks, seams and ends checked with
   `tools/audio/review.py`. The bank `tripod.tres` belongs to the machine team.
   The people's voices come from `AudioPeople`: groups murmur, worry or scream by
   their fear, single voices answer strikes, horns and the light.
@@ -80,6 +80,26 @@
 - At most 14, 20, 28 or 48 voices from the pool by quality, no echo at LOW.
 - The church clock strikes the quarters, so a player hears it within the first
   minute. Windows burst and trunks snap under the tread of a machine by chance.
+
+- **An engine is a loop at 2000 revolutions a minute** and its pitch is `revs / 2000`: one working
+  cycle is exactly 2880 samples, 48 cycles make the loop, and no cylinder is quite like the next.
+  Two loops per kind: idling along, and under load (sharper strokes, air rushing in). Small
+  loudspeakers play nothing below 480 Hz, so the pipes at 300 to 900 Hz carry it, not the bass.
+- **The four horn signals differ by what the pipes play**, not by their voice: a question that rises
+  (`horn_call`), three calls with a step up (`horn_gather`), two hard clusters and a third that stays
+  (`horn_warning`), all seven pipes for six seconds (`horn_long`). Fifths and ninths, no slide.
+
+### Sounds of the second update (made by `tools/audio`, nothing recorded)
+| Bank | Names |
+| --- | --- |
+| `houses` (`make_houses.py`) | door_open 3, door_close 3, door_locked 2, cupboard_open 2, cupboard_close 2, drawer_open 2, switch_click 2, tap_water 2, toilet_flush, clock_tick (loop 2 s), fridge_hum (loop), tv_static (loop), radio_murmur (once, 10 s), stair_creak 4, curtain 2, sofa_sit 2, window_rattle 3, house_burning (loop) |
+| `player` (`make_foley.py`) | footstep_carpet 7, run_carpet 7, footstep_tile 7, run_tile 7 |
+| `cars` (`make_cars.py`) | engine_car_loop, engine_car_load_loop, engine_van_loop, engine_van_load_loop, engine_diesel_loop, engine_diesel_load_loop, engine_start 2, engine_fail 2, engine_stop 2, tyre_roll_asphalt, tyre_roll_gravel, tyre_roll_grass, tyre_skid, tyre_skid_loose, car_wind (loops), car_door_open 2, car_door_close 3, car_horn_a, car_horn_b, car_horn_c, handbrake, gear_shift 3, indicator, car_crash_light 3, car_crash_heavy 3, car_scrape 2, car_splash 2, suspension_knock 3 |
+| `machine` (`make_signals.py`) | horn_call, horn_gather, horn_warning, horn_long, horn_answer 2, scan_pulse, scan_hit, lamp_switch 2, stomp 2, stride_wind, weapon_ready, weapon_refused, machine_wake |
+| `environment` (`make_nature.py`) | flock_rise 3 |
+| `interface` (`make_menu.py`) | mode_open, mode_human, mode_tripod |
+
+A number is the count of variations. Loops end where they begin; `loops.py` lists them.
 
 ## Decisions: player, story, interface
 - **What the player knows is not the truth.** Compass and map show machines where
