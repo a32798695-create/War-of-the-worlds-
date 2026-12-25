@@ -176,6 +176,7 @@ func _light(delta: float) -> void:
 	for house in houses:
 		if house.is_open():
 			house.light(delta, day, gloom, power)
+			house.show_from(_focus.global_position + Vector3.UP * 0.4)
 
 
 func _follow_player() -> void:

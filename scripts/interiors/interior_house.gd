@@ -31,6 +31,7 @@ var _goals: Dictionary[int, float] = {}
 var _parts: Array[MeshInstance3D] = []
 var _seats: Array[Node3D] = []
 var _screen := 0.0
+var _furniture: Array[MeshInstance3D] = []
 var _curtain_line := PackedVector4Array()
 var _curtain_span := PackedVector4Array()
 var _drawn: Dictionary[int, float] = {}
@@ -182,6 +183,18 @@ func brightness_at(at: Vector3) -> float:
 	return day / (1.0 + 0.2 * day)
 
 
+## What stands on another storey is only drawn where the stairs can show it, and from outside.
+func show_from(eye: Vector3) -> void:
+	var i := plan.zone_at(to_local(eye))
+	var here := -1
+	if i >= 0 and str(plan.rooms[plan.zones[i].room]["space"]) != "middle":
+		for s in _furniture.size():
+			if plan.zones[i].y0 > float(plan.data["levels"][s][0]) - 0.6:
+				here = s
+	for s in _furniture.size():
+		_furniture[s].visible = here < 0 or here == s
+
+
 # --- Asking -------------------------------------------------------------------------------------------------------
 
 ## 0.3 at a window, next to nothing in a corner far from one, more beside an open front door.
@@ -225,7 +238,9 @@ func _furnish() -> void:
 	var style: String = styles[(row * 7 + object.look[4]) % styles.size()]
 	var finish := _library.dress(style, row)
 	for s in _weaver.things.size():
-		_show(_weaver.things[s], "things", finish)
+		var material := _show(_weaver.things[s], "things", finish)
+		_add_part(_weaver.furniture[s], material)
+		_furniture.append(_parts.back())
 		var wall := _show(_weaver.walls[s], "walls", finish)
 		wall.set_shader_parameter(&"light_sheet", _weaver.sheet)
 	_show(_weaver.glass, "glass", finish)
@@ -244,6 +259,12 @@ func _show(mesh: ArrayMesh, shader: String, finish: PackedVector4Array) -> Shade
 	if shader == "things":
 		material.set_shader_parameter(&"curtain_line", _curtain_line)
 		material.set_shader_parameter(&"curtain_span", _curtain_span)
+	_add_part(mesh, material)
+	_materials.append(material)
+	return material
+
+
+func _add_part(mesh: ArrayMesh, material: ShaderMaterial) -> void:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.material_override = material
@@ -251,8 +272,6 @@ func _show(mesh: ArrayMesh, shader: String, finish: PackedVector4Array) -> Shade
 	part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(part)
 	_parts.append(part)
-	_materials.append(material)
-	return material
 
 
 ## Walls, floors, stairs and furniture as solid bodies, some of them each time.

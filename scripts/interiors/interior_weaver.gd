@@ -7,7 +7,8 @@ const THINGS := (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIF
 const WALLS := Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 const GLASS_KINDS: Dictionary[String, int] = {"pane": 0, "mirror": 1, "glass": 2, "frost": 2, "tv": 3}
 
-var things: Array[ArrayMesh] = []
+var things: Array[ArrayMesh] = []          ## Joinery, doors and curtains of each storey.
+var furniture: Array[ArrayMesh] = []
 var walls: Array[ArrayMesh] = []
 var glass: ArrayMesh
 var sheet: ImageTexture
@@ -37,12 +38,14 @@ func finish() -> void:
 func _weave() -> void:
 	var storeys: Array = _plan["storeys"]
 	for s in storeys.size():
-		things.append(_furnish(s, storeys[s]["placed"]))
+		things.append(_trim(s))
+		furniture.append(_furnish(s, storeys[s]["placed"]))
 		walls.append(_enclose(s))
 	glass = _glaze()
-	var bytes: PackedByteArray = _plan["sheet"]
-	var size := roundi(sqrt(bytes.size() / 4.0))
-	sheet = ImageTexture.create_from_image(Image.create_from_data(size, size, false, Image.FORMAT_RGBA8, bytes))
+	var picture := Image.new()
+	picture.load_webp_from_buffer(_plan["sheet"])
+	picture.convert(Image.FORMAT_RGBA8)
+	sheet = ImageTexture.create_from_image(picture)
 
 
 func _vectors(floats: PackedFloat32Array) -> PackedVector3Array:
@@ -53,13 +56,33 @@ func _pairs(floats: PackedFloat32Array) -> PackedVector2Array:
 	return floats.to_byte_array().to_vector2_array()
 
 
-func _furnish(s: int, placed: Array) -> ArrayMesh:
+func _trim(s: int) -> ArrayMesh:
 	var key := "fit%d_" % s
 	var pos := _vectors(_plan[key + "pos"])
-	var nrm := _vectors(_plan[key + "nrm"])
-	var uv: PackedFloat32Array = (_plan[key + "uv"] as PackedFloat32Array).duplicate()
-	var mark: PackedByteArray = (_plan[key + "mark"] as PackedByteArray).duplicate()
-	var idx: PackedInt32Array = (_plan[key + "idx"] as PackedInt32Array).duplicate()
+	return _mesh(pos, _vectors(_plan[key + "nrm"]), _plan[key + "uv"], (_plan["light%d" % s] as PackedByteArray).slice(0, pos.size() * 4), _plan[key + "mark"], _plan[key + "idx"])
+
+
+func _mesh(pos: PackedVector3Array, nrm: PackedVector3Array, uv: PackedFloat32Array, light: PackedByteArray, mark: PackedByteArray, idx: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pos
+	arrays[Mesh.ARRAY_NORMAL] = nrm
+	arrays[Mesh.ARRAY_TEX_UV] = _pairs(uv)
+	arrays[Mesh.ARRAY_CUSTOM0] = light
+	arrays[Mesh.ARRAY_CUSTOM1] = mark
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	if not pos.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, THINGS)
+	return mesh
+
+
+func _furnish(s: int, placed: Array) -> ArrayMesh:
+	var pos := PackedVector3Array()
+	var nrm := PackedVector3Array()
+	var uv := PackedFloat32Array()
+	var mark := PackedByteArray()
+	var idx := PackedInt32Array()
 	var all_pos := _vectors(_pieces["pos"])
 	var all_nrm := _vectors(_pieces["nrm"])
 	var all_uv: PackedFloat32Array = _pieces["uv"]
@@ -73,8 +96,7 @@ func _furnish(s: int, placed: Array) -> ArrayMesh:
 		var a := first[item]
 		var b := first[item + 1]
 		var place := InteriorPlan.transform(p.slice(2))
-		var base := pos.size() - a
-		base += a
+		var base := pos.size()
 		pos.append_array(place * all_pos.slice(a, b))
 		nrm.append_array(Transform3D(place.basis, Vector3.ZERO) * all_nrm.slice(a, b))
 		uv.append_array(all_uv.slice(a * 2, b * 2))
@@ -88,17 +110,7 @@ func _furnish(s: int, placed: Array) -> ArrayMesh:
 		for i in more.size():
 			more[i] += base
 		idx.append_array(more)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = pos
-	arrays[Mesh.ARRAY_NORMAL] = nrm
-	arrays[Mesh.ARRAY_TEX_UV] = _pairs(uv)
-	arrays[Mesh.ARRAY_CUSTOM0] = _plan["light%d" % s]
-	arrays[Mesh.ARRAY_CUSTOM1] = mark
-	arrays[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, THINGS)
-	return mesh
+	return _mesh(pos, nrm, uv, (_plan["light%d" % s] as PackedByteArray).slice(_vectors(_plan["fit%d_pos" % s]).size() * 4), mark, idx)
 
 
 func _enclose(s: int) -> ArrayMesh:
