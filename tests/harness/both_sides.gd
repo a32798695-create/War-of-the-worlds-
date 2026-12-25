@@ -119,7 +119,10 @@ func _act_again() -> void:
 			await _leave_for_menu()
 		await _choose_side(side)
 		await _begin("Continue")
-		await (machine.goes_on() if side == Game.Mode.TRIPOD else people.goes_on())
+		if side == Game.Mode.TRIPOD:
+			await machine.goes_on()
+		else:
+			await people.goes_on()
 
 
 func _choose_side(side: Game.Mode) -> void:
