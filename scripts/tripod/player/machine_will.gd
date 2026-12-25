@@ -9,6 +9,8 @@ extends MachinePlayer
 
 ## Seconds from standing up to the player's first order.
 const WAKES := 4.2
+## The gaze is followed to the ground at every third step: twenty times a second.
+const AIMS_EVERY := 3
 
 @export var view: MachineView
 ## The rings that run over the ground: the light of the scan, the shock of a stomp.
@@ -25,6 +27,7 @@ var aim := MachineAim.new()
 var _machine: Harrow
 var _awake := false
 var _waking := 0.0
+var _tick := 0
 var _over := false
 var _said: Dictionary[StringName, bool] = {}
 
@@ -122,8 +125,10 @@ func _physics_process(delta: float) -> void:
 	var steers := is_in_control()
 	var stick := Input.get_vector(&"machine_left", &"machine_right", &"machine_back", &"machine_forward") if steers else Vector2.ZERO
 	driver.steer(stick.y, stick.x)
-	var sight := view.get_sight()
-	aim.look(sight[0], sight[1], _machine, delta)
+	_tick += 1
+	if _tick % AIMS_EVERY == 0:
+		var sight := view.get_sight()
+		aim.look(sight[0], sight[1], _machine, delta * AIMS_EVERY)
 	driver.armed = trigger.is_open()
 	# Bell and lamps go after the gaze as long as the player looks somewhere, and always with the ray.
 	var looks := view.untouched < 5.0 and not aim.in_the_sky and not view.is_filmed()
@@ -132,11 +137,16 @@ func _physics_process(delta: float) -> void:
 	horn.advance(delta)
 	powers.advance(delta)
 	care.advance(delta)
-	_tell_ready()
+	if _tick % 6 == 0:
+		_tell_ready()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _machine == null or not is_in_control():
+		return
+	# The engine makes a mouse out of every finger. The finger that changes from a gamepad to the glass
+	# must not fire.
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event.is_action_pressed(&"machine_fire"):
 		trigger.press(aim.point)
@@ -211,8 +221,9 @@ func get_weapon_wait() -> float:
 	return trigger.get_wait() if trigger else 0.0
 
 
+## The point looked at. Where the ray ends instead, when something stands in its way or it is out.
 func get_aim() -> Vector3:
-	return aim.point
+	return aim.ends if aim.hindered or (trigger and trigger.is_open()) else aim.point
 
 
 func is_aim_in_reach() -> bool:

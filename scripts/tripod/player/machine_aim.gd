@@ -17,8 +17,13 @@ var point := Vector3.ZERO
 var in_the_sky := false
 ## The ray gets there: far enough from the feet, near enough, nothing in between.
 var in_reach := false
+## Where a ray at this point would really end: at the edge of its range, or at the house in its way.
+var ends := Vector3.ZERO
+## The point is near enough, but something stands in the way.
+var hindered := false
 
 var _share := 1.0
+var _ray_share := 1.0
 var _due := 0.0
 
 
@@ -26,21 +31,22 @@ var _due := 0.0
 func look(from: Vector3, way: Vector3, machine: Harrow, dt: float) -> void:
 	var ground := _ground(from, way)
 	_due -= dt
-	if _due <= 0.0:
+	var looks := _due <= 0.0
+	if looks:
 		_due = SIGHT_EVERY
 		_share = _clear_share(from, ground)
 	point = ground if _share >= 1.0 else from.lerp(ground, _share)
-	if machine:
-		in_reach = not in_the_sky and reaches(machine, point)
-
-
-## Whether a ray from under the bell ends at this point.
-static func reaches(machine: Harrow, at: Vector3) -> bool:
-	var far := Vector2(at.x - machine.walk.body.x, at.z - machine.walk.body.y).length()
-	if far < machine.config.weapon_minimum or far > machine.config.weapon_range:
-		return false
+	if machine == null:
+		return
+	var to := within_range(machine, point)
 	var tip := machine.rig.emitter_tip
-	return Game.world.has_line_of_sight(tip, at.move_toward(tip, 1.5) + Vector3.UP * 0.5)
+	if looks:
+		# A point on a wall counts as reached, so it is asked about a step before it.
+		_ray_share = _clear_share(tip, to.move_toward(tip, 1.5))
+	var near := to == point
+	hindered = near and _ray_share < 1.0
+	ends = tip.lerp(to, _ray_share) if _ray_share < 1.0 else to
+	in_reach = near and not hindered and not in_the_sky
 
 
 ## The nearest point to `at` that is neither too close to the feet nor too far away.
