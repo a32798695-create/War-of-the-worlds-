@@ -258,7 +258,9 @@ func _add_player() -> void:
 	Game.population.set_focus(player)
 	Game.machines.set_focus(player)
 	Game.weather.set_focus(player)
-	Game.interiors.set_focus(player)
+	if Game.mode == Game.Mode.HUMAN:
+		# A machine that walks through a town looks into no room.
+		Game.interiors.set_focus(player)
 	Game.vehicles.set_focus(player)
 	Events.player_spawned.emit(player)
 

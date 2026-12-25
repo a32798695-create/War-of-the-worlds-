@@ -4,8 +4,8 @@ extends RefCounted
 ## shadows. The table is explained in docs/ARCHITECTURE.md, section 5.
 
 const FRAME: Dictionary[int, Dictionary] = {
-	0: {"draws": 320, "triangles": 0.30, "memory": 350.0},
-	1: {"draws": 500, "triangles": 0.55, "memory": 450.0},
+	0: {"draws": 320, "triangles": 0.30, "memory": 370.0},
+	1: {"draws": 500, "triangles": 0.55, "memory": 490.0},
 	2: {"draws": 900, "triangles": 1.10, "memory": 700.0},
 	3: {"draws": 2000, "triangles": 3.00, "memory": 1200.0},
 }

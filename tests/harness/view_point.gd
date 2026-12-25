@@ -73,8 +73,17 @@ static func stand(far: float, what := "event", aim := 14.0) -> void:
 			if score > best_score:
 				best_score = score
 				best = p
-	(Game.player as PlayerBody).place(best + Vector3.UP * 0.1, 0.0)
+	put(best + Vector3.UP * 0.1)
 	face(what, aim)
+
+
+## Puts the player somewhere. Only a person can be put; a machine has to walk.
+static func put(at: Vector3, yaw := 0.0) -> void:
+	var person := Game.player as PlayerBody
+	if person:
+		person.place(at, yaw)
+	else:
+		push_error("A machine cannot be put somewhere: it stands where it stands")
 
 
 static func face(what := "event", aim := 14.0) -> void:
