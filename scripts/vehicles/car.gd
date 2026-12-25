@@ -7,6 +7,8 @@ extends CarBody
 const DOOR_TIME := 0.42
 ## Deeper water than this drowns the engine, metres above the wheels' lowest point.
 const DROWNS := 0.62
+## Seconds somebody who was driving it sits there after a crash before he gets out.
+const DAZED := 0.5
 ## Seconds after which a driver who has left his seat is solid for the car again.
 const APART := 0.3
 ## Seconds at rest after which a car that nobody drives is part of the ground.
@@ -27,10 +29,21 @@ var voice := CarVoice.new()
 var door_goal := Vector2.ZERO
 ## Whether the engine is meant to run.
 var is_on := false
+var damage := CarDamage.new()
+## Where its dust and smoke go, or null.
+var dust: CarDust
+## Who brings the cars it is about to strike to life, or null.
+var fleet: VehicleFleet
+## Somebody of the valley sits at the wheel, who gets out as soon as the car stands; his figure if he
+## can be seen.
+var is_manned := false
 
 var _start_left := 0.0
 var _told := -100
 var _watch := CarWatch.new()
+var _ram := CarRam.new()
+var _rescue := CarRescue.new()
+var _crew: PersonFigure
 ## Who may pass through the body, and for how long he has not been in the seat.
 var _guest: PlayerBody
 var _apart := 0.0
@@ -55,6 +68,7 @@ func dress_up(of: CarLook, object: int) -> void:
 	voice.setup(self)
 	add_child(voice)
 	struck.connect(_on_struck)
+	damage.setup(self)
 
 
 func _ready() -> void:
@@ -66,6 +80,9 @@ func _ready() -> void:
 
 func start() -> void:
 	if is_on:
+		return
+	if engine.health <= CarDamage.DIES:
+		Sfx.play_3d(&"engine_fail", global_position)
 		return
 	is_on = true
 	_start_left = 0.75
@@ -117,6 +134,44 @@ func _on_struck(at: Vector3, change: Vector3) -> void:
 		return
 	_told = now
 	Events.vehicle_crashed.emit(self, at, clampf((hard - 1.0) / 9.0, 0.0, 1.0))
+
+
+## Something light broke that it ran into: where, and what that took of its speed, m/s.
+func brushed(at: Vector3, loss: float) -> void:
+	var now := Engine.get_physics_frames()
+	if now < _told + 6:
+		return
+	_told = now
+	if dust:
+		dust.burst(at, linear_velocity, 3)
+	if loss > 0.6:
+		damage.add_dent(CarDamage.as_dent(self, at, 0.025 + loss * 0.012))
+	if _guest:
+		Events.vehicle_crashed.emit(self, at, clampf(loss / 9.0, 0.02, 0.4))
+
+
+## Somebody was driving it when it was struck. figure: he, or null when he could not be seen.
+func carry(figure: PersonFigure) -> void:
+	is_manned = true
+	_crew = figure
+	if figure:
+		add_child(figure)
+
+
+## Whoever sat in it gets out and runs, once the car stands.
+func _mind_crew() -> void:
+	if rested < DAZED:
+		return
+	open_door()
+	if model.doors.x < 0.7:
+		return
+	is_manned = false
+	if _crew:
+		_crew.queue_free()
+		_crew = null
+	var at := global_transform * Vector3(-kind.shape.size.x * 0.5 - 0.55, 0.0, kind.shape.seat.z)
+	at.y = Game.world.get_floor_height(at.x, at.z)
+	Game.population.step_out(at, global_rotation.y + PI * 0.5, 1.0)
 
 
 ## The car as an object of the world, where it stands now.
@@ -174,11 +229,16 @@ func _is_in_something() -> bool:
 	query.collision_mask = TIGHT
 	query.exclude = [get_rid()]
 	query.transform = global_transform.translated_local(Vector3(0.0, KERB + box.size.y * 0.5, 0.0))
-	for hit in get_world_3d().direct_space_state.intersect_shape(query, 8):
+	return not is_free(get_world_3d().direct_space_state, query)
+
+
+## Whether nothing but the ground itself is where the query looks.
+static func is_free(space: PhysicsDirectSpaceState3D, query: PhysicsShapeQueryParameters3D) -> bool:
+	for hit in space.intersect_shape(query, 8):
 		var shape := PhysicsServer3D.body_get_shape(hit.rid, hit.shape)
 		if PhysicsServer3D.shape_get_type(shape) != PhysicsServer3D.SHAPE_HEIGHTMAP:
-			return true
-	return false
+			return false
+	return true
 
 
 # --- Every step ---------------------------------------------------------------------------------------
@@ -186,11 +246,20 @@ func _is_in_something() -> bool:
 func _physics_process(delta: float) -> void:
 	if not freeze:
 		_watch.look(self, delta)
+		if fleet:
+			_ram.look(self, fleet, delta)
+		if dust:
+			dust.trail(self, delta)
+	if not freeze or _rescue.is_busy():
+		_rescue.look(self, delta)
+	damage.work(delta)
+	if is_manned:
+		_mind_crew()
 	if _guest:
 		_apart = _apart + delta if is_instance_valid(_guest) and _guest.seat != seat else 0.0
 		if _apart > APART or not is_instance_valid(_guest):
 			_dismiss()
-	elif not freeze and is_parked():
+	elif not freeze and is_parked() and not _rescue.is_waiting():
 		# Parked for good: nothing pushes it about any more, and it costs nothing.
 		freeze = true
 	if _wedged:

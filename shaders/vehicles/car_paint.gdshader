@@ -52,6 +52,9 @@ void vertex() {
 vec3 lamp_light(float steady) {
 	int which = int(lamps_.w + 0.5);
 	if (part == HEAD) {
+		if ((which & (on_car.x < 0.0 ? 4 : 8)) != 0) {
+			return vec3(0.0);
+		}
 		// The bulb is far brighter than the bowl behind it.
 		return HALOGEN * lamps_.x * (code == 40 ? 2.0 : 0.55 + 0.5 * smoothstep(0.10, 0.02, length(dFdx(on_car)) * 40.0));
 	}

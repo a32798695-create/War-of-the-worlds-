@@ -152,6 +152,15 @@ func describe() -> WorldObject:
 	return out
 
 
+## Its driver, to sit on in a car that is no longer one of the traffic; null when he cannot be seen.
+func take_driver() -> PersonFigure:
+	var figure := _driver
+	_driver = null
+	if figure:
+		remove_child(figure)
+	return figure
+
+
 ## Whether its driver is gone.
 func is_empty() -> bool:
 	return state == State.LEFT and _driver == null
