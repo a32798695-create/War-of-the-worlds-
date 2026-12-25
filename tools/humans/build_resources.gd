@@ -14,16 +14,10 @@ var _base := 0
 
 
 func _initialize() -> void:
-	_file = FileAccess.open(SOURCE, FileAccess.READ)
-	if _file == null:
+	if not _open(SOURCE):
 		push_error("run build_people.py export first")
 		quit(1)
 		return
-	var size := _file.get_64()
-	var top: Dictionary = JSON.parse_string(_file.get_buffer(size).get_string_from_utf8())
-	_head = top.arrays
-	_info = top.info
-	_base = 8 + size
 	var out := CivCast.new()
 	_fill_people(out)
 	_fill_crowd(out)
@@ -33,6 +27,18 @@ func _initialize() -> void:
 	code = maxi(code, ResourceSaver.save(out, TARGET, ResourceSaver.FLAG_COMPRESS))
 	print("people.res %d KB, animations %d KB" % [FileAccess.get_file_as_bytes(TARGET).size() / 1024, FileAccess.get_file_as_bytes(LIBRARY).size() / 1024])
 	quit(code)
+
+
+func _open(path: String) -> bool:
+	_file = FileAccess.open(path, FileAccess.READ)
+	if _file == null:
+		return false
+	var size := _file.get_64()
+	var top: Dictionary = JSON.parse_string(_file.get_buffer(size).get_string_from_utf8())
+	_head = top.arrays
+	_info = top.info
+	_base = 8 + size
+	return true
 
 
 func _bytes(key: String) -> PackedByteArray:

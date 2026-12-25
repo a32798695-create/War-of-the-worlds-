@@ -6,6 +6,8 @@ extends Node3D
 signal supplies_changed
 signal lamp_switched(on: bool)
 signal shouted(heard: int)
+## Something done with the arms: the name of a movement (PersonFigure.gesture).
+signal acted(gesture: StringName)
 
 const FLARE: PackedScene = preload("res://scenes/player/flare.tscn")
 const MAX_FLARES := 6
@@ -38,6 +40,8 @@ var _voice_ready_at := 0.0
 var _clock := 0.0
 var _flicker := 1.0
 var _interference := 0.0
+## The lamp before the eyes.
+@onready var _lamp_at := lamp.transform
 
 
 func _ready() -> void:
@@ -101,7 +105,8 @@ func load_state(state: Dictionary) -> void:
 	lamp_switched.emit(light_on)
 
 
-## The hand follows the eyes a little late, so the beam swings like a real one.
+## The hand follows the eyes a little late, so the beam swings like a real one. Seen from behind, it comes out
+## of the lamp in the figure's hand.
 func _shine(delta: float) -> void:
 	global_position = view.global_position
 	_swing = _swing.lerp(-view.sway * 0.045, 1.0 - exp(-delta * 9.0)).limit_length(0.22)
@@ -109,6 +114,11 @@ func _shine(delta: float) -> void:
 	lamp.visible = light_on
 	if not light_on:
 		return
+	if view.shows_player() and body.figure.get_figure():
+		var held := body.figure.get_lamp()
+		lamp.global_transform = held.translated_local(Vector3(0.0, 0.0, -0.13))
+	else:
+		lamp.transform = _lamp_at
 	charge = maxf(charge - delta / cell_seconds, 0.0)
 	if charge <= 0.0:
 		set_lamp(false)
@@ -137,6 +147,7 @@ func throw_flare() -> void:
 	flare.global_position = view.global_position + forward * 0.55 + view.global_basis.x * 0.22 - Vector3.UP * 0.12
 	flare.launch(forward * throw_speed + Vector3.UP * throw_lift + body.velocity * 0.6)
 	Sfx.play_ui(&"flare_throw")
+	acted.emit(&"throw")
 	if body.hands:
 		body.hands.throw()
 
@@ -148,6 +159,7 @@ func shout() -> void:
 	_voice_ready_at = _clock + shout_cooldown
 	var at := body.get_eye_position()
 	Sfx.play_ui(&"player_shout")
+	acted.emit(&"call")
 	var heard := Game.population.rally(at, shout_radius)
 	Events.player_rallied.emit(at, shout_radius)
 	shouted.emit(heard)
@@ -163,6 +175,7 @@ func drink() -> void:
 	body.stamina = 1.0
 	_refreshed_for = 45.0
 	supplies_changed.emit()
+	acted.emit(&"drink")
 	Events.notice.emit("You drink. Breath and nerves settle faster for a while.", 0)
 
 

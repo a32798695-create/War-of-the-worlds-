@@ -53,6 +53,7 @@ const EDGE := 30.0
 @export var feet: PlayerFeet
 @export var hands: PlayerHands
 @export var reach: PlayerReach
+@export var figure: PlayerFigure
 
 ## False while a reading, a menu or an ending holds the player.
 var can_move := true
@@ -162,7 +163,7 @@ func stand_up(at: Vector3, yaw := NAN) -> void:
 		return
 	seat = null
 	shape.set_deferred(&"disabled", false)
-	place(at, yaw)
+	_set_down(at, yaw)
 	seated.emit(null)
 
 
@@ -170,7 +171,12 @@ func stand_up(at: Vector3, yaw := NAN) -> void:
 func place(at: Vector3, yaw := NAN) -> void:
 	if seat:
 		stand_up(at, yaw)
-		return
+	else:
+		_set_down(at, yaw)
+	figure.settle()
+
+
+func _set_down(at: Vector3, yaw: float) -> void:
 	velocity = Vector3.ZERO
 	global_position = at
 	if not is_nan(yaw):
@@ -201,6 +207,7 @@ func load_state(state: Dictionary) -> void:
 	tools.load_state(state.tools)
 	knowledge.load_state(state.machines)
 	view.settle()
+	figure.settle()
 	exposure.load_state(state.exposure)
 
 

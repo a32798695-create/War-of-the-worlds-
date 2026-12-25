@@ -7,6 +7,8 @@ extends Node
 ##   interact(player: PlayerBody)      called on press, or when a hold completes
 ## and optionally get_hold_seconds() -> float and get_reach() -> float.
 
+signal used(thing: Node3D)
+
 @export var body: PlayerBody
 @export var view: PlayerView
 @export var reach := 2.4
@@ -43,6 +45,7 @@ func _physics_process(delta: float) -> void:
 	if progress >= 1.0:
 		_used = true
 		progress = 0.0
+		used.emit(target)
 		target.call(&"interact", body)
 		_scan = 0.0
 
