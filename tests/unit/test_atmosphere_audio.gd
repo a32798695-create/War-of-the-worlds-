@@ -352,7 +352,7 @@ func test_a_machine_does_not_run_from_itself() -> void:
 	await seconds(4.0)
 	var scene := Sfx.director.scene
 	check(scene.leads, "the ears know who leads")
-	check(scene.threat < 0.2, "nothing threatens it (%.2f)" % scene.threat)
+	check(scene.threat < AudioScore.CHASE_ON, "nothing hunts it; fear at its feet makes the music uneasy (%.2f)" % scene.threat)
 	check(not Sfx.director.score.chasing, "so no music runs after it")
 	check(scene.height > 15.0, "it hears from up there (%.0f m)" % scene.height)
 	Game.choose_mode(Game.Mode.HUMAN)
