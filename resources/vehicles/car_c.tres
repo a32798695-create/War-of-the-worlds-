@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CarKind" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/car_kind.gd" id="1"]
+[ext_resource type="Resource" path="res://models/vehicles/car_c_shape.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "Estate"
+thing = &"car"
+shape = ExtResource("2")
+mass = 1340.0
+front_share = 0.55
+mass_height = 0.55
+front_beat = 1.3
+rear_beat = 1.5
+power = 81.0
+power_revs = 5400.0
+torque = 166.0
+torque_revs = 3400.0
+gears = PackedFloat32Array(3.5, 2.0, 1.35, 1.0, 0.8)
+reverse_gear = 3.4
+final_drive = 3.95
+drag = 0.92

@@ -7,8 +7,6 @@ extends RefCounted
 const SLOTS: Array[StringName] = [&"ground_shock_a", &"ground_shock_b"]
 ## Seconds after which nothing moves any more.
 const LASTS := 5.0
-## Metres the wave reaches with strength 1.
-const REACH := 150.0
 ## A step of a machine has this radius; what is wider shakes more.
 const STEP := 5.5
 

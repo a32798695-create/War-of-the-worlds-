@@ -63,6 +63,29 @@ func test_each_mode_keeps_its_own_day() -> void:
 	check(Game.has_saved_session(Game.Mode.HUMAN) and not Game.has_saved_session(), "each is forgotten by itself")
 
 
+## From the menu into the valley: the page with the two cards goes after the menu whose sky it replaced.
+func test_no_service_outlives_its_scene() -> void:
+	var inert := Game.weather
+	var menu := WeatherProvider.new()
+	var page := WeatherProvider.new()
+	add_child(menu)
+	add_child(page)
+	Game.weather = menu
+	Game.weather = page
+	Game.weather = menu
+	remove_child(page)
+	check(Game.weather == menu, "one that is no longer in use goes without a trace")
+	var town := WorldProvider.new()
+	add_child(town)
+	Game.world = town
+	menu.free()
+	check(Game.weather == inert and Game.weather.get_wind_strength() >= 0.0, "the inert one takes its place at once")
+	check(Game.world == town, "and only its place")
+	town.free()
+	check(is_instance_valid(Game.world) and Game.world.is_inside_tree() == false, "the ground as well")
+	page.free()
+
+
 func test_every_action_has_a_control_of_its_own() -> void:
 	for action in PlayerControls.actions():
 		check(InputMap.has_action(action), "%s exists" % action)

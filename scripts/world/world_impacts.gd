@@ -5,7 +5,7 @@ extends Node
 ## there when the place is streamed out and in again.
 
 const TALL: Array[String] = ["lamp_street", "lamp_old", "sign_street", "sign_road", "sign_arm", "sign_bus", "pole_wood"]
-const VEHICLES: Array[String] = ["car", "van", "pickup", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat"]
+const VEHICLES: Array[String] = ["car", "van", "pickup", "utility", "truck", "bus", "tractor", "trailer", "wagon_open", "wagon_tank", "wagon_flat"]
 ## Seconds a house stands after it has burnt through.
 const STANDS := Vector2(6.0, 22.0)
 ## Fence kinds of stone: broken down but not flattened.

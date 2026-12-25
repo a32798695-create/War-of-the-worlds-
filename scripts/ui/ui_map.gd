@@ -84,7 +84,7 @@ func _first_focus() -> Control:
 
 func _opened() -> void:
 	Sfx.play_ui(&"map_open")
-	_legend.recall()
+	_legend.recall(_knowledge != null and not _knowledge.cars.is_empty())
 	var at := Game.player.global_position if Game.player else Vector3.ZERO
 	_centre = Vector2(at.x, at.z)
 	_marks.knowledge = _knowledge

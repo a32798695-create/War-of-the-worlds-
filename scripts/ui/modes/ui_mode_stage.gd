@@ -14,6 +14,9 @@ signal built
 ## What each picture has to show, as slopes from the eye: up, down and to either side of straight
 ## ahead. The lens is shifted instead of tilted, so that walls and lamp posts stay upright.
 const SHOWS: Array[Vector3] = [Vector3(0.405, 0.27, 0.29), Vector3(0.47, 0.27, 0.34)]
+## So far to the right of the middle it stands, as a share of the width: the person beside the big word on
+## the card and not behind it.
+const ASIDE: Array[float] = [0.06, 0.0]
 ## Share of a picture that stays free above it.
 const HEADROOM := 0.03
 ## How far the eye of each camera wanders about its place in metres.
@@ -79,7 +82,8 @@ func wake() -> void:
 
 
 func rest() -> void:
-	if Game.weather == atmosphere:
+	# On the way into a session the sky of the menu has already gone.
+	if Game.weather == atmosphere and is_instance_valid(_weather) and _weather.is_inside_tree():
 		Game.weather = _weather
 	process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -122,7 +126,8 @@ func film(which: int, camera: Camera3D, shape: float, covered: float, middle := 
 	var tall := maxf((shows.x + shows.y) / free, 2.0 * shows.z / maxf(shape * middle, 0.1))
 	# From the upper edge down to straight ahead, with what is shown in the middle of the free part.
 	var above := (HEADROOM + free * 0.5) * tall + (shows.x - shows.y) * 0.5
-	camera.set_frustum(tall * camera.near, Vector2(0.0, (above - tall * 0.5) * camera.near), camera.near, camera.far)
+	var aside := -ASIDE[which] * shape * middle * tall
+	camera.set_frustum(tall * camera.near, Vector2(aside, above - tall * 0.5) * camera.near, camera.near, camera.far)
 
 
 ## The lamps go over the street and the roofs, each on a way of its own.

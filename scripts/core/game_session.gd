@@ -21,6 +21,10 @@ const PARTS: Array[Dictionary] = [
 const STAGE_WORLD := "res://tests/harness/stage_world.tscn"
 ## Seconds between saves while playing.
 const KEEP_EVERY := 20.0
+## Where a person is asked for indoors: well above the floor they stand on.
+const CHEST := Vector3(0.0, 0.5, 0.0)
+## Milliseconds the rooms of a house may take when a saved day goes on in it.
+const ROOMS_WAIT := 15000
 
 ## Seconds since the session became playable.
 var elapsed := 0.0
@@ -108,6 +112,7 @@ func save_state() -> Dictionary:
 	}
 	if Game.player:
 		state["player_at"] = Game.player.global_position
+		state["indoors"] = Game.interiors.get_building_at(Game.player.global_position + CHEST)
 	for part: Array in _optional_parts():
 		state[part[0]] = (part[1] as Node).call(&"save_state")
 	return state
@@ -131,6 +136,7 @@ func _continue(state: Dictionary) -> void:
 	Game.vehicles.load_state(state.get("vehicles", {}))
 	for part: Array in _optional_parts():
 		(part[1] as Node).call(&"load_state", state.get(part[0], {}))
+	_come_in(state.get("indoors", -1))
 
 
 ## The player and the story, if they can be saved: [name, node].
@@ -245,6 +251,8 @@ func _add_player() -> void:
 	if Game.resume_state.has("player_at"):
 		player.position = Game.resume_state.player_at
 	add_child(player)
+	# Whoever was in a house stands still until its rooms are there again.
+	player.set_physics_process(Game.resume_state.get("indoors", -1) < 0)
 	Game.player = player
 	Game.world.set_focus(player)
 	Game.population.set_focus(player)
@@ -260,6 +268,23 @@ func _wait_for_ground() -> void:
 	var deadline := Time.get_ticks_msec() + 60000
 	while not Game.world.is_ready_at(at) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
+	var house: int = Game.resume_state.get("indoors", -1)
+	deadline = Time.get_ticks_msec() + ROOMS_WAIT
+	while house >= 0 and Game.interiors.get_building_at(at + CHEST) != house and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+
+
+## Whoever was in a house goes on there, or in front of its door if it cannot be entered any more.
+func _come_in(house: int) -> void:
+	Game.player.set_physics_process(true)
+	if house < 0 or Game.interiors.get_building_at(Game.player.global_position + CHEST) == house:
+		return
+	var object := Game.world.get_object(house)
+	if object == null:
+		return
+	var out := object.place * Vector3(0.0, 0.0, -object.size.z * 0.5 - 2.0)
+	out.y = Game.world.get_floor_height(out.x, out.z) + 0.1
+	Game.player.call(&"place", out)
 
 
 func _primary_site() -> SiteInfo:
@@ -281,7 +306,7 @@ func _apply_chapter() -> void:
 		&"emergence":
 			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE)
 		&"invasion":
-			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+			_skip_into(EmergenceEvent.Phase.COMPLETE, 1.0)
 
 
 ## The machine that comes out of the ground is the player's (MachinePlayer waits for it). In the
@@ -289,11 +314,19 @@ func _apply_chapter() -> void:
 func _apply_machine_chapter() -> void:
 	match Game.chapter:
 		&"march":
-			begin_emergence().skip_to(EmergenceEvent.Phase.COMPLETE)
+			_skip_into(EmergenceEvent.Phase.COMPLETE, 1.0)
 		&"quiet":
-			pass
+			# No storm; but nobody strolls about between legs like these.
+			Game.population.catch_up(Game.player.global_position, 0.6)
 		_:
-			begin_emergence().skip_to(EmergenceEvent.Phase.EMERGENCE, Game.config.rising_from)
+			_skip_into(EmergenceEvent.Phase.EMERGENCE, Game.config.rising_from)
+
+
+## Where the ground has already opened nobody goes for a stroll any more.
+func _skip_into(phase: EmergenceEvent.Phase, share: float) -> void:
+	var event := begin_emergence()
+	event.skip_to(phase, share if phase == EmergenceEvent.Phase.EMERGENCE else 0.0)
+	Game.population.catch_up(event.position(), share)
 
 
 func _on_emergence_phase_changed(event: EmergenceEvent, phase: int, _previous: int) -> void:

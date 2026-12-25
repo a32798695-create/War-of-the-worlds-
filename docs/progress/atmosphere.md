@@ -89,6 +89,17 @@
   (`horn_call`), three calls with a step up (`horn_gather`), two hard clusters and a third that stays
   (`horn_warning`), all seven pipes for six seconds (`horn_long`). Fifths and ninths, no slide.
 
+- **Walls are heard.** `AudioScene` knows how far the player is inside a house (`walled`, from
+  `InteriorProvider.get_openness`), which house it is, and whether the doors of a car are shut (`cabin`).
+  `passes(place)` says how much of a sound from there gets through: all of it in the same house, 15 to 25 %
+  through walls. `Sfx` makes voices from outside small and dull, a few of them in each picture, so that
+  loops change while one walks through a door; `AudioBeds` keeps the wind out and lets rain drum on the roof.
+- **A machine hears from its camera** (`ears`, `leads`): more wind, less rain, people far below. Nothing of
+  its kind is a danger to it, so no chase music and no heart in the ears; its own weapon drives the score.
+- **Never more than 32 voices on LOW**, counted in the valley: 27 on foot in the invasion, 31 driving, 27 as
+  a machine. Loops that nobody can hear are paused (`Sfx._let_the_silent_rest`), layers of the ambience more
+  than 21 dB below the loudest rest, and more than six loops of others make the pool smaller.
+
 ### Sounds of the second update (made by `tools/audio`, nothing recorded)
 | Bank | Names |
 | --- | --- |
@@ -119,6 +130,28 @@ A number is the count of variations. Loops end where they begin; `loops.py` list
 - **Menu background below 0.4 M triangles**: the field is a fan in front of the
   camera, far grass is a clump of 18 triangles. `UiMenuMachine` stands the true
   model in the field until `scenes/tripod/harrow_display.tscn` exists.
+
+### Two games on one phone
+- **Mode page** (`scripts/ui/modes/`): one stage (`mode_stage.tscn`, a street of the town, a field above it,
+  the machine, the person) is seen by two cameras into two small pictures (`UiModeViews`); the cards show
+  them. At LOW the two take turns. The stage is built in slices while the menu runs and sleeps when no page
+  shows it. `UiModes.choose()` sets `Game.choose_mode`, which is remembered; each card has the interrupted
+  day and the chapters of its own mode.
+- **Layouts are a table** (`UiTouchLayouts`: PARTS, EDGE, PLACES): what a button does, its sign, and where
+  it stands from the lower corners in design pixels. `UiTouch` changes the layout by itself (`wanted()`: seat
+  in a car, machine, else on foot). Steering by arrows that answer the longer they are held, by a wheel, or by
+  tilting (`UiTouchWheel`); with tilting the pedals lie under both thumbs.
+- **One screen, two kinds** (`UiGameHud`; `UiHud` for a person, `UiMachineHud` for a machine): pages, map,
+  goal, compass and captions are shared, only the instruments differ. The dash (`UiDash`) is part of the
+  person's screen and shows itself at the wheel.
+- **The camera behind the person** (`PlayerFollow`) hangs on a pole over the right shoulder. What blocks it
+  makes it try above the head and over the other shoulder; feelers shorten the pole before a corner comes
+  into the picture; the room it needs is that of the four corners of its lens. Where less than half a metre
+  is left it goes into the eyes and comes back when there is room for longer than a moment. In rooms the pole
+  is shorter and the lens a little wider. Tests walk through a real cottage and shoot a ray in every picture.
+- **First lessons** (`UiLessons`) belong to a kind of player and are asked for once each, by doing the thing.
+- **Pulses in the hand** come from `PlayerBuzz` on foot and `UiBuzz` at the wheel and as a machine.
+- The map keeps the last three cars one got out of (`UiKnowledge.cars`).
 
 ## Interfaces for others
 - Things to use: put a node in group `interactable` with `get_prompt() -> String`,

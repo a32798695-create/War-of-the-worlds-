@@ -43,6 +43,11 @@ run the whole game in its own worktree. Two new slots, loaded after the machines
 Order when a saved day goes on: world, weather, events, people, machines, **interiors, vehicles**,
 player, story. Tools: `--mode=tripod --chapter=march` on any of them.
 
+A service that leaves the tree is replaced by its silent default in the same moment (`Game`
+watches them). Outside the editor a call to a freed node ends the game, so nobody keeps
+`Game.weather`, `Game.world` and so on in a variable from one picture to the next, and whoever
+waits (`await`) asks `is_inside_tree()` before going on.
+
 ### Views
 `Game.view` is a `GameView`: what the picture is taken from. A view extends it, sets `camera`,
 and calls `take_over()` when it is its turn; `PlayerView`, the car's and the machine's view do.
@@ -83,6 +88,9 @@ cars, benches, bins ... with number, place, size, finish and damage.
   Everything that stands on the ground answers by itself: crowns, hedges and grass shake, wires
   swing, water throws rings (`WorldTremor`), birds take off (`WorldBirds`).
 - `Events.object_hurt(id, burnt, wrecked)`: something burns, was crushed or came down.
+- `get_trees(centre, radius)`: where standing trees are, five numbers for each: x, z, radius of
+  the crown, height of its foot and of its top. For cameras that would else end up in the leaves.
+  Burnt and fallen ones are left out. Ask once in a while, not in every picture.
 - `get_road_graph() -> RoadGraph`: every road that can be driven, with width, usual speed and
   direction. **One drives on the right.** `lane_at()` gives the middle of the lane.
 
@@ -97,6 +105,8 @@ that walks or drives collides with 1, 2, 7 and 10.
 - `make_figure(who) -> PersonFigure`: a dressed person to pose; below 0 the player's own
   (-1 .. -6), from 0 on anybody. It may be null: do without it then.
 - `scatter_light(at, height)`: the specks of light where the beam took somebody.
+- `catch_up(from, share)`: a chapter begins in the middle of it. Everybody round `from` is at once
+  where he would be by then: behind a door, far down the street, or rooted to the spot.
 - `Game.interiors.opened(building)`: whoever lives there is at home (`CrowdRooms`): they sit,
   stand about, look out of a window at the places of `get_spots()`, greet whoever comes in, and
   duck when it gets loud. Three houses out of ten are empty. People who flee into the house or
@@ -294,6 +304,7 @@ Nothing may take more than 12 ms in one picture while it is loaded or set up (6 
 | Vehicle cameras | the same tours with pictures; `test_vehicles_camera` |
 | Tripod movement, animation, weapon | `test_machine_player_*`, `tour_machine` |
 | Mobile controls | `test_atmosphere_touch*`: every button of every layout presses its action and something happens; pictures at 4:3, 16:9, 19.5:9, 21:9 |
+| Both sides as a player meets them | `tools/common/both_sides.sh`: fingers on the glass only, from the main menu through house, car and machine, away and back |
 | Mode selection | `test_atmosphere_modes`, `test_core_modes` |
 | Emergence event still works | `soak.sh`, `test_emergence_timeline`, `playthrough.sh` |
 | Existing world intact | all old tests, comparison pictures before and after, `check.sh` |

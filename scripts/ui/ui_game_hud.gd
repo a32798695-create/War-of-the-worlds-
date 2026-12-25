@@ -29,6 +29,7 @@ var _results := UiResults.new()
 var _photo := UiPhoto.new()
 var _question := UiQuestion.new()
 var _touch := UiTouch.new()
+var _buzz := UiBuzz.new()
 var _lessons := UiLessons.new()
 
 var _fitted := Vector3i(-1, -1, -1)
@@ -49,6 +50,8 @@ func _ready() -> void:
 	_touch.theme = UiStyle.THEME
 	add_child(_touch)
 	_touch.add_child(_lessons)
+	_buzz.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_buzz)
 	add_child(stack)
 	add_child(_debug)
 	_pause.chosen.connect(_on_pause_choice)

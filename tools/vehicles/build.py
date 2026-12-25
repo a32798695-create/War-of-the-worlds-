@@ -24,7 +24,7 @@ from cabin import EYES, FINISH, WHEEL
 from cars import DOOR_LEFT, on_the_right
 from common import cache_path, write_pack
 from kernel import CODE, Kit, _hit, _tree, codes, occlude, tints, weld
-from sheets import N, P, Q, T, Sheet, add_to, border, box, inward, join, smooth, split, stamp, wall
+from sheets import N, P, Q, T, Sheet, add_to, border, box, inward, join, outline, smooth, split, stamp, wall
 from thinning import thin
 
 
@@ -82,12 +82,12 @@ class Model:
 
     def _edges(self):
         door = join(self.shell.pick(self.shell.part == DOOR_LEFT), self.glass.pick(self.glass.part == DOOR_LEFT))
-        loop = off_middle(border(door))
+        loop = off_middle(outline(door))
         mine, theirs = wall(loop, inward(None), "PAINT"), wall(turned(loop), inward(None), "PAINT")
         mine.part[:] = DOOR_LEFT
         seals = []
         for part in (0, DOOR_LEFT):
-            e = off_middle(border(self.glass.pick(self.glass.part == part)))
+            e = off_middle(outline(self.glass.pick(self.glass.part == part)))
             r = wall(e, inward(None), FINISH["soft"], face_out=False, tint=(0.35, 0.35, 0.36))
             r.part[:] = part
             seals.append(r)
@@ -300,6 +300,9 @@ def hull(shape, s):
         y = float(shape.belt_at(z)) - 0.05
         x = float(shape.flank(z, y)) - 0.02
         high += [(x, y, z), (-x, y, z)]
+    if s.get("proud"):
+        # A spare wheel behind.
+        low += [(x, y, z1 + s["proud"][1] - 0.02) for x in (-0.45, 0.05) for y in (0.76, 1.25)]
     return np.array(low), np.array(high)
 
 
@@ -323,7 +326,8 @@ def measures(m):
     screen = screen if screen[1] > 0 else -screen
     low, high = hull(shape, s)
     whole = np.concatenate([m.shell.v[:, :, P].reshape(-1, 3)])
-    size = (2 * whole[:, 0].max(), whole[:, 1].max(), whole[:, 2].max() - whole[:, 2].min())
+    over, behind = s.get("proud", (0.0, 0.0))
+    size = (2 * whole[:, 0].max(), whole[:, 1].max() + over, whole[:, 2].max() - whole[:, 2].min() + behind)
     exhaust = s.get("exhaust") or (0.45, 0.25)
     bonnet = shape.at(0.5 * (shape.nose(s["front"]["band"][1]) + s0), 0.0)
     return dict(

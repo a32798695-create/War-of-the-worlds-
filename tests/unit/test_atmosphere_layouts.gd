@@ -57,7 +57,8 @@ func after_each() -> void:
 	await stop()
 	Game.choose_mode(Game.Mode.HUMAN)
 	UiTouchWheel.pretend_tilt = INF
-	Settings.set_value(&"controls", &"drive_controls", 0)
+	for key: StringName in [&"drive_controls", &"tilt_zero", &"lessons"]:
+		Settings.set_value(&"controls", key, Settings.DEFAULTS[&"controls"][key])
 
 
 func _walk() -> void:
@@ -233,3 +234,107 @@ func test_every_button_of_the_machine_works() -> void:
 	await touch(0, Vector2(1150, 420))
 	await seconds(0.3)
 	check_eq(leader.get_weapon_state(), MachinePlayer.Weapon.READY, "a finger that only looks around does not fire")
+	await lift(0)
+	for lesson: UiLessons.Lesson in [UiLessons.Lesson.RAY, UiLessons.Lesson.HORN]:
+		check(UiLessons.is_learned(lesson), "who has done it needs no lesson")
+	check(not UiLessons.is_learned(UiLessons.Lesson.GAZE) or not UiLessons.is_learned(UiLessons.Lesson.WALK), "the lessons of the others stay")
+
+
+## Steps and the ray are felt in the hand, as pulses with pauses and never as a hum; who switched it off
+## feels nothing.
+func test_the_hand_feels_the_machine() -> void:
+	Game.choose_mode(Game.Mode.TRIPOD)
+	await start(&"quiet")
+	var leader := Game.player as MachinePlayer
+	for i in 40:
+		if leader.is_in_control():
+			break
+		await seconds(0.5)
+	var buzz := screen().find_children("*", "UiBuzz", true, false)[0] as UiBuzz
+	var felt: Array[Vector2] = []
+	var clock := [0.0]
+	buzz.motor = func(length: float, force: float) -> void:
+		felt.append(Vector2(clock[0], length))
+		check(force > 0.0 and force <= 1.0, "a force the motor knows (%.2f)" % force)
+	var walk := func(length: float) -> void:
+		for i in int(length * 60.0):
+			await get_tree().physics_frame
+			clock[0] += 1.0 / 60.0
+	await walk.call(2.0)
+	felt.clear()
+	Input.action_press(&"machine_forward")
+	await walk.call(8.0)
+	Input.action_release(&"machine_forward")
+	check(felt.size() >= 3, "its own steps are felt (%d in 8 s)" % felt.size())
+	await walk.call(3.0)
+	felt.clear()
+	screen().find_children("*", "UiTouch", true, false)[0].call(&"send", &"machine_fire", true)
+	await walk.call(5.0)
+	screen().find_children("*", "UiTouch", true, false)[0].call(&"send", &"machine_fire", false)
+	check(felt.size() >= 6, "the ray beats (%d in 5 s)" % felt.size())
+	for i in range(1, felt.size()):
+		var gap := felt[i].x - felt[i - 1].x
+		check(gap > felt[i - 1].y * 1.9 and gap > 0.15, "with a pause after each beat (%.2f s after %.2f s)" % [gap, felt[i - 1].y])
+	Settings.set_value(&"controls", &"vibration", false)
+	felt.clear()
+	Input.action_press(&"machine_forward")
+	await walk.call(4.0)
+	Input.action_release(&"machine_forward")
+	check(felt.is_empty(), "switched off nothing is felt")
+	Settings.set_value(&"controls", &"vibration", true)
+
+
+## The page about the controls names every button of every layout.
+func test_the_guide_explains_every_button() -> void:
+	for kind: UiTouchLayouts.Kind in UiTouchLayouts.Kind.values():
+		var told: Array = (UiTouchGuide.WORDS[kind] + UiTouchGuide.EVERYWHERE).map(func(line: Array) -> StringName: return line[0])
+		var parts: Dictionary = UiTouchLayouts.PARTS[kind]
+		for id: StringName in parts:
+			var part: UiTouchLayouts.Part = parts[id]
+			check(told.has(part.sign_) or part.action == &"interact", "%s is explained" % id)
+		for id: StringName in UiTouchLayouts.EDGE:
+			check(told.has((UiTouchLayouts.EDGE[id] as UiTouchLayouts.Part).sign_), "%s is explained" % id)
+
+
+## Choosing to steer by tilting takes the way the phone is held as straight on.
+func test_settings_for_the_driver() -> void:
+	UiDevice.use(PlayerControls.Device.TOUCH)
+	var stack := UiStack.new()
+	add_child(stack)
+	var page := UiSettings.new()
+	page.start_page = &"touch"
+	stack.push(page)
+	await get_tree().process_frame
+	UiTouchWheel.pretend_tilt = 11.0
+	var rows: Dictionary = page.get(&"_rows")
+	check(rows.has(&"drive_controls") and rows.has(&"steer_speed"), "the driver finds his settings under Touch")
+	(rows[&"drive_controls"] as UiChoice)._step(-1)
+	check_eq(int(Settings.get_value(&"controls", &"drive_controls")), int(UiTouchWheel.Way.TILT), "tilting is chosen")
+	check_near(float(Settings.get_value(&"controls", &"tilt_zero")), 11.0, 0.01, "and straight on is where the phone was")
+	page.show_page(&"camera")
+	await get_tree().process_frame
+	rows = page.get(&"_rows")
+	for key: StringName in [&"human_view", &"drive_view", &"machine_view", &"human_distance", &"drive_distance", &"machine_distance"]:
+		check(rows.has(key), "%s stands on the page of the camera" % key)
+	stack.queue_free()
+	await get_tree().process_frame
+
+
+## A driver and a machine are told the first steps, each once.
+func test_first_lessons_of_the_driver_and_the_machine() -> void:
+	await _drive()
+	var lessons := screen().get(&"_lessons") as UiLessons
+	await seconds(2.2)
+	check_eq(int(lessons.get(&"_current")), int(UiLessons.Lesson.GO), "the pedal comes first")
+	await touch(1, button(&"go").spot)
+	await seconds(1.4)
+	await lift(1)
+	check(UiLessons.is_learned(UiLessons.Lesson.GO), "a driver learns to drive")
+	await seconds(2.0)
+	check_eq(int(lessons.get(&"_current")), int(UiLessons.Lesson.STEER), "then to steer")
+	await touch(0, pad().stick.home + Vector2(120, 0))
+	await seconds(0.8)
+	await lift(0)
+	check(UiLessons.is_learned(UiLessons.Lesson.STEER), "and has learnt it")
+	await seconds(1.6)
+	check_eq(int(lessons.get(&"_current")), -1, "nothing more to say")

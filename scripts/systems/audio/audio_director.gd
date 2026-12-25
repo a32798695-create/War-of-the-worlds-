@@ -88,18 +88,21 @@ func _mix(delta: float) -> void:
 	_amplify(&"Ambience", -DUCK_AMBIENCE * _duck - hush)
 	_amplify(&"Music", -DUCK_MUSIC * _duck)
 	_amplify(&"Crowd", -DUCK_CROWD * _duck - hush * 0.4)
-	var indoors := scene.sheltered if scene.in_session else 0.0
+	var indoors := 0.0
+	if scene.in_session:
+		# Under an open roof as before; in a house as far as its walls and doors are closed.
+		indoors = maxf(scene.walled if scene.house >= 0 else scene.sheltered, scene.cabin * 0.7)
 	_cutoff(&"Ambience", OPEN_HZ * pow(0.10, indoors))
 	_cutoff(&"Thunder", OPEN_HZ * pow(0.14, indoors))
 	_cutoff(&"Machines", OPEN_HZ * pow(0.17, indoors))
 	# The beam takes hearing away until only one's own blood is left, but not so far down that a phone's
 	# speaker, which plays nothing below some 480 Hz, falls silent.
 	_dull = lerpf(_dull, _exposure, 1.0 - exp(-delta * (6.0 if _exposure > _dull else 1.1)))
-	_cutoff(&"World", OPEN_HZ * pow(0.034, smoothstep(0.05, 1.0, _dull)))
+	_cutoff(&"World", OPEN_HZ * pow(0.034, smoothstep(0.05, 1.0, _dull)) * pow(0.28, scene.cabin))
 
 
 func _heartbeat(delta: float) -> void:
-	var strain := maxf(_dull, smoothstep(0.55, 1.0, scene.threat) * 0.7) if Game.is_in_session() and not get_tree().paused else 0.0
+	var strain := maxf(_dull, smoothstep(0.55, 1.0, scene.threat) * 0.7) if Game.is_in_session() and not get_tree().paused and not scene.leads else 0.0
 	if strain < 0.12:
 		_heart = 0.0
 		return

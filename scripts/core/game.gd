@@ -11,18 +11,39 @@ enum Mode { HUMAN, TRIPOD }
 const MENU_SCENE := "res://scenes/ui/main_menu.tscn"
 const SESSION_SCENE := "res://scenes/main/game.tscn"
 const CONFIG_PATH := "res://resources/config/game_config.tres"
+const SERVICES: Array[StringName] = [&"world", &"population", &"machines", &"weather", &"interiors", &"vehicles"]
 
 var phase: Phase = Phase.MENU
 ## The mode of the running session, and in the menu the one chosen last.
 var mode: Mode = Mode.HUMAN
 var config: GameConfig
 
-var world: WorldProvider
-var population: PopulationProvider
-var machines: MachineProvider
-var weather: WeatherProvider
-var interiors: InteriorProvider
-var vehicles: VehicleProvider
+## A service that leaves the tree is replaced by its default in the same moment: a call to a freed
+## node ends the whole game outside the editor.
+var world: WorldProvider:
+	set(node):
+		world = node
+		_watch(node)
+var population: PopulationProvider:
+	set(node):
+		population = node
+		_watch(node)
+var machines: MachineProvider:
+	set(node):
+		machines = node
+		_watch(node)
+var weather: WeatherProvider:
+	set(node):
+		weather = node
+		_watch(node)
+var interiors: InteriorProvider:
+	set(node):
+		interiors = node
+		_watch(node)
+var vehicles: VehicleProvider:
+	set(node):
+		vehicles = node
+		_watch(node)
 ## Who is played (group "player"): a PlayerBody, also while it sits in a car, or in
 ## Mode.TRIPOD a MachinePlayer. Null outside a session.
 var player: Node3D
@@ -48,6 +69,7 @@ var keeps_session := false
 ## Play on the small flat test ground instead of the valley (tests and tools).
 var on_test_ground := false
 
+## In the order of SERVICES.
 var _defaults: Array[Node] = []
 
 
@@ -89,6 +111,17 @@ func clear_services() -> void:
 	player = null
 	view = null
 	session = null
+
+
+func _watch(service: Node) -> void:
+	if service != null and not _defaults.has(service) and not service.tree_exiting.is_connected(_on_service_gone):
+		service.tree_exiting.connect(_on_service_gone.bind(service))
+
+
+func _on_service_gone(service: Node) -> void:
+	for i in SERVICES.size():
+		if get(SERVICES[i]) == service:
+			set(SERVICES[i], _defaults[i])
 
 
 func set_phase(next: Phase) -> void:

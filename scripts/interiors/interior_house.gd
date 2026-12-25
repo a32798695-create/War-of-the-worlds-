@@ -31,6 +31,10 @@ var _goals: Dictionary[int, float] = {}
 var _parts: Array[MeshInstance3D] = []
 var _seats: Array[Node3D] = []
 var _screen := 0.0
+var _furniture: Array[MeshInstance3D] = []
+var _furniture_room := PackedInt32Array()
+var _next_to: Array[PackedInt32Array] = []  ## Rooms one always sees into from a room.
+var _seen := -1
 var _curtain_line := PackedVector4Array()
 var _curtain_span := PackedVector4Array()
 var _drawn: Dictionary[int, float] = {}
@@ -62,6 +66,15 @@ func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrar
 	for p: Dictionary in plan.data["panes"]:
 		if p["kind"] == "pane":
 			_windows[int(p["room"])].append((InteriorPlan.vector(p["pts"][0]) + InteriorPlan.vector(p["pts"][2])) * 0.5)
+	for i in plan.rooms.size():
+		_next_to.append(PackedInt32Array())
+	for i in plan.rooms.size():
+		for j in plan.rooms.size():
+			if i != j and plan.rooms[i]["space"] == plan.rooms[j]["space"]:
+				_next_to[i].append(j)
+	for way: Array in plan.data["ways"]:
+		_next_to[int(way[0])].append(int(way[1]))
+		_next_to[int(way[1])].append(int(way[0]))
 	_weaver.start(plan.data, (library.shared("pieces") as WorldTables).data)
 
 
@@ -182,6 +195,40 @@ func brightness_at(at: Vector3) -> float:
 	return day / (1.0 + 0.2 * day)
 
 
+## Draws the furniture of rooms that can be seen from two places indoors, through doors that stand open. From
+## outside all of it is drawn.
+func show_from(player: Vector3, eye: Vector3) -> void:
+	var a := plan.room_at(to_local(player))
+	var b := plan.room_at(to_local(eye))
+	var state_ := (a + 1) * 32 + b + 1
+	for i in doors.size():
+		if absf(doors[i].angle) > 0.01:
+			state_ += 1024 << i
+	if state_ == _seen:
+		return
+	_seen = state_
+	var seen := PackedByteArray()
+	seen.resize(plan.rooms.size())
+	seen.fill(1 if a < 0 else 0)
+	var open_: Array[int] = []
+	for room: int in [a, b]:
+		if a >= 0 and room >= 0 and seen[room] == 0:
+			seen[room] = 1
+			open_.append(room)
+	while not open_.is_empty():
+		var room: int = open_.pop_back()
+		var on := _next_to[room].duplicate()
+		for door in doors:
+			if absf(door.angle) > 0.01 and door.rooms.y >= 0 and (door.rooms.x == room or door.rooms.y == room):
+				on.append(door.rooms.x + door.rooms.y - room)
+		for other in on:
+			if seen[other] == 0:
+				seen[other] = 1
+				open_.append(other)
+	for i in _furniture.size():
+		_furniture[i].visible = seen[_furniture_room[i]] == 1
+
+
 # --- Asking -------------------------------------------------------------------------------------------------------
 
 ## 0.3 at a window, next to nothing in a corner far from one, more beside an open front door.
@@ -228,6 +275,11 @@ func _furnish() -> void:
 		_show(_weaver.things[s], "things", finish)
 		var wall := _show(_weaver.walls[s], "walls", finish)
 		wall.set_shader_parameter(&"light_sheet", _weaver.sheet)
+	var material := _materials[0]
+	for i in _weaver.furniture.size():
+		_add_part(_weaver.furniture[i], material)
+		_furniture.append(_parts.back())
+	_furniture_room = _weaver.rooms
 	_show(_weaver.glass, "glass", finish)
 	_weaver = InteriorWeaver.new()
 
@@ -244,6 +296,12 @@ func _show(mesh: ArrayMesh, shader: String, finish: PackedVector4Array) -> Shade
 	if shader == "things":
 		material.set_shader_parameter(&"curtain_line", _curtain_line)
 		material.set_shader_parameter(&"curtain_span", _curtain_span)
+	_add_part(mesh, material)
+	_materials.append(material)
+	return material
+
+
+func _add_part(mesh: ArrayMesh, material: ShaderMaterial) -> void:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.material_override = material
@@ -251,8 +309,6 @@ func _show(mesh: ArrayMesh, shader: String, finish: PackedVector4Array) -> Shade
 	part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(part)
 	_parts.append(part)
-	_materials.append(material)
-	return material
 
 
 ## Walls, floors, stairs and furniture as solid bodies, some of them each time.

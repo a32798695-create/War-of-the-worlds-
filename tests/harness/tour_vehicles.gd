@@ -79,7 +79,26 @@ func _act_ride() -> void:
 		await _press_until(&"drive_brake", func() -> bool: return absf(car.speed) < 0.2, 8.0)
 		_expect(absf(car.speed) < 0.3, "car %d stands after braking" % id)
 		await _press_until(&"drive_reverse", func() -> bool: return car.speed < -2.0, 5.0)
+		if car.speed > -1.5:
+			_say("does not go back: %.2f m/s, driven %s, back %.2f, handbrake %.2f, up %.2f, %s" % [car.speed, _fleet.get_driven() == car, car.back, car.handbrake, car.global_basis.y.y, _touches(car)])
 		_expect(car.speed < -1.5, "car %d goes back" % id)
+		await _get_out(id)
+
+
+## In, a few metres on, out and away, with many cars: none may stay behind or move by itself.
+func _act_swap() -> void:
+	for text in _option("cars", "6117,6123,6114,6263,5500,5475,5484,5487,5477,6055").split(","):
+		var id := text.to_int()
+		var stood := Game.world.get_object(id).place.origin
+		if not await _get_in(id):
+			continue
+		var car := _fleet.ride.car
+		_expect(car.global_position.distance_to(stood) < 0.25 and car.global_basis.y.y > 0.8, "%d stands still when it is let loose (%.2f m)" % [id, car.global_position.distance_to(stood)])
+		await _press_until(&"drive_accelerate", func() -> bool: return car.speed > 3.0, 2.5)
+		await _press_until(&"drive_brake", func() -> bool: return absf(car.speed) < 0.2, 5.0)
+		var turned := car.speed
+		await _press_until(&"drive_reverse", func() -> bool: return car.speed < -1.6, 4.0)
+		_say("%d reached %.1f m/s back from %.1f, %s" % [id, car.speed, turned, _touches(car)])
 		await _get_out(id)
 
 
@@ -158,17 +177,35 @@ func _get_in(id: int) -> bool:
 func _get_out(id: int) -> void:
 	var car := _fleet.ride.car
 	await _tap(&"vehicle")
-	for i in 900:
-		if not _fleet.ride.is_busy():
-			break
+	# Nothing may give the car a knock while its driver climbs out and stands beside it.
+	var knock := 0.0
+	var when := ""
+	var before := car.linear_velocity
+	var after := 0
+	for i in 990:
 		await get_tree().physics_frame
+		var change := (car.linear_velocity - before).length()
+		before = car.linear_velocity
+		if change > knock:
+			knock = change
+			when = "%s, step %d after" % ["seated" if _player.seat else "on foot", after]
+		if not _fleet.ride.is_busy():
+			after += 1
+			if after > 90:
+				break
 	_expect(_player.seat == null, "out of car %d" % id)
-	await _wait(1.5)
+	_expect(knock < 0.6, "nobody knocks car %d on getting out (%.2f m/s, %s)" % [id, knock, when])
 	await _picture("out")
 	var left := car.global_transform
+	# Up and over: a body that is put elsewhere sweeps through whatever lies between.
+	_player.place(_player.global_position + Vector3.UP * 12.0, 0.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	_player.place(left.origin + left.basis.x * 18.0 + Vector3.UP, 0.0)
 	await _wait(3.0)
 	var object := Game.world.get_object(id)
+	if not _fleet.cars.is_empty():
+		_say("still out: rested %.2f, v %s, spin %s, %.1f m from the player, %s" % [car.rested, car.linear_velocity.snapped(Vector3.ONE * 0.01), car.angular_velocity.snapped(Vector3.ONE * 0.01), car.global_position.distance_to(_player.global_position), _touches(car)])
 	_expect(_fleet.cars.is_empty(), "car %d went back into the world" % id)
 	_expect(object.place.origin.distance_to(left.origin) < 0.3, "where it was left (%.2f m)" % object.place.origin.distance_to(left.origin))
 	await _picture("parked", left.origin)
