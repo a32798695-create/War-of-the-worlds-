@@ -146,11 +146,31 @@ func test_a_march_begins_in_the_street_and_nobody_has_to_wait() -> void:
 	check((will.get_machine() as Harrow).lamps.lit, "with its lamps")
 	await wait_physics(int(MachineWill.WAKES * 60.0))
 	check(will.is_in_control(), "and is the player's")
-	await after_each()
+
+
+func test_a_finger_on_the_glass_ends_the_opening() -> void:
+	await wait_physics(1)
+	_finger(0, true)
 	await _start(&"march", false)
-	await wait_physics(20)
-	await _tap(&"machine_halt")
-	check(will.is_in_control(), "whoever presses anything has it at once")
+	await wait_physics(30)
+	check(not will.is_in_control(), "the finger that has pressed Begin may stay where it is")
+	_finger(0, false)
+	await wait_physics(5)
+	check(not will.is_in_control(), "and leave the glass")
+	_finger(0, true)
+	await wait_physics(2)
+	check(will.is_in_control(), "a new one says that somebody cannot wait")
+	check((will.get_machine() as Harrow).lamps.lit, "with the lamps lit")
+	_finger(0, false)
+
+
+func _finger(index: int, down: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.position = Vector2(400, 300)
+	touch.pressed = down
+	Input.parse_input_event(touch)
+	Input.flush_buffered_events()
 
 
 func test_a_rising_can_be_left_half_way() -> void:
@@ -175,6 +195,39 @@ func test_the_last_note_can_be_sounded_again_after_a_break() -> void:
 	await _again()
 	check(will.is_in_control(), "after a break the machine is the player's")
 	check_eq(_story().goal, &"note", "and the note is still to be sounded")
+
+
+func test_every_place_sends_up_its_rockets_once() -> void:
+	await _start(&"quiet")
+	var beacons := _story().beacons
+	var town: SettlementInfo = null
+	for place in Game.world.get_settlements():
+		if place.radius >= MachineBeacons.SMALLEST and (town == null or place.radius > town.radius):
+			town = place
+	check(town != null, "the stage has a place with people")
+	beacons.sent.clear()
+	beacons.rockets.clear()
+	var machine := will.get_machine() as Harrow
+	machine.start_at(town.center + Vector3(town.radius + 100.0, 0.0, 0.0), PI * 0.5)
+	will.driver.take(PI * 0.5)
+	will.view.face(PI * 0.5)
+	beacons._look = 0.0
+	beacons.advance(0.1, machine)
+	check(beacons.sent.has(town.index) and not beacons.rockets.is_empty(), "%s has seen it" % town.name)
+	var highest := 0.0
+	var first := beacons.rockets[0]
+	for k in int((MachineBeacons.FIRST.y + MachineBeacons.CLIMBS + 1.0) * 30.0):
+		beacons.advance(1.0 / 30.0, machine)
+		highest = maxf(highest, first.at.y - first.from.y)
+	check(highest > MachineBeacons.HEIGHT * 0.95, "the star hangs %.0f m above the roofs" % highest)
+	check(Vector2(first.from.x - town.center.x, first.from.z - town.center.z).length() < town.radius, "it was lit in the place")
+	var seen := (first.at - will.view.camera.global_position) * will.view.camera.global_basis
+	check(absf(atan2(seen.x, -seen.z)) < 0.8, "and it is before the player's eyes")
+	for k in 45:
+		beacons.advance(1.0, machine)
+	check(beacons.rockets.is_empty(), "it burns out, and nobody sends another one")
+	await _again()
+	check(_story().beacons.sent.has(town.index), "not even after a break")
 
 
 func test_the_quiet_valley_has_company_and_no_goals() -> void:
@@ -207,6 +260,34 @@ func test_every_view_sees_the_machine_from_outside_the_ground() -> void:
 		check(lowest > 0.9, "%s: never under the ground (%.1f m above it)" % [mode, lowest])
 		if mode != &"eyes":
 			check_eq(inside, 0, "%s: never inside a house" % mode)
+
+
+func test_no_leg_covers_what_is_looked_at_from_the_crown() -> void:
+	await _start(&"quiet")
+	var machine := will.get_machine() as Harrow
+	will.view.set_mode(&"eyes")
+	var free := 0
+	var nearest := INF
+	for k in 24:
+		will.view.yaw = TAU * k / 24.0
+		will.view.pitch = -0.12
+		will.view.settle()
+		var least := _nearest_leg(machine, will.view.camera)
+		nearest = minf(nearest, least)
+		free += int(least > 0.05)
+	check(free == 24, "the middle of the picture is free in %d of 24 directions, the nearest leg stands %.2f rad beside it" % [free, nearest])
+	will.view.set_mode(&"behind")
+
+
+## Angle between the middle of the picture and the nearest edge of a leg, below 0 when it is covered.
+func _nearest_leg(machine: Harrow, camera: Camera3D) -> float:
+	var least := INF
+	for leg in HarrowRig.LEGS:
+		for k in 60:
+			var p := machine.rig.hip[leg].lerp(machine.rig.knee[leg], k / 20.0) if k < 20 else machine.rig.knee[leg].lerp(machine.shown.feet[leg].origin, (k - 20) / 40.0)
+			var way := p - camera.global_position
+			least = minf(least, way.angle_to(-camera.global_basis.z) - 1.3 / maxf(way.length(), 1.4))
+	return least
 
 
 func test_the_player_changes_the_distance() -> void:
