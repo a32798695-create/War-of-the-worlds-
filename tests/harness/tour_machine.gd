@@ -365,8 +365,9 @@ func _button(action: StringName, down: bool) -> void:
 		if event is InputEventKey or event is InputEventMouseButton:
 			var copy := event.duplicate() as InputEvent
 			copy.set(&"pressed", down)
-			# In the list it belongs to all devices, which is also the number of a mouse made out of a finger.
-			copy.device = 0
+			# In the list it belongs to every device, which is also the number of a mouse made out of a finger.
+			if copy is InputEventMouse:
+				copy.device = InputEvent.DEVICE_ID_MOUSE
 			Input.parse_input_event(copy)
 			return
 	expect(false, "a key for %s" % action)

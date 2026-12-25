@@ -11,8 +11,8 @@ const HABITS: Dictionary[StringName, float] = {
 }
 const RAY_EVERY := 19.0
 const VIEW_EVERY := 47.0
-## How much more there may be at the end than after the first fifth, MB and a share.
-const MORE_MEMORY := 25.0
+## How much more there may be at the end than in the beginning, MB and a share.
+const MORE_MEMORY := 12.0
 const MORE_NODES := 1.25
 
 var _tour: MachineTour
@@ -33,8 +33,9 @@ func play(minutes: float) -> void:
 	var from := _tour.clock
 	var stop := 0
 	var report := 0.0
-	var memory := 0.0
 	var nodes := 0
+	# The valley comes and goes in pieces, so only the least of each third says something.
+	var least: Array[float] = [INF, INF, INF]
 	for habit in HABITS:
 		_due[habit] = HABITS[habit] * 0.5
 	_due[&"ray"] = 11.0
@@ -48,15 +49,15 @@ func play(minutes: float) -> void:
 			stop += 1
 		await _use_things(now)
 		_watch(_tour.clock - from - now)
+		var third := clampi(int(now / (minutes * 20.0)), 0, 2)
+		least[third] = minf(least[third], Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)
 		if now >= report:
 			report += 60.0
 			_tell(now, stop)
 			if now < minutes * 60.0 * 0.2 + 60.0:
-				memory = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 				nodes = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_tour.let_go()
-	var grown := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0 - memory
-	_tour.expect(grown < MORE_MEMORY, "the memory has grown by %.1f MB since the beginning" % grown)
+	_tour.expect(least[2] - least[0] < MORE_MEMORY, "least memory in each third: %.0f, %.0f, %.0f MB" % least)
 	var now_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_tour.expect(now_nodes < nodes * MORE_NODES, "%d nodes, %d at the beginning" % [now_nodes, nodes])
 	_tour.expect(_longest < 40.0, "it never stood longer than %.0f s" % _longest)
