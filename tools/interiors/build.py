@@ -1,6 +1,7 @@
 """Builds the layouts of houses into tools/interiors/_cache/<name>.pkl, looks at them, packs them for the game.
 
   build.py cottage_a [--quick|--draft|--keep] [--look out.jpg]      one model, all its layouts
+  build.py cottage_a --plan                          only the floor plans (_cache/<name>.png) and what is blocked
   build.py --pack                                    everything built so far into resources/interiors"""
 import importlib
 import os
@@ -16,6 +17,7 @@ import shapes
 import finishes
 import light
 import plan
+import walkable
 
 CACHE = os.path.join(HERE, "_cache")
 
@@ -102,6 +104,11 @@ def main():
             t = time.time()
             h = f()
             h.name = "%s_%d" % (name, i)
+            faults = walkable.check(h, os.path.join(CACHE, h.name + ".png"))
+            if faults:
+                print("%s: %d ways are blocked" % (h.name, faults))
+            if "--plan" in args:
+                continue
             kept = os.path.join(CACHE, h.name + ".pkl")
             if "--keep" in args and os.path.exists(kept):
                 # Only solid parts, doors or uses have changed: the light stays.

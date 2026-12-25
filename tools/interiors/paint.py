@@ -1343,13 +1343,13 @@ def pack(sizes=(False, True)):
     import imports
     folder = os.path.join(ROOT, "textures", "interiors")
     os.makedirs(folder, exist_ok=True)
-    for file, names, ext, extra in (("interior_albedo", ALBEDO, "a", {}), ("interior_relief", RELIEF, "n", imports.FINE)):
+    for file, names, ext, extra in (("interior_albedo", ALBEDO, "a", imports.FINE), ("interior_relief", RELIEF, "n", imports.FINE)):
         im, rows = sheet([n for n, _ in names], ext, 4)
         for half in sizes:
             path = "textures/interiors/%s%s.webp" % (file, "_half" if half else "")
             q = im.resize((im.width // 2, im.height // 2), Image.BOX) if half else im
             q.save(os.path.join(ROOT, path), quality=92, method=4) if ext == "a" else q.save(os.path.join(ROOT, path), lossless=True, method=4)
-            imports.write(path, (imports.ARRAY, dict(h=4, v=rows, **extra)))
+            imports.write(path, (imports.ARRAY, dict(h=4, v=rows, **extra)), force=True)
             print(path, q.size, "%.2f MB" % (os.path.getsize(os.path.join(ROOT, path)) / 1e6))
 
 

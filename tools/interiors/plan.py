@@ -192,7 +192,7 @@ class House:
         self.model, self.wall, self.levels, self.splay = model, wall, levels, splay
         self.open = record(model)
         self.rooms, self.zones, self.storey = [], [], 0
-        self.library, self.pieces, self.placed = {}, [], []
+        self.library, self.pieces, self.names, self.placed = {}, [], [], []
         self.fit = [Maker() for _ in levels]     # joinery of each storey
         self.doors, self.movers, self.solids, self.prisms, self.uses, self.lamps, self.spots, self.panes = [], [], [], [], [], [], [], []
         self.charts, self.flights, self.curtains, self.dark = [], [], [], []
@@ -210,6 +210,7 @@ class House:
         if key not in self.library:
             self.library[key] = len(self.pieces)
             self.pieces.append(Piece(name, seed, kw))
+            self.names.append(name)
         item = self.library[key]
         piece = self.pieces[item]
         c, s = np.cos(yaw), np.sin(yaw)
