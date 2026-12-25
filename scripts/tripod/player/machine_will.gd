@@ -221,8 +221,9 @@ func get_weapon_wait() -> float:
 	return trigger.get_wait() if trigger else 0.0
 
 
+## The point looked at. Where the ray ends instead, when something stands in its way or it is out.
 func get_aim() -> Vector3:
-	return aim.point
+	return aim.ends if aim.hindered or (trigger and trigger.is_open()) else aim.point
 
 
 func is_aim_in_reach() -> bool:
