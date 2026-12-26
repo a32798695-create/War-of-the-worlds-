@@ -8,6 +8,7 @@ enum State { WEAVING, RAISING, READY, OPEN }
 const WALL_LAYER := 1
 const SMALL_LAYER := 512           ## Posts: stop people, not the camera.
 const SHAPES_AT_ONCE := 24
+const CURTAINS := 24               ## As many pairs as interior_things.gdshader knows.
 const LAP := 0.42                  ## Hips behind the feet of somebody who sits.
 
 var row := -1
@@ -38,7 +39,9 @@ var _seen := -1
 var _curtain_line := PackedVector4Array()
 var _curtain_span := PackedVector4Array()
 var _drawn: Dictionary[int, float] = {}
+var _blaze: InteriorBlaze
 var _windows: Array[PackedVector3Array] = []
+var _window_of := PackedVector4Array()     ## Middle and weight of the windows of every room, for the shaders.
 
 
 func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrary, lift: float) -> void:
@@ -56,16 +59,13 @@ func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrar
 	for i in movers.size():
 		var at := InteriorPlan.vector(movers[i]["pivot"])
 		_movers[i + 1] = Vector4(at.x, at.y, at.z, 0.0)
-	_curtain_line.resize(16)
-	_curtain_span.resize(16)
+	_curtain_line.resize(CURTAINS)
+	_curtain_span.resize(CURTAINS)
 	for c: Dictionary in plan.data["curtains"]:
 		var m: Array = c["frame"]
 		_curtain_line[int(c["number"])] = Vector4(m[3], m[11], m[0], m[8])
 		_curtain_span[int(c["number"])] = Vector4(c["a"], c["b"], 0.0, 0.0)
 	_windows.resize(plan.rooms.size())
-	for p: Dictionary in plan.data["panes"]:
-		if p["kind"] == "pane":
-			_windows[int(p["room"])].append((InteriorPlan.vector(p["pts"][0]) + InteriorPlan.vector(p["pts"][2])) * 0.5)
 	for i in plan.rooms.size():
 		_next_to.append(PackedInt32Array())
 	for i in plan.rooms.size():
@@ -75,6 +75,7 @@ func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrar
 	for way: Array in plan.data["ways"]:
 		_next_to[int(way[0])].append(int(way[1]))
 		_next_to[int(way[1])].append(int(way[0]))
+	_find_windows()
 	_weaver.start(plan.data, (library.shared("pieces") as WorldTables).data)
 
 
@@ -161,6 +162,18 @@ func set_screen(on: bool) -> void:
 	_materials.back().set_shader_parameter(&"screen", _screen)
 
 
+func burns() -> bool:
+	return _blaze != null
+
+
+## Fire takes hold, or more of it.
+func burn(burnt: float) -> void:
+	if _blaze == null:
+		_blaze = InteriorBlaze.new(self)
+		add_child(_blaze)
+	_blaze.feed(burnt)
+
+
 func seat_at(thing: InteriorThing) -> Node3D:
 	return _seats[thing.mover]
 
@@ -178,8 +191,12 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 			_curtain_span[number].z = move_toward(_curtain_span[number].z, _drawn[number], delta * 1.1)
 			if is_equal_approx(_curtain_span[number].z, _drawn[number]):
 				_drawn.erase(number)
+		_shade()
 		for material in _materials:
 			material.set_shader_parameter(&"curtain_span", _curtain_span)
+	if _blaze:
+		_smoulder(delta)
+		day *= _blaze.day_left
 	var changed := lights.step(delta, power)
 	for material in _materials:
 		material.set_shader_parameter(&"day_light", Vector3(day.r, day.g, day.b))
@@ -188,11 +205,29 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 	_materials.back().set_shader_parameter(&"power", power)
 
 
+## Flames, smoke and their light for this picture.
+func _smoulder(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else global_position
+	_blaze.step(delta, eye)
+	for material in _materials:
+		material.set_shader_parameter(&"fire_light", Vector3(_blaze.glow.r, _blaze.glow.g, _blaze.glow.b))
+		material.set_shader_parameter(&"flames", _blaze.near)
+		material.set_shader_parameter(&"smoke", _blaze.smoke)
+		material.set_shader_parameter(&"smoke_floor", global_position.y + plan.level_at(to_local(eye)))
+
+
 ## How brightly the air at a place is lit, as a share of what the open sky gives: 1 is as bright as outside.
 func brightness_at(at: Vector3) -> float:
 	var air := plan.air_at(at)
-	var day := 9.6 * air.r * air.r
+	var room := plan.room_at(at)
+	var day := 8.6 * pow(air.r, 1.65) * (lights.curtains[room] if room >= 0 else 1.0)
 	return day / (1.0 + 0.2 * day)
+
+
+## Whether two rooms always look into each other.
+func are_open(a: int, b: int) -> bool:
+	return b in _next_to[a]
 
 
 ## Draws the furniture of rooms that can be seen from two places indoors, through doors that stand open. From
@@ -227,6 +262,54 @@ func show_from(player: Vector3, eye: Vector3) -> void:
 				open_.append(other)
 	for i in _furniture.size():
 		_furniture[i].visible = seen[_furniture_room[i]] == 1
+
+
+## Finds the middle and the weight of the windows of every room. A room without any gets a gleam from the rooms it is
+## open to.
+func _find_windows() -> void:
+	var places := PackedVector3Array()
+	var areas := PackedFloat32Array()
+	places.resize(plan.rooms.size())
+	areas.resize(plan.rooms.size())
+	for p: Dictionary in plan.data["panes"]:
+		if p["kind"] != "pane":
+			continue
+		var a := InteriorPlan.vector(p["pts"][0])
+		var b := InteriorPlan.vector(p["pts"][1])
+		var c := InteriorPlan.vector(p["pts"][3])
+		var room := int(p["room"])
+		var area := a.distance_to(b) * a.distance_to(c)
+		_windows[room].append((b + c) * 0.5)
+		places[room] += (b + c) * 0.5 * area
+		areas[room] += area
+	_window_of.resize(16)
+	for room in plan.rooms.size():
+		var at := places[room]
+		var area := areas[room]
+		if area < 0.05:
+			for other in _next_to[room]:
+				at += places[other]
+				area += areas[other]
+			if area > 0.05:
+				_window_of[room] = Vector4(at.x / area, at.y / area, at.z / area, minf(area * 0.2, 0.5))
+		else:
+			_window_of[room] = Vector4(at.x / area, at.y / area, at.z / area, minf(area * 0.5, 1.0))
+
+
+## What drawn curtains leave of the day in each room.
+func _shade() -> void:
+	var wide := PackedFloat32Array()
+	var shut_ := PackedFloat32Array()
+	wide.resize(16)
+	shut_.resize(16)
+	for c: Dictionary in plan.data["curtains"]:
+		var room := int(c["room"])
+		var span := _curtain_span[int(c["number"])]
+		wide[room] += span.y - span.x
+		shut_[room] += (span.y - span.x) * span.z
+	for room in 16:
+		lights.curtains[room] = 1.0 - 0.78 * shut_[room] / wide[room] if wide[room] > 0.0 else 1.0
+	lights.is_stale = true
 
 
 # --- Asking -------------------------------------------------------------------------------------------------------
@@ -292,6 +375,7 @@ func _show(mesh: ArrayMesh, shader: String, finish: PackedVector4Array) -> Shade
 	material.set_shader_parameter(&"reliefs", _library.shared("reliefs"))
 	material.set_shader_parameter(&"movers", _movers)
 	material.set_shader_parameter(&"levels", lights.level_now)
+	material.set_shader_parameter(&"windows", _window_of)
 	material.set_shader_parameter(&"lift", plan.lift)
 	if shader == "things":
 		material.set_shader_parameter(&"curtain_line", _curtain_line)
@@ -322,9 +406,8 @@ func _raise() -> bool:
 			PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, object.place)
 			PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
 			_bodies.append(body)
-	var solids: PackedFloat32Array = plan.data["solids"]
-	var prisms: PackedFloat32Array = plan.data["prisms"]
-	var sizes: PackedInt32Array = plan.data["prism_size"]
+	var solids := plan.solids
+	var sizes := plan.prism_size
 	for n in SHAPES_AT_ONCE:
 		if _next_solid * 8 < solids.size():
 			var i := _next_solid * 8
@@ -334,7 +417,7 @@ func _raise() -> bool:
 			_add_shape(shape, Transform3D(Basis(Vector3.UP, solids[i + 6]), Vector3(solids[i], solids[i + 1], solids[i + 2])), solids[i + 7] > 0.5)
 		elif _next_prism * 2 < sizes.size():
 			var count := sizes[_next_prism * 2]
-			var points := prisms.slice(_corner * 3, (_corner + count) * 3).to_byte_array().to_vector3_array()
+			var points := plan.prisms.slice(_corner, _corner + count)
 			for i in points.size():
 				points[i].y = plan.raised(points[i].y)
 			var shape := PhysicsServer3D.convex_polygon_shape_create()

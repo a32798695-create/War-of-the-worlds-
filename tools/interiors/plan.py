@@ -243,7 +243,7 @@ class House:
         """Wall pieces (zone, edge, place along it, distance) close to a point, facing along n."""
         out = []
         for z in self.zones:
-            if not z.y0 - 0.6 < y < float(np.max(z.top(z.poly[:, 0], z.poly[:, 1]))):
+            if y < z.y0 - 0.6:
                 continue
             for i in range(len(z.poly)):
                 p, q = z.edge(i)
@@ -255,7 +255,9 @@ class House:
                 s = (np.asarray(at) - p) @ t
                 d = (np.asarray(at) - p) @ m
                 if -reach <= d <= reach and width / 2 - 0.02 <= s <= l - width / 2 + 0.02:
-                    out.append((z, i, s, d))
+                    here = p + t * s
+                    if y < float(np.max(z.top(here[:1], here[1:]))):
+                        out.append((z, i, s, d))
         return sorted(out, key=lambda e: abs(e[3]))
 
     def frame(self, k, z, i, y=0.0):
@@ -335,7 +337,10 @@ class House:
 
     def _side(self, room, x, z, n):
         """Whether the room lies on the side of the point that n points to."""
-        c = np.mean([q.poly.mean(0) for q in room.zones], axis=0)
+        for d in (0.15, 0.25, 0.40):
+            on = [any(q.contains(x + n[0] * d * v, z + n[1] * d * v) for q in room.zones) for v in (1, -1)]
+            if on[0] != on[1]:
+                return on[0]
         near = min((q for q in room.zones), key=lambda q: np.linalg.norm(q.poly.mean(0) - (x, z)))
         return (near.poly.mean(0) - (x, z)) @ n > 0
 
