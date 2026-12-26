@@ -182,6 +182,11 @@ func _physics_process(delta: float) -> void:
 		_tell_ready()
 
 
+func _process(_delta: float) -> void:
+	if powers:
+		powers.show()
+
+
 ## Bell and lamps go after the gaze as long as the player looks somewhere, and from the crown all the
 ## time. Who looks into the distance has the ground lit as far as the lamps shine.
 func _place_to_light() -> Vector3:
