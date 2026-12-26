@@ -349,13 +349,13 @@ class Burning:
 		return fires
 
 
-## Three seconds of the voices of the fires, without any picture between. Returns how far away those are that sound
-## now, nearest first.
+## Five seconds of the voices of the fires, without any picture between: one has to fall silent before another begins
+## and grows. Returns how far away those are that sound now, nearest first.
 func _hear_fires(world: WorldProvider) -> PackedInt32Array:
 	var house: AudioHouse = Sfx.director.house
 	var real := Game.world
 	Game.world = world
-	for i in 6:
+	for i in 10:
 		house.update(0.5, Sfx.director.scene)
 	Game.world = real
 	var away := PackedInt32Array()
@@ -382,10 +382,14 @@ func test_a_fire_has_one_voice() -> void:
 	var rooms := Node3D.new()
 	add_child(rooms)
 	rooms.global_position = ears + Vector3(41.0, -7.0, 0.0)
-	Sfx.attach(&"house_burning", rooms)
+	var inside := Sfx.attach(&"house_burning", rooms)
 	var heard := _hear_fires(world)
 	check_eq(heard.size(), 3, "its own voice and those of two others (%s)" % heard)
 	check(not heard.has(40) and heard.has(90) and heard.has(150), "the same fire is not heard twice (%s)" % heard)
+	inside.volume_db -= 30.0
+	check(_hear_fires(world).has(40), "where only embers are left in the rooms the roof is heard")
+	inside.volume_db += 30.0
+	check(not _hear_fires(world).has(40), "and no longer when the rooms burn again")
 	rooms.free()
 	check_eq(_hear_fires(world), PackedInt32Array([40, 90]), "when the rooms are gone the roof is heard again")
 	world.fires = [at.call(40.0, 0.05), at.call(90.0, 1.0), at.call(150.0, 1.0)]

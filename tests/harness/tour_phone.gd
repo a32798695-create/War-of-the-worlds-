@@ -2,12 +2,13 @@ extends Node
 ## Looks at everything that lies over the game, on every shape of glass: the page with the two cards, the
 ## three layouts under the thumbs, the pages, and how a march ends. Prints how many draws each takes.
 ##
-##   godot --path . --resolution 1024x460 --fixed-fps 4 res://tests/harness/tour_phone.tscn -- --touch --out=/abs/folder
+##   godot --path . --resolution 1024x460 --fixed-fps 10 res://tests/harness/tour_phone.tscn -- --touch --out=/abs/folder
 ##
 ## Options: --parts=modes,foot,drive,machine,result,settings (default: all); --sizes=1024x440,1024x768;
 ## --quality=0..3 (default 1); --still=/abs/picture.png stands behind the layouts, because the world itself
 ## is not drawn there: these pictures are about what lies over it. Run it through tools/common/heavy.sh
-## and tools/common/on_display.sh. The page with the cards is the only part with 3D.
+## and tools/common/on_display.sh. The page with the cards is the only part with 3D. Six steps of the physics
+## fit into one picture, so with fewer than ten pictures a second cars and machines would live in slow motion.
 
 const PAGES: Array[StringName] = [&"graphics", &"audio", &"touch", &"controls", &"camera", &"gameplay"]
 
@@ -102,7 +103,10 @@ func _begin(mode: Game.Mode, chapter: StringName) -> UiGameHud:
 
 
 func _end(hud: UiGameHud) -> void:
-	hud.get_parent().queue_free()
+	var session: Node = hud
+	while not session is GameSession:
+		session = session.get_parent()
+	session.queue_free()
 	await _wait(0.2)
 
 

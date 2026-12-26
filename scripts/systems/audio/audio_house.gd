@@ -172,11 +172,11 @@ func _find_fires(scene: AudioScene) -> void:
 ## Those that are loudest where the ears are and have no voice of somebody else.
 func _choose_fires(scene: AudioScene) -> Array[Vector4]:
 	var fires: Array[Vector4] = []
-	if not scene.in_session or not Game.world.has_method(&"get_fires"):
+	if not scene.in_session:
 		return fires
 	var worth: Dictionary[Vector4, float] = {}
 	var theirs := Sfx.get_attached(&"house_burning", self)
-	for fire: Vector4 in Game.world.call(&"get_fires", scene.ears, FIRE_REACH):
+	for fire in Game.world.get_fires(scene.ears, FIRE_REACH):
 		var voiced := false
 		for place in theirs:
 			voiced = voiced or Vector2(fire.x - place.x, fire.z - place.z).length() < VOICED
