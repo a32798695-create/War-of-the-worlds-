@@ -15,8 +15,10 @@ const UNDER_IT := 42.0
 const SLOWEST := 2.3
 ## How much faster than usual one drives away from it.
 const HURRY := 1.4
-## Cars pull out from the kerb at this distance from the machine.
+## Cars pull out from the kerb at this distance from the machine; so many of a hundred that would have
+## to pass it try that all the same.
 const LEAVES := Vector2(95.0, 300.0)
+const BLIND := 0.25
 
 var _traffic: VehicleTraffic
 
@@ -35,6 +37,11 @@ static func terror() -> float:
 
 static func sight() -> float:
 	return SIGHT.y if is_machine() else SIGHT.x
+
+
+## Which way people want to go: away from the machine once it walks in its own game, else anywhere.
+func warn(here: Vector3, roads: TrafficRoads) -> void:
+	roads.dread = here if is_machine() and Game.phase == Game.Phase.INVASION else Vector3.INF
 
 
 ## The driver of this car looks up.
@@ -59,19 +66,11 @@ func scare(car: TrafficCar) -> void:
 		return
 	var luck := fposmod(car.id * 0.6180339, 1.0)
 	var manner := TrafficCar.Manner.ASIDE
-	if luck > 0.72 and _is_free_behind(car):
+	if luck > 0.72 and _traffic.room_behind(car, 20.0) >= 20.0:
 		manner = TrafficCar.Manner.BACK
 	elif luck > 0.36:
 		manner = TrafficCar.Manner.ACROSS
 	car.flee(_traffic.half_at(car.global_position) * 0.5, manner, 0.1 + SLOWEST * pow(fposmod(car.id * 0.7548776, 1.0), 2.0))
-
-
-func _is_free_behind(car: TrafficCar) -> bool:
-	for other in _traffic.cars:
-		var at := car.global_transform.affine_inverse() * other.global_position
-		if other != car and at.z > 0.0 and at.z < 24.0 and absf(at.x) < 3.0:
-			return false
-	return true
 
 
 ## Somebody gets into a car at the kerb and drives off, the way it stands there. Any time, in full view.
@@ -80,10 +79,13 @@ func pull_out(here: Vector3, roads: TrafficRoads) -> bool:
 	var i := roads.somewhere(here, LEAVES.x, LEAVES.y)
 	if i < 0:
 		return false
+	var blind := roads.rng.randf() < BLIND
 	for object in Game.world.find_objects(VehicleTraffic.KINDS, graph.points[i], 70.0):
 		var at := object.place.origin
 		var far := Vector2(at.x - here.x, at.z - here.z).length()
 		if object.moved or not object.is_sound() or _traffic.fleet.get_look(object.model) == null or far < LEAVES.x or far > LEAVES.y:
+			continue
+		if not blind and (here - at).dot(-object.place.basis.z) > 0.0:
 			continue
 		var road := _lane_beside(object.place, graph)
 		if road.x < 0 or not _is_free_ahead(object):

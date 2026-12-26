@@ -56,8 +56,14 @@ class Town:
 	func get_road_graph() -> RoadGraph:
 		return graph
 
+	## Like the valley: everybody is told first, then whatever stands there burns or is flattened.
 	func apply_impact(at: Vector3, radius: float, strength: float, kind := &"") -> void:
+		Events.blow_coming.emit(at, radius, kind)
 		super(at, radius, strength, kind)
+		if kind == &"beam" or kind == &"foot":
+			for id in parked:
+				if not out.has(id) and parked[id].place.origin.distance_to(at) < radius + 1.6:
+					parked[id].wrecked = true
 		for body in brittle:
 			var size := ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size
 			var off := (at - body.position).abs()

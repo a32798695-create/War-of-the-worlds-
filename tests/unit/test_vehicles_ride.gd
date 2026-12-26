@@ -206,3 +206,17 @@ func test_a_crash_is_told_once() -> void:
 	check(heard.size() >= 1 and heard.size() <= 3, "the wall is told %d times" % heard.size())
 	check(heard.size() > 0 and heard.max() > 0.2 and heard.max() <= 1.0, "and how hard: %s" % [heard])
 	wall.queue_free()
+
+
+## The ray comes down on the car he drives: he stands beside it, unhurt, and the world has the car.
+func test_the_ray_on_the_car_he_drives() -> void:
+	await _sit()
+	var under := car.global_position + Vector3(0.0, 0.0, 1.5)
+	Events.blow_coming.emit(under + Vector3(0.0, 8.0, 0.0), 2.6, &"beam")
+	Events.blow_coming.emit(under, 1.0, &"bump")
+	check(fleet.get_driven() == car, "neither the roof above nor a bump takes it from him")
+	Events.blow_coming.emit(under, 2.6, &"beam")
+	check(fleet.get_driven() == null and fleet.cars.is_empty(), "the ray does")
+	await wait_physics(5)
+	var far := Vector2(player.global_position.x - under.x, player.global_position.z - under.z).length()
+	check(far > 4.6 and far < 8.0 and player.can_move, "he stands %.1f m from the ray and can run" % far)
