@@ -3,8 +3,13 @@ extends RefCounted
 ## The meshes and materials of one kind of car, shared by all cars of that kind that move.
 
 var kind: CarKind
+## The whole car, and the same with a quarter of the corners for a look from some way off.
 var body: ArrayMesh
+var middle: ArrayMesh
 var shadow: ArrayMesh
+## In one piece with dark windows, like a parked car: from farther away, and from far away.
+var still: ArrayMesh
+var speck: ArrayMesh
 ## Paint, inside and glass, in the order of the surfaces of `body`.
 var materials: Array[ShaderMaterial] = []
 var shade: ShaderMaterial
@@ -15,7 +20,10 @@ var shade: ShaderMaterial
 func _init(of: CarKind, meshes: WorldMeshLibrary, bases: Array[ShaderMaterial], finishes: ShaderMaterial) -> void:
 	kind = of
 	body = meshes.mesh(&"car")
+	middle = meshes.mesh(&"middle")
 	shadow = meshes.mesh(&"shadow")
+	still = meshes.mesh(&"still")
+	speck = meshes.mesh(&"speck")
 	for i in 4:
 		var material := bases[i].duplicate() as ShaderMaterial
 		_tell_shape(material)
