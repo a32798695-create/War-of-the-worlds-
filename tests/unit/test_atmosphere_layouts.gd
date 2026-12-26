@@ -240,6 +240,42 @@ func test_every_button_of_the_machine_works() -> void:
 	check(not UiLessons.is_learned(UiLessons.Lesson.GAZE) or not UiLessons.is_learned(UiLessons.Lesson.WALK), "the lessons of the others stay")
 
 
+## A machine that does not obey before it is awake.
+class Sleeper:
+	extends MachinePlayer
+	var awake := false
+
+	func is_in_control() -> bool:
+		return awake
+
+
+## With keys a row of signs shows what the machine can do, but only while somebody steers it.
+func test_the_row_of_keys_waits_for_the_machine() -> void:
+	Game.choose_mode(Game.Mode.TRIPOD)
+	await start(&"quiet")
+	UiDevice.use(PlayerControls.Device.DESK)
+	var leader := Game.player as MachinePlayer
+	for i in 40:
+		if leader.is_in_control():
+			break
+		await seconds(0.5)
+	await seconds(0.1)
+	var row := screen().find_children("*", "UiPowers", true, false)[0] as UiPowers
+	check(leader.is_in_control() and row.visible, "a machine that obeys has its row of keys")
+	var sleeper := Sleeper.new()
+	row.player = sleeper
+	row.update(0.1)
+	check(not row.visible, "one that still wakes, or walks away at the end, has none")
+	sleeper.awake = true
+	row.update(0.1)
+	check(row.visible, "until somebody steers it")
+	UiDevice.use(PlayerControls.Device.TOUCH)
+	row.update(0.1)
+	check(not row.visible, "and fingers have buttons instead")
+	row.player = leader
+	sleeper.free()
+
+
 ## Steps and the ray are felt in the hand, as pulses with pauses and never as a hum; who switched it off
 ## feels nothing.
 func test_the_hand_feels_the_machine() -> void:
