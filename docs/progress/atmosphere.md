@@ -159,17 +159,29 @@ A number is the count of variations. Loops end where they begin; `loops.py` list
 - **First lessons** (`UiLessons`) belong to a kind of player and are asked for once each, by doing the thing.
 - **Pulses in the hand** come from `PlayerBuzz` on foot and `UiBuzz` at the wheel and as a machine.
 - The map keeps the last three cars one got out of (`UiKnowledge.cars`).
-- **The page costs nothing while it is closed**: the stage sleeps and its two pictures shrink to nothing.
-  They are never drawn smaller than 512 x 320: the glow needs room for its steps.
+- **The page draws nothing while it is closed**: the stage sleeps and its two pictures shrink to nothing.
+  They are never drawn smaller than 512 x 320: the glow needs room for its steps. The stage itself stays in
+  the memory of the graphics chip. At MEDIUM: 216 MB for the home page, 292 with the stage asleep, 342 with
+  the page open. After that was measured the stage learnt to let go of the parts of the kit and the wardrobe
+  it does not use. 63 MB of its pictures are those of the game (houses, ground, machine, people); its own sky
+  is never larger than MEDIUM's.
 - **Few draws on the glass**: an antialiased `draw_arc`, `draw_line` or `draw_circle` is three draws, a letter
   and its outline come from two pictures. So `UiInk` gathers strokes into one triangle list, `UiSigns.stroke()`
   takes straight strokes from the picture of signs, and `UiStyle.draw_words()` draws all outlines first.
+  Everything on the glass takes 10 draws on foot and 9 as the machine, which had 47.
 - **Hearing** (`AudioScene`): walls between ear and source, the room, the cabin of a car and the height of the
   machine's lamps change what one hears; loops nobody can hear are paused. At most 32 voices.
 - **A house speaks by itself** (`AudioHouse`): refrigerator and clock from `Game.interiors.get_rooms()`, stairs
-  that creak, panes that rattle at a step, a horn or lightning outside. It also gives fires near by a voice as
-  soon as the world has `get_fires(near, radius)`.
+  that creak, panes that rattle at a step, a horn or lightning outside.
+- **A fire is heard once.** `AudioHouse` gives a voice to the two fires that are loudest where the ears are
+  (`get_fires`), but to none within 14 m of a `house_burning` that somebody else has attached: a house one can
+  walk into burns with a voice of its own (`InteriorBlaze`), and the flames on its roof are the same fire.
 - A loop that somebody plays once (`Sfx.play_3d`) ends after 1.4 s by itself.
+- **The frame governor** (`FrameGovernor`) times the work for each picture itself, from the first step of the
+  physics to the drawing. Pictures that are late because of the processor (cars, machines, streaming) do not make
+  the picture coarser, and 60 a second become a steady 30 when the processor cannot keep up. Tried with measured
+  pictures of a drive in traffic and of the burning ray on phones made of numbers
+  (`test_atmosphere_governor.gd`), not on a real phone.
 
 ## Interfaces for others
 - Things to use: put a node in group `interactable` with `get_prompt() -> String`,
