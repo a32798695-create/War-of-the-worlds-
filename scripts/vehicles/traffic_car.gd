@@ -16,12 +16,12 @@ const HARD := 7.0
 ## Seconds he keeps behind the one in front, and metres when both stand.
 const HEADWAY := 1.4
 const STAND := 2.6
-## The model with an inside is shown up to this distance from the camera.
-const NEAR := 42.0
+## The model with an inside is shown up to this distance from the camera (LOW, MEDIUM, HIGH, ULTRA).
+const NEAR: Array[float] = [24.0, 42.0, 55.0, 70.0]
 ## The same for one that stands with its door open: that shows from farther away.
-const NEAR_OPEN := 75.0
+const NEAR_OPEN: Array[float] = [48.0, 75.0, 90.0, 110.0]
 ## From here on the coarsest one will do.
-const SPECK := 130.0
+const SPECK: Array[float] = [75.0, 130.0, 190.0, 260.0]
 
 var kind: CarKind
 var look: CarLook
@@ -295,7 +295,8 @@ func leave_now(foot: Vector3, clear: float) -> void:
 ## The model with doors, wheels and driver near the camera, the parked one farther away.
 func show_for(eye: Vector3) -> void:
 	var far := eye.distance_to(global_position)
-	var near := far < (NEAR if door < 0.05 else NEAR_OPEN) + (6.0 if _model and _model.visible else 0.0)
+	var level := Settings.level()
+	var near := far < (NEAR if door < 0.05 else NEAR_OPEN)[level] + (6.0 if _model and _model.visible else 0.0)
 	if near and _model == null:
 		_model = CarModel.new()
 		_model.setup(look, _wheels)
@@ -313,7 +314,7 @@ func show_for(eye: Vector3) -> void:
 	if _driver:
 		_driver.visible = near
 	_far.visible = not near
-	_far.mesh = look.still if far < SPECK else look.speck
+	_far.mesh = look.still if far < SPECK[level] else look.speck
 	_hear(far)
 
 

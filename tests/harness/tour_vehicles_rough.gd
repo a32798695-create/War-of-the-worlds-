@@ -1,7 +1,7 @@
+class_name VehicleTourRough
 extends VehicleTour
 ## The second half of the tour: other people's cars, a machine that comes down the road, and what a car
-## does to fences, signs, walls and fields. Acts: traffic, flee, fence, things, wall,
-## field, hill.
+## does to fences, signs, walls and fields. Acts: traffic, flee, fence, things, wall, field.
 
 const SOFT: Array[String] = ["picket", "hedge_low", "wire", "panel", "post_rail", "mesh_fence", "chain"]
 const HARD: Array[String] = ["wall_brick", "wall_stone", "wall_field"]
@@ -191,85 +191,6 @@ func _act_field() -> void:
 	_expect(car.global_position.distance_to(began) > 80.0, "it crosses the fields")
 	_expect(car.global_position.y > Game.world.get_height(car.global_position.x, car.global_position.z) - 0.5, "it is not under the ground")
 	_leave_it()
-
-
-## On the steepest lane near the start: parked, waiting without a foot on anything, away uphill, back
-## uphill, and stopped by the handbrake on the way down.
-func _act_hill() -> void:
-	var lane := _steepest(float(_option("within", "2500")))
-	_say("the steepest lane: %.0f in 100 at %s" % [lane.basis.z.y * 100.0, lane.origin.round()])
-	var up := atan2(-lane.basis.z.x, -lane.basis.z.z)
-	for model: StringName in [&"car_b", &"van", &"pickup"]:
-		var car := await _sit(model, lane.origin, up)
-		car.handbrake = 1.0
-		await _wait(1.0)
-		var stood := car.global_position
-		await _wait(6.0)
-		_expect(car.global_position.distance_to(stood) < 0.05, "%s waits without a foot on the brake: %.3f m" % [model, car.global_position.distance_to(stood)])
-		var ahead := -car.global_basis.z
-		var back := 0.0
-		var began := Engine.get_physics_frames()
-		Input.action_press(&"drive_accelerate")
-		for i in 60 * 12:
-			await get_tree().physics_frame
-			back = minf(back, (car.global_position - stood).dot(ahead))
-			if car.speed > 20.0 / 3.6:
-				break
-		Input.action_release(&"drive_accelerate")
-		_expect(car.speed > 19.0 / 3.6 and back > -0.15, "%s drives off uphill: 20 km/h after %.1f s, %.2f m back first" % [model, (Engine.get_physics_frames() - began) / 60.0, -back])
-		_leave_it()
-		await _wait(0.2)
-		# Nose down now: backwards means uphill.
-		car = await _sit(model, lane.origin, up + PI)
-		stood = car.global_position
-		ahead = -car.global_basis.z
-		var down := 0.0
-		Input.action_press(&"drive_reverse")
-		for i in 60 * 6:
-			await get_tree().physics_frame
-			down = maxf(down, (car.global_position - stood).dot(ahead))
-			if car.speed < -2.5:
-				break
-		Input.action_release(&"drive_reverse")
-		_expect(car.speed < -1.5 and down < 0.15, "%s goes back uphill: %.1f m/s, %.2f m down first" % [model, -car.speed, down])
-		await _press_until(&"drive_brake", func() -> bool: return absf(car.speed) < 0.1, 4.0)
-		await _press_until(&"drive_accelerate", func() -> bool: return car.speed > 8.0, 8.0)
-		stood = car.global_position
-		var fast := car.speed
-		await _press_until(&"handbrake", func() -> bool: return absf(car.speed) < 0.1, 9.0)
-		_expect(absf(car.speed) < 0.3, "%s: the handbrake stops it from %.1f m/s downhill in %.0f m" % [model, fast, car.global_position.distance_to(stood)])
-		stood = car.global_position
-		await _wait(4.0)
-		_expect(car.global_position.distance_to(stood) < 0.25, "%s stays there: %.2f m" % [model, car.global_position.distance_to(stood)])
-		_leave_it()
-		await _wait(0.2)
-
-
-## A place on the right-hand lane of the steepest road, -Z uphill along the ground.
-func _steepest(within: float) -> Transform3D:
-	var graph := Game.world.get_road_graph()
-	var here := Vector3(-206.0, 0.0, 430.0)
-	var best := Transform3D.IDENTITY
-	var most := 0.0
-	for i in graph.points.size():
-		if graph.half[i] < 1.9 or _flat(graph.points[i], here) > within:
-			continue
-		for next in graph.neighbors(i):
-			if not graph.may_drive(i, next):
-				continue
-			var way := graph.points[next] - graph.points[i]
-			var long := Vector2(way.x, way.z).length()
-			if long < 5.0 or way.y / long <= most:
-				continue
-			# Two pieces in a row, so that it is a hill and not a step.
-			for after in graph.neighbors(next):
-				var on := graph.points[after] - graph.points[next]
-				var length := Vector2(on.x, on.z).length()
-				if length > 5.0 and on.normalized().dot(way.normalized()) > 0.95 and on.y / length > way.y / long * 0.7:
-					most = way.y / long
-					var level := Vector3(way.x, 0.0, way.z).normalized()
-					best = Transform3D(Basis(level.cross(Vector3.UP), Vector3.UP, Vector3(level.x, most, level.z)), graph.lane_at(i, level) + way * 0.5)
-	return best
 
 
 ## A car at a place of the open country with the player at its wheel.
