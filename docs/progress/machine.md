@@ -118,7 +118,7 @@ The player takes over one of the valley's own machines; there is no second model
   160 to 204 and 0.19 to 0.39 M, cinema 187 to 255 and 0.32 to 0.46 M; video memory 417 to 444 MB. Four machines in the
   last picture of a march: 181 draws, 0.25 M triangles, 424 MB. The video memory a picture tool reports after minutes without
   drawing is too high (upload buffers); 15 minutes of play that are drawn ended at 449 MB.
-- **Cars** (26 December, five minutes on foot in the quiet valley): 3.3 drive at a time, 109 of 109 braked, 187 m away
+- **Cars** (26 December, five minutes on foot in the quiet valley): 3.3 drive at a time; 109 braked, 187 m away
   (129 to 239), and stood 1.5 s later; their drivers ran 19 m in 5 s. In a march nobody drives.
 
 ### Simplified on purpose
