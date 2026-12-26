@@ -28,7 +28,7 @@ func fit(area: Rect2) -> void:
 
 
 func update(_delta: float) -> void:
-	visible = not UiDevice.is_touch() and player != null
+	visible = not UiDevice.is_touch() and player != null and player.is_in_control()
 	if not visible:
 		return
 	_shown = player.get_abilities()
