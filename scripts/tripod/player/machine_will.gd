@@ -65,6 +65,7 @@ func _on_machine_spawned(machine: Node3D) -> void:
 		_wake(0.0)
 	elif Game.chapter == &"march" and Game.resume_state.is_empty():
 		_machine.lamps.lit = false
+		_machine.lamps.power.fill(0.0)
 		_wake(-OPENS)
 	else:
 		_hand_over()
