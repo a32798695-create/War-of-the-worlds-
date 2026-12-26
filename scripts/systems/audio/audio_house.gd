@@ -15,6 +15,11 @@ const CREAKS := Vector2(1.1, 2.9)
 ## Fires heard at once, and from how far.
 const FIRES := 2
 const FIRE_REACH := 260.0
+## A fire so close to a voice of fire that belongs to somebody else has its voice already, metres across the
+## ground: the house one is in burns with one of its own, and its flames on the roof are the same fire.
+const VOICED := 14.0
+## A fire that is heard already gives way only to one that is so much louder.
+const KEEPS := 1.3
 const SILENT := -55.0
 
 var _house := -1
@@ -136,17 +141,16 @@ func _nearest_pane(from: Vector3) -> Vector3:
 	return best
 
 
-## The nearest fires roar and crackle; one that dies down falls silent before it gives its place to another.
+## The loudest fires near by roar and crackle; one that is no longer among them falls silent before it gives
+## its place to another.
 func _find_fires(scene: AudioScene) -> void:
-	var fires: Array[Vector4] = []
-	if scene.in_session and Game.world.has_method(&"get_fires"):
-		fires.assign(Game.world.call(&"get_fires", scene.ears, FIRE_REACH))
+	var fires := _choose_fires(scene)
 	var own := Sfx.get_entry(&"house_burning").volume_db
 	for i in range(_burning.size() - 1, -1, -1):
 		_loud[i] = SILENT
 		for k in fires.size():
-			if Vector3(fires[k].x, fires[k].y, fires[k].z).distance_to(_burning[i].global_position) < 8.0:
-				_loud[i] = own + linear_to_db(clampf(fires[k].w, 0.03, 1.2))
+			if _is_at(_burning[i], fires[k]):
+				_loud[i] = own + linear_to_db(clampf(fires[k].w, 0.05, 1.2))
 				fires.remove_at(k)
 				break
 		if _loud[i] <= SILENT and _burning[i].volume_db < SILENT + 2.0:
@@ -154,7 +158,7 @@ func _find_fires(scene: AudioScene) -> void:
 			_burning.remove_at(i)
 			_loud.remove_at(i)
 	for fire in fires:
-		if _burning.size() >= FIRES or fire.w < 0.05:
+		if _burning.size() >= FIRES:
 			break
 		var voice := Sfx.attach(&"house_burning", self)
 		if voice == null:
@@ -163,6 +167,33 @@ func _find_fires(scene: AudioScene) -> void:
 		voice.volume_db = SILENT + 15.0
 		_burning.append(voice)
 		_loud.append(own + linear_to_db(clampf(fire.w, 0.05, 1.2)))
+
+
+## Those that are loudest where the ears are and have no voice of somebody else.
+func _choose_fires(scene: AudioScene) -> Array[Vector4]:
+	var fires: Array[Vector4] = []
+	if not scene.in_session or not Game.world.has_method(&"get_fires"):
+		return fires
+	var worth: Dictionary[Vector4, float] = {}
+	var theirs := Sfx.get_attached(&"house_burning", self)
+	for fire: Vector4 in Game.world.call(&"get_fires", scene.ears, FIRE_REACH):
+		var voiced := false
+		for place in theirs:
+			voiced = voiced or Vector2(fire.x - place.x, fire.z - place.z).length() < VOICED
+		if voiced or fire.w < 0.05:
+			continue
+		worth[fire] = fire.w / maxf(Vector3(fire.x, fire.y, fire.z).distance_to(scene.ears), 4.0)
+		for voice in _burning:
+			if _is_at(voice, fire):
+				worth[fire] *= KEEPS
+		fires.append(fire)
+	fires.sort_custom(func(one: Vector4, other: Vector4) -> bool: return worth[one] > worth[other])
+	fires.resize(mini(fires.size(), FIRES))
+	return fires
+
+
+func _is_at(voice: AudioStreamPlayer3D, fire: Vector4) -> bool:
+	return Vector3(fire.x, fire.y, fire.z).distance_to(voice.global_position) < 8.0
 
 
 func silence() -> void:
