@@ -25,8 +25,8 @@ def rooms(layout, seed):
     c = 1.30
     back = h.room("back", "store", "WALL_OTHER", "FLOOR_KITCHEN", skirting="tile")
     kitchen = h.room("kitchen", "kitchen", "WALL_KITCHEN", "FLOOR_KITCHEN", skirting="tile")
-    good.zone((L + br, H0 - 0.10, F, B)).zone((L, L + br, F, c - 0.82)).zone((L, L + br, c + 0.82, B))
-    back.zone((H0, 1.40, zt + 0.20, B)) if False else back.zone((H0, H1, zt + 0.20, B))
+    good.zone((L + br, H0 - 0.10, F, zt + 0.20)).zone((L + br, -2.60, zt + 0.20, B)).zone((L, L + br, F, c - 0.82)).zone((L, L + br, c + 0.82, B))
+    back.zone((-2.50, H1, zt + 0.20, B))
     if alt:
         kitchen.zone((H1 + 0.10, R, 0.90, B))
         wing = h.room("wing", "dining", "PAPER_BED2", "FLOOR_LIVING")
@@ -39,9 +39,9 @@ def rooms(layout, seed):
     stairs = h.room("stairs", "stairs", "PAPER_HALL", "STAIR", space="middle")
     stairs.zone((S0, S1, zs - 0.08, za), y0=0.0, top=2.42, storey=0).zone((S0, S1, za, zt), y0=0.0, top=4.65, storey=0)
     landing = h.room("landing", "hall", "PAPER_HALL", "FLOOR_BED", space="middle")
-    landing.zone((-2.10, S0, za - 0.95, zt)).zone((S0, H1, za - 0.95, za)).zone((-2.10, 0.35, zt, zt + 0.95))
+    landing.zone((-2.52, H1, F, -0.60)).zone((-2.10, S0, -0.60, zt)).zone((S0, H1, -0.60, za)).zone((-2.10, 0.35, zt, zt + 0.95))
     bed1 = h.room("bed1", "bedroom", "PAPER_BED1", "FLOOR_BED")
-    bed1.zone((L, -2.20, F, 1.35)).zone((-2.20, H1, F, za - 1.05)) if False else bed1.zone((L, -2.20, F, 1.55))
+    bed1.zone((L, -2.62, F, -0.50)).zone((L, -2.20, -0.50, 1.55))
     bed2 = h.room("bed2", "bedroom", "PAPER_BED2", "FLOOR_BED")
     bed2.zone((L, -2.20, 1.65, B))
     bed3 = h.room("bed3", "bedroom", "PAPER_LIVING", "FLOOR_BED")

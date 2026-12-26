@@ -47,4 +47,10 @@ void fragment() {
 	IRRADIANCE = vec4(light, 1.0);
 	vec3 r = reflect(-VIEW, NORMAL);
 	RADIANCE = vec4(light * mix(0.35, 1.0, smoothstep(-0.6, 0.9, dot(r, up))) + sheen(r, window, ROUGHNESS, EXPOSURE), 1.0);
+	FOG = vec4(0.0);
+	if (smoke.a > 0.0) {
+		vec3 place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		IRRADIANCE.rgb += from_flames(place, mat3(INV_VIEW_MATRIX) * NORMAL);
+		FOG = smoke_before(place, CAMERA_POSITION_WORLD);
+	}
 }

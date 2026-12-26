@@ -33,6 +33,11 @@ func is_on(room: int, group: int) -> bool:
 	return _on[group][_owner(room, group)] == 1
 
 
+## How brightly the lamps burn at the moment, 0 to 1.
+func now(room: int, group: int) -> float:
+	return _now[group][_owner(room, group)]
+
+
 func toggle(room: int, group: int) -> void:
 	var at := _owner(room, group)
 	_on[group][at] = 1 - _on[group][at]
@@ -53,9 +58,9 @@ func step(delta: float, power: float) -> bool:
 	for room in _plan.rooms.size():
 		for g in 2:
 			var goal := power if _on[g][room] == 1 else 0.0
-			var now := _now[g][room]
-			if not is_equal_approx(now, goal):
-				_now[g][room] = lerpf(now, goal, minf(delta * FADE, 1.0)) if absf(goal - now) > 0.01 else goal
+			var was := _now[g][room]
+			if not is_equal_approx(was, goal):
+				_now[g][room] = lerpf(was, goal, minf(delta * FADE, 1.0)) if absf(goal - was) > 0.01 else goal
 				changed = true
 	if changed or is_stale:
 		is_stale = false

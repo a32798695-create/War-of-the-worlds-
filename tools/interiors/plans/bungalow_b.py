@@ -20,15 +20,15 @@ def rooms(layout, seed):
     bath.zone((-1.95, 0.25, 2.05, B))
     kitchen = h.room("kitchen", "kitchen", "WALL_KITCHEN", "FLOOR_KITCHEN", skirting="tile")
     if alt:
-        kitchen.zone((0.0, R, F, 0.85))
+        kitchen.zone((0.0, R, F, 0.45)).zone((0.0, 3.80, 0.45, 0.85))
         garden = h.room("garden", "bedroom", "PAPER_BED1", "FLOOR_BED")
         garden.zone((0.35, 3.80, 0.95, B))
         study = h.room("study", "study", "PAPER_HALL", "FLOOR_LIVING")
-        study.zone((3.90, R, 0.95, B))
+        study.zone((3.90, R, 0.55, B))
     else:
         kitchen.zone((0.0, 2.55, F, 0.85))
         garden = h.room("garden", "living", "PAPER_LIVING", "FLOOR_LIVING")
-        garden.zone((0.35, R, 0.95, B)).zone((2.65, R, F, 0.95))
+        garden.zone((2.65, R, F, B)).zone((0.35, 2.65, 0.95, B))
     h.fit_openings({0: 1})
     k.door(wing, hall, W1 + 0.05, -0.65, "z", hinge=1, w=0.80, style="glazed" if alt else "four")
     k.door(bed2, hall, -2.00, 1.45, "z", hinge=1, w=0.76)
@@ -36,7 +36,7 @@ def rooms(layout, seed):
     k.door(kitchen, hall, -0.05, -0.95, "z", hinge=-1, w=0.78, style="half")
     k.door(garden, hall, 0.30, 1.45, "z", hinge=1, w=0.80, style="four" if alt else "glazed")
     if alt:
-        k.door(study, kitchen, 5.0, 0.90, "x", hinge=1, w=0.78)
+        k.door(study, kitchen, 5.0, 0.50, "x", hinge=1, w=0.78)
     else:
         k.door(garden, kitchen, 2.60, 0.20, "z", hinge=1, w=0.80, style="glazed")
     seed *= 10

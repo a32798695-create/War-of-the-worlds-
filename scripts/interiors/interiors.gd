@@ -9,8 +9,14 @@ const SHUT_FROM := 27.0
 const DROP_FROM := 55.0
 const MOST := 2
 const LOOK_EVERY := 0.25
+const FASTEST := 8.0               ## Metres per second: whoever drives past needs no rooms, nobody runs like that.
+const LOST := 0.3                  ## Burnt by so much, a house is not entered any more (WorldObject.is_sound).
+const STAYS := 2.5                 ## Metres from its walls at which a burning house stays open.
 const KEPT := 60                   ## Houses whose doors and lamps are remembered.
 const HIGHEST_LIFT := 0.14         ## Ground that stands higher above the floor keeps a house shut.
+
+## Longest single step of setting up or opening a house so far, in milliseconds: for tests and measurements.
+var longest_step := 0.0
 
 ## Light on open ground that also comes from sunlit ground and clouds.
 @export var ground_share := 0.40
@@ -21,12 +27,17 @@ var _library := InteriorLibrary.new()
 var _focus: Node3D
 var _kinds: Array[StringName] = []
 var _look_in := 0.0
+var _looked_from := Vector3.INF
+var _looked_at := 0
+var _drives := false
 var _coming := {}                  ## Row -> WorldObject of houses whose plan is on its way.
 var _room: StringName = &""
 var _building := -1
 var _saved := {}
 var _lifts: Dictionary[int, float] = {}
-var _sky_share := 1.0              ## Light of sky and sunlit ground against that of the sky alone.
+var _day := InteriorDaylight.new()
+var _glow := InteriorGlow.new()
+var _steps := InteriorDoorsteps.new()
 
 
 func prepare() -> void:
@@ -35,6 +46,8 @@ func prepare() -> void:
 		if _library.layouts_of(kind) > 0:
 			_kinds.append(StringName(kind))
 	Events.object_hurt.connect(_on_object_hurt)
+	add_child(_glow)
+	add_child(_steps)
 
 
 func set_focus(node: Node3D) -> void:
@@ -46,14 +59,17 @@ func _process(delta: float) -> void:
 	if _focus == null or not is_instance_valid(_focus) or _kinds.is_empty():
 		return
 	_look_in -= delta
+	var began := Time.get_ticks_usec()
 	if _look_in <= 0.0:
 		_look_in = LOOK_EVERY
 		_look_round()
-	# One step for one house in each picture.
-	for house in houses:
-		if house.state < InteriorHouse.State.READY:
-			house.advance()
-			break
+	elif not _drives:
+		# One step for one house in each picture.
+		for house in houses:
+			if house.state < InteriorHouse.State.READY:
+				house.advance()
+				break
+	longest_step = maxf(longest_step, (Time.get_ticks_usec() - began) * 0.001)
 	_light(delta)
 	_follow_player()
 
@@ -69,16 +85,22 @@ func _physics_process(_delta: float) -> void:
 
 func _look_round() -> void:
 	var eye := _focus.global_position
+	var now := Time.get_ticks_msec()
+	_drives = _looked_from.is_finite() and eye.distance_to(_looked_from) > FASTEST * maxf((now - _looked_at) * 0.001, 0.1)
+	_looked_from = eye
+	_looked_at = now
 	for i in range(houses.size() - 1, -1, -1):
 		var house := houses[i]
 		var far := _gap(house.object, eye)
-		if house.is_open() and far > SHUT_FROM:
+		if far > DROP_FROM or house.burns() and far > STAYS:
+			_drop(house)
+		elif house.is_open() and far > SHUT_FROM:
 			closed.emit(house.row)
 			house.shut()
-		if far > DROP_FROM:
-			_keep(house)
-			houses.remove_at(i)
-			house.queue_free()
+	if _drives:
+		_steps.put_away()
+		return
+	_steps.look_round(eye, _has_rooms)
 	var near := Game.world.find_objects(_kinds, eye, PLAN_FROM + 9.0)
 	near.sort_custom(func(a: WorldObject, b: WorldObject) -> bool: return _gap(a, eye) < _gap(b, eye))
 	var wanted := 0
@@ -98,6 +120,12 @@ func _look_round() -> void:
 		_library.let_go()
 
 
+## Whether a building can be entered, or will be once somebody comes close.
+func _has_rooms(object: WorldObject) -> bool:
+	var house := house_of(object.id)
+	return house != null and house.is_open() or object.kind in _kinds and object.is_sound() and lift_of(object) <= HIGHEST_LIFT
+
+
 ## Makes room for a nearer house if need be, then fetches what it takes to build this one.
 func _begin(object: WorldObject, eye: Vector3) -> void:
 	var model := String(object.model)
@@ -111,11 +139,7 @@ func _begin(object: WorldObject, eye: Vector3) -> void:
 				farthest = house
 		if _gap(farthest.object, eye) < _gap(object, eye) + 6.0 or farthest.row == _building:
 			return
-		if farthest.is_open():
-			closed.emit(farthest.row)
-		_keep(farthest)
-		houses.erase(farthest)
-		farthest.queue_free()
+		_drop(farthest)
 	var house := InteriorHouse.new()
 	add_child(house)
 	house.set_up(object, InteriorPlan.new(_library.fetch(path) as WorldTables), _library, lift_of(object))
@@ -147,15 +171,30 @@ func lift_of(object: WorldObject) -> float:
 	return _lifts[object.id]
 
 
-func _on_object_hurt(id: int, _burnt: float, wrecked: bool) -> void:
+## A house on fire is shut for good, once nobody is in it any more. When it falls, whoever is left stands outside.
+func _on_object_hurt(id: int, burnt: float, wrecked: bool) -> void:
 	var house := house_of(id)
-	if house == null or not wrecked:
+	if house == null:
 		return
-	var player := Game.player as PlayerBody
-	if player and house.plan.room_at(house.to_local(player.global_position)) >= 0:
-		player.place(house.exit_from(player.global_position))
-		Events.notice.emit("You got out as the roof came down.", 2)
-	closed.emit(id)
+	if wrecked:
+		var player := Game.player as PlayerBody
+		if player and house.plan.room_at(house.to_local(player.global_position)) >= 0:
+			player.place(house.exit_from(player.global_position))
+			Events.notice.emit("You got out as the roof came down.", 2)
+		_drop(house)
+	elif burnt >= LOST:
+		if house.is_open() and _gap(house.object, _focus.global_position) < STAYS:
+			if not house.burns():
+				Events.notice.emit("The house is on fire. Get out.", 2)
+			house.burn(burnt)
+		else:
+			_drop(house)
+
+
+func _drop(house: InteriorHouse) -> void:
+	if house.is_open():
+		closed.emit(house.row)
+	_keep(house)
 	houses.erase(house)
 	house.queue_free()
 
@@ -164,21 +203,20 @@ func _on_object_hurt(id: int, _burnt: float, wrecked: bool) -> void:
 
 func _light(delta: float) -> void:
 	if houses.is_empty():
+		_glow.visible = false
 		return
-	var day := Color(0.5, 0.5, 0.5)
-	var gloom := 0.0
-	if Game.weather is WeatherAtmosphere:
-		var lighting := (Game.weather as WeatherAtmosphere).lighting
-		day = lighting.land_fill + lighting.beam * (ground_share * maxf(lighting.beam_direction.y, 0.0))
-		_sky_share = day.get_luminance() / maxf(lighting.land_fill.get_luminance(), 0.0001)
-		gloom = clampf(1.0 - day.get_luminance() / 0.2, 0.0, 1.0)
-	var power := Game.weather.get_power()
 	var camera := get_viewport().get_camera_3d()
 	var eye := camera.global_position if camera else _focus.global_position
+	_day.update(delta, eye, ground_share, minf(_glow.strength * 1.6, 1.0))
+	var power := Game.weather.get_power()
+	var at := _focus.global_position + Vector3.UP * 0.4
 	for house in houses:
 		if house.is_open():
-			house.light(delta, day, gloom, power)
-			house.show_from(_focus.global_position + Vector3.UP * 0.4, eye)
+			house.light(delta, _day.colour, _day.gloom, power)
+			house.show_from(at, eye)
+	var inside := _at(at)
+	var lighting := (Game.weather as WeatherAtmosphere).lighting if Game.weather is WeatherAtmosphere else null
+	_glow.follow(delta, inside, inside.to_local(at) if inside else Vector3.ZERO, lighting.exposure if lighting else 1.0)
 
 
 func _follow_player() -> void:
@@ -254,7 +292,7 @@ func get_dimness(position_: Vector3) -> float:
 	var house := _at(position_)
 	if house == null:
 		return 0.0
-	return 1.0 - clampf(house.brightness_at(house.to_local(position_)) * _sky_share, 0.0, 1.0)
+	return 1.0 - clampf(house.brightness_at(house.to_local(position_)) * _day.share, 0.0, 1.0)
 
 
 func get_rooms(building: int) -> Array[Dictionary]:
@@ -273,8 +311,7 @@ func get_spots(building: int) -> Array[Dictionary]:
 	var house := house_of(building)
 	if house:
 		for s: Array in house.plan.data["spots"]:
-			var turned := float(s[4]) + (0.0 if s[0] == "window" else PI)
-			out.append({"kind": StringName(str(s[0])), "place": house.global_transform * Transform3D(Basis(Vector3.UP, turned), Vector3(s[1], house.plan.raised(s[2]), s[3]))})
+			out.append({"kind": StringName(str(s[0])), "place": house.global_transform * Transform3D(Basis(Vector3.UP, float(s[4]) + PI), Vector3(s[1], house.plan.raised(s[2]), s[3]))})
 	return out
 
 

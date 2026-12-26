@@ -41,7 +41,7 @@ def rooms(layout, seed):
         bath = h.room("bath", "bathroom", "WALL_BATH", "FLOOR_BATH", low=("TILE_BATH", 1.25), skirting=None)
         bath.zone((-1.80, 0.0, 1.48, B))
         bed2 = h.room("bed2", "bedroom", "PAPER_BED2", "FLOOR_BED")
-        bed2.zone((0.10, R, 1.48, B)).zone((1.55, R, 0.45, 1.48))
+        bed2.zone((1.55, R, 0.45, B)).zone((0.10, 1.55, 1.48, B))
     h.fit_openings({0: -1, 2: 1})
     if not alt:
         k.door(living, hall, 0.05, -1.55, "z", hinge=1, w=0.80, style="glazed")

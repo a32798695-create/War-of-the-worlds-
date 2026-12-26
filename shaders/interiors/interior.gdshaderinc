@@ -14,6 +14,12 @@ uniform vec4 windows[16];
 // Light of the open sky outside, as an evenly lit white floor would send it back.
 uniform vec3 day_light = vec3(0.5);
 uniform vec3 lamp_tint = vec3(1.0, 0.76, 0.50);
+// A burning house: light of its flames, the four nearest of them (place in the world, strength), colour and thickness
+// of the smoke, the floor it hangs above.
+uniform vec3 fire_light = vec3(0.0);
+uniform vec4 flames[4];
+uniform vec4 smoke = vec4(0.0);
+uniform float smoke_floor = 0.0;
 
 // Metres the ground outside comes above the floor of this house: the floor is raised by them.
 uniform float lift = 0.0;
@@ -28,7 +34,24 @@ float raised(float y) {
 vec3 light_of(vec4 stored, vec4 level, float exposure) {
 	float day = 8.6 * pow(stored.r, 1.65) * level.w;
 	float lamps = 1.9 * dot(stored.gba * stored.gba * stored.gba, level.rgb);
-	return day_light * (day / ((1.0 + 0.2 * day) * exposure)) + lamp_tint * (lamps / (1.0 + 0.25 * lamps));
+	return day_light * (day / ((1.0 + 0.2 * day) * exposure)) + lamp_tint * (lamps / (1.0 + 0.25 * lamps)) + fire_light * 0.04;
+}
+
+// Smoke hangs under the ceiling and hides more the farther one looks through it. `place` and `from` are in the world.
+vec4 smoke_before(vec3 place, vec3 from) {
+	float high = 0.5 * (smoothstep(0.4, 2.1, place.y - smoke_floor) + smoothstep(0.4, 2.1, from.y - smoke_floor));
+	return vec4(smoke.rgb, 1.0 - exp(-smoke.a * length(place - from) * (0.2 + 0.8 * high)));
+}
+
+// What the nearest flames give a place in the world.
+vec3 from_flames(vec3 place, vec3 normal) {
+	float sum = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec3 way = flames[i].xyz - place;
+		float far = dot(way, way);
+		sum += flames[i].w * (0.35 + 0.65 * max(dot(normal, way * inversesqrt(far + 0.01)), 0.0)) / (0.7 + far);
+	}
+	return fire_light * sum;
 }
 
 // Which way the windows of a room are, seen from a place in it, and how much they matter there.

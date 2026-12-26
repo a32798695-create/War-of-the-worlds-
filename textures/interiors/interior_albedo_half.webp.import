@@ -2,26 +2,25 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://du0y26qn6urid"
-path.bptc="res://.godot/imported/interior_albedo_half.webp-2e320fd485e090e5cbdc3a925c641900.bptc.ctexarray"
+uid="uid://bwd4uqkcohifb"
+path="res://.godot/imported/interior_albedo_half.webp-2e320fd485e090e5cbdc3a925c641900.ctexarray"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://textures/interiors/interior_albedo_half.webp"
-dest_files=["res://.godot/imported/interior_albedo_half.webp-2e320fd485e090e5cbdc3a925c641900.bptc.ctexarray"]
+dest_files=["res://.godot/imported/interior_albedo_half.webp-2e320fd485e090e5cbdc3a925c641900.ctexarray"]
 
 [params]
 
-compress/mode=2
+compress/mode=4
 compress/high_quality=true
 compress/high_quality_mode=1
 compress/lossy_quality=0.7
-compress/uastc_level=0
-compress/rdo_quality_loss=0.0
+compress/uastc_level=1
+compress/rdo_quality_loss=1.0
 compress/hdr_compression=1
 compress/channel_pack=0
 mipmaps/generate=true

@@ -17,22 +17,23 @@ def rooms(layout, seed):
     za = zs + 0.56
     S0, S1 = H0, -0.35                                       # the stairs climb along the left wall of the hall
     br = 0.42
+    zb = zt + 0.20                                           # behind the stairs the back rooms are wider
     hall = h.room("hall", "hall", "PAPER_HALL", "FLOOR_KITCHEN", space="middle")
-    hall.zone((H0, H1, F, zs - 0.08)).zone((S1, H1, zs - 0.08, B)) if False else hall.zone((H0, H1, F, zs - 0.08)).zone((S1, H1, zs - 0.08, zt + 0.10))
+    hall.zone((H0, H1, F, zs - 0.08)).zone((S1, H1, zs - 0.08, zt + 0.10))
     great = h.room("great", "living", "PAPER_LIVING", "FLOOR_LIVING")
     if alt:
-        great.zone((L + br, H0 - 0.10, F, B)).zone((L, L + br, F, -0.85)).zone((L, L + br, 0.85, B))
+        great.zone((L + br, H0 - 0.10, F, zb)).zone((L + br, -0.90, zb, B)).zone((L, L + br, F, -0.85)).zone((L, L + br, 0.85, B))
     else:
-        great.zone((L + br, H0 - 0.10, F, 0.70)).zone((L, L + br, F, -0.85)).zone((L, L + br, 0.80 if False else 0.65, 0.70)) if False else great.zone((L + br, H0 - 0.10, F, 0.75)).zone((L, L + br, F, -0.80))
+        great.zone((L + br, H0 - 0.10, F, 0.75)).zone((L, L + br, F, -0.80))
         side = h.room("side", "study", "PAPER_BED2", "FLOOR_LIVING")
-        side.zone((L, H0 - 0.10, 0.85, B)).zone((H0 - 0.10, 0.0, zt + 0.20, B))
+        side.zone((L, H0 - 0.10, 0.85, zb)).zone((L, 0.0, zb, B))
     kitchen = h.room("kitchen", "kitchen", "WALL_KITCHEN", "FLOOR_KITCHEN", skirting="tile")
     if alt:
-        kitchen.zone((H1 + 0.10, R, -0.10, B)).zone((0.10 if not alt else H0, H1 + 0.10, zt + 0.20, B))
+        kitchen.zone((H1 + 0.10, R, -0.10, zb)).zone((-0.80, R, zb, B))
         right = h.room("right", "dining", "PAPER_BED2", "FLOOR_LIVING")
         right.zone((H1 + 0.10, R, F, -0.20))
     else:
-        kitchen.zone((H1 + 0.10, R - br, F, B)).zone((R - br, R, F, -0.85)).zone((R - br, R, 0.85, B)).zone((0.10, H1 + 0.10, zt + 0.20, B))
+        kitchen.zone((H1 + 0.10, R - br, F, zb)).zone((0.10, R - br, zb, B)).zone((R - br, R, F, -0.85)).zone((R - br, R, 0.85, B))
     h.storey = 1
     stairs = h.room("stairs", "stairs", "PAPER_HALL", "STAIR", space="middle")
     stairs.zone((S0, S1, zs - 0.08, za), y0=0.0, top=2.55, storey=0).zone((S0, S1, za, zt), y0=0.0, top=5.05, storey=0)

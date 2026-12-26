@@ -28,10 +28,10 @@ def rooms(layout, seed):
     garden = h.room("garden", "living" if not alt else "dining", "PAPER_BED1", "FLOOR_LIVING", cove=True)
     if alt:
         kitchen.zone((L, -1.25, 0.40, B))
-        garden.zone((-1.15, R, 1.55 if False else 1.62, B)).zone((H1 + 0.10, R, 0.80, 1.62))
+        garden.zone((H1 + 0.10, R, 0.80, B)).zone((-1.15, H1 + 0.10, 1.62, B))
     else:
         kitchen.zone((1.45, R, 1.15, B)).zone((H1 + 0.10, R, 0.80, 1.15))
-        garden.zone((L, 1.35, 1.62, B)).zone((L, -1.25, 0.40, 1.62))
+        garden.zone((L, -1.25, 0.40, B)).zone((-1.25, 1.35, 1.62, B))
     h.storey = 1
     stairs = h.room("stairs", "stairs", "PAPER_HALL", "STAIR", space="middle")
     stairs.zone((S0, S1, zs - 0.08, za), y0=0.0, top=2.85, storey=0).zone((S0, S1, za, zt), y0=0.0, top=5.45, storey=0)
@@ -39,15 +39,15 @@ def rooms(layout, seed):
     zl = zt + 1.05
     landing.zone((S0, H1, F, za)).zone((S1, H1, za, zt)).zone((-1.30, H1, zt, zl))
     bed1 = h.room("bed1", "bedroom", "PAPER_BED1", "FLOOR_BED", cove=True)
-    bed1.zone((L, W1, WF, 0.10))
+    bed1.zone((L, W1, WF, -0.07))
     bed2 = h.room("bed2", "bedroom", "PAPER_BED2", "FLOOR_BED")
-    bed2.zone((H1 + 0.10, R, F, 0.90))
+    bed2.zone((H1 + 0.10, R, F, 1.18))
     bath = h.room("bath", "bathroom", "WALL_BATH", "FLOOR_BATH", low=("TILE_BATH", 1.25), skirting=None)
     bath.zone((-1.30, H1, zl + 0.10, B))
     bed3 = h.room("bed3", "bedroom", "PAPER_LIVING", "FLOOR_BED")
-    bed3.zone((L, -1.40, 0.20, B))
+    bed3.zone((L, -1.40, 0.03, B))
     bed4 = h.room("bed4", "study" if alt else "bedroom", "PAPER_HALL", "FLOOR_BED")
-    bed4.zone((1.85, R, 1.00, B))
+    bed4.zone((1.85, R, 1.28, B))
     h.fit_openings({0: 1, 4: 1})
     k.stairs(stairs, S0, S1, zs, going, rise, n, wall=-1)
     k.rail(S1, za + 0.05, S1, zt - 0.05), h.rail((S0, za + 0.05), (S1, za + 0.05), 1, ends=(False, False))

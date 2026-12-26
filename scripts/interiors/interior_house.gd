@@ -8,6 +8,7 @@ enum State { WEAVING, RAISING, READY, OPEN }
 const WALL_LAYER := 1
 const SMALL_LAYER := 512           ## Posts: stop people, not the camera.
 const SHAPES_AT_ONCE := 24
+const CURTAINS := 24               ## As many pairs as interior_things.gdshader knows.
 const LAP := 0.42                  ## Hips behind the feet of somebody who sits.
 
 var row := -1
@@ -38,6 +39,7 @@ var _seen := -1
 var _curtain_line := PackedVector4Array()
 var _curtain_span := PackedVector4Array()
 var _drawn: Dictionary[int, float] = {}
+var _blaze: InteriorBlaze
 var _windows: Array[PackedVector3Array] = []
 var _window_of := PackedVector4Array()     ## Middle and weight of the windows of every room, for the shaders.
 
@@ -57,8 +59,8 @@ func set_up(p_object: WorldObject, p_plan: InteriorPlan, library: InteriorLibrar
 	for i in movers.size():
 		var at := InteriorPlan.vector(movers[i]["pivot"])
 		_movers[i + 1] = Vector4(at.x, at.y, at.z, 0.0)
-	_curtain_line.resize(16)
-	_curtain_span.resize(16)
+	_curtain_line.resize(CURTAINS)
+	_curtain_span.resize(CURTAINS)
 	for c: Dictionary in plan.data["curtains"]:
 		var m: Array = c["frame"]
 		_curtain_line[int(c["number"])] = Vector4(m[3], m[11], m[0], m[8])
@@ -160,6 +162,18 @@ func set_screen(on: bool) -> void:
 	_materials.back().set_shader_parameter(&"screen", _screen)
 
 
+func burns() -> bool:
+	return _blaze != null
+
+
+## Fire takes hold, or more of it.
+func burn(burnt: float) -> void:
+	if _blaze == null:
+		_blaze = InteriorBlaze.new(self)
+		add_child(_blaze)
+	_blaze.feed(burnt)
+
+
 func seat_at(thing: InteriorThing) -> Node3D:
 	return _seats[thing.mover]
 
@@ -180,6 +194,9 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 		_shade()
 		for material in _materials:
 			material.set_shader_parameter(&"curtain_span", _curtain_span)
+	if _blaze:
+		_smoulder(delta)
+		day *= _blaze.day_left
 	var changed := lights.step(delta, power)
 	for material in _materials:
 		material.set_shader_parameter(&"day_light", Vector3(day.r, day.g, day.b))
@@ -188,12 +205,29 @@ func light(delta: float, day: Color, gloom: float, power: float) -> void:
 	_materials.back().set_shader_parameter(&"power", power)
 
 
+## Flames, smoke and their light for this picture.
+func _smoulder(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else global_position
+	_blaze.step(delta, eye)
+	for material in _materials:
+		material.set_shader_parameter(&"fire_light", Vector3(_blaze.glow.r, _blaze.glow.g, _blaze.glow.b))
+		material.set_shader_parameter(&"flames", _blaze.near)
+		material.set_shader_parameter(&"smoke", _blaze.smoke)
+		material.set_shader_parameter(&"smoke_floor", global_position.y + plan.level_at(to_local(eye)))
+
+
 ## How brightly the air at a place is lit, as a share of what the open sky gives: 1 is as bright as outside.
 func brightness_at(at: Vector3) -> float:
 	var air := plan.air_at(at)
 	var room := plan.room_at(at)
 	var day := 8.6 * pow(air.r, 1.65) * (lights.curtains[room] if room >= 0 else 1.0)
 	return day / (1.0 + 0.2 * day)
+
+
+## Whether two rooms always look into each other.
+func are_open(a: int, b: int) -> bool:
+	return b in _next_to[a]
 
 
 ## Draws the furniture of rooms that can be seen from two places indoors, through doors that stand open. From
@@ -372,9 +406,8 @@ func _raise() -> bool:
 			PhysicsServer3D.body_set_state(body, PhysicsServer3D.BODY_STATE_TRANSFORM, object.place)
 			PhysicsServer3D.body_attach_object_instance_id(body, get_instance_id())
 			_bodies.append(body)
-	var solids: PackedFloat32Array = plan.data["solids"]
-	var prisms: PackedFloat32Array = plan.data["prisms"]
-	var sizes: PackedInt32Array = plan.data["prism_size"]
+	var solids := plan.solids
+	var sizes := plan.prism_size
 	for n in SHAPES_AT_ONCE:
 		if _next_solid * 8 < solids.size():
 			var i := _next_solid * 8
@@ -384,7 +417,7 @@ func _raise() -> bool:
 			_add_shape(shape, Transform3D(Basis(Vector3.UP, solids[i + 6]), Vector3(solids[i], solids[i + 1], solids[i + 2])), solids[i + 7] > 0.5)
 		elif _next_prism * 2 < sizes.size():
 			var count := sizes[_next_prism * 2]
-			var points := prisms.slice(_corner * 3, (_corner + count) * 3).to_byte_array().to_vector3_array()
+			var points := plan.prisms.slice(_corner, _corner + count)
 			for i in points.size():
 				points[i].y = plan.raised(points[i].y)
 			var shape := PhysicsServer3D.convex_polygon_shape_create()

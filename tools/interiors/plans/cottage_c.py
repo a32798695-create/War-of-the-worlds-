@@ -39,7 +39,7 @@ def rooms(layout, seed):
     zl = 1.85
     landing.zone((-2.85, S, za + 0.55, zt), top=roof).zone((-2.85, E, zt, zl), top=roof)
     bath = h.room("bath", "bathroom", "WALL_BATH", "FLOOR_BATH", skirting=None)
-    bath.zone((-3.30, S, F, za + 0.45), top=roof).zone((S, E, F, za - 0.10), top=roof)
+    bath.zone((-3.30, E, F, za - 0.10), top=roof).zone((-3.30, S, za - 0.10, za + 0.45), top=roof)
     bed1 = h.room("bed1", "bedroom", "PAPER_BED1", "FLOOR_BED")
     bed1.zone((E + 0.10, 3.30, F, 0.88), top=roof)
     bed2 = h.room("bed2", "bedroom", "PAPER_BED2", "FLOOR_BED")

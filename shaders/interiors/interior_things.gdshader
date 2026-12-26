@@ -8,8 +8,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 uniform vec4 movers[64];
 // Per pair of curtains: a point of the wall (x, z) and the way along it, then where both ends hang and how far they
 // are drawn (0 open, 1 shut).
-uniform vec4 curtain_line[16];
-uniform vec4 curtain_span[16];
+uniform vec4 curtain_line[24];
+uniform vec4 curtain_span[24];
 // Hour and minute hand, in turns.
 uniform vec2 hands = vec2(0.32, 0.10);
 
@@ -99,4 +99,10 @@ void fragment() {
 	float high = dot(r, up);
 	RADIANCE = vec4(light * mix(0.35, 1.25, smoothstep(-0.6, 0.9, high)) + sheen(r, window, ROUGHNESS, EXPOSURE), 1.0);
 	EMISSION = albedo * lamp_tint * lit.a * 1.9 * min(0.62 * EXPOSURE, 1.0);
+	FOG = vec4(0.0);
+	if (smoke.a > 0.0) {
+		vec3 place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		IRRADIANCE.rgb += from_flames(place, mat3(INV_VIEW_MATRIX) * NORMAL);
+		FOG = smoke_before(place, CAMERA_POSITION_WORLD);
+	}
 }

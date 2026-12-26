@@ -8,6 +8,7 @@ picture with colours of its own uses the same rule with plain red, green and blu
   /opt/art/bin/python tools/interiors/paint.py [name ...]     paint some layers (all without a name)
   /opt/art/bin/python tools/interiors/paint.py --sheet        look at them (scratch picture)
   /opt/art/bin/python tools/interiors/paint.py --pack         write textures/interiors"""
+import colorsys
 import os
 import sys
 import zlib
@@ -653,6 +654,14 @@ def a_knit():
 
 # --- Things with colours of their own ------------------------------------------------------------------------------------
 
+def muted(c):
+    """Old cloth and paper: no strong colours, and dark ones except for cream and grey."""
+    h, s, v = colorsys.rgb_to_hsv(*(q / 255 for q in c))
+    if v < 0.75 or s > 0.25:
+        s, v = min(s, 0.48), min(v, 0.58)
+    return tuple(int(q * 255) for q in colorsys.hsv_to_rgb(h, s, v))
+
+
 def a_books():
     """Four rows of spines, each a quarter of the picture high; one picture is a metre of books."""
     rng = np.random.default_rng(81)
@@ -664,7 +673,8 @@ def a_books():
         while x < SS:
             series = int(rng.integers(1, 6)) if rng.random() < 0.35 else 1
             w = int(rng.uniform(13, 44))
-            col = tuple(int(cloth[rng.integers(len(cloth))][i:i + 2], 16) for i in (0, 2, 4))
+            name = cloth[rng.integers(len(cloth))]
+            col = muted(tuple(int(name[i:i + 2], 16) for i in (0, 2, 4)))
             light = sum(col) > 380
             ink = (60, 45, 35) if light else ((214, 180, 104) if rng.random() < 0.6 else (232, 226, 212))
             style = int(rng.integers(5))
@@ -1338,6 +1348,14 @@ def sheet(names, ext, cols):
     return out, rows
 
 
+def squeeze(path):
+    """Colours go into the game as Basis Universal: unpacked to the same 4x4 blocks when a house comes near (36 dB and
+    better), but half as large on the disk. The three masks of a picture do not survive coarser blocks."""
+    s = open(path).read()
+    s = s.replace("compress/mode=2\n", "compress/mode=4\n").replace("compress/lossy_quality=0.7\n", "compress/lossy_quality=0.7\ncompress/uastc_level=1\ncompress/rdo_quality_loss=1.0\n")
+    open(path, "w").write(s)
+
+
 def pack(sizes=(False, True)):
     sys.path.insert(0, os.path.join(ROOT, "tools", "world"))
     import imports
@@ -1351,6 +1369,8 @@ def pack(sizes=(False, True)):
             # Never lossy: colour would creep over the borders of the tiles and show as thin lines in every room.
             q.save(os.path.join(ROOT, path), lossless=True, quality=80, method=4)
             imports.write(path, (imports.ARRAY, dict(h=4, v=rows, **extra)), force=True)
+            if ext == "a":
+                squeeze(os.path.join(ROOT, path + ".import"))
             print(path, q.size, "%.2f MB" % (os.path.getsize(os.path.join(ROOT, path)) / 1e6))
 
 
