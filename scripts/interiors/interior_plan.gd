@@ -45,6 +45,11 @@ class Flight:
 var data: Dictionary
 var rooms: Array
 var doors: Array
+## Boxes one bumps into, eight numbers each: middle, half size, turn about y, 1 for walls.
+var solids: PackedFloat32Array
+## Bodies with more corners: all corners in a row, then for each how many and whether it is part of the stairs.
+var prisms: PackedVector3Array
+var prism_size: PackedInt32Array
 var zones: Array[Zone] = []
 var flights: Array[Flight] = []
 
@@ -53,12 +58,18 @@ var flights: Array[Flight] = []
 var lift := 0.0
 
 var _last := 0
+var _air: Array[PackedByteArray] = []
 
 
 func _init(table: WorldTables) -> void:
 	data = table.data
 	rooms = data["rooms"]
 	doors = data["doors"]
+	solids = InteriorStore.floats(data, "solids")
+	prisms = InteriorStore.vectors(data, "prisms")
+	prism_size = InteriorStore.ints(data, "prism_size")
+	for s in (data["air"] as Array).size():
+		_air.append(InteriorStore.bytes(data, "air%d" % s))
 	for z: Dictionary in data["zones"]:
 		var zone := Zone.new()
 		zone.low = Vector2(INF, INF)
@@ -145,6 +156,15 @@ func floor_at(at: Vector3) -> float:
 	return raised(y)
 
 
+## The floor of the storey a point is in.
+func level_at(at: Vector3) -> float:
+	var out := 0.0
+	for level: Array in data["levels"]:
+		if at.y > float(level[0]) - 0.6:
+			out = level[0]
+	return out
+
+
 ## What was baked for the air at breast height near a point, still as fourth roots: daylight, main lamps, small
 ## lamps, those of the room next door.
 func air_at(at: Vector3) -> Color:
@@ -155,7 +175,7 @@ func air_at(at: Vector3) -> Color:
 	var g: Dictionary = air[s]
 	var i := clampi(int((at.x - float(g["x0"])) / float(g["step"])), 0, int(g["nx"]) - 1)
 	var j := clampi(int((at.z - float(g["z0"])) / float(g["step"])), 0, int(g["nz"]) - 1)
-	var bytes: PackedByteArray = data["air%d" % s]
+	var bytes := _air[s]
 	var n := (j * int(g["nx"]) + i) * 4
 	return Color(bytes[n] / 255.0, bytes[n + 1] / 255.0, bytes[n + 2] / 255.0, bytes[n + 3] / 255.0)
 

@@ -12,7 +12,7 @@ def rooms(layout, seed):
     kitchen = h.room("kitchen", "kitchen", "WALL_KITCHEN", "FLOOR_KITCHEN", skirting="tile", space="down" if swap else None)
     kitchen.zone((L, -2.35, F, B))
     middle = h.room("middle", "dining" if swap else "living", "PAPER_BED2" if swap else "PAPER_LIVING", "FLOOR_LIVING", space="down" if swap else None)
-    middle.zone((-1.80, -0.25, F, B)).zone((-0.25, 0.52, F, 1.35)).zone((-2.25, -1.80, F, -0.66)).zone((-2.25, -1.80, 0.66, B))
+    middle.zone((-2.25, -0.25, F, -0.66)).zone((-1.80, -0.25, -0.66, 0.66)).zone((-2.25, -0.25, 0.66, B)).zone((-0.25, 0.52, F, 1.35))
     if swap:
         middle.zone((-2.35, -2.25, 1.05, 2.35), top=2.02)
     hall = h.room("hall", "hall", "PAPER_HALL", "FLOOR_HALL", space="middle")

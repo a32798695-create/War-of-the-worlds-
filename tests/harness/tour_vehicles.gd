@@ -4,7 +4,8 @@ extends Node
 ## roads, brakes, reverses, parks and gets out, and says what went wrong. Use through
 ## tools/vehicles/tour.sh.
 ##
-## Options: --acts=ride,road,swap (default: ride) and those of tour_vehicles_rough.gd, --cars=6123,6139 (objects of the world),
+## Options: --acts=ride,road,swap (default: ride) and those of tour_vehicles_rough.gd and tour_vehicles_far.gd,
+## --cars=6123,6139 (objects of the world),
 ## --to=x,z (where `road` goes); with a screen --pictures=/abs/folder. It never plays faster by
 ## Engine.time_scale: that makes the steps of the physics longer, and no spring survives it.
 
@@ -122,21 +123,6 @@ func _act_road() -> void:
 	_say("%.1f km in %.0f s of play, fastest %.0f km/h, %.1f m off the lane at most, %d blows, %d ms real" % [long / 1000.0, result.x, result.y * 3.6, result.z, _blows, Time.get_ticks_msec() - began])
 	_expect(car.global_position.distance_to(way[-1]) < 25.0, "arrived (%.0f m short)" % car.global_position.distance_to(way[-1]))
 	await _get_out(id)
-
-
-func _act_probe() -> void:
-	var id := _option("cars", "6123").to_int()
-	var object := Game.world.get_object(id)
-	var at := object.place
-	_say("place %s up %s, ground %.2f floor %.2f" % [at.origin, at.basis.y, Game.world.get_height(at.origin.x, at.origin.z), Game.world.get_floor_height(at.origin.x, at.origin.z)])
-	_player.place(at * Vector3(-2.2, 0.5, 0.5), 0.0)
-	await _wait(3.0)
-	var car := _fleet.fetch(id)
-	for i in 14:
-		if i == 3:
-			car.freeze = false
-		await _wait(0.1 if i < 10 else 0.6)
-		_say("%d at %s v %s up %.2f wheels %d lifts %s %s" % [i, car.global_position, car.linear_velocity, car.global_basis.y.y, car.footing, car.wheels.map(func(w: CarWheel) -> float: return snappedf(w.lift, 0.01)), _touches(car)])
 
 
 # --- Parts of them -----------------------------------------------------------------------------------------------

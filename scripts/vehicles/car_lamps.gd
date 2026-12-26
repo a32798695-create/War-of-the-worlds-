@@ -4,10 +4,17 @@ extends Node3D
 
 ## Seconds an indicator is lit and dark.
 const BLINK := 0.36
-## Light of both head lamps together.
-const POWER := 7.0
+## Light of both head lamps together, and metres it reaches.
+const POWER := 17.0
+const REACH := 64.0
+## The light stands this much above the glass: from the height of the lamps it would only graze the road.
+const RAISED := 0.75
+## The same for the two small lamps for going back.
+const BACK_POWER := 5.0
+const BACK_REACH := 15.0
 
 @export var warm := Color(1.0, 0.89, 0.72)
+@export var white := Color(1.0, 0.96, 0.88)
 
 ## The switch: head lamps on.
 var on := false
@@ -18,6 +25,7 @@ var broken := 0
 
 var _car: CarBody
 var _beam: SpotLight3D
+var _back: SpotLight3D
 var _clock := 0.0
 var _lit := false
 
@@ -25,19 +33,30 @@ var _lit := false
 func setup(car: CarBody) -> void:
 	_car = car
 	var s := car.kind.shape
-	_beam = SpotLight3D.new()
-	_beam.position = Vector3(0.0, s.head_lamp.y + 0.06, s.head_lamp.z + 0.05)
-	_beam.rotation.x = deg_to_rad(-3.6)
-	_beam.light_color = warm
-	_beam.light_energy = POWER
-	_beam.light_specular = 0.25
-	_beam.spot_range = 46.0
-	_beam.spot_angle = 36.0
-	_beam.spot_angle_attenuation = 1.3
-	_beam.spot_attenuation = 1.15
-	_beam.shadow_enabled = false
-	_beam.visible = false
-	add_child(_beam)
+	_beam = _spot(Vector3(0.0, s.head_lamp.y + RAISED, s.head_lamp.z - 0.1), warm, POWER, REACH)
+	_beam.rotation.x = deg_to_rad(-3.5)
+	_beam.spot_angle = 38.0
+	# Most of it far ahead, little on the road right before the bumper and on the walls beside it.
+	_beam.spot_angle_attenuation = 0.6
+	_back = _spot(Vector3(0.0, s.tail_lamp.y + 0.5, s.tail_lamp.z + 0.1), white, BACK_POWER, BACK_REACH)
+	_back.rotation = Vector3(deg_to_rad(-14.0), PI, 0.0)
+	_back.spot_angle = 52.0
+
+
+func _spot(at: Vector3, light: Color, power: float, reach: float) -> SpotLight3D:
+	var spot := SpotLight3D.new()
+	spot.position = at
+	spot.light_color = light
+	spot.light_energy = power
+	spot.light_specular = 0.25
+	spot.spot_range = reach
+	spot.spot_angle_attenuation = 1.3
+	# Softer than in nature: near walls are not burnt out while the road farther on is still seen.
+	spot.spot_attenuation = 0.55
+	spot.shadow_enabled = false
+	spot.visible = false
+	add_child(spot)
+	return spot
 
 
 ## Head, tail, reverse, indicators, as CarModel shows them.
@@ -71,6 +90,7 @@ func _shine() -> void:
 
 
 func _process(delta: float) -> void:
+	_back.visible = _car.is_backing and Game.weather.get_darkness() > 0.15
 	if indicator == 0:
 		_lit = false
 		_clock = 0.0

@@ -50,9 +50,6 @@ const GARDENS := Rect2(-150, -92, 300, 150)
 const TUFTS: Array[Vector3] = [Vector3(1100, 1.2, 13.0), Vector3(3600, 9.0, 58.0)]
 ## Numbers a MultiMesh keeps for each of them: a transform and four of its own.
 const STRIDE := 16
-## Longest time in milliseconds that building may take of one picture.
-const SLICE := 4.0
-
 @export var kit: Array[WorldMeshLibrary] = []
 @export var structure: ShaderMaterial
 @export var street: ShaderMaterial
@@ -63,6 +60,8 @@ const SLICE := 4.0
 @export var bush_model: PackedScene
 @export var lamp_energy := 10.0
 
+## Longest time in milliseconds that building may take of one picture.
+var slice := 4.0
 ## Heads of the lamps without a light of their own, in this node's space.
 var far_lamps := PackedVector3Array()
 
@@ -109,11 +108,13 @@ func build(foot: Vector3) -> void:
 		await _breathe()
 	await _grow()
 	_reckoned.clear()
+	# What was not used of the kit need not stay in the memory of the phone.
+	kit.clear()
 
 
 ## Let the picture go on when this one has had its share of time.
 func _breathe() -> void:
-	if Time.get_ticks_usec() - _since > SLICE * 1000.0 and is_inside_tree():
+	if Time.get_ticks_usec() - _since > slice * 1000.0 and is_inside_tree():
 		await get_tree().process_frame
 		_since = Time.get_ticks_usec()
 
@@ -228,19 +229,23 @@ func _hedge() -> void:
 
 ## Long grass in front of the camera behind the machine.
 func _grow() -> void:
+	# The model goes before the first wait: whoever leaves the game meanwhile would leave it behind.
 	var source := tuft_model.instantiate()
 	var parts := source.find_children("*", "MeshInstance3D", true, false)
+	var clumps: Array[Mesh] = []
+	for k in TUFTS.size():
+		clumps.append((parts[k * 2] as MeshInstance3D).mesh)
+	source.free()
 	for k in TUFTS.size():
 		var data: PackedFloat32Array = _reckoned[2 + k]
 		var crowd := MultiMesh.new()
 		crowd.transform_format = MultiMesh.TRANSFORM_3D
 		crowd.use_custom_data = true
-		crowd.mesh = (parts[k * 2] as MeshInstance3D).mesh
+		crowd.mesh = clumps[k]
 		crowd.instance_count = data.size() / STRIDE
 		crowd.buffer = data
 		_crowd(crowd, tuft)
 		await _breathe()
-	source.free()
 
 
 func _crowd(crowd: MultiMesh, material: Material) -> void:

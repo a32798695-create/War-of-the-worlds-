@@ -51,6 +51,8 @@ class Statues:
 	extends PopulationProvider
 	var stand: Array[Vector3] = []
 	var warned := 0
+	## How often somebody was found in the way.
+	var found := 0
 
 	func make_way(from: Vector3, to: Vector3, width: float, _seconds: float) -> int:
 		warned += 1
@@ -60,6 +62,7 @@ class Statues:
 			var off := Vector2(at.x - from.x, at.z - from.z)
 			var along := off.dot(line.normalized())
 			in_way += int(along > -1.0 and along < line.length() and absf(off.dot(line.normalized().orthogonal())) < width + 0.3)
+		found += in_way
 		return in_way
 
 

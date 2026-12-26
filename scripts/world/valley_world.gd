@@ -358,6 +358,10 @@ func get_blockers(center: Vector3, radius: float) -> PackedFloat32Array:
 	return ground.blockers(center, radius) if _knows else PackedFloat32Array()
 
 
+func get_fires(center: Vector3, radius: float) -> Array[Vector4]:
+	return impacts.fires.burning(center, radius)
+
+
 func get_trees(center: Vector3, radius: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if not _knows:
@@ -475,6 +479,7 @@ func can_be_trodden(at: Vector3, margin := 0.0) -> bool:
 
 func apply_impact(position_: Vector3, radius: float, strength: float, kind: StringName) -> void:
 	if _ready_to_stream:
+		Events.blow_coming.emit(position_, radius, kind)
 		impacts.apply(position_, radius, strength, kind)
 
 

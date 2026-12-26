@@ -13,7 +13,7 @@ signal built
 
 ## What each picture has to show, as slopes from the eye: up, down and to either side of straight
 ## ahead. The lens is shifted instead of tilted, so that walls and lamp posts stay upright.
-const SHOWS: Array[Vector3] = [Vector3(0.405, 0.33, 0.29), Vector3(0.36, 0.43, 0.34)]
+const SHOWS: Array[Vector3] = [Vector3(0.405, 0.35, 0.29), Vector3(0.36, 0.43, 0.34)]
 ## So far to the right of the middle it stands, as a share of the width: the person beside the big word on
 ## the card and not behind it.
 const ASIDE: Array[float] = [0.05, 0.0]
@@ -58,6 +58,8 @@ func _ready() -> void:
 		_places.append(eye.transform)
 	atmosphere.clock_scale = 0.0
 	atmosphere.set_weather(look, 0.0)
+	Events.settings_changed.connect(_spare_the_sky)
+	_spare_the_sky(&"graphics")
 	if by_itself:
 		wake()
 		build()
@@ -67,6 +69,13 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	rest()
+
+
+## The sky of a card half as high as the glass needs no larger pictures of clouds than MEDIUM has: at ULTRA
+## they would take 80 MB. After the weather has heard of the change.
+func _spare_the_sky(section: StringName) -> void:
+	if section == &"graphics" and int(Settings.gfx(&"clouds")) > 1:
+		atmosphere.dome.set_quality(1)
 
 
 func build() -> void:

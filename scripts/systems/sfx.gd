@@ -23,6 +23,9 @@ const UNHEARD := -50.0
 ## the pool gets smaller, down to this many.
 const LOOPS := 6
 const FEWEST := 9
+## A loop played once (play_3d) lasts so long and fades away in the last part of it, seconds.
+const MOMENT := 1.4
+const MOMENT_FADES := 0.6
 const BANKS: PackedStringArray = [
 	"res://audio/banks/tripod.tres",
 	"res://audio/banks/environment.tres",
@@ -51,6 +54,8 @@ var _lent: Array[AudioStreamPlayer3D] = []
 var _next_wall := 0
 var _next_rest := 0
 var _walls_until := 0.0
+## Loops that were asked for once, and when they are over.
+var _moments: Dictionary[AudioStreamPlayer3D, float] = {}
 
 
 func _ready() -> void:
@@ -90,6 +95,7 @@ func _on_settings_changed(section: StringName) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_end_moments(delta)
 	for i in range(_delayed.size() - 1, -1, -1):
 		if _delayed[i].at <= _clock:
 			var item: Dictionary = _delayed[i]
@@ -97,6 +103,23 @@ func _process(delta: float) -> void:
 			_start(item.id, item.position, item.volume, item.pitch)
 	_hear_through_walls()
 	_let_the_silent_rest()
+
+
+## A loop that was asked for once, like the squeal of somebody else's tyres, ends by itself.
+func _end_moments(delta: float) -> void:
+	for voice: AudioStreamPlayer3D in _moments.keys():
+		var left := _moments[voice] - _clock
+		if left <= 0.0:
+			voice.stop()
+			_release(voice)
+		elif left < MOMENT_FADES:
+			voice.volume_db -= delta * 55.0 / MOMENT_FADES
+
+
+static func _goes_on(stream: AudioStream) -> bool:
+	if stream is AudioStreamOggVorbis:
+		return (stream as AudioStreamOggVorbis).loop
+	return stream is AudioStreamWAV and (stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED
 
 
 ## A loop that nobody can hear, because its owner holds it down or it is too far away, is not mixed.
@@ -206,6 +229,18 @@ func attach(id: StringName, parent: Node3D, autoplay := true) -> AudioStreamPlay
 	return voice
 
 
+## Where voices of this sound stand that somebody has attached to something, except to `besides`.
+func get_attached(id: StringName, besides: Node = null) -> PackedVector3Array:
+	var places := PackedVector3Array()
+	var entry: SoundEntry = _entries.get(id)
+	for i in _lent.size():
+		if not is_instance_valid(_lent[i]) or not _lent[i].is_inside_tree() or _lent[i].is_queued_for_deletion():
+			continue
+		if _lent[i].get_meta(&"entry") == entry and _lent[i].get_parent() != besides:
+			places.append(_lent[i].global_position)
+	return places
+
+
 func _find(id: StringName) -> SoundEntry:
 	var entry: SoundEntry = _entries.get(id)
 	if entry == null and OS.is_debug_build() and not _reported.has(id):
@@ -227,6 +262,10 @@ func _start(id: StringName, position: Vector3, volume_db: float, pitch: float) -
 		_wall_off(voice, entry)
 	voice.play()
 	_playing[voice] = id
+	if _goes_on(voice.stream):
+		_moments[voice] = _clock + MOMENT
+	else:
+		_moments.erase(voice)
 	if entry.muffled and not Game.world.has_line_of_sight(Game.get_focus_position(), position):
 		voice.volume_db -= 5.0
 		voice.attenuation_filter_cutoff_hz = minf(entry.distance_cutoff_hz, 1400.0)
@@ -352,3 +391,4 @@ func _room() -> int:
 
 func _release(voice: AudioStreamPlayer3D) -> void:
 	_playing.erase(voice)
+	_moments.erase(voice)

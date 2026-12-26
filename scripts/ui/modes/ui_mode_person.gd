@@ -18,6 +18,8 @@ var _left := 0.0
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_figure = CivWardrobe.new(cast, body_material, head_material, hair_material).make(-1)
+	# Everybody else's clothes and heads leave the memory again.
+	cast = null
 	add_child(_figure)
 	_figure.play(&"stand", 0.0)
 	_figure.look(towards.x, towards.y)

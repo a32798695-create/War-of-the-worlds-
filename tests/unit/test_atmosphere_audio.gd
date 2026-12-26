@@ -18,6 +18,20 @@ class OneHouse:
 	func get_openness(position_: Vector3) -> float:
 		return 0.1 if is_inside(position_) else 1.0
 
+	## The half towards the north is the kitchen, the other one the stairs.
+	func get_room(position_: Vector3) -> StringName:
+		return &"" if not is_inside(position_) else (&"kitchen" if position_.z < 92.0 else &"stairs")
+
+	func get_rooms(_building: int) -> Array[Dictionary]:
+		var floor_ := Game.world.get_floor_height(60.0, 92.0)
+		return [{"kind": &"kitchen", "place": Vector3(60.0, floor_, 90.0), "size": Vector2(8.0, 4.0)},
+			{"kind": &"living", "place": Vector3(60.0, floor_, 94.0), "size": Vector2(8.0, 4.0)}]
+
+	func get_spots(_building: int) -> Array[Dictionary]:
+		var floor_ := Game.world.get_floor_height(60.0, 92.0)
+		return [{"kind": &"sit", "place": Transform3D(Basis.IDENTITY, Vector3(58.0, floor_, 93.0))},
+			{"kind": &"window", "place": Transform3D(Basis.IDENTITY, Vector3(60.0, floor_, 88.6))}]
+
 
 ## Somebody sits in a car and looks out of its windows.
 class Cab:
@@ -276,6 +290,111 @@ func test_loud_sounds_stay_loud() -> void:
 
 ## Walls keep out what sounds outside, but not what stands in the same house; behind the doors of
 ## a car everything is a little farther away; outside again nothing of it is left.
+## How many voices sound that were made for this name.
+func _voices(id: StringName) -> int:
+	var entry := Sfx.get_entry(id)
+	var sounding := 0
+	for node: Node in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
+		var voice := node as AudioStreamPlayer3D
+		if voice.playing and voice.stream and (voice.stream in entry.streams or voice.stream.resource_path == entry.loop_file):
+			sounding += 1
+	return sounding
+
+
+func test_a_squeal_that_is_asked_for_once_ends() -> void:
+	await start(&"free_roam")
+	Sfx.play_3d(&"tyre_skid", player.global_position + Vector3(6, 0, 0))
+	await seconds(0.4)
+	check(_voices(&"tyre_skid") == 1, "somebody else brakes hard")
+	await seconds(Sfx.MOMENT)
+	check(_voices(&"tyre_skid") == 0, "and it is over")
+
+
+func test_a_house_speaks_by_itself() -> void:
+	await start(&"free_roam")
+	var homes := Game.interiors
+	var house := OneHouse.new()
+	add_child(house)
+	Game.interiors = house
+	var floor_ := Game.world.get_floor_height(60, 92)
+	player.place(Vector3(60, floor_ + 0.05, 90), 0.0)
+	await seconds(1.0)
+	check(_voices(&"fridge_hum") == 1 and _voices(&"clock_tick") == 1, "the refrigerator hums and the clock ticks")
+	var panes := _voices(&"window_rattle")
+	Events.machine_footfall.emit(null, Vector3(60, floor_, -10), 1.0)
+	await seconds(0.15)
+	check(_voices(&"window_rattle") == panes, "a step a hundred metres away has not arrived yet")
+	await seconds(0.3)
+	check(_voices(&"window_rattle") > panes, "then the panes rattle")
+	var creaks := 0
+	for i in 40:
+		# Up and down the stairs.
+		player.place(Vector3(58.0 + (i % 10) * 0.4, floor_ + 0.05, 94.0), 0.0)
+		await seconds(0.06)
+		creaks = maxi(creaks, _voices(&"stair_creak"))
+	check(creaks > 0, "now and then a stair gives")
+	player.place(Vector3(80, Game.world.get_floor_height(80, 92) + 0.05, 92), 0.0)
+	await seconds(0.6)
+	check(_voices(&"fridge_hum") == 0 and _voices(&"clock_tick") == 0, "outside nobody hears them")
+	Game.interiors = homes
+	house.queue_free()
+
+
+## A world in which something burns.
+class Burning:
+	extends WorldProvider
+	var fires: Array[Vector4] = []
+
+	func get_fires(_center: Vector3, _radius: float) -> Array[Vector4]:
+		return fires
+
+
+## Three seconds of the voices of the fires, without any picture between. Returns how far away those are that sound
+## now, nearest first.
+func _hear_fires(world: WorldProvider) -> PackedInt32Array:
+	var house: AudioHouse = Sfx.director.house
+	var real := Game.world
+	Game.world = world
+	for i in 6:
+		house.update(0.5, Sfx.director.scene)
+	Game.world = real
+	var away := PackedInt32Array()
+	for place in Sfx.get_attached(&"house_burning"):
+		away.append(roundi(place.distance_to(Sfx.director.scene.ears)))
+	away.sort()
+	return away
+
+
+## Every fire is heard once, and the loudest ones are.
+func test_a_fire_has_one_voice() -> void:
+	await start(&"free_roam")
+	await seconds(0.3)
+	var world := Burning.new()
+	add_child(world)
+	var ears := Sfx.director.scene.ears
+	var at := func(metres: float, fierce: float) -> Vector4: return Vector4(ears.x + metres, ears.y, ears.z, fierce)
+	check_eq(_hear_fires(world), PackedInt32Array(), "nothing burns, nothing is heard")
+	world.fires = [at.call(90.0, 1.0), at.call(150.0, 1.0)]
+	check_eq(_hear_fires(world), PackedInt32Array([90, 150]), "two fires, two voices")
+	world.fires = [at.call(40.0, 1.0), at.call(90.0, 1.0), at.call(150.0, 1.0)]
+	check_eq(_hear_fires(world), PackedInt32Array([40, 90]), "a nearer one takes the voice of the farthest")
+	# The house at 40 metres is the one somebody is in: its rooms burn with a voice of their own, 7 m below the roof.
+	var rooms := Node3D.new()
+	add_child(rooms)
+	rooms.global_position = ears + Vector3(41.0, -7.0, 0.0)
+	Sfx.attach(&"house_burning", rooms)
+	var heard := _hear_fires(world)
+	check_eq(heard.size(), 3, "its own voice and those of two others (%s)" % heard)
+	check(not heard.has(40) and heard.has(90) and heard.has(150), "the same fire is not heard twice (%s)" % heard)
+	rooms.free()
+	check_eq(_hear_fires(world), PackedInt32Array([40, 90]), "when the rooms are gone the roof is heard again")
+	world.fires = [at.call(40.0, 0.05), at.call(90.0, 1.0), at.call(150.0, 1.0)]
+	check_eq(_hear_fires(world), PackedInt32Array([90, 150]), "embers give way to flames")
+	world.fires = []
+	check_eq(_hear_fires(world), PackedInt32Array(), "all is burnt out")
+	world.queue_free()
+
+
 func test_walls_and_car_doors_keep_the_world_out() -> void:
 	await start(&"free_roam")
 	var homes := Game.interiors
@@ -351,6 +470,11 @@ func test_a_machine_does_not_run_from_itself() -> void:
 		await Events.session_ready
 	await seconds(4.0)
 	var scene := Sfx.director.scene
+	# On a busy computer its body is read from the disk for a while longer.
+	for i in 40:
+		if scene.height > 15.0:
+			break
+		await seconds(0.5)
 	check(scene.leads, "the ears know who leads")
 	check(scene.threat < AudioScore.CHASE_ON, "nothing hunts it; fear at its feet makes the music uneasy (%.2f)" % scene.threat)
 	check(not Sfx.director.score.chasing, "so no music runs after it")

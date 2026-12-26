@@ -1,6 +1,7 @@
-"""Stone cottage with two dormers: living room left, kitchen right, stairs in the middle, bedrooms under the roof."""
+"""Stone cottage with two dormers: a room on either side of the hall, stairs in the middle, bedrooms under the roof."""
 import numpy as np
 
+import furnish
 from plan import House
 
 
@@ -11,16 +12,24 @@ def slopes(z0, z1, eaves, rise, thick, flat):
     return [(0.0, s, eaves - s * z0 - drop), (0.0, -s, eaves + s * z1 - drop), (0.0, 0.0, flat)]
 
 
-def first(style=0):
+def rooms(left, right, breast=False):
+    """What both layouts have in common. left, right: kind of the room on that side; breast: a chimney on the right too."""
     h = House("cottage_a", levels=((0.0, 2.42), (2.75, 5.0)), splay=0.05)
     L, R, F, B = -4.42, 4.42, -2.92, 2.92
+    look = dict(living=("PAPER_LIVING", "FLOOR_LIVING", "plain"), kitchen=("WALL_KITCHEN", "FLOOR_KITCHEN", "tile"))
+    def room(kind):
+        paper, floor, skirting = look[kind]
+        return h.room(kind, kind, paper, floor, skirting=skirting)
     # --- Ground floor
-    living = h.room("living", "living", "PAPER_LIVING", "FLOOR_LIVING")
-    living.zone((L, -1.35, F, -0.78)).zone((L + 0.42, -1.35, -0.78, 0.78)).zone((L, -1.72, 0.78, B))
+    one = room(left)
+    one.zone((L, -1.35, F, -0.78)).zone((L + 0.42, -1.35, -0.78, 0.78)).zone((L, -1.72, 0.78, B))
     hall = h.room("hall", "hall", "PAPER_HALL", "FLOOR_HALL", space="middle")
     hall.zone((-1.25, 0.0, F, 0.95)).zone((0.0, 0.85, F, -1.95))
-    kitchen = h.room("kitchen", "kitchen", "WALL_KITCHEN", "FLOOR_KITCHEN", skirting="tile")
-    kitchen.zone((0.95, R, F, B))
+    two = room(right)
+    if breast:
+        two.zone((0.95, R - 0.42, F, B)).zone((R - 0.42, R, F, -0.74)).zone((R - 0.42, R, 0.74, B))
+    else:
+        two.zone((0.95, R, F, B))
     bath = h.room("bath", "bathroom", "WALL_BATH", "FLOOR_BATH", low=("TILE_BATH", 1.25), skirting=None)
     bath.zone((-1.62, 0.85, 1.05, B))
     # --- Under the roof
@@ -49,11 +58,17 @@ def first(style=0):
     h.stairs(stair, 0.85, -1.87, np.pi, 0.85, 0.22, 2.75 / 13, 13, left="wall", right="open")
     h.rail((0.0, -1.95), (0.0, 0.70), 1)
     h.rail((0.02, -1.95), (0.85, -1.95), 1, ends=(False, False))
-    h.door(living, hall, -1.30, -0.30, "z", w=0.80, hinge=-1, style="plank")
-    h.door(kitchen, hall, 0.90, -2.42, "z", w=0.82, hinge=1, style="plank")
+    h.door(one, hall, -1.30, -0.30, "z", w=0.80, hinge=-1, style="plank")
+    h.door(two, hall, 0.90, -2.42, "z", w=0.82, hinge=1, style="plank")
     h.door(bath, hall, -0.60, 1.0, "x", w=0.78, hinge=1, style="plank")
     h.door(bed1, landing, -1.30, 0.02, "z", w=0.80, hinge=1, style="plank")
     h.door(bed2, landing, 0.90, 1.28, "z", hinge=1, style="plank", w=0.78)
+    return h, one, two, hall, bath, landing, bed1, bed2, L, R, F, B
+
+
+def first():
+    """The living room at the chimney, the kitchen at the garden door. Placed by hand."""
+    h, living, kitchen, hall, bath, landing, bed1, bed2, L, R, F, B = rooms("living", "kitchen")
     # --- Living room: fire on the gable wall, sofa facing it
     fire = living.on("L", 0.0, "fireplace", gap=0.42, style="stove", w=1.26)
     fire.on("mantel_clock", 0.05, 0.09), fire.on("candlesticks", -0.42, 0.09), fire.on("photo", 0.44, 0.10, 0.2, cell=9), fire.on("ornament", 0.60, 0.08, 0.5, kind="bird")
@@ -111,4 +126,18 @@ def first(style=0):
     return h.build()
 
 
-ALL = [first]
+def second(seed=610):
+    """Lived in the other way round: a kitchen to eat in at the chimney, the living room at the garden door."""
+    h, kitchen, living, hall, bath, landing, bed1, bed2, L, R, F, B = rooms("kitchen", "living", True)
+    furnish.kitchen(h, kitchen, seed + 1, table=4, style="flat", handle="bar", chairs="spindle", lamp="globe")
+    furnish.living(h, living, seed + 2, fire=(R - 0.42, 0.0, -np.pi / 2, 1.22), lamp="globe", arms="square", fire_style="tiled", coffee="glass")
+    h.beams(kitchen, 4), h.beams(living, 4)
+    furnish.hall(h, hall, seed + 3), furnish.landing(h, landing, seed + 4)
+    furnish.bathroom(h, bath, seed + 5)
+    furnish.bedroom(h, bed1, seed + 6, w=1.50, style="padded", duvet="DUVET_B", lamp="globe")
+    furnish.bedroom(h, bed2, seed + 7, w=1.35, style="slat", duvet="DUVET_A", lamp="paper", work=True)
+    h.curtain(living, "CURTAIN_A"), h.curtain(kitchen, "CURTAIN_C", wide=0.14), h.curtain(bed1, "CURTAIN_B", wide=0.0), h.curtain(bed2, "CURTAIN_B", wide=0.0), h.curtain(bath, "CURTAIN_C", wide=0.12)
+    return h.build()
+
+
+ALL = [second, first]

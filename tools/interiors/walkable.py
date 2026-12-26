@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 STEP = 0.03
-BODY = 0.35                 # the player's capsule and a little air
+BODY = 0.325                # the capsule of the player has 0.32
 CLIMB = 0.40
 
 
@@ -24,7 +24,7 @@ def field(h, s):
         dx, dz = X - x, Z - z
         u, v = dx * c - dz * n, dx * n + dz * c
         solid |= (np.abs(u) < hx) & (np.abs(v) < hz)
-    low = np.ones(X.shape, bool)
+    low, floor = np.ones(X.shape, bool), np.zeros(X.shape, bool)
     for z in zs:
         inside = np.ones(X.shape, bool)
         for i in range(len(z.poly)):
@@ -32,12 +32,13 @@ def field(h, s):
             d = (b - a) / np.linalg.norm(b - a)
             inside &= -(Z - a[1]) * d[0] + (X - a[0]) * d[1] < 0.01
         low &= ~(inside & (z.top(X, Z) - y0 > 1.80))
+        floor |= inside
     for f in h.flights:
         q = np.stack([X, np.full(X.shape, y0), Z, np.ones(X.shape)], -1) @ f["M"].T
         on = (q[..., 0] > 0) & (q[..., 0] < f["width"]) & (q[..., 2] < -f["going"] * 1.5) & (q[..., 2] > -f["going"] * (f["n"] - 1) - 0.02)
         solid |= on if s == 0 else False
         if s > 0:
-            solid |= on & (q[..., 2] > -f["going"] * (f["n"] - 1.5))
+            solid |= on & ~floor & (q[..., 2] > -f["going"] * (f["n"] - 1.5))
     doors = np.zeros(X.shape, bool)
     for d in h.doors:
         if d["storey"] == s:

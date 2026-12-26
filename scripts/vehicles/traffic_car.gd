@@ -8,6 +8,8 @@ extends AnimatableBody3D
 signal abandoned(car: TrafficCar)
 
 enum State { DRIVES, STOPS, LEFT }
+## How a driver stops who has seen a machine: at the side, across the road, or after going back a little.
+enum Manner { ASIDE, ACROSS, BACK }
 
 ## Metres a second squared: pulling away, braking as one does, and as hard as it goes.
 const GO := 1.7
@@ -16,12 +18,16 @@ const HARD := 7.0
 ## Seconds he keeps behind the one in front, and metres when both stand.
 const HEADWAY := 1.4
 const STAND := 2.6
-## The model with an inside is shown up to this distance from the camera.
-const NEAR := 42.0
+## Metres he goes back before he gives up, how fast, and how far the car turns across the road (radians).
+const RETREAT := 13.0
+const BACKWARDS := 4.8
+const SKEW := 0.55
+## The model with an inside is shown up to this distance from the camera (LOW, MEDIUM, HIGH, ULTRA).
+const NEAR: Array[float] = [24.0, 42.0, 55.0, 70.0]
 ## The same for one that stands with its door open: that shows from farther away.
-const NEAR_OPEN := 75.0
+const NEAR_OPEN: Array[float] = [48.0, 75.0, 90.0, 110.0]
 ## From here on the coarsest one will do.
-const SPECK := 130.0
+const SPECK: Array[float] = [75.0, 130.0, 190.0, 260.0]
 
 var kind: CarKind
 var look: CarLook
@@ -42,6 +48,8 @@ var waits := false
 var claim := Vector3.INF
 var waited := 0.0
 var unseen := 0.0
+## How much faster than usual its driver wants to go.
+var hurry := 1.0
 var lights := false
 ## Which door stands open, 0..1.
 var door := 0.0
@@ -51,6 +59,11 @@ var along := 0.0
 
 var _aside := 0.0
 var _aside_goal := 0.0
+var _skew := 0.0
+var _skew_goal := 0.0
+## Seconds until the driver reacts, INF when he has seen nothing; and metres he still goes back.
+var _fright := INF
+var _retreat := 0.0
 var _clock := 0.0
 var _change := 0.0
 var _wheels: Array[CarWheel] = []
@@ -94,6 +107,11 @@ func start(on: TrafficWay, begin: float) -> void:
 	speed = begin
 	_aside = 0.0
 	_aside_goal = 0.0
+	_skew = 0.0
+	_skew_goal = 0.0
+	_fright = INF
+	_retreat = 0.0
+	hurry = 1.0
 	door = 0.0
 	gap = INF
 	person = INF
@@ -105,9 +123,23 @@ func start(on: TrafficWay, begin: float) -> void:
 	reset_physics_interpolation()
 
 
+## Begins from where it is parked at the kerb. False: this way does not pass there.
+func pull_out(on: TrafficWay, from: Transform3D) -> bool:
+	start(on, 0.0)
+	var axle := from * Vector3(0.0, 0.0, kind.shape.front_axle)
+	var where := on.locate(axle, along, 40.0, 4.0)
+	if where.x == INF or where.x < along:
+		return false
+	along = where.x
+	on.kerb = Vector2(where.y, along + 0.5)
+	_stand()
+	reset_physics_interpolation()
+	return true
+
+
 ## More road ahead; what lies behind is forgotten.
 func go_on(points: PackedVector3Array, fast: PackedFloat32Array) -> void:
-	along -= way.extend(points, fast, along - kind.shape.wheelbase() - 12.0)
+	along -= way.extend(points, fast, along - kind.shape.wheelbase() - RETREAT - 6.0)
 
 
 ## Metres of road that are still known ahead.
@@ -125,13 +157,29 @@ func front() -> float:
 	return along + kind.shape.size.z * 0.5 + kind.shape.front_axle
 
 
-## The driver has seen something no one should stay near. room: metres to the edge of the road.
-func flee(room: float) -> void:
-	if state != State.DRIVES:
+## The driver has seen something no one should stay near, and his foot is on the brake after so many
+## seconds. room: metres to the edge of the road.
+func flee(room: float, manner := Manner.ASIDE, after := 0.0) -> void:
+	if state != State.DRIVES or is_scared():
 		return
-	state = State.STOPS
-	_aside_goal = clampf(room - kind.shape.size.x * 0.5 + 0.25, 0.0, 1.4)
+	_fright = after
+	_aside_goal = 0.0
+	match manner:
+		Manner.ASIDE:
+			_aside_goal = clampf(room - kind.shape.size.x * 0.5 + 0.25, 0.0, 1.4)
+		Manner.ACROSS:
+			_skew_goal = SKEW * (0.55 + 0.45 * fposmod(id * 0.31, 1.0))
+		Manner.BACK:
+			_retreat = RETREAT
 	_keeps_door = id % 4 != 0
+
+
+func is_scared() -> bool:
+	return _fright < INF
+
+
+func _stop_now() -> void:
+	state = State.STOPS
 	if speed > 7.0:
 		Sfx.play_3d(&"tyre_skid", global_position)
 
@@ -157,7 +205,7 @@ func describe() -> WorldObject:
 
 ## Whether its brake lamps are lit.
 func is_stopping() -> bool:
-	return _change < -0.6 or (state == State.DRIVES and speed < 0.1)
+	return (_change < -0.6 and speed > -0.05) or (state == State.DRIVES and speed < 0.1)
 
 
 ## Its driver, to sit on in a car that is no longer one of the traffic; null when he cannot be seen.
@@ -178,10 +226,17 @@ func is_empty() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
+	if state == State.DRIVES and is_scared():
+		_fright -= delta
+		if _fright <= 0.0:
+			_stop_now()
 	match state:
 		State.DRIVES, State.STOPS:
-			_drive(delta)
-			if state == State.STOPS and speed <= 0.0:
+			if state == State.STOPS and speed <= 0.0 and _retreat > 0.0:
+				_go_back(delta)
+			else:
+				_drive(delta)
+			if state == State.STOPS and speed <= 0.0 and _retreat <= 0.0:
 				_climb_out()
 		State.LEFT:
 			var goal := 1.0 if _clock < 1.6 or _keeps_door else 0.0
@@ -207,6 +262,21 @@ func _drive(delta: float) -> void:
 	gap = maxf(gap - (speed - leading) * delta, 0.1)
 	person = maxf(person - speed * delta, 0.0)
 	_aside = move_toward(_aside, _aside_goal, delta * minf(speed * 0.18, 1.5))
+	if state == State.STOPS:
+		_skew = move_toward(_skew, _skew_goal, delta * minf(speed * 0.10, 0.75))
+	_stand()
+
+
+## Backwards, away from what he has seen, until he loses heart.
+func _go_back(delta: float) -> void:
+	_change = -1.0
+	speed = maxf(speed - 2.6 * delta, -minf(BACKWARDS, sqrt(2.0 * 5.0 * maxf(_retreat, 0.02))))
+	var step := maxf(speed * delta, kind.shape.wheelbase() + 0.6 - along)
+	along += step
+	_retreat += step
+	if _retreat < 0.05 or step > -0.0001:
+		_retreat = 0.0
+		speed = 0.0
 	_stand()
 
 
@@ -216,11 +286,11 @@ func _wish() -> float:
 	if person < INF:
 		# However late somebody steps into the road: harder than any real car if it has to be.
 		return -maxf(HARD * 0.8, speed * speed / (2.0 * maxf(person - 0.9, 0.05)))
-	var push := GO * (1.0 - pow(speed / way.top_at(along), 4.0))
+	var push := GO * hurry * (1.0 - pow(speed / (way.top_at(along) * hurry), 4.0))
 	if gap < 200.0:
 		var keep := STAND + maxf(speed * HEADWAY + speed * (speed - leading) / (2.0 * sqrt(GO * EASY)), 0.0)
 		push -= GO * pow(keep / maxf(gap, 0.3), 2.0)
-	return clampf(push, -HARD, GO)
+	return clampf(push, -HARD, GO * hurry)
 
 
 ## Both axles on the lane, all wheels on the ground.
@@ -236,7 +306,7 @@ func _stand() -> void:
 	var up := Game.world.get_normal(middle.x, middle.z)
 	if up.y < 0.85:
 		up = Vector3.UP
-	var turn := Basis.looking_at(ahead, up)
+	var turn := Basis.looking_at(ahead.rotated(up, _skew) if _skew != 0.0 else ahead, up)
 	# The model's origin lies where its axles say.
 	global_transform = Transform3D(turn, rear - turn * Vector3(0.0, 0.0, s.rear_axle))
 	if _model and _model.visible:
@@ -295,7 +365,8 @@ func leave_now(foot: Vector3, clear: float) -> void:
 ## The model with doors, wheels and driver near the camera, the parked one farther away.
 func show_for(eye: Vector3) -> void:
 	var far := eye.distance_to(global_position)
-	var near := far < (NEAR if door < 0.05 else NEAR_OPEN) + (6.0 if _model and _model.visible else 0.0)
+	var level := Settings.level()
+	var near := far < (NEAR if door < 0.05 else NEAR_OPEN)[level] + (6.0 if _model and _model.visible else 0.0)
 	if near and _model == null:
 		_model = CarModel.new()
 		_model.setup(look, _wheels)
@@ -313,7 +384,7 @@ func show_for(eye: Vector3) -> void:
 	if _driver:
 		_driver.visible = near
 	_far.visible = not near
-	_far.mesh = look.still if far < SPECK else look.speck
+	_far.mesh = look.still if far < SPECK[level] else look.speck
 	_hear(far)
 
 
@@ -328,7 +399,7 @@ func _process(_delta: float) -> void:
 	_model.pedal = clampf(_change / GO, 0.0, 1.0)
 	_model.gear = 1 + int(speed / 6.5) if speed > 0.2 else 0
 	_model.rain = Game.weather.get_rain()
-	_model.lamps = Vector4(1.0 if lights else 0.0, (0.35 if lights else 0.0) + (0.65 if is_stopping() else 0.0), 0.0, 0.0)
+	_model.lamps = Vector4(1.0 if lights else 0.0, (0.35 if lights else 0.0) + (0.65 if is_stopping() else 0.0), 1.0 if speed < -0.05 else 0.0, 0.0)
 
 
 func _revs() -> float:

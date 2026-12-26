@@ -38,7 +38,7 @@ def rooms(layout, seed):
     bed3 = h.room("bed3", "bedroom", "PAPER_LIVING", "FLOOR_BED")
     bed3.zone((L, -2.20, F, -0.15))
     bed4 = h.room("bed4", "bedroom", "PAPER_BED2", "FLOOR_BED")
-    bed4.zone((L, -2.20, -0.05, 2.05)).zone((L, -1.40, 2.05, B))
+    bed4.zone((L, -2.20, -0.05, B)).zone((-2.20, -1.40, 2.05, B))
     h.fit_openings({0: -1})
     k.stairs(stairs, S, 0.0, zs, going, rise, n, wall=1)
     k.rail(S, za + 0.05, S, zt - 0.05), h.rail((S, za + 0.05), (0.0, za + 0.05), 1, ends=(False, False))

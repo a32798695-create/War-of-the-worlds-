@@ -76,8 +76,8 @@ func is_empty() -> bool:
 ## Colours, pictures and roughness of all finishes for one house: its style and its own choices in it.
 func dress(style: String, seed_: int) -> PackedVector4Array:
 	var data := (shared("finishes") as WorldTables).data
-	var rows: PackedFloat32Array = (data["fixed"] as PackedFloat32Array).duplicate()
-	var choices: PackedFloat32Array = data["style_" + style]
+	var rows := InteriorStore.floats(data, "fixed")
+	var choices := InteriorStore.floats(data, "style_" + style)
 	var index: Array = data["styles"][style]
 	var slots: Array = data["slots"]
 	var random := RandomNumberGenerator.new()

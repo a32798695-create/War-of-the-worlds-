@@ -69,3 +69,26 @@ func test_looks_round_the_bend_and_behind() -> void:
 	check(car.global_position.z > 1.0, "but it did go back as far as it could: %.1f m" % car.global_position.z)
 	await _drive(3.0, 1.0)
 	check(car.global_position.z < 1.0, "and may leave to the front")
+
+
+## Thrown sideways it goes where its nose does not point: who is there is told, and who stands before
+## its nose is not bothered.
+func test_asks_for_room_where_it_slides() -> void:
+	await lay()
+	for angle: float in [60.0, 90.0, 125.0, -75.0]:
+		await bring(load("res://resources/vehicles/car_a.tres") as CarKind, Vector3.ZERO, deg_to_rad(angle))
+		car.linear_velocity = Vector3(0.0, 0.0, -14.0)
+		await wait_physics(1)
+		_watch = CarWatch.new()
+		people.found = 0
+		people.stand.assign([Vector3(0.4, 0.0, -16.0)])
+		_watch.look(car, 1.0)
+		check(people.found > 0 and car.held == 1.0, "at %.0f degrees: whoever stands where it slides to is told" % angle)
+		_watch = CarWatch.new()
+		people.found = 0
+		people.stand.assign([car.global_transform * Vector3(0.0, 0.0, -14.0)])
+		if absf(cos(deg_to_rad(angle))) < 0.3:
+			_watch.look(car, 1.0)
+			check(people.found == 0 and car.held == 0.0, "at %.0f degrees: not who stands before its nose" % angle)
+		people.stand.clear()
+		car.queue_free()
