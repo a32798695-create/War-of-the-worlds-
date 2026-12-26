@@ -115,7 +115,11 @@ The player takes over one of the valley's own machines; there is no second model
   whole valley); with `--pictures=/abs/folder` it takes pictures. All of it goes through stick, key, mouse and touch events.
 - **Costs** (25 December, medians on a busy computer): script for two steps and one picture 0.40 to 0.54 ms, 0.35 of
   it the machine itself. Whole frames at MEDIUM, 1024 x 461: behind 237 to 272 draws and 0.25 to 0.39 M triangles, crown
-  160 to 204 and 0.19 to 0.39 M, cinema 187 to 255 and 0.32 to 0.46 M; video memory 417 to 444 MB.
+  160 to 204 and 0.19 to 0.39 M, cinema 187 to 255 and 0.32 to 0.46 M; video memory 417 to 444 MB. Four machines in the
+  last picture of a march: 181 draws, 0.25 M triangles, 424 MB. The video memory a picture tool reports after minutes without
+  drawing is too high (upload buffers); 15 minutes of play that are drawn ended at 449 MB.
+- **Cars** (26 December, five minutes on foot in the quiet valley): 3.3 drive at a time; 109 braked, 187 m away
+  (129 to 239), and stood 1.5 s later; their drivers ran 19 m in 5 s. In a march nobody drives.
 
 ### Simplified on purpose
 - The machine is steered, not simulated: feet choose their places and never slide, but nothing can trip it or push it over.
