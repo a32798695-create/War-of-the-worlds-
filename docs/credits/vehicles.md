@@ -9,7 +9,8 @@ shapes of the late nineties without a maker, a badge or a type name, and no real
 | Parked cars: saloon, hatchback, estate, pickup, van, utility vehicle, wreck (`models/world/kit/vehicles.res`) | `tools/world/kit/vehicles.py`, `cars.py`, `carbody.py`, `sheets.py`, `thinning.py` |
 | The same cars for driving, with an inside (`models/vehicles/*.res`, `*_shape.tres`) | `tools/vehicles/build.py`, `cabin.py`, `afar.py`, `pack.gd` |
 | Seats, dials, levers and trim (`textures/vehicles/cabin_tiles.png`, `cabin_controls.png`) | `tools/vehicles/textures.py` |
-| Smoke, dust, spray and the shine of lamps | drawn with the pictures and shaders of the machines (`textures/tripod/machine_puffs.webp`, see `machine.md`) |
+| Smoke, dust and spray | drawn with the pictures and the shader of the machines (`textures/tripod/machine_puffs.webp`, see `machine.md`) |
+| Shine of lamps and their light on the road | drawn by `shaders/vehicles/car_glow.gdshader`, no picture |
 | Sounds the cars call for | `audio/`, see the notes of the sound team |
 
 - **Figures on the dials.** Barlow Condensed, Copyright 2017 The Barlow Project Authors, SIL Open Font
