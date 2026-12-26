@@ -10,8 +10,12 @@ var menu: UiMainMenu
 var asked: Array[String] = []
 
 
+## Of this run alone: other runs at the same time must not write into it.
+var _file := "user://test_modes_%d.cfg" % OS.get_process_id()
+
+
 func before_each() -> void:
-	Settings.path = "user://test_settings.cfg"
+	Settings.path = _file
 	for side in [HUMAN, TRIPOD]:
 		SavedSession.clear(side)
 	Game.choose_mode(Game.Mode.HUMAN)
@@ -23,6 +27,7 @@ func after_each() -> void:
 	for side in [HUMAN, TRIPOD]:
 		SavedSession.clear(side)
 	Game.choose_mode(Game.Mode.HUMAN)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_file))
 	await stop()
 
 
