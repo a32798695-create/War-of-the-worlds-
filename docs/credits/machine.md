@@ -14,6 +14,7 @@ were not opened.
 | Lamp cone and stones: `beam_cone.obj`, `stone.obj` | `tools/tripod/make_fx_meshes.py` |
 | Rings of the scan and the stomp | built and drawn in code: `scripts/tripod/player/machine_wave.gd`, `shaders/tripod/machine_sweep.gdshader` |
 | Goals and lines of the march | written for the game: `scripts/tripod/story/machine_lines.gd` |
+| Signal rockets, columns of smoke and steam | drawn with the effects above: `scripts/tripod/story/machine_beacons.gd`, `machine_columns.gd` |
 | All 55 sounds in `audio/tripod/` and `audio/banks/tripod.tres` | `tools/tripod/make_sounds.py` on the synthesis toolkit `tools/audio/synth.py` |
 
 - **Design.** A foundry bell hung in a spider's frame: three trussed legs with knees

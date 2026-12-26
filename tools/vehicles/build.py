@@ -3,7 +3,8 @@
   /opt/art/bin/python tools/vehicles/build.py [car_a ...]
 
 For every kind: the body with doors, wheels and lamps as parts, the glass one can look through, the
-inside, a plain body for traffic and the shape that throws the shadow. Written to
+inside, the same with a tenth of the corners for cars some way off, two plain bodies for far away
+(afar.py) and the shape that throws the shadow. Written to
 models/vehicles/<name>.res by pack.gd, with the measures the game needs in <name>_shape.tres."""
 import os
 import sys
@@ -17,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, "tools", "world", "kit"), os.path.join(ROOT, "tools", "world")]
 
+import afar
 import cabin
 import cars
 import meshpack
@@ -367,7 +369,13 @@ def build(name):
     sky = np.clip(0.10 + 1.05 * sky, 0, 1)
     shadow = plain(name)
     out = {"car": [surface(body, body_shade), surface(m.cabin, sky, sun), surface(glass, np.ones(len(glass) * 3))], "shadow": [surface(shadow, np.ones(len(shadow) * 3))]}
-    print(f"{name:8s} body {len(body)}, inside {len(m.cabin)}, glass {len(glass)}, shadow {len(shadow)} triangles, {time.time() - t:.1f} s", flush=True)
+    body2, inside2, glass2 = afar.middle(m, from_kit, halves, off_middle, turned)
+    sky, sun = light(inside2, body2.pick(~np.isin(body2.code, [CODE["WIRE"]])))
+    out["middle"] = [surface(body2, shade_of(body2, (glass2,))), surface(inside2, np.clip(0.10 + 1.05 * sky, 0, 1), sun), surface(glass2, np.ones(len(glass2) * 3))]
+    still, speck = afar.still(name, 1, from_kit), afar.still(name, 2, from_kit)
+    out["still"], out["speck"] = [surface(still, shade_of(still))], [surface(speck, shade_of(speck))]
+    count = lambda *q: "+".join(str(len(x)) for x in q)
+    print(f"{name:8s} near {count(body, m.cabin, glass)}, middle {count(body2, inside2, glass2)}, still {len(still)}, speck {len(speck)}, shadow {len(shadow)} triangles, {time.time() - t:.1f} s", flush=True)
     return m, out
 
 

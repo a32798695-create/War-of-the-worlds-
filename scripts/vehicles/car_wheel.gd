@@ -24,6 +24,9 @@ const FULL := 3.0
 const WALL := 0.09
 ## What wheels stand on: ground, houses, and things that lie about.
 const MASK := 1 | 2
+## No spring presses harder than this many times what the wheel carries at rest, however hard the car
+## comes down or however long a step of the physics is.
+const HEAVIEST := 9.0
 
 # --- Made once ---------------------------------------------------------------------------------
 
@@ -69,6 +72,7 @@ var slide := 0.0
 var strain := 0.0
 
 var _bend := Vector2.ZERO
+var _most := INF
 var _rays: Array[PhysicsRayQueryParameters3D] = []
 
 
@@ -90,6 +94,7 @@ func set_spring(carried: float, beat: float, damping: float, rise: float) -> voi
 	damper = 2.0 * damping * carried * turn
 	droop = 9.81 / (turn * turn)
 	bump = rise
+	_most = carried * 9.81 * HEAVIEST
 
 
 func reset() -> void:
@@ -153,7 +158,7 @@ func press(height: float, step: float) -> void:
 	var end := lift - bump * 0.5
 	if end > 0.0:
 		push += spring * 12.0 * end * end / bump
-	load = maxf(push, 0.0)
+	load = clampf(push, 0.0, _most)
 
 
 ## What the tyre does to the car, in newton. velocity: of the car where the wheel touches;

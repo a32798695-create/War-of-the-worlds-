@@ -22,7 +22,6 @@ const SIGHT := 240.0
 
 var cars: Array[TrafficCar] = []
 
-var _parked: WorldMeshLibrary
 var _graph: RoadGraph
 var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _rng := RandomNumberGenerator.new()
@@ -50,7 +49,6 @@ func _ready() -> void:
 
 func prepare() -> void:
 	_rng.seed = 4711
-	_parked = load("res://models/world/kit/vehicles.res") as WorldMeshLibrary
 	_graph = Game.world.get_road_graph()
 	if _graph == null:
 		return
@@ -212,10 +210,15 @@ func _open_near(here: Vector3, most: int) -> void:
 func hand_over(id: int) -> TrafficCar:
 	for car in cars:
 		if car.id == id and car.is_empty():
-			cars.erase(car)
-			_ends.erase(car)
+			let_go(car)
 			return car
 	return null
+
+
+## Somebody runs into it: it is no longer a car of the traffic.
+func let_go(car: TrafficCar) -> void:
+	cars.erase(car)
+	_ends.erase(car)
 
 
 func may_drive() -> bool:
@@ -251,7 +254,7 @@ func _set_out(here: Vector3) -> void:
 
 func bring(object: int, model: StringName) -> TrafficCar:
 	var car := TrafficCar.new()
-	car.dress_up(fleet.get_look(model), _parked.mesh(model), object)
+	car.dress_up(fleet.get_look(model), object)
 	add_child(car)
 	cars.append(car)
 	_ends[car] = Vector2i(-1, -1)
@@ -320,8 +323,7 @@ func give_back(car: TrafficCar, at: Transform3D) -> void:
 
 
 func drop(car: TrafficCar) -> void:
-	cars.erase(car)
-	_ends.erase(car)
+	let_go(car)
 	car.queue_free()
 
 

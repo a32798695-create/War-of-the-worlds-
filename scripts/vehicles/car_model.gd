@@ -7,6 +7,8 @@ extends Node3D
 
 ## A door is open this far.
 const DOOR := 1.12
+## Farther than this from the camera, in metres, nobody misses what the coarser model leaves out.
+const FINE := 12.0
 ## From this speed on nobody can count the spokes, turns of the wheel in radians a second.
 const BLURRED := 42.0
 
@@ -28,6 +30,8 @@ var rain := 0.0
 var clear := 1.0
 ## Where it was dented, and how deep. At most three.
 var dents := PackedVector4Array()
+## The car the player drives shows everything at any distance.
+var is_own := false
 
 var look: CarLook
 var _all: MeshInstance3D
@@ -93,7 +97,20 @@ func _read() -> void:
 		_is[i + 8] = w.angle
 
 
+## The finer model near the camera, the coarser one farther away.
+func _choose() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var far := camera.global_position.distance_to(global_position)
+	var fine := is_own or far < (FINE + 1.5 if _all.mesh == look.body else FINE)
+	var mesh := look.body if fine else look.middle
+	if _all.mesh != mesh:
+		_all.mesh = mesh
+
+
 func _process(delta: float) -> void:
+	_choose()
 	var share := Engine.get_physics_interpolation_fraction()
 	var now := PackedFloat32Array()
 	now.resize(12)

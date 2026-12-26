@@ -20,6 +20,8 @@ const STAND := 2.6
 const NEAR := 42.0
 ## The same for one that stands with its door open: that shows from farther away.
 const NEAR_OPEN := 75.0
+## From here on the coarsest one will do.
+const SPECK := 130.0
 
 var kind: CarKind
 var look: CarLook
@@ -53,6 +55,7 @@ var _clock := 0.0
 var _change := 0.0
 var _wheels: Array[CarWheel] = []
 var _model: CarModel
+## The same in one piece, for a look from farther away.
 var _far: MeshInstance3D
 var _driver: PersonFigure
 var _motor: AudioStreamPlayer3D
@@ -60,7 +63,7 @@ var _roll: AudioStreamPlayer3D
 var _keeps_door := true
 
 
-func dress_up(of: CarLook, parked: Mesh, object: int) -> void:
+func dress_up(of: CarLook, object: int) -> void:
 	look = of
 	kind = of.kind
 	id = object
@@ -77,7 +80,7 @@ func dress_up(of: CarLook, parked: Mesh, object: int) -> void:
 	for i in 4:
 		_wheels.append(CarWheel.new(s.hub(i), s.wheel_radius, [] as Array[RID]))
 	_far = MeshInstance3D.new()
-	_far.mesh = parked
+	_far.mesh = of.still
 	_far.visibility_range_end = 480.0
 	add_child(_far)
 	if object >= 0:
@@ -150,6 +153,20 @@ func describe() -> WorldObject:
 	out.size = kind.shape.size
 	out.place = global_transform
 	return out
+
+
+## Whether its brake lamps are lit.
+func is_stopping() -> bool:
+	return _change < -0.6 or (state == State.DRIVES and speed < 0.1)
+
+
+## Its driver, to sit on in a car that is no longer one of the traffic; null when he cannot be seen.
+func take_driver() -> PersonFigure:
+	var figure := _driver
+	_driver = null
+	if figure:
+		remove_child(figure)
+	return figure
 
 
 ## Whether its driver is gone.
@@ -296,6 +313,7 @@ func show_for(eye: Vector3) -> void:
 	if _driver:
 		_driver.visible = near
 	_far.visible = not near
+	_far.mesh = look.still if far < SPECK else look.speck
 	_hear(far)
 
 
@@ -310,8 +328,7 @@ func _process(_delta: float) -> void:
 	_model.pedal = clampf(_change / GO, 0.0, 1.0)
 	_model.gear = 1 + int(speed / 6.5) if speed > 0.2 else 0
 	_model.rain = Game.weather.get_rain()
-	var stops := _change < -0.6 or (state == State.DRIVES and speed < 0.1)
-	_model.lamps = Vector4(1.0 if lights else 0.0, (0.35 if lights else 0.0) + (0.65 if stops else 0.0), 0.0, 0.0)
+	_model.lamps = Vector4(1.0 if lights else 0.0, (0.35 if lights else 0.0) + (0.65 if is_stopping() else 0.0), 0.0, 0.0)
 
 
 func _revs() -> float:
