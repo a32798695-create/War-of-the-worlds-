@@ -7,8 +7,10 @@ extends RefCounted
 
 ## Share of a tree's height at which its crown begins.
 const BEGINS := 0.2
-## Trees farther from the camera than this do not hide a machine.
+## Trees farther from the camera than this do not hide a machine, whose bell and shoulders are so
+## wide to either side.
 const MATTERS := 40.0
+const WIDE := 13.0
 ## Metres round the place that are asked for, metres it may move and seconds that may pass until
 ## the next question.
 const ASKS := 46.0
@@ -42,7 +44,7 @@ func is_in(at: Vector3, room := 1.5) -> bool:
 	return false
 
 
-## 0 .. 1: how much of the view towards a point the crowns near the camera cover.
+## 0 .. 1: how much of a machine whose middle is there is hidden behind the crowns near the camera.
 func covers(from: Vector3, to: Vector3) -> float:
 	var way := Vector2(to.x - from.x, to.z - from.z)
 	var far := way.length()
@@ -64,7 +66,8 @@ func covers(from: Vector3, to: Vector3) -> float:
 		var y := lerpf(from.y, to.y, clampf(along / far, 0.0, 1.0))
 		if y < lerpf(trees[i + 3], trees[i + 4], BEGINS) or y > trees[i + 4]:
 			continue
-		sum += (1.0 - beside / wide * 0.5) * clampf(1.6 * wide / maxf(along, 1.0), 0.0, 1.0)
+		# As wide as the tree looks from here, against the machine behind it.
+		sum += (1.0 - beside / wide * 0.5) * clampf(wide * far / (WIDE * maxf(along, 1.0)), 0.0, 1.0)
 	return minf(sum, 1.0)
 
 

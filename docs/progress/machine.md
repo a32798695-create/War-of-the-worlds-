@@ -1,6 +1,6 @@
 # Machine team: working notes
 
-Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the ownership table in ARCHITECTURE.md.
+Branch `v2/tripod`. Everything in the Machine row of the ownership table in ARCHITECTURE.md.
 
 ## How it fits together
 - `MachineDirector` (scene `machine_director.tscn`) owns all machines and one `MachineEmergence` per event, the shared
@@ -93,7 +93,8 @@ The player takes over one of the valley's own machines; there is no second model
 - **Story**: walk, call, town, works, light, others, note, then `Game.end_session(&"done")`. Every goal has more than
   one way and a patience of its own, so nobody can get stuck. `Game.stats`: people, evacuated, taken, left, warned, time,
   distance, steps, houses, burnt, others.
-- **Opening**: a march begins in the street (3.6 s) and before the waking machine (4.2 s), a rising with the waking alone.
+- **Opening**: a march begins among those who run (3.6 s; `MachineCinema.CROWD`: they come towards the camera, the dark
+  machine stands behind them; a street or a window where nobody runs) and before the waking machine (4.2 s), a rising with the waking alone.
   Any new press ends it: key, button, mouse or a finger (`window_input`; the finger that still lies on the glass from the
   menu does not count). A saved game comes back straight into the player's hand.
 - **Lamps** go where the player looks, side by side, as far as they shine (120 m): from the crown always, from behind for
@@ -153,5 +154,5 @@ The player takes over one of the valley's own machines; there is no second model
 ## Tests
 `tools/common/test.sh machine`: emergence (6), crater (1), hunt (8), ten minutes in the real valley (1), walk, budget and solid legs (4),
 smoke ribbon (1), far shadow (2), menu display (1), saved session (1, core); the player's machine: hand (8), ray (5), powers (6),
-signals (5), march and views (13). Paths are awaited after every tick, so a busy computer changes
+signals (5), march and views (13), film camera (3). Paths are awaited after every tick, so a busy computer changes
 nothing.
