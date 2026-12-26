@@ -69,3 +69,17 @@ func test_a_walk_is_seen_from_many_sides() -> void:
 	check(kinds.size() >= 4, "%d cuts in 80 s: %s" % [cinema.cuts, kinds])
 	check(cinema.cuts <= 24, "and none in a hurry")
 	check(lost < looks * 0.03, "the machine is out of the picture %.1f %% of the time" % (100.0 * lost / looks))
+
+
+func test_the_end_has_everybody_in_the_picture() -> void:
+	var seen := 0
+	for k in 8:
+		var cinema := _camera(MachineCinema.LAST)
+		cinema._rng.seed = 40 + k
+		for angle: float in [0.4, 2.3, 4.4]:
+			cinema.others.append(cinema.ground + Vector3(cos(angle), 0.0, sin(angle)) * 125.0 + Vector3.UP * 31.0)
+		cinema.advance(STEP)
+		check(_in_picture(cinema, cinema.ground.lerp(cinema.crown, 0.5)), "the player's own machine")
+		for other in cinema.others:
+			seen += 1 if _in_picture(cinema, other) else 0
+	check(seen >= 20, "and %d of 24 others" % seen)

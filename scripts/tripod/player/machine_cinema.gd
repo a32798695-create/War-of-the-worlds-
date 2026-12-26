@@ -17,8 +17,8 @@ const RIDE := &"ride"
 const KINDS: Array[StringName] = [CROWD, STREET, WINDOW, SLOPE, FOOT, AIR, RIDE]
 ## A march begins among the people in the street.
 const FIRST: Array[StringName] = [CROWD, CROWD, STREET, WINDOW]
-## The end of a march is seen from above, with everybody in the picture.
-const LAST: Array[StringName] = [AIR]
+## The end of a march is seen from a rise and from above, with everybody in the picture.
+const LAST: Array[StringName] = [SLOPE, AIR]
 ## Seconds one place is kept, and the shortest time when the view is lost.
 const LASTS := Vector2(6.0, 10.0)
 const LEAST := 1.6
@@ -62,6 +62,8 @@ var crown := Vector3.ZERO
 var velocity := Vector3.ZERO
 var heading := 0.0
 var feet: Array[Vector3] = []
+## The middles of others that stand with it, when they shall be in the picture too.
+var others := PackedVector3Array()
 ## Nobody may stand closer to the middle than this, metres: the ground opens there.
 var keep_off := 0.0
 
@@ -156,9 +158,9 @@ func _stand() -> Vector3:
 	return _place.at
 
 
-func _target() -> Vector3:
+func _target(one := _place) -> Vector3:
 	# Close to a foot one looks up the leg, from far away at the whole machine.
-	return ground.lerp(crown, _place.share) + velocity * 0.5
+	return ground.lerp(crown, one.share) + velocity * 0.5
 
 
 func _towards(to: Vector3) -> Basis:
@@ -233,7 +235,7 @@ func _propose(wanted: StringName) -> Place:
 			one.fov = 58.0
 		SLOPE:
 			one.at = _on_land(soon + out * maxf(_rng.randf_range(105.0, 170.0), keep_off + 40.0), _rng.randf_range(9.0, 24.0))
-			one.fov = 38.0
+			one.fov = 38.0 if others.is_empty() else 52.0
 			one.share = 0.5
 		FOOT:
 			if feet.is_empty() or keep_off > 0.0:
@@ -286,7 +288,9 @@ func _from_the_air() -> Place:
 	var one := Place.new()
 	one.kind = AIR
 	var angle := _rng.randf() * TAU
-	one.at = _on_land(ground + Vector3(cos(angle), 0.0, sin(angle)) * _rng.randf_range(88.0, 125.0), 0.0)
+	# Farther out when there are others round it.
+	var far := _rng.randf_range(88.0, 125.0) * (1.0 if others.is_empty() else 1.45)
+	one.at = _on_land(ground + Vector3(cos(angle), 0.0, sin(angle)) * far, 0.0)
 	one.at.y = maxf(crown.y, one.at.y + 30.0) + _rng.randf_range(12.0, 38.0)
 	one.fov = 52.0
 	one.share = 0.45
@@ -317,6 +321,13 @@ func _at_a_window(one: Place, soon: Vector3) -> bool:
 		one.at = Vector3(middle.x + best.x, low + clampf(tall * 0.5, 3.6, 9.0), middle.z + best.z)
 		return true
 	return false
+
+
+## Whether something would be in the picture from there, on any phone.
+func _shows(one: Place, what: Vector3) -> bool:
+	var seen := Basis.looking_at(_target(one) - one.at).inverse() * (what - one.at)
+	var half := tan(deg_to_rad(one.fov * 0.5)) * -seen.z
+	return seen.z < -1.0 and absf(seen.x) < half * 1.7 and absf(seen.y) < half * 0.9
 
 
 ## How good a place is. -INF: impossible.
@@ -358,6 +369,8 @@ func _judge(one: Place) -> void:
 		score += 0.8
 	elif one.kind == FOOT:
 		score += 0.6
+	for other in others:
+		score += 1.2 if _shows(one, other) and _sees(p, other) else 0.0
 	# Never the same twice, and never from nearly the same side.
 	var last := _recent.find(one.kind)
 	score -= [3.0, 1.4, 0.7][last] if last >= 0 else 0.0

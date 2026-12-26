@@ -107,6 +107,7 @@ func test_strides_carry_it_on_without_the_stick() -> void:
 
 func test_a_scan_counts_what_is_there() -> void:
 	_take()
+	street.gather(Vector3(40, 0, 60), 12, 6.0)
 	var other := director.spawn_machine(Vector3(120, 0, 0))
 	var found := [-1, 0.0]
 	var note := func(_m: Node3D, _at: Vector3, radius: float, many: int) -> void:
@@ -118,12 +119,46 @@ func test_a_scan_counts_what_is_there() -> void:
 	for i in 150:
 		powers.advance(STEP)
 	Events.machine_scanned.disconnect(note)
-	check_eq(found[0], powers.count_around(machine.global_position, MachinePowers.SCAN_REACH), "it finds what is there")
-	check(found[0] >= 1 and other != null, "at least the other machine")
+	check(found[0] >= 1 and other != null, "it finds the other machine")
+	check_eq(found[0], 1 + street.people.size(), "and everybody who is there")
 	check_near(found[1], MachinePowers.SCAN_REACH, 0.1, "as far as the light has run")
 	check(powers.is_scan_known(), "for a while it is known")
 	powers.advance(MachinePowers.SCAN_LASTS)
 	check(not powers.is_scan_known(), "and then forgotten")
+
+
+## Cars as plain places.
+class Cars:
+	extends VehicleProvider
+
+	func get_vehicles() -> Array[Node3D]:
+		var out: Array[Node3D] = []
+		out.assign(get_children())
+		return out
+
+
+func test_the_scan_lays_a_light_on_every_car() -> void:
+	_take()
+	var cars := Cars.new()
+	add_child(cars)
+	Game.vehicles = cars
+	for x: float in [60.0, 150.0, 900.0]:
+		var car := Node3D.new()
+		cars.add_child(car)
+		car.position = machine.global_position + Vector3(x, 0.0, 0.0)
+	check(powers.start_scan(), "it listens")
+	var fx := machine.fx
+	var lights := func(seconds: float) -> int:
+		simulate(machine, seconds, func(dt: float) -> void: powers.advance(dt))
+		var before := fx._glow_count
+		powers.show()
+		return fx._glow_count - before
+	check_eq(lights.call(0.1), 0, "nothing before the ring is there")
+	check_eq(lights.call(0.4), 1, "a light on the near car")
+	check_eq(lights.call(0.6), 2, "and on the farther one, not on the one out of reach")
+	check_eq(powers.marks.many, 2, "both are counted")
+	check_eq(lights.call(MachinePowers.SCAN_LASTS), 0, "then they are forgotten")
+	cars.free()
 
 
 func test_people_are_told_before_a_foot_comes_down() -> void:
