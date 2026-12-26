@@ -61,12 +61,17 @@ var strain := 0.0
 var slide := 0.0
 ## Seconds since it last moved.
 var rested := 0.0
+## The hill is too steep for what the engine gives: the brakes hold the car although a pedal is down.
+var is_beaten := false
 
 ## Angle between where the rear wheels point and where they go.
 var _drift := 0.0
 var _expected := Vector3.INF
 var _turn := 0
 var _centre := Vector3.ZERO
+## The way it was last driven, 1 forwards or -1, and whether it stands on its own brakes.
+var _way := 1
+var _stands := false
 
 
 ## Builds the springs, the engine and the solid shapes of a kind.
@@ -138,6 +143,8 @@ func put(at: Transform3D) -> void:
 	angular_velocity = Vector3.ZERO
 	speed = 0.0
 	rested = 0.0
+	_way = 1
+	_stands = false
 	_expected = Vector3.INF
 	steering.reset()
 	engine.reset()
@@ -259,8 +266,6 @@ func _drive_and_brake(step: float) -> PackedFloat32Array:
 	is_backing = wish < 0
 	if stop > 0.05:
 		give = 0.0
-	# Whoever wants nothing stays where he is, on any slope.
-	var hold := give < 0.02 and absf(speed) < 0.35
 	var from := 2 if kind.drive == CarKind.Drive.REAR else 0
 	var to := 2 if kind.drive == CarKind.Drive.FRONT else 4
 	var spinning := 0.0
@@ -269,6 +274,7 @@ func _drive_and_brake(step: float) -> PackedFloat32Array:
 		spinning += wheels[i].spin / (to - from)
 		hold_all += wheels[i].grip * wheels[i].load * wheels[i].radius
 	var torque := engine.work(give, spinning, wish, step)
+	var hold := _holds(give, torque, wish)
 	# A foot that feels when the wheels begin to spin.
 	var most := maxf(hold_all, kind.mass * 0.4) * 1.12
 	torque = clampf(torque, -most, most) * (1.0 - handbrake * 0.7)
@@ -294,6 +300,25 @@ func _drive_and_brake(step: float) -> PackedFloat32Array:
 			use = maxf(use, handbrake * bite * 0.75)
 		out[i + 4] = use
 	return out
+
+
+## Nobody rolls down a hill who does not want to. With no foot on a pedal the car brakes by itself as soon
+## as it stands, or rolls against the way it was driven; and it lets go when the engine pulls harder
+## than the hill.
+func _holds(give: float, torque: float, wish: int) -> bool:
+	var slow := absf(speed) < 0.35
+	is_beaten = false
+	if give > 0.02:
+		_stands = false
+		_way = wish
+		var hill := mass * 9.81 * wheels[2].ahead.y * wheels[2].radius
+		is_beaten = slow and (torque - hill) * wish < 0.0
+		return is_beaten
+	if slow:
+		_stands = true
+	elif absf(speed) > 2.5:
+		_stands = false
+	return _stands or (speed * _way < 0.0 and absf(speed) < 4.0)
 
 
 ## Takes a little of the turn away when the tail comes round faster than the driver steers, and

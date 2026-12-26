@@ -42,7 +42,7 @@ func look(car: Car, delta: float) -> void:
 	if _still > LIES and _over:
 		_begin(car, _upright(car, car.global_position))
 		return
-	var tries := (car.pedal > 0.5 or car.back > 0.5) and car.held < 0.5 and car.engine.running
+	var tries := (car.pedal > 0.5 or car.back > 0.5) and car.held < 0.5 and car.engine.running and not car.is_beaten
 	_held = _held + delta if slow and tries else maxf(_held - delta * 2.0, 0.0)
 	if _held > HANGS:
 		_held = 0.0

@@ -3,10 +3,13 @@ of our own design. A dictionary describes each of them; car() makes the model fo
 at four levels of detail, and, with `drive` set on the kit, the same body in parts for the one that is
 driven (tools/vehicles): then a corner's choice says which part it belongs to."""
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull
 
 from carbody import Shape
 from sheets import Sheet, add_to, along, box, circle, edges, grown, join, rounded, smooth, split, stamp, wall
+from kernel import CODE
 from sheets import P
 from thinning import thin
 
@@ -59,7 +62,7 @@ def _rim(k, r, o, style, n):
     # The lip, then the well with the brake in it.
     k.lathe([(r, o * 0.84), (r * 0.965, o * 0.86), (r * 0.93, o * 0.62)], n, tone["code"], tint=tone["tint"])
     if k.lod == 1:
-        k.lathe([(r * 0.93, o * 0.62), (r * 0.30, o * 0.78), (0.0, o * 0.80)], n, tone["code"], tint=tuple(0.72 * np.array(tone["tint"])))
+        _flat_rim(k, r, o, style, tone)
         return
     k.lathe([(r * 0.93, o * 0.62), (r * 0.90, -o * 0.1)], n, tone["code"], tint=tuple(0.35 * np.array(tone["tint"])), ao=0.6)
     k.lathe([(r * 0.92, -o * 0.1), (r * 0.80, -o * 0.1), (r * 0.80, o * 0.06), (r * 0.36, o * 0.06)], 16, ["RUBBER", "RUBBER", "galvanised"], ao=0.55)
@@ -85,6 +88,20 @@ def _rim(k, r, o, style, n):
         for i in range(5):
             a = (i + 0.5) / 5 * 2 * np.pi
             k.lathe([(0.011, top * 1.02), (0.009, top * 1.12), (0.0, top * 1.12)], 5, "CHROME", hub * 0.74 * np.sin(a), hub * 0.74 * np.cos(a))
+
+
+def _flat_rim(k, r, o, style, tone):
+    """The same spokes without their depth, before a dark well."""
+    k.lathe([(r * 0.94, o * 0.62), (0.0, o * 0.40)], 10, "RUBBER", ao=0.6)
+    count, wide, thin = {"alloy": (5, 0.40, 0.21), "cap": (9, 0.17, 0.13), "steel": (8, 0.26, 0.30)}[style]
+    hub, out = r * (0.34 if style != "steel" else 0.46), r * 0.95
+    top, low = o * 0.84, o * 0.66
+    for i in range(count):
+        a = i / count * 2 * np.pi
+        d, e = np.array([np.sin(a), 0, np.cos(a)]), np.array([np.cos(a), 0, -np.sin(a)])
+        h0, h1 = hub * wide * 1.3, out * thin * 1.1
+        k.face([d * hub * 0.85 - e * h0 + [0, top, 0], d * out - e * h1 + [0, low, 0], d * out + e * h1 + [0, low, 0], d * hub * 0.85 + e * h0 + [0, top, 0]], **tone)
+    k.lathe([(hub, top * 0.98), (0.0, top * 1.08)], 8, tone["code"], tint=tone["tint"])
 
 
 # --- Flank ------------------------------------------------------------------------------------------------
@@ -225,6 +242,8 @@ def car(k, s, wheels=True):
     skin = join(flank, band, *glass)
     if lod < 3:
         skin = thin(skin, *((0.0011, 8.0, 0.0012), (0.004, 14.0, 0.005), (0.03, 40.0, 0.05))[lod])
+        if lod:
+            skin = even(skin)
     k.skin = skin
     if not drive:
         add_to(k, skin)
@@ -241,6 +260,31 @@ def car(k, s, wheels=True):
                 road_wheel(k, side * wheel_x(shape, s, z), z, wr, s["wheel"][1], s["wheel"][2], side, WHEEL + a * 2 + b)
     if s.get("extra"):
         s["extra"](k, shape, s)
+
+
+def even(sheet):
+    """Lamps, grilles and seals get one normal each. With so few corners a curved one would show its
+    triangles as a zigzag in whatever it mirrors."""
+    small = np.isin(sheet.code, [CODE["GLASS"], CODE["RUBBER"]]) | ((sheet.code == CODE["DARKGLASS"]) & (np.ptp(sheet.tint, axis=1) > 0.05))
+    who = np.nonzero(small)[0]
+    if not len(who):
+        return sheet
+    look = np.column_stack([sheet.code, np.round(sheet.tint * 100), sheet.part])[who]
+    _, finish = np.unique(look, axis=0, return_inverse=True)
+    corner = np.column_stack([np.repeat(finish.reshape(-1), 3), np.round(sheet.v[who][:, :, P].reshape(-1, 3) * 2000)])
+    _, own = np.unique(corner, axis=0, return_inverse=True)
+    tri = own.reshape(-1, 3)
+    n = own.max() + 1
+    links = coo_matrix((np.ones(len(tri) * 2), (np.concatenate([tri[:, 0], tri[:, 1]]), np.concatenate([tri[:, 1], tri[:, 2]]))), (n, n))
+    piece = connected_components(links, directed=False)[1][tri[:, 0]]
+    face, area = sheet.normal()[who], sheet.area()[who]
+    for i in np.unique(piece):
+        its = piece == i
+        mean = (face[its] * area[its, None]).sum(0)
+        length = np.linalg.norm(mean)
+        if length > 1e-9 and (face[its] @ (mean / length)).min() > 0.80:
+            sheet.v[np.ix_(who[its], range(3), range(3, 6))] = mean / length
+    return sheet
 
 
 def wheel_x(shape, s, z):
