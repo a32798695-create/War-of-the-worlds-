@@ -58,6 +58,8 @@ func _ready() -> void:
 		_places.append(eye.transform)
 	atmosphere.clock_scale = 0.0
 	atmosphere.set_weather(look, 0.0)
+	Events.settings_changed.connect(_spare_the_sky)
+	_spare_the_sky(&"graphics")
 	if by_itself:
 		wake()
 		build()
@@ -67,6 +69,13 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	rest()
+
+
+## The sky of a card half as high as the glass needs no larger pictures of clouds than MEDIUM has: at ULTRA
+## they would take 80 MB. After the weather has heard of the change.
+func _spare_the_sky(section: StringName) -> void:
+	if section == &"graphics" and int(Settings.gfx(&"clouds")) > 1:
+		atmosphere.dome.set_quality(1)
 
 
 func build() -> void:

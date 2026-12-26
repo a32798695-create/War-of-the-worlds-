@@ -108,6 +108,8 @@ func build(foot: Vector3) -> void:
 		await _breathe()
 	await _grow()
 	_reckoned.clear()
+	# What was not used of the kit need not stay in the memory of the phone.
+	kit.clear()
 
 
 ## Let the picture go on when this one has had its share of time.

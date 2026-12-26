@@ -229,6 +229,18 @@ func attach(id: StringName, parent: Node3D, autoplay := true) -> AudioStreamPlay
 	return voice
 
 
+## Where voices of this sound stand that somebody has attached to something, except to `besides`.
+func get_attached(id: StringName, besides: Node = null) -> PackedVector3Array:
+	var places := PackedVector3Array()
+	var entry: SoundEntry = _entries.get(id)
+	for i in _lent.size():
+		if not is_instance_valid(_lent[i]) or not _lent[i].is_inside_tree() or _lent[i].is_queued_for_deletion():
+			continue
+		if _lent[i].get_meta(&"entry") == entry and _lent[i].get_parent() != besides:
+			places.append(_lent[i].global_position)
+	return places
+
+
 func _find(id: StringName) -> SoundEntry:
 	var entry: SoundEntry = _entries.get(id)
 	if entry == null and OS.is_debug_build() and not _reported.has(id):

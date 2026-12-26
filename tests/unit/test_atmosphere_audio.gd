@@ -340,6 +340,61 @@ func test_a_house_speaks_by_itself() -> void:
 	house.queue_free()
 
 
+## A world in which something burns.
+class Burning:
+	extends WorldProvider
+	var fires: Array[Vector4] = []
+
+	func get_fires(_center: Vector3, _radius: float) -> Array[Vector4]:
+		return fires
+
+
+## Three seconds of the voices of the fires, without any picture between. Returns how far away those are that sound
+## now, nearest first.
+func _hear_fires(world: WorldProvider) -> PackedInt32Array:
+	var house: AudioHouse = Sfx.director.house
+	var real := Game.world
+	Game.world = world
+	for i in 6:
+		house.update(0.5, Sfx.director.scene)
+	Game.world = real
+	var away := PackedInt32Array()
+	for place in Sfx.get_attached(&"house_burning"):
+		away.append(roundi(place.distance_to(Sfx.director.scene.ears)))
+	away.sort()
+	return away
+
+
+## Every fire is heard once, and the loudest ones are.
+func test_a_fire_has_one_voice() -> void:
+	await start(&"free_roam")
+	await seconds(0.3)
+	var world := Burning.new()
+	add_child(world)
+	var ears := Sfx.director.scene.ears
+	var at := func(metres: float, fierce: float) -> Vector4: return Vector4(ears.x + metres, ears.y, ears.z, fierce)
+	check_eq(_hear_fires(world), PackedInt32Array(), "nothing burns, nothing is heard")
+	world.fires = [at.call(90.0, 1.0), at.call(150.0, 1.0)]
+	check_eq(_hear_fires(world), PackedInt32Array([90, 150]), "two fires, two voices")
+	world.fires = [at.call(40.0, 1.0), at.call(90.0, 1.0), at.call(150.0, 1.0)]
+	check_eq(_hear_fires(world), PackedInt32Array([40, 90]), "a nearer one takes the voice of the farthest")
+	# The house at 40 metres is the one somebody is in: its rooms burn with a voice of their own, 7 m below the roof.
+	var rooms := Node3D.new()
+	add_child(rooms)
+	rooms.global_position = ears + Vector3(41.0, -7.0, 0.0)
+	Sfx.attach(&"house_burning", rooms)
+	var heard := _hear_fires(world)
+	check_eq(heard.size(), 3, "its own voice and those of two others (%s)" % heard)
+	check(not heard.has(40) and heard.has(90) and heard.has(150), "the same fire is not heard twice (%s)" % heard)
+	rooms.free()
+	check_eq(_hear_fires(world), PackedInt32Array([40, 90]), "when the rooms are gone the roof is heard again")
+	world.fires = [at.call(40.0, 0.05), at.call(90.0, 1.0), at.call(150.0, 1.0)]
+	check_eq(_hear_fires(world), PackedInt32Array([90, 150]), "embers give way to flames")
+	world.fires = []
+	check_eq(_hear_fires(world), PackedInt32Array(), "all is burnt out")
+	world.queue_free()
+
+
 func test_walls_and_car_doors_keep_the_world_out() -> void:
 	await start(&"free_roam")
 	var homes := Game.interiors
