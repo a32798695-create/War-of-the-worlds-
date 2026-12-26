@@ -208,8 +208,15 @@ func _point_lamps() -> void:
 		lamps.targets[0] = Vector3.INF
 		lamps.targets[1] = Vector3.INF
 		return
-	lamps.targets[0] = focus
-	lamps.targets[1] = focus + Vector3(cos(_clock * 0.8), 0.0, sin(_clock * 0.8)) * 11.0
+	var round := Vector3(cos(_clock * 0.8), 0.0, sin(_clock * 0.8))
+	if armed:
+		lamps.targets[0] = focus
+		lamps.targets[1] = focus + round * 11.0
+		return
+	# Side by side they light a whole street.
+	var aside := (focus - machine.global_position).cross(Vector3.UP).normalized() * 13.0
+	lamps.targets[0] = focus - aside + round * 4.0
+	lamps.targets[1] = focus + aside - round * 5.0
 
 
 ## A different leg each time.

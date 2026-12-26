@@ -26,6 +26,9 @@ uniform vec3 fresh : source_color = vec3(0.45, 0.190, 0.158);
 uniform vec3 stale : source_color = vec3(0.27, 0.215, 0.205);
 uniform vec3 ember : source_color = vec3(1.0, 0.24, 0.05);
 uniform float opacity = 0.95;
+/// How thick the middle is, and how much of it has thinned out at the end.
+uniform float heart = 1.1;
+uniform float thins = 0.55;
 
 varying float age;
 varying float along;
@@ -93,7 +96,7 @@ void fragment() {
 	// The trail meanders inside its ribbon, thins out and tears with age.
 	float edge = x * 1.1 + sway * 1.2 * smoothstep(0.0, 0.25, t);
 	float body = max(1.0 - edge * edge, 0.0) * smoothstep(1.0, 0.70, abs(x));
-	float thick = body * 1.1 - mix(0.05, 0.55, t) + lump * 2.4 * mix(0.45, 1.0, smoothstep(0.0, 0.35, t));
+	float thick = body * heart - mix(0.05, thins, t) + lump * 2.4 * mix(0.45, 1.0, smoothstep(0.0, 0.35, t));
 	thick = max(thick, 0.0) * smoothstep(0.0, 0.3, body);
 	// Thin edges let the sky through, the heart is dense and lies in its own shade.
 	float alpha = 1.0 - exp(-3.0 * thick * (1.0 - 0.5 * t));

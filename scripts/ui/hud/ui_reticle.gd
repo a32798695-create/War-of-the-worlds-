@@ -4,11 +4,13 @@ extends Control
 ## closing while it gathers light, wide open while it cools. They turn pale over ground that is out
 ## of reach, and a small cross shows what stands in the way.
 
+## How far the arcs are from the middle.
 const REST := 74.0
 const CLOSED := 34.0
 const SPREAD := 96.0
-## Share of a third of the circle that each arc covers.
-const COVERS := 0.62
+## Each arc is this part of a circle of this size, wherever it stands.
+const BEND := 62.0
+const HALF := deg_to_rad(34.0)
 
 var player: MachinePlayer
 var shown := 1.0
@@ -16,6 +18,9 @@ var shown := 1.0
 var _radius := REST
 var _reach := 0.0
 var _turn := 0.0
+var _legs: Array[UiInk] = []
+var _whole: Array[UiInk] = []
+var _cross := UiInk.new()
 
 
 func _init() -> void:
@@ -44,21 +49,39 @@ func update(delta: float) -> void:
 	queue_redraw()
 
 
+## The arcs and the dot in the middle, all in one: while the weapon rests, and while it works.
+func _prepare() -> void:
+	for hot: bool in [false, true]:
+		var tint := UiStyle.color(&"cold") if hot else UiStyle.color(&"paper")
+		var leg := UiInk.new()
+		leg.arc(BEND, -PI * 0.5 - HALF, -PI * 0.5 + HALF, 9.0, UiStyle.color(&"ink", 0.42))
+		leg.arc(BEND, -PI * 0.5 - HALF, -PI * 0.5 + HALF, 6.0 if hot else 4.4, tint)
+		var whole := UiInk.new()
+		for i in 3:
+			whole.add(leg)
+		_legs.append(leg)
+		_whole.append(whole.dot(Vector2.ZERO, 6.0, UiStyle.color(&"ink", 0.4)).dot(Vector2.ZERO, 3.6, tint))
+	for shade: bool in [true, false]:
+		for side: float in [-1.0, 1.0]:
+			_cross.stroke([Vector2(-9, -9 * side), Vector2(9, 9 * side)], 8.0 if shade else 4.0, UiStyle.color(&"ink", 0.5) if shade else UiStyle.color(&"alert"))
+
+
 func _draw() -> void:
 	if player == null:
 		return
+	if _whole.is_empty():
+		_prepare()
 	var middle := size * 0.5
 	var state := player.get_weapon_state()
-	var hot := state == MachinePlayer.Weapon.CHARGING or state == MachinePlayer.Weapon.FIRING
-	var tint := UiStyle.color(&"cold") if hot else UiStyle.color(&"paper")
-	var strength := lerpf(0.34, 0.95, _reach)
-	var half := TAU / 3.0 * COVERS * 0.5
+	var hot := int(state == MachinePlayer.Weapon.CHARGING or state == MachinePlayer.Weapon.FIRING)
+	self_modulate.a = lerpf(0.34, 0.95, _reach)
+	var leg := _legs[hot].points
+	var points := PackedVector2Array()
 	for i in 3:
-		var from := -PI * 0.5 + _turn + i * TAU / 3.0
-		draw_arc(middle, _radius, from - half, from + half, 24, UiStyle.color(&"ink", 0.42 * strength), 9.0, true)
-		draw_arc(middle, _radius, from - half, from + half, 24, Color(tint, strength), 4.4 if not hot else 6.0, true)
-	draw_circle(middle, 6.0, UiStyle.color(&"ink", 0.4 * strength), true, -1.0, true)
-	draw_circle(middle, 3.6, Color(tint, strength), true, -1.0, true)
+		var angle := _turn + i * TAU / 3.0
+		points.append_array(Transform2D(angle, Vector2.from_angle(angle - PI * 0.5) * (_radius - BEND)) * leg)
+	points.append_array(_whole[hot].points.slice(points.size()))
+	_whole[hot].draw(self, Transform2D(0.0, middle), points)
 	if state == MachinePlayer.Weapon.COOLING:
 		var share := player.get_weapon_share()
 		draw_arc(middle, _radius + 15.0, -PI * 0.5, -PI * 0.5 + TAU * share, 48, UiStyle.color(&"accent", 0.8), 4.0, true)
@@ -76,6 +99,4 @@ func _draw_hindrance(middle: Vector2) -> void:
 	at *= size / Vector2(get_viewport().get_visible_rect().size)
 	if at.distance_to(middle) < 26.0:
 		return
-	for side: float in [-1.0, 1.0]:
-		draw_line(at + Vector2(-9, -9 * side), at + Vector2(9, 9 * side), UiStyle.color(&"ink", 0.5), 8.0, true)
-		draw_line(at + Vector2(-9, -9 * side), at + Vector2(9, 9 * side), UiStyle.color(&"alert"), 4.0, true)
+	_cross.draw(self, Transform2D(0.0, at))

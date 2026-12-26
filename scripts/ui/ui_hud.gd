@@ -139,7 +139,7 @@ func _point_at_beam() -> void:
 func _on_taken() -> void:
 	# Let the light have its moment before asking anything.
 	await get_tree().create_timer(_player.exposure.dissolve_seconds + 0.5, false).timeout
-	if _ended or not _player.exposure.is_taken:
+	if not is_inside_tree() or _ended or not is_instance_valid(_player) or not _player.exposure.is_taken:
 		return
 	stack.clear()
 	stack.push(_capture)

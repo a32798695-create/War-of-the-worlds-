@@ -13,14 +13,17 @@ signal built
 
 ## What each picture has to show, as slopes from the eye: up, down and to either side of straight
 ## ahead. The lens is shifted instead of tilted, so that walls and lamp posts stay upright.
-const SHOWS: Array[Vector3] = [Vector3(0.405, 0.27, 0.29), Vector3(0.47, 0.27, 0.34)]
+const SHOWS: Array[Vector3] = [Vector3(0.405, 0.33, 0.29), Vector3(0.36, 0.43, 0.34)]
 ## So far to the right of the middle it stands, as a share of the width: the person beside the big word on
 ## the card and not behind it.
-const ASIDE: Array[float] = [0.06, 0.0]
+const ASIDE: Array[float] = [0.05, 0.0]
 ## Share of a picture that stays free above it.
 const HEADROOM := 0.03
 ## How far the eye of each camera wanders about its place in metres.
 const WANDER: Array[Vector3] = [Vector3(0.16, 0.05, 0.22), Vector3(1.6, 0.35, 1.2)]
+## How much further than in the game the eye opens for each picture: the town below the machine has to be
+## seen on a phone in the sun.
+const OPENS: Array[float] = [1.0, 1.3]
 ## Share of light the lamps' beams show in the evening air beyond what the machine gives them.
 const BEAM_HAZE := 0.16
 
@@ -31,7 +34,7 @@ const BEAM_HAZE := 0.16
 @export var eyes: Array[Camera3D] = []
 ## Trees and whatever else has to be set down on the land.
 @export var grounded: Array[Node3D] = []
-@export var hour := 18.6
+@export var hour := 18.35
 @export var look: StringName = &"fair"
 @export var haze := 0.4
 @export_range(0.0, 1.0) var wet := 0.55
@@ -128,6 +131,11 @@ func film(which: int, camera: Camera3D, shape: float, covered: float, middle := 
 	var above := (HEADROOM + free * 0.5) * tall + (shows.x - shows.y) * 0.5
 	var aside := -ASIDE[which] * shape * middle * tall
 	camera.set_frustum(tall * camera.near, Vector2(aside, above - tall * 0.5) * camera.near, camera.near, camera.far)
+	var eye := camera.get_world_3d().camera_attributes as CameraAttributesPractical
+	if eye:
+		if camera.attributes == null:
+			camera.attributes = eye.duplicate() as CameraAttributes
+		(camera.attributes as CameraAttributesPractical).exposure_multiplier = eye.exposure_multiplier * OPENS[which]
 
 
 ## The lamps go over the street and the roofs, each on a way of its own.

@@ -8,9 +8,8 @@ enum Way { ARROWS, WHEEL, TILT }
 ## Half the width of the whole thing, and of one arrow.
 const RADIUS := 236.0
 const ARROW := 112.0
-## An arrow pulls so much at once, and the rest within so many seconds.
-const AT_ONCE := 0.34
-const GROWS := 0.42
+## Share of the sharpest bend the tyres could hold that an arrow asks for.
+const FIRM := 0.7
 ## Seconds from full lock to straight on after letting go.
 const SPRINGS := 0.24
 ## The wheel is at full lock after so many degrees; tilting the phone needs less.
@@ -86,6 +85,24 @@ func _choose_arrow() -> void:
 		_pull = -1 if _at.x < home.x else 1
 
 
+## How fast an arrow that is held turns the wheel now, in whole locks a second: the car's own way with a key,
+## gentle at first and calmer on a fast road, so that a tap is a small correction.
+func _hands() -> float:
+	var car := Game.vehicles.get_driven() as Car
+	var fast := absf(car.speed) if car else 0.0
+	return lerpf(CarSteering.QUICK, CarSteering.CALM, smoothstep(4.0, 26.0, fast)) * CarSteering.BEGIN * (1.0 + 2.0 * absf(_steer))
+
+
+## How far a held arrow turns the wheel at most: as far as the road holds the car, no further. A thumb is late by
+## a moment, and what is turned beyond that only makes the car swing.
+func _reach() -> float:
+	var car := Game.vehicles.get_driven() as Car
+	if car == null or car.handbrake > 0.1:
+		return 1.0
+	var bends := car.steering.wheelbase * CarSteering.SHARPEST / maxf(car.speed * car.speed, 0.5)
+	return minf(atan(bends * FIRM), car.steering.lock) / minf(atan(bends) + CarSteering.SLACK, car.steering.lock)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -96,9 +113,9 @@ func _process(delta: float) -> void:
 			if _pull == 0:
 				_steer = move_toward(_steer, 0.0, delta / SPRINGS)
 			else:
-				if signf(_steer) != float(_pull) or absf(_steer) < AT_ONCE:
-					_steer = AT_ONCE * _pull
-				_steer = move_toward(_steer, float(_pull), delta * sharp * (1.0 - AT_ONCE) / GROWS)
+				if _steer * _pull < 0.0:
+					_steer = 0.0
+				_steer = move_toward(_steer, float(_pull) * _reach(), delta * sharp * _hands())
 		Way.WHEEL:
 			if not held:
 				_steer = move_toward(_steer, 0.0, delta / SPRINGS)

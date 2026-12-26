@@ -7,11 +7,16 @@ extends RefCounted
 const SHARPEST := 8.2
 ## Angle the tyres need on top of that to give it.
 const SLACK := 0.075
-## Turns of the wheel a second from the middle to the end: walking pace, and fast.
-const QUICK := 3.6
-const CALM := 1.9
-## Back to the middle this much quicker.
-const BACK := 1.8
+## How quickly an arrow that is held turns the wheel, share of the way to its end a second: at walking
+## pace, and fast. It begins gently and gathers speed, so that a tap is a small correction and half a
+## second reaches the end.
+const QUICK := 2.5
+const CALM := 1.5
+const BEGIN := 0.45
+## A stick or a wheel on the screen already says how far; it is followed this much quicker.
+const EXACT := 2.2
+## Back to the middle.
+const BACK := 5.0
 
 var lock := deg_to_rad(36.0)
 var wheelbase := 2.64
@@ -36,7 +41,11 @@ func turn(wish: float, ahead: float, front: float, rear: float, hold: float, ste
 	var fast := absf(ahead)
 	var rate := lerpf(QUICK, CALM, smoothstep(4.0, 26.0, fast))
 	if absf(wish) < absf(now) or wish * now < 0.0:
-		rate *= BACK
+		rate = BACK
+	elif absf(wish) < 0.98:
+		rate *= EXACT
+	else:
+		rate *= BEGIN + 2.0 * BEGIN * absf(now)
 	now = move_toward(now, clampf(wish, -1.0, 1.0), rate * step)
 	var most := minf(lock, atan(wheelbase * SHARPEST * hold / maxf(fast * fast, 0.5)) + SLACK)
 	asked = -now * most

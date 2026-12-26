@@ -11,6 +11,11 @@ const WAIT := 0.5
 const SETTLE := 4
 ## Never fewer picture lines than this for 1080 of the page: the cards are small, but looked at closely.
 const COARSEST := 0.62
+## While nobody looks the pictures are this small and hold no memory; not before the page has faded, seconds.
+const ASLEEP := Vector2i(64, 40)
+const FADES := 1.2
+## Nothing smaller is ever drawn: the glow of the lamps needs room for its steps.
+const SMALLEST := Vector2i(512, 320)
 
 ## Share of the height of the cards, from below, that words lie on.
 var covered := 0.3
@@ -28,6 +33,8 @@ var _wait := WAIT
 var _drawn := 0
 var _to_warm := 0
 var _turn := 0
+var _wanted := ASLEEP
+var _until_small := 0.0
 
 
 func _ready() -> void:
@@ -38,6 +45,7 @@ func _ready() -> void:
 		view.handle_input_locally = false
 		view.own_world_3d = i == 0
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		view.size = ASLEEP
 		add_child(view)
 		var camera := Camera3D.new()
 		camera.near = 0.08
@@ -61,7 +69,18 @@ func get_picture(which: int) -> Texture2D:
 func fit(card: Vector2) -> void:
 	var window := get_window()
 	var lines := minf(window.size.x, window.size.y) * window.scaling_3d_scale
-	var pixels := Vector2i((card * clampf(lines / 1080.0, COARSEST, 1.6)).round()).max(Vector2i(64, 64))
+	_wanted = Vector2i((card * clampf(lines / 1080.0, COARSEST, 1.6)).round()).max(Vector2i(64, 64))
+	if _awake:
+		_take_size(_get_room())
+
+
+## The pictures as they are drawn: as large as wanted, in the same shape never too small to be drawn.
+func _get_room() -> Vector2i:
+	var least := Vector2(SMALLEST) / Vector2(_wanted)
+	return Vector2i((Vector2(_wanted) * maxf(maxf(least.x, least.y), 1.0)).round())
+
+
+func _take_size(pixels: Vector2i) -> void:
 	for view in _views:
 		if view.size != pixels:
 			view.size = pixels
@@ -76,12 +95,14 @@ func wake() -> void:
 	_awake = true
 	_wait = 0.0
 	_drawn = 0
+	_take_size(_get_room())
 	if _stage and _stage.is_built:
 		_stage.wake()
 
 
 func rest() -> void:
 	_awake = false
+	_until_small = FADES
 	if _stage:
 		_stage.rest()
 	for view in _views:
@@ -89,6 +110,10 @@ func rest() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _awake and _until_small > 0.0:
+		_until_small -= delta
+		if _until_small <= 0.0:
+			_take_size(ASLEEP)
 	if _stage == null:
 		_load(delta)
 	elif not _stage.is_built:
@@ -98,6 +123,8 @@ func _process(delta: float) -> void:
 	elif _to_warm > 0:
 		# Drawn once each before anybody looks: the programs for it are made now, not when the page opens.
 		_to_warm -= 1
+		_take_size(_get_room())
+		_until_small = FADES
 		_film(_to_warm)
 		_views[_to_warm].render_target_update_mode = SubViewport.UPDATE_ONCE
 

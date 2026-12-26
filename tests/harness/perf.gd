@@ -9,6 +9,9 @@ extends Node
 ## physics steps. A phone's processor is about three times slower than the one
 ## this runs on, so keep it under SCRIPT_BUDGET_MS here.
 ##
+## A camera flies along the roads. With --mode=tripod the player's machine walks instead, with
+## everything that belongs to it.
+##
 ## Options: --chapter=invasion --seconds=30 --speed=20 (metres per second)
 ##          --quality=0..3 (default 1, Medium)
 ##          --parts: also what every part of the game takes of it, --parts=Sfx: the same for the parts of one
@@ -135,11 +138,19 @@ func _run() -> void:
 	get_tree().root.add_child(session)
 	if not session.is_ready:
 		await Events.session_ready
-	var rider := Camera3D.new()
-	get_tree().root.add_child(rider)
-	rider.make_current()
-	for service: Node in [Game.world, Game.population, Game.machines, Game.weather]:
-		service.call(&"set_focus", rider)
+	var walks := Game.player as MachinePlayer
+	var rider: Camera3D
+	if walks:
+		var latest := Time.get_ticks_msec() + 120000
+		while not walks.is_in_control() and Time.get_ticks_msec() < latest:
+			await get_tree().process_frame
+		Input.action_press(&"machine_forward")
+	else:
+		rider = Camera3D.new()
+		get_tree().root.add_child(rider)
+		rider.make_current()
+		for service: Node in [Game.world, Game.population, Game.machines, Game.weather, Game.interiors, Game.vehicles]:
+			service.call(&"set_focus", rider)
 	var route := _route()
 	var speed := float(options.get("speed", "20"))
 	var seconds := float(options.get("seconds", "30"))
@@ -157,9 +168,10 @@ func _run() -> void:
 	var previous := TestCase.work_clock()
 	for i in WARMUP_FRAMES + int(seconds * 60.0):
 		travelled += speed / 60.0
-		var at := _along(route, travelled)
-		at.y = Game.world.get_floor_height(at.x, at.z) + 1.7
-		rider.global_position = at
+		if rider:
+			var at := _along(route, travelled)
+			at.y = Game.world.get_floor_height(at.x, at.z) + 1.7
+			rider.global_position = at
 		await get_tree().process_frame
 		var now := TestCase.work_clock()
 		if i == WARMUP_FRAMES:

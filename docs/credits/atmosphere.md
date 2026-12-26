@@ -16,7 +16,12 @@ the scripts in `tools/atmosphere/` and `tools/audio/`, except for the items belo
 - **Houses, cars, signals.** Everything in `audio/houses/`, `audio/cars/` and
   `audio/machine/` is computed by `make_houses.py`, `make_cars.py` and
   `make_signals.py`: struck panels, pulses through pipes, filtered noise. No
-  recordings of real cars or horns.
+  recordings of real cars, houses or horns.
+- **Steps on carpet and tiles, the flock of rooks, the three sounds of the mode page.** Computed as
+  well, by `make_foley.py`, `make_nature.py` and `make_menu.py`. No recording is used for them.
+- **The two living pictures of the mode page.** The game's own street, houses, car, people and machine
+  on a small stage of their own (`scenes/ui/mode_stage.tscn`); its land is computed by `UiModeGround`.
+- **Signs of the touch buttons.** Drawn by `tools/atmosphere/bake_signs.py`.
 - **Voices.** Radio, shouts and crowds are formant synthesis of nonsense
   syllables (`tools/audio/voice.py`). No recording of a person is used, and no
   text is spoken.

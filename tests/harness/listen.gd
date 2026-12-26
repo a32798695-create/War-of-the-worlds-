@@ -55,7 +55,7 @@ func _run() -> void:
 		ViewPoint.stand(float(_options["stand"]), _options.get("by", "event"))
 	if _options.has("place"):
 		var place := (_options["place"] as String).split_floats(",")
-		(Game.player as PlayerBody).place(Vector3(place[0], Game.world.get_height(place[0], place[1]) + 0.1, place[1]), 0.0)
+		ViewPoint.put(Vector3(place[0], Game.world.get_height(place[0], place[1]) + 0.1, place[1]))
 	await get_tree().create_timer(float(_options.get("advance", "5"))).timeout
 	var record := AudioEffectRecord.new()
 	AudioServer.add_bus_effect(maxi(AudioServer.get_bus_index(_options.get("bus", "Master")), 0), record)
