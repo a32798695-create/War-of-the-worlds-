@@ -17,7 +17,6 @@ var _held := 0.0
 var _turning := -1.0
 var _from := Transform3D.IDENTITY
 var _to := Transform3D.IDENTITY
-var _splashed := false
 var _over := false
 
 
@@ -42,7 +41,7 @@ func look(car: Car, delta: float) -> void:
 	if _still > LIES and _over:
 		_begin(car, _upright(car, car.global_position))
 		return
-	var tries := (car.pedal > 0.5 or car.back > 0.5) and car.held < 0.5 and car.engine.running
+	var tries := (car.pedal > 0.5 or car.back > 0.5) and car.held < 0.5 and car.engine.running and not car.is_beaten
 	_held = _held + delta if slow and tries else maxf(_held - delta * 2.0, 0.0)
 	if _held > HANGS:
 		_held = 0.0
@@ -128,12 +127,8 @@ func _wade(car: Car, delta: float) -> void:
 	var level := Game.world.get_water_height(car.global_position.x, car.global_position.z)
 	var depth := level - car.global_position.y
 	if level == WorldProvider.NO_WATER or depth < 0.12 or depth > 30.0:
-		_splashed = false
 		return
 	var pace := car.linear_velocity
-	if not _splashed and pace.length() > 2.5 and depth > 0.2:
-		_splashed = true
-		Sfx.play_3d(&"car_splash", car.global_position, clampf(pace.length() - 12.0, -9.0, 2.0))
 	var deep := minf(depth, 1.6)
 	car.linear_velocity -= Vector3(pace.x, pace.y * 0.5, pace.z) * minf(deep * 0.9 * delta, 0.5)
 	car.linear_velocity.y += 9.81 * minf(deep / 1.8, 0.8) * delta

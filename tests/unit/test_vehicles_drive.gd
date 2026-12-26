@@ -143,3 +143,61 @@ func test_slope() -> void:
 		for child in get_children():
 			if child is StaticBody3D:
 				child.queue_free()
+
+
+## On a steep lane with somebody at the wheel: it waits by itself, drives off uphill and goes back uphill
+## without rolling the wrong way first, and stays where the handbrake has stopped it.
+func test_hill_start() -> void:
+	for slope: float in [0.1, 0.2, 0.3]:
+		ground.slope = slope
+		await lay()
+		for named: String in ["car_b", "van", "pickup"]:
+			var text := "%s on %.0f in 100" % [named, slope * 100.0]
+			# The ground rises to the north: nose up first.
+			await bring(_kind(named))
+			car.linear_velocity = car.global_basis.z * 1.5
+			await wait_physics(150)
+			check(car.linear_velocity.length() < 0.03, "%s: rolls back no farther, %.2f m/s" % [text, car.linear_velocity.length()])
+			var stood := car.global_position
+			await wait_physics(300)
+			check(car.global_position.distance_to(stood) < 0.03, "%s: and waits, %.3f m" % [text, car.global_position.distance_to(stood)])
+			if slope > 0.25:
+				# Steeper than any road of the valley: not every car gets up there backwards.
+				car.queue_free()
+				continue
+			var ahead := -car.global_basis.z
+			var back := 0.0
+			var time := 0.0
+			car.pedal = 1.0
+			while car.speed < 20.0 / 3.6 and time < 9.0:
+				await wait_physics(1)
+				time += 1.0 / 60.0
+				back = minf(back, (car.global_position - stood).dot(ahead))
+			check(time < 7.0 and back > -0.05, "%s: 20 km/h uphill after %.1f s, %.3f m back first" % [text, time, -back])
+			car.queue_free()
+			await bring(_kind(named), Vector3.ZERO, PI)
+			await wait_physics(120)
+			stood = car.global_position
+			ahead = -car.global_basis.z
+			var down := 0.0
+			time = 0.0
+			car.back = 1.0
+			while car.speed > -2.5 and time < 9.0:
+				await wait_physics(1)
+				time += 1.0 / 60.0
+				down = maxf(down, (car.global_position - stood).dot(ahead))
+			check(time < 6.0 and down < 0.05, "%s: backwards uphill after %.1f s, %.3f m down first" % [text, time, down])
+			car.back = 0.0
+			await wait_physics(180)
+			check(absf(car.speed) < 0.05, "%s: stands again without a brake, %.2f m/s" % [text, car.speed])
+			car.linear_velocity = -car.global_basis.z * 8.0
+			car.handbrake = 1.0
+			await wait_physics(300)
+			car.handbrake = 0.0
+			stood = car.global_position
+			await wait_physics(240)
+			check(car.global_position.distance_to(stood) < 0.1, "%s: stays where the handbrake stopped it, %.2f m" % [text, car.global_position.distance_to(stood)])
+			car.queue_free()
+		for child in get_children():
+			if child is StaticBody3D:
+				child.queue_free()

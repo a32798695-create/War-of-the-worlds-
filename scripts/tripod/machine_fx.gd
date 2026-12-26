@@ -9,7 +9,7 @@ extends Node3D
 ## call show_glow() and show_beam() from _process, this node commits them last.
 
 const GRAVITY := 9.81
-const MAX_GLOWS := 40
+const MAX_GLOWS := 72
 const MAX_BEAMS := 12
 ## Metres from a foot in which the houses tremble.
 const SHUDDERS := 17.0

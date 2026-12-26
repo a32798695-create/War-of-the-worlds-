@@ -3,6 +3,7 @@ seed; arrange.py finds the places. Plans may add things by hand before or after.
 import numpy as np
 
 from arrange import Room, size
+from fill import fill
 
 KINDS = ("jug", "bird", "ship", "bowl", "box")
 
@@ -216,6 +217,7 @@ def living(h, room, seed=0, fire=None, tv=True, eat=0, lamp="cone", arms="roll",
     sills(r)
     r.hang("socket")
     lights(r, "pendant", at=(mid * 0.5 + r.centre * 0.5) if table is None else mid, style=lamp, drop=0.30) if r._cell(r.inside, mid * 0.5 + r.centre * 0.5) else lights(r, "pendant", style=lamp, drop=0.30)
+    fill(r, "living", seed)
     return r
 
 
@@ -266,6 +268,7 @@ def dining(h, room, seed=0, n=4, lamp="cone", fire=None, style=None):
     r.hang("switch", near=(way, 3.0))
     if t is None:
         lights(r, "pendant", style=lamp, drop=0.3)
+    fill(r, "dining", seed)
     return r
 
 
@@ -424,6 +427,7 @@ def kitchen(h, room, seed=0, style="panel", handle="knob", table=4, chairs=None,
         r.wall("pet_basket", clear=0.0, corner=0.6)
     sills(r, 0.5)
     lights(r, "ceiling_light", style=pick(g, "tube", "dish", "spots"))
+    fill(r, "kitchen", seed)
     return r
 
 
@@ -539,6 +543,7 @@ def bedroom(h, room, seed=0, w=1.40, style=None, duvet="DUVET_A", lamp="cone", w
     sills(r, 0.5)
     r.hang("socket")
     lights(r, "pendant", style=lamp, drop=0.26)
+    fill(r, "bedroom", seed)
     return r
 
 
@@ -627,4 +632,5 @@ def study(h, room, seed=0, lamp="globe"):
     r.wall("waste_basket", clear=0.0), r.wall("plant", kind="fern", corner=0.6, clear=0.0)
     pictures(r, 3), heater(r), sills(r), r.hang("wall_clock", face=1), r.hang("socket")
     lights(r, "pendant", style=lamp, drop=0.28)
+    fill(r, "study", seed)
     return r

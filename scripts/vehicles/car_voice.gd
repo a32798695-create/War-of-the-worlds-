@@ -1,7 +1,7 @@
 class_name CarVoice
 extends Node3D
 ## What one hears of a car: the engine idling and pulling, tyres on what they roll on, skids, wind,
-## and blows.
+## blows, springs at the end of their way, water, and paint along a wall.
 
 ## The loops of the engine were made at this many revolutions a minute.
 const MADE_AT := 2000.0
@@ -9,15 +9,26 @@ const SILENT := -60.0
 ## Loops of the tyres, by what they roll on: 0 tarmac, 1 gravel and soil, 2 grass.
 const ROLLS: Array[StringName] = [&"tyre_roll_asphalt", &"tyre_roll_gravel", &"tyre_roll_grass"]
 
+## Knocks of the springs, splashes and scrapes come no more often than this, seconds.
+const KNOCKS := 0.2
+const SPLASHES := 0.5
+const SCRAPES := 0.6
+
 var _car: CarBody
 var _hum: AudioStreamPlayer3D
 var _pull: AudioStreamPlayer3D
 var _roll: Array[AudioStreamPlayer3D] = []
 var _skid: AudioStreamPlayer3D
+var _slip: AudioStreamPlayer3D
 var _wind: AudioStreamPlayer3D
 var _sounds := false
 var _gear := 0
 var _quiet_until := 0.0
+var _knocks_from := 0.0
+var _splashes_from := 0.0
+var _scrapes_from := 0.0
+## Whether each wheel was at the end of its spring.
+var _ends := PackedByteArray([0, 0, 0, 0])
 var _clock := 0.0
 
 
@@ -45,16 +56,18 @@ func _wake() -> void:
 	for id in ROLLS:
 		_roll.append(_loop(id))
 	_skid = _loop(&"tyre_skid")
+	_slip = _loop(&"tyre_skid_loose")
 	_wind = _loop(&"car_wind")
 
 
 func sleep() -> void:
-	for player: AudioStreamPlayer3D in [_hum, _pull, _skid, _wind] + _roll:
+	for player: AudioStreamPlayer3D in [_hum, _pull, _skid, _slip, _wind] + _roll:
 		if player:
 			player.queue_free()
 	_hum = null
 	_pull = null
 	_skid = null
+	_slip = null
 	_wind = null
 	_roll.clear()
 	_sounds = false
@@ -85,7 +98,42 @@ func _process(delta: float) -> void:
 		_tune(_roll[i], loud, clampf(0.72 + fast / 45.0, 0.7, 1.5), delta)
 	var slides := clampf((_car.slide - 1.2) / 5.0, 0.0, 1.0) if _car.footing > 0 else 0.0
 	_tune(_skid, lerpf(-26.0, -4.0, sqrt(slides)) if slides > 0.02 and on == 0 else SILENT, 0.88 + slides * 0.25, delta)
+	_tune(_slip, lerpf(-24.0, -4.0, sqrt(slides)) if slides > 0.02 and on != 0 else SILENT, 0.9 + slides * 0.2, delta)
 	_tune(_wind, lerpf(-40.0, -9.0, clampf(fast / 42.0, 0.0, 1.0)) if fast > 9.0 else SILENT, 0.8 + fast / 70.0, delta)
+
+	_knock()
+	_splash(fast)
+	_scrape(fast)
+
+
+## A spring has come to the end of its way: over a kerb, or down from a crest.
+func _knock() -> void:
+	for i in _ends.size():
+		var w := _car.wheels[i]
+		var ends := w.touching and w.lift > w.bump
+		if ends and _ends[i] == 0 and _clock > _knocks_from:
+			_knocks_from = _clock + KNOCKS
+			Sfx.play_3d(&"suspension_knock", w.at, clampf(absf(w.kick) * 6.0 - 9.0, -9.0, 1.0))
+		_ends[i] = int(ends)
+
+
+## Puddles, fords and the shore.
+func _splash(fast: float) -> void:
+	if fast < 2.5 or _clock < _splashes_from:
+		return
+	_splashes_from = _clock + 0.1
+	var w := _car.wheels[0 if _car.speed > 0.0 else 2]
+	if w.touching and Game.world.get_water_depth(w.at.x, w.at.z) > 0.04:
+		_splashes_from = _clock + SPLASHES
+		Sfx.play_3d(&"car_splash", w.at, lerpf(-12.0, 1.0, clampf(fast / 14.0, 0.0, 1.0)))
+
+
+## The body goes along a wall, a hedge or another car.
+func _scrape(fast: float) -> void:
+	if fast < 1.5 or _clock < _scrapes_from or _car.get_contact_count() == 0:
+		return
+	_scrapes_from = _clock + SCRAPES
+	Sfx.play_3d(&"car_scrape", global_position + global_basis.y * 0.5, lerpf(-14.0, 0.0, clampf(fast / 12.0, 0.0, 1.0)))
 
 
 func _tune(player: AudioStreamPlayer3D, loud: float, pitch: float, delta: float) -> void:

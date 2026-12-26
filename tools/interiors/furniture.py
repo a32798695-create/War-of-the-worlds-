@@ -330,6 +330,32 @@ def books(k, x0, x1, y, z, h=0.24, depth=0.16, rng=None, lean=True):
         x += w + (rng.uniform(0.0, 0.05) if rng.random() < 0.4 else 0.001)
 
 
+def _odds(k, x0, x1, y, high):
+    """What stands on a shelf without a row of books: a basket, boxes, a few volumes and a jug."""
+    kind = int(k.rng.integers(4))
+    if kind == 0:
+        w = min(0.34, x1 - x0)
+        x = x0 + k.rng.uniform(0.0, x1 - x0 - w)
+        h = min(high * 0.72, 0.17)
+        k.rbox(x, x + w, y, y + h, 0.05, 0.25, "WICKER", 0.012, skip="t")
+        k.rect(x + 0.012, x + w - 0.012, y + h - 0.03, y + h, 0.062, "WICKER", ao=0.6)
+        k.box(x + 0.012, x + w - 0.012, y + h - 0.036, y + h - 0.03, 0.062, 0.238, "PAPERW", skip="blrkf")
+    elif kind == 1:
+        x = x0 + 0.02
+        for _ in range(int(k.rng.integers(1, 3))):
+            w, h = k.rng.uniform(0.20, 0.28), min(high, k.rng.uniform(0.11, 0.20))
+            if x + w > x1:
+                break
+            k.rbox(x, x + w, y, y + h, 0.03, 0.24, "CARD", 0.004)
+            k.rbox(x - 0.004, x + w + 0.004, y + h - 0.035, y + h + 0.003, 0.026, 0.244, "CARD", 0.004)
+            x += w + k.rng.uniform(0.04, 0.12)
+    else:
+        w = k.rng.uniform(0.16, 0.30)
+        left = k.rng.random() < 0.5
+        books(k, x0 if left else x1 - w, x0 + w if left else x1, y, 0.05, high, 0.18)
+        vase(k, (x1 - 0.12) if left else (x0 + 0.12), y, 0.14, min(high * 0.7, 0.16), ("CHINA_A", "CHINA_B")[kind - 2])
+
+
 @piece
 def bookcase(k, w=0.90, h=1.85, d=0.28, code="WOOD_A", full=0.8, things=True):
     x = w / 2
@@ -348,6 +374,8 @@ def bookcase(k, w=0.90, h=1.85, d=0.28, code="WOOD_A", full=0.8, things=True):
     for i in range(n):
         y = 0.09 + gap * i
         if k.rng.random() > full:
+            if things:
+                _odds(k, -x + 0.04, x - 0.04, y, min(gap - 0.05, 0.27))
             continue
         end = x - 0.03 - (k.rng.uniform(0.10, 0.45) if k.rng.random() < 0.6 else 0.0)
         books(k, -x + 0.03, end, y, 0.05, min(gap - 0.04, 0.27), 0.18)

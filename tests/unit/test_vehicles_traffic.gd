@@ -225,7 +225,8 @@ func test_left_when_a_machine_comes() -> void:
 			traffic.give_back(car, car.home)
 	machine.global_position = one.global_position + Vector3(60, 0, 40)
 	Game.phase = Game.Phase.INVASION
-	for i in 420:
+	# Some brake late, some go back first.
+	for i in 900:
 		await get_tree().physics_frame
 	check(many > 0 and one.state == TrafficCar.State.LEFT, "the car stands")
 	check_eq(crowd.came_out.size(), 1, "its driver got out")

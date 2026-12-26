@@ -33,9 +33,10 @@ var breath := 1.0
 ## Seconds of rest left.
 var stomp_wait := 0.0
 var scan_wait := 0.0
-## Seconds since the last scan, and what it found.
+## Seconds since the last scan, and how many people, cars and machines it found.
 var scanned := INF
 var found := 0
+var marks := MachineMarks.new()
 
 var _machine: Harrow
 var _driver: MachineDriver
@@ -215,6 +216,7 @@ func start_scan() -> bool:
 	_light.speed = SCAN_SPEED
 	_light.reach = SCAN_REACH
 	_light.run(at, SCAN_LIGHT)
+	marks.find(at, SCAN_REACH, _machine)
 	_driver.answer(&"scan")
 	changed.emit(&"scan")
 	return true
@@ -223,6 +225,12 @@ func start_scan() -> bool:
 ## True while it is known what is around.
 func is_scan_known() -> bool:
 	return scanned < SCAN_LASTS
+
+
+## Its lights on cars and machines, for one picture.
+func show() -> void:
+	if is_scan_known():
+		marks.show(_machine.fx, scanned, scanned * SCAN_SPEED, SCAN_SPEED, SCAN_LASTS)
 
 
 func _advance_scan(dt: float) -> void:
@@ -237,14 +245,8 @@ func _advance_scan(dt: float) -> void:
 			Sfx.play_3d(&"scan_hit", _machine.shown.yoke.origin, -4.0, 1.0 + 0.12 * _heard)
 	if front >= SCAN_REACH:
 		_told = true
-		found = count_around(_machine.global_position, SCAN_REACH)
+		found = Game.population.count_in_radius(_machine.global_position, SCAN_REACH) + marks.many
 		Events.machine_scanned.emit(_machine, _machine.global_position, SCAN_REACH, found)
-
-
-## People, vehicles and other machines within a radius.
-func count_around(at: Vector3, radius: float) -> int:
-	var near := func(node: Node3D) -> bool: return node != _machine and node.global_position.distance_to(at) < radius
-	return Game.population.count_in_radius(at, radius) + Game.vehicles.get_vehicles().filter(near).size() + Game.machines.get_machines().filter(near).size()
 
 
 # --- All of them ---------------------------------------------------------------------------------------
