@@ -21,6 +21,8 @@ const LENS := 0.8
 const COME_BACK := 3.2
 ## Nobody films from closer than this while the ground opens, metres.
 const KEEP_OFF := 72.0
+## Others so near, metres, are in the last picture of a march as well.
+const TOGETHER := 340.0
 ## Where a machine without a gaze of its own aims: so many metres ahead for one of height.
 const AHEAD := 4.6
 
@@ -307,6 +309,7 @@ func _through_cinema(machine: Harrow, tremble: Vector3, delta: float) -> void:
 	_filmed += delta
 	var subject := machine if machine else will.get_rising()
 	cinema.feet.clear()
+	cinema.others.clear()
 	cinema.velocity = Vector3.ZERO
 	cinema.keep_off = 0.0 if machine else KEEP_OFF
 	if subject and subject.visible:
@@ -321,6 +324,10 @@ func _through_cinema(machine: Harrow, tremble: Vector3, delta: float) -> void:
 			cinema.feet.append(foot.origin)
 		cinema.velocity = Vector3(machine.walk.velocity.x, 0.0, machine.walk.velocity.y)
 		cinema.heading = will.driver.heading if will.driver else machine.walk.face_yaw
+	if film == Film.END:
+		for other: Node3D in Game.machines.get_machines():
+			if other != machine and other is Harrow and other.global_position.distance_to(cinema.ground) < TOGETHER:
+				cinema.others.append((other as Harrow).shown.yoke.origin)
 	cinema.advance(delta)
 	camera.global_position = cinema.at + cinema.gaze * Vector3(tremble.z, tremble.x, 0.0) * 2.0
 	camera.global_basis = _glanced(cinema.gaze) * Basis.from_euler(tremble)
