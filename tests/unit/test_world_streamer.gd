@@ -71,6 +71,40 @@ func test_new_settings_while_cells_are_built() -> void:
 	check_eq(slow.state.size(), 4, "cells the streamer knows")
 
 
+func test_a_slow_start_is_waited_for_while_something_gets_done() -> void:
+	streamer.patience = 3.0
+	streamer.follow(NEAR, 0.016)
+	for i in 4:
+		await _go_on(1.1)
+		check(not streamer.settled, "still waited for with %d of 4 cells" % slow.standing.size())
+		slow.gate.post()
+	await _go_on(1.1)
+	check(streamer.settled and slow.standing.size() == 4, "and it was worth it: %d cells" % slow.standing.size())
+
+
+func test_a_start_that_is_stuck_goes_on_with_what_there_is() -> void:
+	streamer.patience = 1.0
+	streamer.follow(NEAR, 0.016)
+	slow.gate.post()
+	await _go_on(0.6)
+	check(not streamer.settled, "one cell stands, the others may still come")
+	await _go_on(1.6)
+	check(streamer.settled and slow.standing.size() == 1, "nothing gets done any more: %d cells" % slow.standing.size())
+	streamer.patience = 60.0
+	streamer.longest_wait = 0.5
+	streamer.follow(AWAY, 0.016)
+	await _go_on(0.8, AWAY)
+	check(streamer.settled, "and nobody waits longer than the longest wait")
+
+
+## By the clock on the wall, which the workers keep to.
+func _go_on(seconds: float, at := NEAR) -> void:
+	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+		streamer.follow(at, 0.016)
+
+
 func _finish() -> void:
 	for i in 32:
 		slow.gate.post()

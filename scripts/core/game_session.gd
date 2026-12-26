@@ -267,7 +267,8 @@ func _add_player() -> void:
 
 func _wait_for_ground() -> void:
 	var at := Game.player.global_position if Game.player else Vector3.ZERO
-	var deadline := Time.get_ticks_msec() + 60000
+	# The world itself decides when it waits no longer (WorldStreamer.patience).
+	var deadline := Time.get_ticks_msec() + 150000
 	while not Game.world.is_ready_at(at) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	var house: int = Game.resume_state.get("indoors", -1)
