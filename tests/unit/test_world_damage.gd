@@ -148,3 +148,25 @@ func test_trees_are_told_until_they_fall() -> void:
 		world.get_trees(here, 40.0)
 	var each := (TestCase.work_clock() - started) / 20.0
 	check(each < 1500.0, "asking takes %.0f microseconds" % each)
+
+
+## For the ears: what burns within a circle, the nearest first, and louder the more there is of it.
+func test_fires_are_told_the_nearest_first() -> void:
+	check(await go(-150, 480), "the street is ready")
+	var here := Vector3(-150.0, 60.0, 480.0)
+	var fires := world.impacts.fires
+	fires.fires.clear()
+	check(world.get_fires(here, 300.0).is_empty(), "nothing burns yet")
+	for x: float in [40.0, 12.0, 90.0, 500.0]:
+		fires.add(here + Vector3(x, 0.0, 0.0), Vector3(3.0, 1.0, 3.0), 60.0, 100.0)
+	fires.add(here + Vector3(0.0, 0.0, 60.0), Vector3(0.9, 0.5, 0.9), 60.0, 100.0)
+	for fire in fires.fires:
+		fire.age = 10.0
+	var heard := world.get_fires(here, 300.0)
+	check_eq(heard.map(func(f: Vector4) -> int: return roundi(here.distance_to(Vector3(f.x, f.y, f.z)))), [12, 40, 60, 90], "in this order, and none beyond the circle")
+	check(heard[0].w > heard[2].w and heard[0].w <= 1.0 and heard[2].w > 0.2, "a house is louder than a bush (%.2f and %.2f)" % [heard[0].w, heard[2].w])
+	fires.fires[1].age = 57.0
+	check(world.get_fires(here, 300.0)[0].w < 0.1, "one that dies down grows quiet")
+	fires.fires[1].age = 61.0
+	check_eq(world.get_fires(here, 300.0).size(), 3, "and is silent when only smoke is left")
+	fires.fires.clear()

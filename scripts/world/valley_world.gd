@@ -358,6 +358,10 @@ func get_blockers(center: Vector3, radius: float) -> PackedFloat32Array:
 	return ground.blockers(center, radius) if _knows else PackedFloat32Array()
 
 
+func get_fires(center: Vector3, radius: float) -> Array[Vector4]:
+	return impacts.fires.burning(center, radius)
+
+
 func get_trees(center: Vector3, radius: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	if not _knows:
