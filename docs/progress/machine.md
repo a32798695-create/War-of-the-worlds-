@@ -1,6 +1,6 @@
 # Machine team: working notes
 
-Branch `worktree-agent-a6b5032cc1c11c294`. Everything in the Machine row of the ownership table in ARCHITECTURE.md.
+Branch `v2/tripod`. Everything in the Machine row of the ownership table in ARCHITECTURE.md.
 
 ## How it fits together
 - `MachineDirector` (scene `machine_director.tscn`) owns all machines and one `MachineEmergence` per event, the shared
@@ -75,7 +75,7 @@ The player takes over one of the valley's own machines; there is no second model
 | `player/machine_driver.gd` | stick and Halt into speed, turn, bell, lamps, height, lean; every order is answered at once |
 | `player/machine_way.gd` | goes round halls, towers, deep water, steep ground; stops at the edge of the map |
 | `player/machine_aim.gd`, `machine_trigger.gd` | where the gaze ends and whether the ray gets there; the ray under a finger |
-| `player/machine_horn.gd`, `machine_powers.gd`, `machine_wave.gd` | four signals; stomp, long strides, scan; the ring that runs over the land |
+| `player/machine_horn.gd`, `machine_powers.gd`, `machine_marks.gd`, `machine_wave.gd` | four signals; stomp, long strides, scan; its lights on cars and machines; the ring that runs over the land |
 | `player/machine_care.gd` | nobody gets under a foot, and people run out of a house before it is trodden down |
 | `player/machine_view.gd`, `machine_cinema.gd`, `machine_leaves.gd`, `machine_gap.gd` | behind, crown, cinema; films the rising, the waking and the end; keeps out of houses and tree crowns, and its own legs out of the middle of the picture |
 | `player/machine_fellow.gd`, `story/machine_company.gd` | the others: walk far away, answer, come |
@@ -93,7 +93,8 @@ The player takes over one of the valley's own machines; there is no second model
 - **Story**: walk, call, town, works, light, others, note, then `Game.end_session(&"done")`. Every goal has more than
   one way and a patience of its own, so nobody can get stuck. `Game.stats`: people, evacuated, taken, left, warned, time,
   distance, steps, houses, burnt, others.
-- **Opening**: a march begins in the street (3.6 s) and before the waking machine (4.2 s), a rising with the waking alone.
+- **Opening**: a march begins among those who run (3.6 s; `MachineCinema.CROWD`: they come towards the camera, the dark
+  machine stands behind them; a street or a window where nobody runs) and before the waking machine (4.2 s), a rising with the waking alone.
   Any new press ends it: key, button, mouse or a finger (`window_input`; the finger that still lies on the glass from the
   menu does not count). A saved game comes back straight into the player's hand.
 - **Lamps** go where the player looks, side by side, as far as they shine (120 m): from the crown always, from behind for
@@ -103,6 +104,8 @@ The player takes over one of the valley's own machines; there is no second model
   one more every 34 to 58 s, at most 8 in a place; they do not count as burnt by the machine. While the works are the goal, their two
   tallest chimneys blow off steam that shows the way from 3 km. Heavy steps shake dust and tiles from houses within 17 m.
 - **Lines** of the story wait while the ray is out and come at least 4 s apart.
+- **The end** (15 s): the others answer one after the other and then all at once, filmed from a rise and from the air, where most
+  of them stand in the picture with the player's machine (`MachineCinema.others`, only for the end).
 - **Long strides** are one press: it strides on by itself until the breath is out, the stick is pulled back or Halt.
 - **Reticle**: `get_aim()` is the point looked at; behind a house or while the ray burns, where the ray really ends.
 - **Input**: the engine makes a mouse out of every finger; `MachineWill` ignores it, or the first finger would fire.
@@ -113,6 +116,18 @@ The player takes over one of the valley's own machines; there is no second model
 - **Costs** (25 December, medians on a busy computer): script for two steps and one picture 0.40 to 0.54 ms, 0.35 of
   it the machine itself. Whole frames at MEDIUM, 1024 x 461: behind 237 to 272 draws and 0.25 to 0.39 M triangles, crown
   160 to 204 and 0.19 to 0.39 M, cinema 187 to 255 and 0.32 to 0.46 M; video memory 417 to 444 MB.
+
+### Simplified on purpose
+- The machine is steered, not simulated: feet choose their places and never slide, but nothing can trip it or push it over.
+- Its way is closed by halls and towers from 13.5 m above the ground on, water deeper than 6.5 m, steep slopes and the edge of the
+  map; it goes round them by itself. Only houses that `can_be_trodden` give way; a house is whole, burning or a ruin.
+- The other machines are company: they walk, answer and come. They burn nothing, and the ray does nothing to them.
+- Burnt houses and fallen ones are the world's `apply_impact`; the ray leaves no hole of its own shape.
+- The scan shows people as groups with a number (`UiScanMarks`, also through houses) and lays a light on the 40 nearest cars and
+  on the other machines (hidden by houses). All of it is known for 12 s; the places are those of the moment it was sent out.
+- The fires in the towns of a march are chosen by chance, they do not spread; at most three columns of smoke stand at a time.
+- The columns of smoke and steam are flat ribbons that turn to the camera: from right above one sees it.
+- The camera of the cinema view looks for its place by trying; a pole or a wire can stand before the picture.
 
 ## Sound
 - `tools/tripod/make_sounds.py [group]` writes files and bank (18 s for all). `HarrowVoice` plays the walk, `HarrowWeapon` the
@@ -152,6 +167,6 @@ The player takes over one of the valley's own machines; there is no second model
 
 ## Tests
 `tools/common/test.sh machine`: emergence (6), crater (1), hunt (8), ten minutes in the real valley (1), walk, budget and solid legs (4),
-smoke ribbon (1), far shadow (2), menu display (1), saved session (1, core); the player's machine: hand (8), ray (5), powers (6),
-signals (5), march and views (13). Paths are awaited after every tick, so a busy computer changes
+smoke ribbon (1), far shadow (2), menu display (1), saved session (1, core); the player's machine: hand (8), ray (5), powers (7),
+signals (5), march and views (13), film camera (4). Paths are awaited after every tick, so a busy computer changes
 nothing.

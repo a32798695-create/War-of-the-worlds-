@@ -107,6 +107,11 @@ def main():
             faults = walkable.check(h, os.path.join(CACHE, h.name + ".png"))
             if faults:
                 print("%s: %d ways are blocked" % (h.name, faults))
+            shut = [o["id"] for o in h.open if o["room"] is None and o["style"] != "garage" and o["at"][1] < h.levels[-1][0] + 2.0]
+            if shut:
+                print("%s: no room behind the openings %s" % (h.name, shut))
+            if len(h.rooms) > 16 or len(h.movers) > 63 or len(h.curtains) > 24:
+                raise SystemExit("%s: %d rooms, %d moving parts, %d curtains: more than the shaders know" % (h.name, len(h.rooms), len(h.movers), len(h.curtains)))
             if "--plan" in args:
                 continue
             kept = os.path.join(CACHE, h.name + ".pkl")

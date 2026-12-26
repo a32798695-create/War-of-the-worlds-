@@ -106,6 +106,11 @@ func get_trees(_center: Vector3, _radius: float) -> PackedFloat32Array:
 	return PackedFloat32Array()
 
 
+## Fires with open flames within the circle, the nearest first: x, y, z and how fiercely it burns, 0 to 1.
+func get_fires(_center: Vector3, _radius: float) -> Array[Vector4]:
+	return []
+
+
 ## True when nothing solid (terrain, building) blocks the segment.
 func has_line_of_sight(from: Vector3, to: Vector3) -> bool:
 	var steps := clampi(int(from.distance_to(to) / 12.0), 2, 64)

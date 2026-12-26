@@ -1,14 +1,17 @@
 class_name InteriorDoor
 extends Node3D
-## A door on its hinge. It swings away from whoever opens it, never pushes anybody (it waits until the way is
-## free) and falls shut again behind people who only pass through. The leaf itself is part of the mesh of its
-## storey; front and back doors have a second face outside, in the paint of their house.
+## A door on its hinge. It swings away from whoever opens it, unless it would then stand in the way of a narrow
+## hall: then it opens towards the player, who steps back from it. It falls shut again behind people who only
+## pass through. The leaf itself is part of the mesh of its storey; front and back doors have a second face outside,
+## in the paint of their house.
 
 const WIDE := 1.55                 ## Radians when open.
 const SPEED := 2.9
 const HAND_BELOW := 0.4            ## Hands reach for a point this far above a usable node.
 const PEOPLE := 4 | 8              ## Physics layers of the player and of the others.
 const PATIENCE := 1.2
+const LEAST := 1.3                 ## A side to which it opens less is no side to open to.
+const STEPS_BACK := 3.4            ## Metres per second at which one makes way for it.
 
 var house: InteriorHouse
 var index := 0
@@ -25,6 +28,8 @@ var _height := 2.0
 var _width := 0.8
 var _handle := Vector3.ZERO
 var _sign := 1.0
+var _turns := Vector2(WIDE, WIDE)  ## How far it opens towards its normal and away from it.
+var _way := 0                      ## The side it should open to: 1 its normal, -1 the other, 0 either.
 var _body: RID
 var _shape: RID
 var _outside: Node3D
@@ -50,6 +55,9 @@ func set_up(p_house: InteriorHouse, p_index: int, d: Dictionary) -> void:
 	_sign = signf(Vector3.UP.cross(_along).dot(_normal))
 	var width: float = d["width"]
 	_width = width
+	if d.has("turns"):
+		_turns = Vector2(d["turns"][0], d["turns"][1])
+		_way = int(d["way"])
 	_shape = PhysicsServer3D.box_shape_create()
 	PhysicsServer3D.shape_set_data(_shape, Vector3(width * 0.5, _height * 0.5, 0.025))
 	_body = PhysicsServer3D.body_create()
@@ -115,14 +123,22 @@ func interact(player: PlayerBody) -> void:
 		open_from(player.global_position)
 
 
-## Opens away from a point; `passing` people do not leave doors open.
+## Opens away from a point, if there is room for it on that side; `passing` people do not leave doors open.
 func open_from(at: Vector3, passing := false) -> void:
 	if passing:
 		_shut_in = 2.4
 	if is_open():
 		return
-	var side := (house.to_local(at) - _pivot).dot(_normal)
-	swing(-WIDE * _sign if side > 0.0 else WIDE * _sign)
+	var to := -1 if (house.to_local(at) - _pivot).dot(_normal) > 0.0 else 1
+	if _way != 0 and not passing:
+		to = _way
+	if _most(to) < LEAST:
+		to = -to
+	swing(_most(to) * _sign * to)
+
+
+func _most(side: int) -> float:
+	return _turns.x if side > 0 else _turns.y
 
 
 func swing(to: float) -> void:
@@ -157,11 +173,14 @@ func _physics_process(delta: float) -> void:
 			set_physics_process(false)
 		return
 	var next := move_toward(angle, goal, SPEED * delta * clampf(absf(goal - angle) * 3.0 + 0.25, 0.25, 1.0))
-	if _somebody(next, signf(goal - angle), 0.0):
+	var who := _somebody(next, signf(goal - angle), 0.0)
+	if who:
+		if who is PlayerBody:
+			_make_way(who as PlayerBody, delta)
 		_waited += delta
 		if _waited > PATIENCE:
-			# Nobody makes way: back to where it came from.
-			goal = 0.0 if is_open() else signf(angle) * WIDE
+			# There is no room to step back: it returns to where it came from.
+			goal = 0.0 if is_open() else signf(angle) * _most(roundi(signf(angle) * _sign))
 			_waited = -PATIENCE
 		return
 	angle = next
@@ -185,9 +204,17 @@ func _place() -> void:
 		_outside.basis = Basis(Vector3.UP, angle)
 
 
-## Whether a person stands in the way of the leaf when it turns to an angle. Looks only at the side it moves
-## towards (1 or -1), so nobody is in the way by leaning on it; `more` metres of air round it.
-func _somebody(turn: float, side: float, more: float) -> bool:
+## One takes a step back from a door that opens towards oneself: out of the reach of the leaf, never through a wall.
+func _make_way(player: PlayerBody, delta: float) -> void:
+	var away := (player.global_position - house.to_global(_pivot)).slide(Vector3.UP)
+	var need := _width + 0.36 - away.length()
+	if need > 0.0 and player.seat == null:
+		player.move_and_collide(away.normalized() * minf(need, STEPS_BACK * delta))
+
+
+## Who stands in the way of the leaf when it turns to an angle, or null. Looks only at the side it moves towards
+## (1 or -1), so nobody is in the way by leaning on it; `more` metres of air round it.
+func _somebody(turn: float, side: float, more: float) -> Object:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
 	var width := (_handle - _pivot).slide(Vector3.UP).length() + 0.05
@@ -195,7 +222,8 @@ func _somebody(turn: float, side: float, more: float) -> bool:
 	query.shape = box
 	query.transform = house.global_transform * _hinge(turn) * Transform3D(Basis.IDENTITY, Vector3(width * 0.5 + 0.03, _height * 0.5 + 0.1, -0.055 * side))
 	query.collision_mask = PEOPLE
-	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	var found := get_world_3d().direct_space_state.intersect_shape(query, 1)
+	return found[0]["collider"] if not found.is_empty() else null
 
 
 func _exit_tree() -> void:

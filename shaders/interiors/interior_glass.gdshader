@@ -75,4 +75,11 @@ void fragment() {
 		EMISSION = vec3(0.72, 0.80, 0.95) * (0.10 + 0.75 * snow * band) * on * min(0.62 * EXPOSURE, 1.0);
 		ALPHA = 1.0;
 	}
+	FOG = vec4(0.0);
+	if (smoke.a > 0.0 && !FRONT_FACING) {
+		vec4 before = smoke_before((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD);
+		float whole = 1.0 - (1.0 - before.a) * (1.0 - ALPHA);
+		FOG = vec4(before.rgb, before.a / max(whole, 0.001));
+		ALPHA = whole;
+	}
 }

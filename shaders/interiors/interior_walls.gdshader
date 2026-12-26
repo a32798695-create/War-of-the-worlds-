@@ -12,6 +12,7 @@ varying flat lowp vec4 colour_c;
 varying flat vec4 sizes;
 varying flat vec4 kinds;
 varying flat vec4 level;
+varying vec4 window;
 
 void vertex() {
 	int code = int(CUSTOM1.r * 255.0 + 0.5);
@@ -26,6 +27,7 @@ void vertex() {
 	kinds = vec4(a.w, b.w, c.w, 0.0);
 	level = levels[room];
 	VERTEX.y = raised(VERTEX.y);
+	window = window_from(room, VERTEX, MODELVIEW_MATRIX);
 }
 
 void fragment() {
@@ -41,7 +43,14 @@ void fragment() {
 	METALLIC = 0.0;
 	ROUGHNESS = clamp(m.r * kinds.z, 0.05, 1.0);
 	SPECULAR = 0.35;
-	vec3 light = light_of(texture(light_sheet, UV2), level.xyz, EXPOSURE) * (0.4 + 0.6 * m.b) * clamp(1.0 + 0.8 * above, 0.4, 1.6);
+	vec3 light = light_of(texture(light_sheet, UV2), level, EXPOSURE) * (0.4 + 0.6 * m.b) * clamp(1.0 + 0.8 * above, 0.4, 1.6);
 	IRRADIANCE = vec4(light, 1.0);
-	RADIANCE = vec4(light * mix(0.35, 1.0, smoothstep(-0.6, 0.9, dot(reflect(-VIEW, NORMAL), up))), 1.0);
+	vec3 r = reflect(-VIEW, NORMAL);
+	RADIANCE = vec4(light * mix(0.35, 1.0, smoothstep(-0.6, 0.9, dot(r, up))) + sheen(r, window, ROUGHNESS, EXPOSURE), 1.0);
+	FOG = vec4(0.0);
+	if (smoke.a > 0.0) {
+		vec3 place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		IRRADIANCE.rgb += from_flames(place, mat3(INV_VIEW_MATRIX) * NORMAL);
+		FOG = smoke_before(place, CAMERA_POSITION_WORLD);
+	}
 }

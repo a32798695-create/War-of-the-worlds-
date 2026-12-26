@@ -1,33 +1,40 @@
 class_name MachineCinema
 extends RefCounted
-## A camera operator who follows the machine through the valley: stands in a street, at a window, on
-## a slope, right beside a foot, or hangs in the air, keeps the machine in the picture and moves on
-## every few seconds.
+## A camera operator who follows the machine through the valley: stands among those who run, in a
+## street, at a window, on a slope, right beside a foot, or hangs in the air, keeps the machine in
+## the picture and moves on every few seconds.
 ##
 ## The next place is looked for while the present one is still on: one try per picture, so that a
 ## cut costs nothing. What counts is a free view of the machine, now and in a few seconds.
 
+const CROWD := &"crowd"
 const STREET := &"street"
 const WINDOW := &"window"
 const SLOPE := &"slope"
 const FOOT := &"foot"
 const AIR := &"air"
 const RIDE := &"ride"
-const KINDS: Array[StringName] = [STREET, WINDOW, SLOPE, FOOT, AIR, RIDE]
+const KINDS: Array[StringName] = [CROWD, STREET, WINDOW, SLOPE, FOOT, AIR, RIDE]
 ## A march begins among the people in the street.
-const FIRST: Array[StringName] = [STREET, WINDOW]
-## The end of a march is seen from above, with everybody in the picture.
-const LAST: Array[StringName] = [AIR]
+const FIRST: Array[StringName] = [CROWD, CROWD, STREET, WINDOW]
+## The end of a march is seen from a rise and from above, with everybody in the picture.
+const LAST: Array[StringName] = [SLOPE, AIR]
 ## Seconds one place is kept, and the shortest time when the view is lost.
 const LASTS := Vector2(6.0, 10.0)
 const LEAST := 1.6
-## Tries per place.
+## Tries per place; and when somewhere is wanted at once, the score that is good enough after a few.
 const TRIES := 40
+const GOOD := 6.4
 ## Look at most this far ahead of the machine's walk, seconds.
 const AHEAD := 3.5
 ## Metres between the camera and the middle of the machine: nearer and it walks over the camera.
 const NEAREST := 15.0
 const FARTHEST := 250.0
+## People who run are looked for this far from the machine; the camera waits for them so many metres
+## farther on, and fewer than MANY are nobody.
+const CROWDS := Vector2(50.0, 190.0)
+const AWAITS := 20.0
+const MANY := 3
 
 
 ## Where a camera can stand.
@@ -41,6 +48,8 @@ class Place:
 	var beside := Vector3.INF
 	## Goes round the machine, rad/s, for places in the air.
 	var orbit := 0.0
+	## People who come towards the camera.
+	var people := 0
 	var score := -INF
 
 
@@ -53,6 +62,8 @@ var crown := Vector3.ZERO
 var velocity := Vector3.ZERO
 var heading := 0.0
 var feet: Array[Vector3] = []
+## The middles of others that stand with it, when they shall be in the picture too.
+var others := PackedVector3Array()
 ## Nobody may stand closer to the middle than this, metres: the ground opens there.
 var keep_off := 0.0
 
@@ -91,6 +102,8 @@ func advance(delta: float) -> void:
 	if _place == null:
 		for k in TRIES:
 			_scout()
+			if k > 12 and _next and _next.score > GOOD:
+				break
 		_cut()
 		return
 	_time += delta
@@ -145,9 +158,9 @@ func _stand() -> Vector3:
 	return _place.at
 
 
-func _target() -> Vector3:
+func _target(one := _place) -> Vector3:
 	# Close to a foot one looks up the leg, from far away at the whole machine.
-	return ground.lerp(crown, _place.share) + velocity * 0.5
+	return ground.lerp(crown, one.share) + velocity * 0.5
 
 
 func _towards(to: Vector3) -> Basis:
@@ -209,6 +222,9 @@ func _propose(wanted: StringName) -> Place:
 		angle = atan2(velocity.z, velocity.x) + _rng.randf_range(0.35, 1.9) * (1.0 if _rng.randf() < 0.5 else -1.0)
 	var out := Vector3(cos(angle), 0.0, sin(angle))
 	match wanted:
+		CROWD:
+			if not _among_people(one):
+				return null
 		STREET:
 			one.at = _on_land(soon + out * maxf(_rng.randf_range(42.0, 88.0), keep_off + _rng.randf_range(0.0, 45.0)), _rng.randf_range(1.6, 2.6))
 			one.fov = 62.0
@@ -219,7 +235,7 @@ func _propose(wanted: StringName) -> Place:
 			one.fov = 58.0
 		SLOPE:
 			one.at = _on_land(soon + out * maxf(_rng.randf_range(105.0, 170.0), keep_off + 40.0), _rng.randf_range(9.0, 24.0))
-			one.fov = 38.0
+			one.fov = 38.0 if others.is_empty() else 52.0
 			one.share = 0.5
 		FOOT:
 			if feet.is_empty() or keep_off > 0.0:
@@ -242,6 +258,26 @@ func _propose(wanted: StringName) -> Place:
 	return one
 
 
+## Before those who run away from the machine: they come towards the camera, and it stands behind
+## them, large through a long lens.
+func _among_people(one: Place) -> bool:
+	for attempt in 3:
+		var angle := _rng.randf() * TAU
+		var spot := ground + Vector3(cos(angle), 0.0, sin(angle)) * maxf(_rng.randf_range(CROWDS.x, CROWDS.y), keep_off)
+		var who := Game.population.find_nearest(_on_land(spot, 0.0), 40.0)
+		if who == Vector3.INF:
+			continue
+		var out := (who - ground) * Vector3(1.0, 0.0, 1.0)
+		var count := Game.population.count_in_radius(who, AWAITS * 0.8)
+		if count > maxi(one.people, MANY - 1) and out.length() > 1.0:
+			var far := maxf(out.length(), CROWDS.x) + AWAITS
+			one.people = count
+			one.at = _on_land(ground + out.normalized() * far, _rng.randf_range(1.5, 2.1))
+			one.fov = clampf(rad_to_deg(2.0 * atan(46.0 / far)), 26.0, 62.0)
+	one.share = 0.5
+	return one.people > 0
+
+
 func _on_land(p: Vector3, over: float) -> Vector3:
 	var world := Game.world
 	return Vector3(p.x, maxf(world.get_height(p.x, p.z), world.get_water_height(p.x, p.z)) + over, p.z)
@@ -252,7 +288,9 @@ func _from_the_air() -> Place:
 	var one := Place.new()
 	one.kind = AIR
 	var angle := _rng.randf() * TAU
-	one.at = _on_land(ground + Vector3(cos(angle), 0.0, sin(angle)) * _rng.randf_range(88.0, 125.0), 0.0)
+	# Farther out when there are others round it.
+	var far := _rng.randf_range(88.0, 125.0) * (1.0 if others.is_empty() else 1.45)
+	one.at = _on_land(ground + Vector3(cos(angle), 0.0, sin(angle)) * far, 0.0)
 	one.at.y = maxf(crown.y, one.at.y + 30.0) + _rng.randf_range(12.0, 38.0)
 	one.fov = 52.0
 	one.share = 0.45
@@ -285,6 +323,13 @@ func _at_a_window(one: Place, soon: Vector3) -> bool:
 	return false
 
 
+## Whether something would be in the picture from there, on any phone.
+func _shows(one: Place, what: Vector3) -> bool:
+	var seen := Basis.looking_at(_target(one) - one.at).inverse() * (what - one.at)
+	var half := tan(deg_to_rad(one.fov * 0.5)) * -seen.z
+	return seen.z < -1.0 and absf(seen.x) < half * 1.7 and absf(seen.y) < half * 0.9
+
+
 ## How good a place is. -INF: impossible.
 func _judge(one: Place) -> void:
 	var world := Game.world
@@ -313,7 +358,9 @@ func _judge(one: Place) -> void:
 	var score := 1.5 - 3.0 * _leaves.covers(p, middle) + (1.0 if _sees(p, crown) else 0.0) + (0.7 if _sees(p, ground + Vector3.UP * 5.0) else 0.0)
 	var later := p + soon if one.beside != Vector3.INF else p
 	score += 1.6 if _sees(later, middle + soon) else -1.5
-	if one.kind == STREET:
+	if one.kind == CROWD:
+		score += minf(one.people * 0.15, 2.4)
+	elif one.kind == STREET:
 		score += 0.8 if world.get_surface(p.x, p.z) == WorldProvider.Surface.ASPHALT else 0.0
 		score += minf(Game.population.count_in_radius(p.lerp(ground, 0.3), 16.0) * 0.15, 0.9)
 	elif one.kind == AIR:
@@ -322,6 +369,8 @@ func _judge(one: Place) -> void:
 		score += 0.8
 	elif one.kind == FOOT:
 		score += 0.6
+	for other in others:
+		score += 1.2 if _shows(one, other) and _sees(p, other) else 0.0
 	# Never the same twice, and never from nearly the same side.
 	var last := _recent.find(one.kind)
 	score -= [3.0, 1.4, 0.7][last] if last >= 0 else 0.0

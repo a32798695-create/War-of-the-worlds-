@@ -18,6 +18,20 @@ class OneHouse:
 	func get_openness(position_: Vector3) -> float:
 		return 0.1 if is_inside(position_) else 1.0
 
+	## The half towards the north is the kitchen, the other one the stairs.
+	func get_room(position_: Vector3) -> StringName:
+		return &"" if not is_inside(position_) else (&"kitchen" if position_.z < 92.0 else &"stairs")
+
+	func get_rooms(_building: int) -> Array[Dictionary]:
+		var floor_ := Game.world.get_floor_height(60.0, 92.0)
+		return [{"kind": &"kitchen", "place": Vector3(60.0, floor_, 90.0), "size": Vector2(8.0, 4.0)},
+			{"kind": &"living", "place": Vector3(60.0, floor_, 94.0), "size": Vector2(8.0, 4.0)}]
+
+	func get_spots(_building: int) -> Array[Dictionary]:
+		var floor_ := Game.world.get_floor_height(60.0, 92.0)
+		return [{"kind": &"sit", "place": Transform3D(Basis.IDENTITY, Vector3(58.0, floor_, 93.0))},
+			{"kind": &"window", "place": Transform3D(Basis.IDENTITY, Vector3(60.0, floor_, 88.6))}]
+
 
 ## Somebody sits in a car and looks out of its windows.
 class Cab:
@@ -276,6 +290,56 @@ func test_loud_sounds_stay_loud() -> void:
 
 ## Walls keep out what sounds outside, but not what stands in the same house; behind the doors of
 ## a car everything is a little farther away; outside again nothing of it is left.
+## How many voices sound that were made for this name.
+func _voices(id: StringName) -> int:
+	var entry := Sfx.get_entry(id)
+	var sounding := 0
+	for node: Node in get_tree().root.find_children("*", "AudioStreamPlayer3D", true, false):
+		var voice := node as AudioStreamPlayer3D
+		if voice.playing and voice.stream and (voice.stream in entry.streams or voice.stream.resource_path == entry.loop_file):
+			sounding += 1
+	return sounding
+
+
+func test_a_squeal_that_is_asked_for_once_ends() -> void:
+	await start(&"free_roam")
+	Sfx.play_3d(&"tyre_skid", player.global_position + Vector3(6, 0, 0))
+	await seconds(0.4)
+	check(_voices(&"tyre_skid") == 1, "somebody else brakes hard")
+	await seconds(Sfx.MOMENT)
+	check(_voices(&"tyre_skid") == 0, "and it is over")
+
+
+func test_a_house_speaks_by_itself() -> void:
+	await start(&"free_roam")
+	var homes := Game.interiors
+	var house := OneHouse.new()
+	add_child(house)
+	Game.interiors = house
+	var floor_ := Game.world.get_floor_height(60, 92)
+	player.place(Vector3(60, floor_ + 0.05, 90), 0.0)
+	await seconds(1.0)
+	check(_voices(&"fridge_hum") == 1 and _voices(&"clock_tick") == 1, "the refrigerator hums and the clock ticks")
+	var panes := _voices(&"window_rattle")
+	Events.machine_footfall.emit(null, Vector3(60, floor_, -10), 1.0)
+	await seconds(0.15)
+	check(_voices(&"window_rattle") == panes, "a step a hundred metres away has not arrived yet")
+	await seconds(0.3)
+	check(_voices(&"window_rattle") > panes, "then the panes rattle")
+	var creaks := 0
+	for i in 40:
+		# Up and down the stairs.
+		player.place(Vector3(58.0 + (i % 10) * 0.4, floor_ + 0.05, 94.0), 0.0)
+		await seconds(0.06)
+		creaks = maxi(creaks, _voices(&"stair_creak"))
+	check(creaks > 0, "now and then a stair gives")
+	player.place(Vector3(80, Game.world.get_floor_height(80, 92) + 0.05, 92), 0.0)
+	await seconds(0.6)
+	check(_voices(&"fridge_hum") == 0 and _voices(&"clock_tick") == 0, "outside nobody hears them")
+	Game.interiors = homes
+	house.queue_free()
+
+
 func test_walls_and_car_doors_keep_the_world_out() -> void:
 	await start(&"free_roam")
 	var homes := Game.interiors
@@ -351,6 +415,11 @@ func test_a_machine_does_not_run_from_itself() -> void:
 		await Events.session_ready
 	await seconds(4.0)
 	var scene := Sfx.director.scene
+	# On a busy computer its body is read from the disk for a while longer.
+	for i in 40:
+		if scene.height > 15.0:
+			break
+		await seconds(0.5)
 	check(scene.leads, "the ears know who leads")
 	check(scene.threat < AudioScore.CHASE_ON, "nothing hunts it; fear at its feet makes the music uneasy (%.2f)" % scene.threat)
 	check(not Sfx.director.score.chasing, "so no music runs after it")

@@ -20,6 +20,9 @@ signal chunk_loaded(coord: Vector2i)
 signal chunk_unloaded(coord: Vector2i)
 ## Something heavy hit the ground or a structure (machine foot, debris, strike).
 signal ground_impact(position: Vector3, radius: float, strength: float)
+## A blow is about to hit the world, kind as in WorldProvider.apply_impact(). Whoever has taken something
+## out of the world puts it back first, so that the blow finds it.
+signal blow_coming(position: Vector3, radius: float, kind: StringName)
 ## A house that has burnt through or was trodden down comes down. place: the middle of its
 ## floor; size: width, height and depth of what it was; burnt: 0..1.
 signal building_fell(place: Transform3D, size: Vector3, burnt: float)

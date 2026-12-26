@@ -80,6 +80,10 @@ func build(key: int) -> Variant:
 	_add_decks(at, source)
 	var list := ground.blockers(Vector3(at.x + cell * 0.5, 0, at.y + cell * 0.5), cell * 0.5 + BORDER)
 	for o in range(0, list.size(), 6):
+		var base := world.data.ground(list[o], list[o + 1]) - 4.0
+		# What was driven off or taken away is listed far below the ground.
+		if list[o + 5] <= base:
+			continue
 		var c := cos(list[o + 4])
 		var s := sin(list[o + 4])
 		var hw := list[o + 2]
@@ -87,7 +91,6 @@ func build(key: int) -> Variant:
 		var outline := PackedVector3Array()
 		for q: Vector2 in [Vector2(-hw, -hd), Vector2(hw, -hd), Vector2(hw, hd), Vector2(-hw, hd)]:
 			outline.append(Vector3(list[o] + q.x * c + q.y * s, 0, list[o + 1] - q.x * s + q.y * c))
-		var base := world.data.ground(list[o], list[o + 1]) - 4.0
 		source.add_projected_obstruction(outline, base, list[o + 5] - base, false)
 	_add_obstacles(key, Rect2(from, Vector2.ONE * (cell + BORDER * 2.0)), source)
 	var mesh := NavigationMesh.new()

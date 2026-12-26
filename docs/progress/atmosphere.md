@@ -15,6 +15,9 @@
   The people's voices come from `AudioPeople`: groups murmur, worry or scream by
   their fear, single voices answer strikes, horns and the light.
 - Player: movement, stairs, water, view, exposure, tools, reach: working and tested.
+- Two modes: the page with the two living cards, three touch layouts, both screens, camera from behind,
+  settings, lessons, result page of the machine, hearing indoors and in a car: working. Played through with
+  fingers only at 4:3, 16:9 and 21:9 (`tools/common/both_sides.sh`), looked at in pictures.
 - Story director: gauges, radio, goals, supplies, ways out, both endings. Works
   with a population of zero.
 - Unit tests: `tests/unit/test_atmosphere_*.gd`, on the bases `atmosphere_case.gd`
@@ -139,8 +142,12 @@ A number is the count of variations. Loops end where they begin; `loops.py` list
   day and the chapters of its own mode.
 - **Layouts are a table** (`UiTouchLayouts`: PARTS, EDGE, PLACES): what a button does, its sign, and where
   it stands from the lower corners in design pixels. `UiTouch` changes the layout by itself (`wanted()`: seat
-  in a car, machine, else on foot). Steering by arrows that answer the longer they are held, by a wheel, or by
-  tilting (`UiTouchWheel`); with tilting the pedals lie under both thumbs.
+  in a car, machine, else on foot). Steering by arrows, by a wheel, or by tilting (`UiTouchWheel`); with
+  tilting the pedals lie under both thumbs.
+- **An arrow is a hand, not a switch**: held, it follows the car's own law for a key (`CarSteering`: gentle,
+  then quicker, calmer on a fast road) and goes no further than 70 % of the sharpest bend the tyres hold.
+  A thumb is about 0.2 s late; with full lock the car swung a metre and more to both sides of its lane at
+  50 km/h, so it stays within 0.7 m. `test_atmosphere_bend.gd` drives a bend with all three ways.
 - **One screen, two kinds** (`UiGameHud`; `UiHud` for a person, `UiMachineHud` for a machine): pages, map,
   goal, compass and captions are shared, only the instruments differ. The dash (`UiDash`) is part of the
   person's screen and shows itself at the wheel.
@@ -152,6 +159,13 @@ A number is the count of variations. Loops end where they begin; `loops.py` list
 - **First lessons** (`UiLessons`) belong to a kind of player and are asked for once each, by doing the thing.
 - **Pulses in the hand** come from `PlayerBuzz` on foot and `UiBuzz` at the wheel and as a machine.
 - The map keeps the last three cars one got out of (`UiKnowledge.cars`).
+- **The page costs nothing while it is closed**: the stage sleeps and its two pictures shrink to nothing.
+  They are never drawn smaller than 512 x 320: the glow needs room for its steps.
+- **Few draws on the glass**: an antialiased `draw_arc`, `draw_line` or `draw_circle` is three draws, a letter
+  and its outline come from two pictures. So `UiInk` gathers strokes into one triangle list, `UiSigns.stroke()`
+  takes straight strokes from the picture of signs, and `UiStyle.draw_words()` draws all outlines first.
+- **Hearing** (`AudioScene`): walls between ear and source, the room, the cabin of a car and the height of the
+  machine's lamps change what one hears; loops nobody can hear are paused. At most 32 voices.
 
 ## Interfaces for others
 - Things to use: put a node in group `interactable` with `get_prompt() -> String`,

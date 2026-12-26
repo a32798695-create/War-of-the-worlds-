@@ -71,6 +71,23 @@ func sink(place: Vector3, reach: float) -> void:
 					e.root.position = fire.position
 
 
+## Those with open flames near a place, the nearest first: where, and how fiercely, 0 to 1.
+func burning(center: Vector3, radius: float) -> Array[Vector4]:
+	var out: Array[Vector4] = []
+	for fire in fires:
+		var fierce := _heat(fire) * clampf(0.35 + fire.spread.length() * 0.08, 0.0, 1.0)
+		if fierce > 0.03 and fire.position.distance_to(center) < radius:
+			out.append(Vector4(fire.position.x, fire.position.y, fire.position.z, fierce))
+	out.sort_custom(func(a: Vector4, b: Vector4) -> bool:
+		return Vector3(a.x, a.y, a.z).distance_squared_to(center) < Vector3(b.x, b.y, b.z).distance_squared_to(center))
+	return out
+
+
+## A fire grows in a few seconds and dies down towards the end of its life.
+func _heat(fire: Fire) -> float:
+	return clampf(fire.age / 4.0, 0.15, 1.0) * (1.0 - smoothstep(fire.life * 0.75, fire.life, fire.age))
+
+
 ## Position, spread, age, life and ash of the last `limit` fires.
 func save(limit: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -148,7 +165,7 @@ func _start(e: Emitter, fire: Fire) -> void:
 
 func _drive(e: Emitter) -> void:
 	var fire := e.fire
-	var heat := clampf(fire.age / 4.0, 0.15, 1.0) * (1.0 - smoothstep(fire.life * 0.75, fire.life, fire.age))
+	var heat := _heat(fire)
 	var haze := 1.0 - smoothstep(fire.life + fire.ash * 0.4, fire.life + fire.ash, fire.age)
 	var share := clampf(float(Settings.gfx(&"particles")), 0.25, 1.0)
 	e.flames.emitting = heat > 0.05
