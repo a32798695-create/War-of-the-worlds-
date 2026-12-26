@@ -166,6 +166,10 @@ A number is the count of variations. Loops end where they begin; `loops.py` list
   takes straight strokes from the picture of signs, and `UiStyle.draw_words()` draws all outlines first.
 - **Hearing** (`AudioScene`): walls between ear and source, the room, the cabin of a car and the height of the
   machine's lamps change what one hears; loops nobody can hear are paused. At most 32 voices.
+- **A house speaks by itself** (`AudioHouse`): refrigerator and clock from `Game.interiors.get_rooms()`, stairs
+  that creak, panes that rattle at a step, a horn or lightning outside. It also gives fires near by a voice as
+  soon as the world has `get_fires(near, radius)`.
+- A loop that somebody plays once (`Sfx.play_3d`) ends after 1.4 s by itself.
 
 ## Interfaces for others
 - Things to use: put a node in group `interactable` with `get_prompt() -> String`,
