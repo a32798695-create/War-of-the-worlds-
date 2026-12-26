@@ -85,7 +85,7 @@ func _act_flee() -> void:
 	_expect(first.is_empty(), "nobody sits in it any more")
 	_say("door %.2f, lamps %s, %d people about (%d before), nearest %s" % [first.door, first.lights, Game.population.get_active_count(), people, Game.population.find_nearest(first.global_position, 60.0).round()])
 	for car in traffic.cars:
-		if machine.global_position.distance_to(car.global_position) < VehicleTraffic.TERROR - 15.0:
+		if machine.global_position.distance_to(car.global_position) < TrafficFlight.terror() - 15.0:
 			_expect(car.state != TrafficCar.State.DRIVES, "%s %.0f m from the machine does not drive on" % [car.kind.title, machine.global_position.distance_to(car.global_position)])
 	await _picture("fled", first.global_position)
 	# The player takes it.

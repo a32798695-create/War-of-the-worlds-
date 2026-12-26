@@ -14,9 +14,6 @@ const GONE := 430.0
 ## Abandoned cars that keep their open door; those beyond stand in the world like any parked one.
 const LEFT_MOST := 12
 const LEFT_FAR := 170.0
-## A machine this near, or this near and in sight, and everybody leaves his car.
-const TERROR := 130.0
-const SIGHT := 240.0
 
 @export var fleet: VehicleFleet
 
@@ -24,6 +21,7 @@ var cars: Array[TrafficCar] = []
 
 var _roads: TrafficRoads
 var _driver := TrafficDriver.new(self)
+var _flight := TrafficFlight.new(self)
 ## Car -> the last two points of its way.
 var _ends: Dictionary[TrafficCar, Vector2i] = {}
 var _turn := 0
@@ -83,11 +81,7 @@ func look_ahead(car: TrafficCar, again := 0.1) -> void:
 		_go_on(car)
 	_driver.look(car, again)
 	car.lights = Game.weather.get_darkness() > 0.35
-	var machine := Game.machines.get_nearest(car.global_position) if Game.machines else null
-	if machine:
-		var far := machine.global_position.distance_to(car.global_position)
-		if far < TERROR or (far < SIGHT and Game.world.has_line_of_sight(car.global_position + Vector3.UP * 1.3, machine.global_position + Vector3.UP * 22.0)):
-			_scare(car)
+	_flight.look(car)
 
 
 ## Of two cars whose ways cross: the one on the wider road, else the one that comes from the right.
@@ -139,7 +133,8 @@ func _manage(here: Vector3) -> void:
 		_strew_left -= 1
 		_strew(here)
 	elif driving < MOST[clampi(Settings.level(), 0, 3)] and may_drive():
-		_set_out(here)
+		if not TrafficFlight.is_machine() or not _flight.pull_out(here, _roads):
+			_set_out(here)
 
 
 ## Cars that were left on the road stand there with their door open again when the player comes back.
@@ -179,7 +174,10 @@ func let_go(car: TrafficCar) -> void:
 	_ends.erase(car)
 
 
+## On foot nobody sets out any more once the machines walk. In their own game people flee in their cars.
 func may_drive() -> bool:
+	if TrafficFlight.is_machine():
+		return Game.phase not in [Game.Phase.MENU, Game.Phase.LOADING, Game.Phase.ENDED]
 	return Game.phase in [Game.Phase.PROLOGUE, Game.Phase.STORM, Game.Phase.WAIT]
 
 
@@ -217,6 +215,25 @@ func bring(object: int, model: StringName) -> TrafficCar:
 	cars.append(car)
 	_ends[car] = Vector2i(-1, -1)
 	return car
+
+
+## A parked car pulls out into the lane beside it. road: two points of that lane behind it.
+func begin_at_kerb(object: WorldObject, road: Vector2i) -> bool:
+	var place := object.place
+	var id := object.id
+	var model := object.model
+	var points := PackedVector3Array([_roads.lane(road.x, road.x, road.y)])
+	var fast := PackedFloat32Array([_roads.graph.pace[road.x]])
+	var ends := _roads.go_on(road, 16, points, fast)
+	if points.size() < 8 or not Game.world.take_object(id):
+		return false
+	var car := bring(id, model)
+	car.home = place
+	_ends[car] = ends
+	if car.pull_out(TrafficWay.new(points, fast), place):
+		return true
+	give_back(car, place)
+	return false
 
 
 ## A car that is out of sight comes round again somewhere else.
@@ -278,16 +295,12 @@ func drop(car: TrafficCar) -> void:
 
 # --- When the machines come -----------------------------------------------------------------------------------------
 
-func _scare(car: TrafficCar) -> void:
-	car.flee(_roads.half_at(car.global_position) * 0.5 if _roads else 1.6)
-
-
 func _on_alarm(at: Vector3, radius: float, level: float) -> void:
 	if level < 0.5:
 		return
 	for car in cars:
-		if car.global_position.distance_to(at) < minf(radius, SIGHT):
-			_scare(car)
+		if car.global_position.distance_to(at) < minf(radius, TrafficFlight.sight()):
+			_flight.scare(car)
 
 
 ## A foot comes down on a car. The world flattens what stands there in the same moment, so it gets the
