@@ -26,6 +26,8 @@ class Narrow:
 var points := PackedVector3Array()
 var paces := PackedFloat32Array()
 var narrows: Array[Narrow] = []
+## Where the car stood at the kerb: metres to the right of the lane, and the place up to which it is there.
+var kerb := Vector2.ZERO
 
 ## Metres to each point, and to the middle after it; the most one can drive at a point.
 var _long := PackedFloat32Array()
@@ -58,6 +60,7 @@ func extend(along: PackedVector3Array, fast: PackedFloat32Array, behind: float) 
 	for one in narrows:
 		one.from -= less
 		one.to -= less
+	kerb.y -= less
 	return less
 
 
@@ -104,7 +107,7 @@ func shift_at(s: float) -> float:
 			var share := smoothstep(one.from - RAMP, one.from, s) * (1.0 - smoothstep(one.to, one.to + RAMP, s))
 			if absf(one.shift) * share > absf(most):
 				most = one.shift * share
-	return most
+	return most + kerb.x * (1.0 - smoothstep(kerb.y, kerb.y + RAMP, s)) if kerb.x != 0.0 else most
 
 
 ## Where on the way something is: metres along it, and beside it to the right. INF when it is not
