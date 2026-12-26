@@ -14,6 +14,8 @@ const COARSEST := 0.62
 ## While nobody looks the pictures are this small and hold no memory; not before the page has faded, seconds.
 const ASLEEP := Vector2i(64, 40)
 const FADES := 1.2
+## Nothing smaller is ever drawn: the glow of the lamps needs room for its steps.
+const SMALLEST := Vector2i(512, 320)
 
 ## Share of the height of the cards, from below, that words lie on.
 var covered := 0.3
@@ -69,7 +71,13 @@ func fit(card: Vector2) -> void:
 	var lines := minf(window.size.x, window.size.y) * window.scaling_3d_scale
 	_wanted = Vector2i((card * clampf(lines / 1080.0, COARSEST, 1.6)).round()).max(Vector2i(64, 64))
 	if _awake:
-		_take_size(_wanted)
+		_take_size(_get_room())
+
+
+## The pictures as they are drawn: as large as wanted, in the same shape never too small to be drawn.
+func _get_room() -> Vector2i:
+	var least := Vector2(SMALLEST) / Vector2(_wanted)
+	return Vector2i((Vector2(_wanted) * maxf(maxf(least.x, least.y), 1.0)).round())
 
 
 func _take_size(pixels: Vector2i) -> void:
@@ -87,7 +95,7 @@ func wake() -> void:
 	_awake = true
 	_wait = 0.0
 	_drawn = 0
-	_take_size(_wanted)
+	_take_size(_get_room())
 	if _stage and _stage.is_built:
 		_stage.wake()
 
@@ -115,6 +123,8 @@ func _process(delta: float) -> void:
 	elif _to_warm > 0:
 		# Drawn once each before anybody looks: the programs for it are made now, not when the page opens.
 		_to_warm -= 1
+		_take_size(_get_room())
+		_until_small = FADES
 		_film(_to_warm)
 		_views[_to_warm].render_target_update_mode = SubViewport.UPDATE_ONCE
 

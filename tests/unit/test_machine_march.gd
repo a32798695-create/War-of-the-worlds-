@@ -230,6 +230,29 @@ func test_every_place_sends_up_its_rockets_once() -> void:
 	check(_story().beacons.sent.has(town.index), "not even after a break")
 
 
+func test_the_storm_has_left_fires_that_are_not_the_machines_doing() -> void:
+	await _start(&"march")
+	var embers := _story().embers
+	var machine := will.get_machine() as Harrow
+	var near := Game.world.get_settlements()[0]
+	for place in Game.world.get_settlements():
+		if place.radius > near.radius:
+			near = place
+	machine.start_at(near.center, 0.0)
+	embers.lit.clear()
+	embers._due = 0.0
+	for k in 40:
+		embers.advance(0.5, machine, _story().record, _story().columns, _story())
+	check(embers.lit.get(near.index, 0) >= 1, "%d houses of %s burn" % [embers.lit.get(near.index, 0), near.name])
+	check_eq(_story().record.burnt, 0, "and nobody blames the machine for it")
+	for k in 60:
+		embers.advance(30.0, machine, _story().record, _story().columns, _story())
+	check(embers.lit.get(near.index, 0) <= MachineEmbers.MOST, "but the town does not burn down by itself")
+	var were := embers.lit.duplicate()
+	await _again()
+	check_eq(_story().embers.lit, were, "nor does it begin anew after a break")
+
+
 func test_the_quiet_valley_has_company_and_no_goals() -> void:
 	await _start(&"quiet")
 	check(will.is_in_control(), "the machine stands there")

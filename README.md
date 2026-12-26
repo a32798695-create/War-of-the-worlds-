@@ -141,15 +141,19 @@ listed in [docs/credits](docs/credits).
 - **Never tried on a real phone.** The package is built, signed and checked, and the
   pictures and measurements come from the same renderer on a computer. How fast it runs
   and how it feels on a phone is still unknown.
-- **Working:** the whole story from the first gauge to the way out. The valley with its
-  villages, towns, industry, farms, roads, lakes and forests, an autumn fair, a castle ruin, an
-  airfield; 3600 people who go about their day, take fright, hide and flee; wind, rain, fog,
-  day and night, and the storm with its 26 strikes; the machine that climbs out of the ground
-  for two minutes, walks on three legs, searches, hunts and burns, and houses that fall in
-  when they have burnt through; touch controls, menus, saving.
+- **Working on both sides:** the page that asks whose side you are on, a day of each side saved
+  on its own, and the same valley for both: villages, towns, industry, farms, roads, lakes and
+  forests, an autumn fair, a castle ruin, an airfield; 3600 people who go about their day, take
+  fright, hide and flee; wind, rain, fog, day and night.
+- **Working on foot:** the whole story from the first gauge to the way out, with the storm, its 26
+  strikes and the machine that climbs out of the ground for two minutes. Most houses can be
+  entered, with furnished rooms and whoever lives there; six kinds of cars can be driven, dented and
+  left; others are on the road until the machines come.
+- **Working as a machine:** walking on three legs in three paces, horn, lamps, ray, scan and stomp,
+  three cameras, a march through a town and a works, others of its kind, and a valley that runs.
 - **Nobody has listened to the sounds yet.** They were made and checked by numbers.
 - **Known weaknesses:** only people close by step aside for each other and have real faces.
-  Bark and hedge leaves are blurred up close. Halls, towers and churches burn but never fall.
-  Beyond the edge of the valley there is nothing.
-  Nobody has played it through by hand on a touch screen: the story is walked by a computer
-  player after every change.
+  Bark and hedge leaves are blurred up close. Halls, towers and churches burn but never fall, and
+  they, the shops and the farm buildings cannot be entered. Beyond the edge of the valley there is
+  nothing. Nobody has played it by hand on a touch screen: after every change a computer player
+  walks through the story, and another one plays both sides with nothing but fingers on the glass.

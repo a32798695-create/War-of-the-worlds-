@@ -54,15 +54,15 @@ func _on_foot_lifted(leg: int) -> void:
 	_clear(step)
 	var box := _machine.walk.footing.house_under(step.to.origin) if _machine.walk.treads else PackedFloat32Array()
 	if not box.is_empty():
-		_empty_house(box)
+		empty_house(box, _machine.walk.body, _rng)
 
 
-## Those inside run out on the side that looks away from the machine.
-func _empty_house(box: PackedFloat32Array) -> void:
+## Those inside run out on the side that looks away from the machine. box: one of get_blockers().
+static func empty_house(box: PackedFloat32Array, from: Vector2, rng: RandomNumberGenerator) -> void:
 	var middle := Vector2(box[0], box[1])
 	var axis := Vector2(cos(box[4]), -sin(box[4]))
 	var other := Vector2(sin(box[4]), cos(box[4]))
-	var away := (middle - _machine.walk.body).normalized()
+	var away := (middle - from).normalized()
 	var best := axis * (box[2] + 1.6)
 	for side: Vector2 in [-axis * (box[2] + 1.6), other * (box[3] + 1.6), -other * (box[3] + 1.6)]:
 		if side.normalized().dot(away) > best.normalized().dot(away):
@@ -70,7 +70,7 @@ func _empty_house(box: PackedFloat32Array) -> void:
 	var along := Vector2(-best.y, best.x).normalized()
 	for k in COME_OUT:
 		var at := middle + best + along * (k - 1) * 1.7
-		Game.population.step_out(Vector3(at.x, Game.world.get_height(at.x, at.y), at.y), HarrowLocomotion.yaw_of(best.normalized()) + _rng.randf_range(-0.4, 0.4), 1.0)
+		Game.population.step_out(Vector3(at.x, Game.world.get_height(at.x, at.y), at.y), HarrowLocomotion.yaw_of(best.normalized()) + rng.randf_range(-0.4, 0.4), 1.0)
 
 
 func _on_roof_touched(_leg: int, at: Vector3) -> void:

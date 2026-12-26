@@ -104,6 +104,7 @@ func set_mode(mode: StringName) -> void:
 	Settings.save_settings()
 	_glance = Vector2.ZERO
 	cinema.restart()
+	_gap.cut()
 	mode_changed.emit(mode)
 
 
