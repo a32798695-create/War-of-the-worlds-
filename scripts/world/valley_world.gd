@@ -479,6 +479,7 @@ func can_be_trodden(at: Vector3, margin := 0.0) -> bool:
 
 func apply_impact(position_: Vector3, radius: float, strength: float, kind: StringName) -> void:
 	if _ready_to_stream:
+		Events.blow_coming.emit(position_, radius, kind)
 		impacts.apply(position_, radius, strength, kind)
 
 

@@ -101,6 +101,26 @@ func test_a_machine_crushes_and_burns_what_was_put_down() -> void:
 	world.take_object(second.id)
 
 
+## A car that somebody has taken out of the world is not there to be hit; whoever has it hears of the blow
+## first and puts it back, and then the blow finds it.
+func test_a_blow_is_announced_before_it_lands() -> void:
+	check(await go(STREET.x, STREET.z), "the street is ready")
+	var car: WorldObject = world.find_objects(CARS, STREET, 400.0).filter(func(it: WorldObject) -> bool: return it.is_sound() and not it.moved)[0]
+	var place := car.place
+	check(world.take_object(car.id), "somebody has it")
+	var heard: Array[StringName] = []
+	var give_back := func(at: Vector3, radius: float, kind: StringName) -> void:
+		heard.append(kind)
+		check(radius > 0.0 and at.distance_to(place.origin) < 3.0, "told where")
+		if heard.size() == 1:
+			world.place_object(car.id, place)
+	Events.blow_coming.connect(give_back)
+	world.apply_impact(place.origin, 2.2, 1.0, &"foot")
+	Events.blow_coming.disconnect(give_back)
+	check_eq(heard, [&"foot"] as Array[StringName], "announced once")
+	check(world.get_object(car.id).wrecked, "and the car that was put back is flat")
+
+
 func test_a_house_is_opened_and_closed() -> void:
 	check(await go(STREET.x, STREET.z), "the street is there")
 	var home := _nearest(HOMES, STREET, 80.0)
