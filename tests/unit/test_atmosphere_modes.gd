@@ -147,6 +147,32 @@ func test_each_side_has_its_own_day_and_chapters() -> void:
 	check_eq(menu.chapters.get(&"_picked"), &"prologue", "and the person has the others")
 
 
+## Whoever leaves the game in the middle of the building must not leave a loose node behind: outside the
+## editor the engine crashes over it.
+func test_the_town_holds_nothing_loose_while_it_is_built() -> void:
+	for i in 900:
+		if menu.modes.views.is_showing():
+			break
+		await get_tree().process_frame
+		OS.delay_msec(10)
+	var stage := (load(UiModeViews.STAGE) as PackedScene).instantiate() as UiModeStage
+	stage.by_itself = false
+	stage.town.slice = -1.0
+	var before := roundi(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	menu.add_child(stage)
+	var most := 0
+	stage.build()
+	for i in 900:
+		if stage.is_built:
+			break
+		await get_tree().process_frame
+		most = maxi(most, roundi(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
+	check(stage.is_built, "a second evening is built, a little in each picture")
+	check(before > 0 and most == 0, "and holds no node that belongs to nobody meanwhile (%d, before it was added %d)" % [most, before])
+	stage.queue_free()
+	await _settle(3)
+
+
 func test_the_living_pictures_wake_and_rest() -> void:
 	var views := menu.modes.views
 	for i in 900:
