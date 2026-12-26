@@ -13,7 +13,7 @@ signal built
 
 ## What each picture has to show, as slopes from the eye: up, down and to either side of straight
 ## ahead. The lens is shifted instead of tilted, so that walls and lamp posts stay upright.
-const SHOWS: Array[Vector3] = [Vector3(0.405, 0.33, 0.29), Vector3(0.36, 0.43, 0.34)]
+const SHOWS: Array[Vector3] = [Vector3(0.405, 0.35, 0.29), Vector3(0.36, 0.43, 0.34)]
 ## So far to the right of the middle it stands, as a share of the width: the person beside the big word on
 ## the card and not behind it.
 const ASIDE: Array[float] = [0.05, 0.0]
