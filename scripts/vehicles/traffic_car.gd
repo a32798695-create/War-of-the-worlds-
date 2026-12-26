@@ -22,12 +22,6 @@ const STAND := 2.6
 const RETREAT := 13.0
 const BACKWARDS := 4.8
 const SKEW := 0.55
-## The model with an inside is shown up to this distance from the camera (LOW, MEDIUM, HIGH, ULTRA).
-const NEAR: Array[float] = [24.0, 42.0, 55.0, 70.0]
-## The same for one that stands with its door open: that shows from farther away.
-const NEAR_OPEN: Array[float] = [48.0, 75.0, 90.0, 110.0]
-## From here on the coarsest one will do.
-const SPECK: Array[float] = [75.0, 130.0, 190.0, 260.0]
 
 var kind: CarKind
 var look: CarLook
@@ -67,12 +61,9 @@ var _retreat := 0.0
 var _clock := 0.0
 var _change := 0.0
 var _wheels: Array[CarWheel] = []
-var _model: CarModel
-## The same in one piece, for a look from farther away.
-var _far: MeshInstance3D
+var _show: TrafficShow
 var _driver: PersonFigure
-var _motor: AudioStreamPlayer3D
-var _roll: AudioStreamPlayer3D
+var _voice := TrafficVoice.new(self)
 var _keeps_door := true
 
 
@@ -92,12 +83,7 @@ func dress_up(of: CarLook, object: int) -> void:
 	add_child(part)
 	for i in 4:
 		_wheels.append(CarWheel.new(s.hub(i), s.wheel_radius, [] as Array[RID]))
-	_far = MeshInstance3D.new()
-	_far.mesh = of.still
-	_far.visibility_range_end = 480.0
-	add_child(_far)
-	if object >= 0:
-		Game.world.dress_object(_far, object)
+	_show = TrafficShow.new(self)
 
 
 ## Begins to drive along this way, at this speed.
@@ -178,6 +164,16 @@ func is_scared() -> bool:
 	return _fright < INF
 
 
+## Whether it goes back, or is about to.
+func is_backing() -> bool:
+	return _retreat > 0.0 and is_scared()
+
+
+## Somebody is behind it: no farther than the brakes need.
+func back_no_more() -> void:
+	_retreat = minf(_retreat, speed * speed * 0.1 if speed < 0.0 else 0.0)
+
+
 func _stop_now() -> void:
 	state = State.STOPS
 	if speed > 7.0:
@@ -205,7 +201,7 @@ func describe() -> WorldObject:
 
 ## Whether its brake lamps are lit.
 func is_stopping() -> bool:
-	return (_change < -0.6 and speed > -0.05) or (state == State.DRIVES and speed < 0.1)
+	return _change < -0.6 or (state == State.DRIVES and speed < 0.1)
 
 
 ## Its driver, to sit on in a car that is no longer one of the traffic; null when he cannot be seen.
@@ -243,8 +239,8 @@ func _physics_process(delta: float) -> void:
 			door = move_toward(door, goal, delta * 1.8)
 			if _driver and door > 0.7:
 				_step_out()
-			if _motor and _clock > 9.0 + float(id % 11):
-				_motor.stop()
+			if _clock > 9.0 + float(id % 11):
+				_voice.stop_engine()
 	for w in _wheels:
 		w.spin = speed / w.radius
 		w.turned = fposmod(w.turned + w.spin * delta, TAU)
@@ -269,14 +265,16 @@ func _drive(delta: float) -> void:
 
 ## Backwards, away from what he has seen, until he loses heart.
 func _go_back(delta: float) -> void:
-	_change = -1.0
-	speed = maxf(speed - 2.6 * delta, -minf(BACKWARDS, sqrt(2.0 * 5.0 * maxf(_retreat, 0.02))))
+	var calm := sqrt(2.0 * 5.0 * maxf(_retreat, 0.02))
+	_change = 1.0 if calm > BACKWARDS else -1.0
+	speed = maxf(speed - 2.6 * delta, -minf(BACKWARDS, calm))
 	var step := maxf(speed * delta, kind.shape.wheelbase() + 0.6 - along)
 	along += step
 	_retreat += step
 	if _retreat < 0.05 or step > -0.0001:
 		_retreat = 0.0
 		speed = 0.0
+		_change = 0.0
 	_stand()
 
 
@@ -309,7 +307,7 @@ func _stand() -> void:
 	var turn := Basis.looking_at(ahead.rotated(up, _skew) if _skew != 0.0 else ahead, up)
 	# The model's origin lies where its axles say.
 	global_transform = Transform3D(turn, rear - turn * Vector3(0.0, 0.0, s.rear_axle))
-	if _model and _model.visible:
+	if _show.is_near():
 		# The front wheels point where the front axle goes.
 		_wheels[0].angle = clampf(ahead.signed_angle_to(_footed(along + 0.6) - front, Vector3.UP), -0.6, 0.6)
 		_wheels[1].angle = _wheels[0].angle
@@ -362,16 +360,10 @@ func leave_now(foot: Vector3, clear: float) -> void:
 
 # --- What one sees and hears ---------------------------------------------------------------------------------------
 
-## The model with doors, wheels and driver near the camera, the parked one farther away.
+## eye: where the camera is.
 func show_for(eye: Vector3) -> void:
 	var far := eye.distance_to(global_position)
-	var level := Settings.level()
-	var near := far < (NEAR if door < 0.05 else NEAR_OPEN)[level] + (6.0 if _model and _model.visible else 0.0)
-	if near and _model == null:
-		_model = CarModel.new()
-		_model.setup(look, _wheels)
-		_model.dress(id)
-		add_child(_model)
+	var near := _show.choose(far, _wheels)
 	if near and _driver == null and state != State.LEFT:
 		_driver = Game.population.make_figure(1000 + absi(id))
 		if _driver:
@@ -379,52 +371,19 @@ func show_for(eye: Vector3) -> void:
 			_driver.position = kind.shape.seat - Vector3(0.0, PlayerBody.SEAT_HEIGHT, 0.0)
 			_driver.hold(&"drive", 0.5)
 			_driver.set_lively(false)
-	if _model:
-		_model.visible = near
 	if _driver:
 		_driver.visible = near
-	_far.visible = not near
-	_far.mesh = look.still if far < SPECK[level] else look.speck
-	_hear(far)
+	_voice.hear(far, _revs())
 
 
 func _process(_delta: float) -> void:
-	if _model == null or not _model.visible:
-		return
-	_model.doors = Vector2(door, 0.0)
-	_model.steer = -_wheels[0].angle / kind.lock
-	_model.speed = speed
-	_model.revs = _revs()
-	_model.brake = 1.0 if _change < -0.6 else 0.0
-	_model.pedal = clampf(_change / GO, 0.0, 1.0)
-	_model.gear = 1 + int(speed / 6.5) if speed > 0.2 else 0
-	_model.rain = Game.weather.get_rain()
-	_model.lamps = Vector4(1.0 if lights else 0.0, (0.35 if lights else 0.0) + (0.65 if is_stopping() else 0.0), 1.0 if speed < -0.05 else 0.0, 0.0)
+	if _show.is_near():
+		_show.turn(_change, _wheels[0].angle, _revs())
 
 
 func _revs() -> float:
 	if state == State.LEFT:
 		return 0.14
-	var share := fmod(speed / 6.5, 1.0) if speed > 6.5 else speed / 6.5
+	# In reverse the engine turns high.
+	var share := fmod(speed / 6.5, 1.0) if speed > 6.5 else maxf(speed / 6.5, -speed / BACKWARDS)
 	return 0.16 + 0.42 * share
-
-
-func _hear(far: float) -> void:
-	if far > 90.0:
-		for one: AudioStreamPlayer3D in [_motor, _roll]:
-			if one and one.playing:
-				one.stop()
-		return
-	if _motor == null:
-		_motor = Sfx.attach(kind.engine_sound, self, false)
-		_roll = Sfx.attach(&"tyre_roll_asphalt", self, false)
-	if _motor and state != State.LEFT:
-		if not _motor.playing:
-			_motor.play()
-		_motor.pitch_scale = clampf(_revs() * kind.top_revs / 2000.0, 0.4, 2.2)
-	if _roll:
-		if speed > 1.0 and not _roll.playing:
-			_roll.play()
-		elif speed <= 1.0 and _roll.playing:
-			_roll.stop()
-		_roll.pitch_scale = clampf(0.6 + speed / 28.0, 0.6, 1.6)

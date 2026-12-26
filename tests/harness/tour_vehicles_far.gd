@@ -130,7 +130,7 @@ func _act_ahead() -> void:
 		fast = maxf(fast, car.speed)
 		var far := 0.0
 		var to := car.linear_velocity.normalized()
-		while far < 400.0 and Game.world.is_ready_at(car.global_position + to * (far + 16.0)):
+		while far < 400.0 and Game.world.is_ready_at(car.global_position + to * (far + 16.0), 12.0):
 			far += 16.0
 		if car.speed > 20.0 and far < least:
 			least = far

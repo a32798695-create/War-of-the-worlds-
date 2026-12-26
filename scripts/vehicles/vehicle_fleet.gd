@@ -13,6 +13,10 @@ const AWAY_DENTED := 75.0
 const DENTED := 5
 ## What stands so near the middle of a machine's foot is under it, metres.
 const UNDERFOOT := 5.8
+## The world feels for cars so much farther than a blow reaches; what strikes a roof does not strike the
+## car beside the house.
+const BESIDE := 1.6
+const STOREY := 4.5
 ## Seconds between two looks round for cars.
 const LOOK := 0.2
 
@@ -37,6 +41,7 @@ var _marks: Dictionary[int, PackedFloat32Array] = {}
 func _ready() -> void:
 	ride.started.connect(func(_car: Car) -> void: _set_offer(null))
 	Events.machine_footfall.connect(_on_footfall)
+	Events.blow_coming.connect(_on_blow)
 	Events.object_hurt.connect(func(id: int, _burnt: float, wrecked: bool) -> void:
 		if wrecked:
 			_marks.erase(id))
@@ -248,14 +253,24 @@ func _bring_dented(here: Vector3) -> void:
 			return
 
 
-## A machine's foot comes down on a car. In the same moment the world flattens whatever stands there, so
-## the car is given back to it; and whoever sat in it is out of the way of the foot, unhurt.
 func _on_footfall(_machine: Node3D, at: Vector3, _strength: float) -> void:
+	_strike(at, UNDERFOOT)
+
+
+## The ray, a stamped foot, the ground that opens: whatever the world is about to feel.
+func _on_blow(at: Vector3, radius: float, kind: StringName) -> void:
+	if kind != &"bump":
+		_strike(at, radius + BESIDE)
+
+
+## The world crushes or burns what stands in it. So it gets every car within reach back in the moment
+## before; whoever sits in one is beside it then, unhurt.
+func _strike(at: Vector3, reach: float) -> void:
 	for car: Car in cars.duplicate():
-		if Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length() > UNDERFOOT:
+		if not is_struck(car.global_position, at, reach):
 			continue
 		if car == ride.car:
-			var beside := ride.escape(at, UNDERFOOT + 1.5)
+			var beside := ride.escape(at, reach + 1.5)
 			ride.drop()
 			Game.player.place(beside)
 			Events.vehicle_crashed.emit(car, car.global_position, 1.0)
@@ -264,6 +279,12 @@ func _on_footfall(_machine: Node3D, at: Vector3, _strength: float) -> void:
 		else:
 			cars.erase(car)
 			car.queue_free()
+	if traffic:
+		traffic.strike(at, reach)
+
+
+static func is_struck(car: Vector3, at: Vector3, reach: float) -> bool:
+	return Vector2(car.x - at.x, car.z - at.z).length() < reach and absf(car.y - at.y) < STOREY
 
 
 func _may_enter() -> bool:

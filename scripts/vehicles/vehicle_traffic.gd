@@ -34,7 +34,6 @@ var _strew_left := 0
 
 
 func _ready() -> void:
-	Events.machine_footfall.connect(_on_footfall)
 	Events.alarm_raised.connect(_on_alarm)
 	Events.object_hurt.connect(func(id: int, _burnt: float, _wrecked: bool) -> void: _open.erase(id))
 	Events.game_phase_changed.connect(func(phase: int, _was: int) -> void:
@@ -98,6 +97,11 @@ func half_at(at: Vector3) -> float:
 	return _roads.half_at(at)
 
 
+## Metres that are free behind a car, up to `reach`.
+func room_behind(car: TrafficCar, reach: float) -> float:
+	return _driver.room_behind(car, reach)
+
+
 ## Another piece of road at the end of its way.
 func _go_on(car: TrafficCar) -> void:
 	var points := PackedVector3Array()
@@ -129,6 +133,7 @@ func _manage(here: Vector3) -> void:
 			if not _is_seen(car.global_position) and not _send(car, here):
 				give_back(car, car.home)
 	_open_near(here, LEFT_MOST - left)
+	_flight.warn(here, _roads)
 	if _strew_left > 0:
 		_strew_left -= 1
 		_strew(here)
@@ -303,12 +308,12 @@ func _on_alarm(at: Vector3, radius: float, level: float) -> void:
 			_flight.scare(car)
 
 
-## A foot comes down on a car. The world flattens what stands there in the same moment, so it gets the
-## car back. Nobody is in it any more.
-func _on_footfall(_machine: Node3D, at: Vector3, _strength: float) -> void:
+## A foot, the ray or the ground itself strikes a car. The world crushes or burns what stands there in the
+## same moment, so it gets the car back. Nobody is in it any more.
+func strike(at: Vector3, reach: float) -> void:
 	for car: TrafficCar in cars.duplicate():
-		if Vector2(car.global_position.x - at.x, car.global_position.z - at.z).length() < VehicleFleet.UNDERFOOT:
-			car.leave_now(at, VehicleFleet.UNDERFOOT + 1.5)
+		if VehicleFleet.is_struck(car.global_position, at, reach):
+			car.leave_now(at, reach + 1.5)
 			give_back(car, car.global_transform)
 
 

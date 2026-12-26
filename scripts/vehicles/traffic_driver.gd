@@ -29,6 +29,8 @@ func _init(of: VehicleTraffic) -> void:
 
 ## One look. `again` is the time in seconds since the last one.
 func look(car: TrafficCar, again: float) -> void:
+	if car.is_backing() and room_behind(car, 9.0) < 3.0:
+		car.back_no_more()
 	car.unseen -= again
 	if car.unseen <= 0.0:
 		car.unseen = 1.5
@@ -65,6 +67,25 @@ func _mind_people(car: TrafficCar, front: float, waited: bool) -> void:
 		if Game.population.make_way(from, car.way.at(front + far), HALF + 0.1, far / maxf(car.speed, 2.0)) > 0:
 			car.person = minf(car.person, maxf(far - brakes * 0.33, 0.5))
 			return
+
+
+## Metres that are free behind a car, up to `reach`, as one sees them over the shoulder. People there
+## are asked to step aside; whoever cannot counts.
+func room_behind(car: TrafficCar, reach: float) -> float:
+	var tail := car.kind.shape.size.z * 0.5
+	var inside := car.global_transform.affine_inverse()
+	var free := reach
+	for other in _others(car, reach + tail):
+		var place := inside * other.place
+		var wide := absf(place.basis.x.x) * other.half.x + absf(place.basis.z.x) * other.half.y
+		var long := absf(place.basis.x.z) * other.half.x + absf(place.basis.z.z) * other.half.y
+		if place.origin.z > 0.0 and absf(place.origin.x) < wide + HALF and absf(place.origin.y) < 2.5:
+			free = minf(free, place.origin.z - long - tail)
+	var from := car.global_transform * Vector3(0.0, 0.0, tail)
+	Game.population.make_way(from, from + car.global_basis.z * minf(reach, 9.0), HALF + 0.1, 1.8)
+	if Game.population.make_way(from, from + car.global_basis.z * 4.0, HALF + 0.1, 0.9) > 0:
+		free = minf(free, 2.0)
+	return free
 
 
 # --- What moves ------------------------------------------------------------------------------------------------------

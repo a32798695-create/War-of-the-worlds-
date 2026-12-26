@@ -11,7 +11,8 @@ Branch `v2/vehicles`. Everything in the Vehicles row of the ownership table in A
 - `Car` is a `CarBody` (physics) with `CarModel` (picture), `CarLamps`, `CarVoice`, `CarDamage` and a seat. It does not
   know who drives it.
 - `VehicleTraffic` has the cars of others: `TrafficRoads` (which way), `TrafficWay` (the curve ahead, how fast, where to
-  swing out), `TrafficDriver` (what somebody at the wheel sees and does) and `TrafficCar` (moves along the way, no physics).
+  swing out), `TrafficDriver` (what somebody at the wheel sees and does), `TrafficFlight` (what he does when a machine
+  comes) and `TrafficCar` (moves along the way, no physics).
 - Shared by all: `CarRam` (light things give way), `CarWatch` (nobody is run over), `CarRescue` (roof, stuck, water, edge of
   the map), `CarDust` and `CarGlows` (one drawing each for all dust and all lamps).
 - Never keep `Game.vehicles`, `Game.weather` ... in a variable over a frame: a service that leaves the scene is replaced
@@ -43,6 +44,8 @@ Branch `v2/vehicles`. Everything in the Vehicles row of the ownership table in A
   wheels. Five gears that change by themselves.
 - `CarSteering`: the wheel turns as fast as hands do, less far the faster the car goes, and looks where the car goes when
   the tail breaks away. An arrow held down fully is driven as a smooth bend.
+- With nobody's foot on a pedal the car holds itself when it stands, and on a hill the brakes let go only when the engine
+  pulls more than the hill (`CarBody._holds()`). The steepest road of the valley is 19 in 100.
 - The load on one wheel is limited (`CarWheel.HEAVIEST`). `Engine.time_scale` lengthens the steps: the springs bear about
   five times, at eight the car turns over.
 - A body that is moved by hand is swept through whatever lies between in one step. The driver's figure therefore sits in
@@ -54,10 +57,21 @@ Branch `v2/vehicles`. Everything in the Vehicles row of the ownership table in A
 - Traffic: 3 / 5 / 7 / 8 cars, 150 to 330 m from the player when they come and never in sight then. They are parked cars from
   out of sight. They keep 1.4 s behind the one in front, give way to the right and to wider roads, wait before a narrow
   place while somebody comes the other way.
-- A machine nearer than 130 m, or in sight within 240 m: they brake at the side, the driver gets out and runs, the car stays
-  open. From the invasion on nobody sets out; some cars are strewn over the roads instead.
+- On foot: a machine nearer than 130 m, or in sight within 240 m, and they brake, each after 0.1 to 2.4 seconds, at the
+  side, across the lane or after going back a little; the driver gets out and runs, the car stays open. From the invasion on
+  nobody sets out; some cars are strewn over the roads instead.
+- In the machine's own game its player looks from above and has to find them on his way: there it is 80 m, or 140 m in sight.
+  Who drives away from it hurries on until a leg is within 42 m. People go on leaving the town in the march: they get into a
+  car at the kerb, 95 to 300 m from it and in full view (`TrafficFlight.pull_out()`), as many as the level allows.
 - A foot flattens a car. Whoever is in it is put beside the foot first. `Events.machine_footfall` comes before the world is
   hit, so a car given back on that event is flattened by the world itself.
+
+## Lamps and sounds
+- The player's car: one wide beam for both head lamps (17 bright, 64 m) and one behind when it goes back; brake, tail and
+  reversing lamps glow in the shader of the paint. All other cars: `CarGlows` draws the shine of every lamp and the light on
+  the road (a fan, `car_glow.gdshader`) in one go. No car but the player's has a real light.
+- `CarVoice` calls engine, tyres (dry, loose ground), wind, springs at their end, water, scraping, horn, doors. The files are
+  the sound team's; a sound that is missing is silent.
 
 ## Damage
 - A blow of more than 2 m/s leaves a dent (at most three, 0.32 m deep), a lamp near it goes out, the engine loses health,
@@ -65,8 +79,11 @@ Branch `v2/vehicles`. Everything in the Vehicles row of the ownership table in A
   the fleet remembers the marks (`_marks`) for when somebody comes back, and in a stored day.
 
 ## Tests
-- `tools/common/test.sh vehicles_`: 43 tests with numbers. `test_core_car_day.gd` (main): a day stored with a car.
+- `tools/common/test.sh vehicles_`: 48 tests with numbers. `test_core_car_day.gd` (main): a day stored with a car.
 - `tools/vehicles/tour.sh --acts=...`: an automatic hand with the real keys in the real valley. Acts `ride` (each kind: in,
-  drive, brake, reverse, park, out), `swap`, `road` (`--to=x,z`), `traffic`, `flee`, `fence`, `things`, `wall`, `field`, `hill`.
+  drive, brake, reverse, park, out), `swap`, `road` (`--to=x,z`), `traffic`, `flee`, `fence`, `things`, `wall`, `field`,
+  `hill` (the steepest lane), `ahead` (is the world there in time at full speed), `cost` (time the scripts take).
+- `res://tests/harness/tour_vehicles_march.tscn`: walks the march as the machine and counts the cars that drive, brake and are
+  left in each minute.
 - `--fixed-fps 60` and the phone renderer: `--pictures=/abs/folder`.
 

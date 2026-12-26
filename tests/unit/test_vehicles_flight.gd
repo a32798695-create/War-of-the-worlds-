@@ -86,6 +86,15 @@ func test_some_go_back_first() -> void:
 			break
 	check(car.is_empty() and lit, "he stops, goes back and gives up")
 	check(farthest - car.global_position.x > 10.0 and farthest - car.global_position.x < 14.0, "%.1f m" % (farthest - car.global_position.x))
+	check(not car.is_stopping(), "and nobody stands on the brake any more")
+	# With somebody right behind he does not even begin, and he stops for who steps there later.
+	traffic.drop(car)
+	var other := _on_the_road(7, -300.0, true, 9.0)
+	var tail := _on_the_road(9, -309.0, true, 9.0)
+	await wait_physics(4)
+	check(traffic.room_behind(other, 20.0) < 8.0, "%.1f m to the one behind" % traffic.room_behind(other, 20.0))
+	traffic.drop(tail)
+	check(traffic.room_behind(other, 20.0) == 20.0, "free again")
 
 
 func test_the_machine_sees_them_drive() -> void:
@@ -149,3 +158,35 @@ func test_pulls_out_from_the_kerb() -> void:
 		traffic.drop(car)
 		town.out.clear()
 		town.parked[id].place.origin = Vector3(0.0, 0.0, 550.0)
+
+
+## The ray and the stamp reach cars that are out of the world: whoever sits in them is beside them first.
+func test_blows_find_cars() -> void:
+	traffic.set_physics_process(false)
+	for kind: StringName in [&"beam", &"foot"]:
+		crowd.came_out.clear()
+		var radius := 2.6 if kind == &"beam" else 9.0
+		var car := _on_the_road(4, -300.0, true, 14.0)
+		await wait_physics(20)
+		var at := car.global_position + Vector3(radius * 0.8, 0.0, 1.0)
+		var here := car.global_position
+		Game.world.apply_impact(at, radius, 0.8, kind)
+		check(traffic.cars.is_empty() and town.parked[4].wrecked, "%s: a car that drives is hit" % kind)
+		check(town.parked[4].place.origin.distance_to(here) < 0.3, "where it was")
+		check_eq(crowd.came_out.size(), 1, "its driver is out of it")
+		check(apart(crowd.came_out[0], at) > radius + 2.0, "%.1f m from the middle of the blow" % apart(crowd.came_out[0], at))
+		town.parked[4].wrecked = false
+	# What strikes a roof beside the road does not strike the car under it, and bumps are the car's own.
+	var spared := _on_the_road(5, -300.0, true, 14.0)
+	Game.world.apply_impact(spared.global_position + Vector3(1.0, 7.0, 0.0), 2.6, 0.8, &"beam")
+	Game.world.apply_impact(spared.global_position + Vector3(1.0, 0.0, 0.0), 1.0, 0.8, &"bump")
+	check(traffic.cars.size() == 1, "nothing else is taken for it")
+	# Sixty rays a second far from all of them.
+	for id in 7:
+		_on_the_road(20 + id, -400.0 + id * 60.0, true, 0.0)
+	var began := Time.get_ticks_usec()
+	for i in 6000:
+		Events.blow_coming.emit(Vector3(900.0, 0.0, 900.0), 2.6, &"beam")
+	var each := (Time.get_ticks_usec() - began) / 6000.0
+	check(each * 60.0 < 2000.0, "sixty a second cost %.2f ms in a second, with %d cars out" % [each * 0.06, traffic.cars.size()])
+	print("        one blow far from %d cars: %.1f microseconds" % [traffic.cars.size(), each])

@@ -5,9 +5,13 @@ extends RefCounted
 
 ## Side of a square of the map, metres.
 const CELL := 128.0
+## How much more a road is wanted that leads away from what one flees.
+const FLEES := 1.4
 
 var graph: RoadGraph
 var rng := RandomNumberGenerator.new()
+## What everybody drives away from where roads meet, or INF.
+var dread := Vector3.INF
 
 var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
 
@@ -73,10 +77,13 @@ func _choose(before: int, at: int) -> int:
 	for next in graph.neighbors(at):
 		if next == before or not graph.may_drive(at, next):
 			continue
-		var straight := came.dot((graph.points[next] - graph.points[at]).normalized())
+		var way := (graph.points[next] - graph.points[at]).normalized()
+		var straight := came.dot(way)
 		if straight < -0.1:
 			continue
 		var wish := straight + graph.half[next] * 0.04 + rng.randf() * 0.75
+		if dread.is_finite():
+			wish += FLEES * way.dot((graph.points[at] - dread).normalized())
 		if wish > most:
 			most = wish
 			best = next
