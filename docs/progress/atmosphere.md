@@ -168,7 +168,8 @@ A number is the count of variations. Loops end where they begin; `loops.py` list
 - **Few draws on the glass**: an antialiased `draw_arc`, `draw_line` or `draw_circle` is three draws, a letter
   and its outline come from two pictures. So `UiInk` gathers strokes into one triangle list, `UiSigns.stroke()`
   takes straight strokes from the picture of signs, and `UiStyle.draw_words()` draws all outlines first.
-  Everything on the glass takes 10 draws on foot and 9 as the machine, which had 47.
+  In a quiet moment everything on the glass takes 10 draws on foot and 9 as the machine, which had 47; with
+  the objective and a first lesson open it is 21 on foot.
 - **Hearing** (`AudioScene`): walls between ear and source, the room, the cabin of a car and the height of the
   machine's lamps change what one hears; loops nobody can hear are paused. At most 32 voices.
 - **A house speaks by itself** (`AudioHouse`): refrigerator and clock from `Game.interiors.get_rooms()`, stairs
