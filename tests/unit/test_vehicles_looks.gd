@@ -56,7 +56,11 @@ func test_lamps_shine_after_dark() -> void:
 	check(not glows.visible, "by day there is nothing to see")
 	air.dark = 1.0
 	await wait_frames(3)
-	check(glows.visible and glows.multimesh.visible_instance_count == 5, "two red lamps and light on the road before it (%d)" % glows.multimesh.visible_instance_count)
+	check(glows.visible and glows.multimesh.visible_instance_count == 3, "two red lamps and light on the road before it (%d)" % glows.multimesh.visible_instance_count)
+	one.global_basis = Basis(Vector3.RIGHT, PI)
+	one.reset_physics_interpolation()
+	await wait_frames(3)
+	check(glows.multimesh.visible_instance_count == 2, "none on the road when it lies on its roof (%d)" % glows.multimesh.visible_instance_count)
 	one.lights = false
 	await wait_frames(3)
 	check(not glows.visible, "switched off")

@@ -9,6 +9,10 @@ func _act_hill() -> void:
 	var lane := _steepest(float(_option("within", "2500")))
 	_say("the steepest lane: %.0f in 100 at %s" % [lane.basis.z.y * 100.0, lane.origin.round()])
 	var up := atan2(-lane.basis.z.x, -lane.basis.z.z)
+	# Nobody waits behind it: this is about the hill.
+	_fleet.traffic.set_physics_process(false)
+	for one: TrafficCar in _fleet.traffic.cars.duplicate():
+		_fleet.traffic.drop(one)
 	for model: StringName in [&"car_b", &"van", &"pickup"]:
 		var car := await _sit(model, lane.origin, up)
 		await _uphill(car, model)
@@ -36,8 +40,15 @@ func _uphill(car: Car, model: StringName) -> void:
 		back = minf(back, (car.global_position - stood).dot(ahead))
 		if car.speed > 20.0 / 3.6:
 			break
+	_say("uphill: %s" % _state_of(car))
 	Input.action_release(&"drive_accelerate")
 	_expect(car.speed > 19.0 / 3.6 and back > -0.15, "%s drives off uphill: 20 km/h after %.1f s, %.2f m back first" % [model, (Engine.get_physics_frames() - began) / 60.0, -back])
+
+
+## What may keep a car from going, for the message.
+func _state_of(car: Car) -> String:
+	return "%.1f m/s, pedal %.2f, brakes %.2f by themselves, %s, on %s with grip %.2f, slides %.1f m/s, %d people within 12 m, %s" % [car.speed, car.pedal, car.held, "beaten by the hill" if car.is_beaten else "pulls",
+		WorldProvider.Surface.keys()[car.wheels[0].surface], car.wheels[0].grip, car.slide, Game.population.count_in_radius(car.global_position, 12.0), _touches(car)]
 
 
 ## Backwards up the hill, then down again and stopped by the handbrake, where it stays.
@@ -55,10 +66,12 @@ func _back_up(car: Car, model: StringName) -> void:
 	_expect(car.speed < -1.5 and down < 0.15, "%s goes back uphill: %.1f m/s, %.2f m down first" % [model, -car.speed, down])
 	await _press_until(&"drive_brake", func() -> bool: return absf(car.speed) < 0.1, 4.0)
 	await _press_until(&"drive_accelerate", func() -> bool: return car.speed > 8.0, 8.0)
+	_say("downhill: %s" % _state_of(car))
 	stood = car.global_position
 	var fast := car.speed
-	await _press_until(&"handbrake", func() -> bool: return absf(car.speed) < 0.1, 9.0)
-	_expect(absf(car.speed) < 0.3, "%s: the handbrake stops it from %.1f m/s downhill in %.0f m" % [model, fast, car.global_position.distance_to(stood)])
+	# Its tail may come round: it stands when it no longer slides sideways either.
+	await _press_until(&"handbrake", func() -> bool: return car.linear_velocity.length() < 0.1, 9.0)
+	_expect(car.linear_velocity.length() < 0.3, "%s: the handbrake stops it from %.1f m/s downhill in %.0f m" % [model, fast, car.global_position.distance_to(stood)])
 	stood = car.global_position
 	await _wait(4.0)
 	_expect(car.global_position.distance_to(stood) < 0.25, "%s stays there: %.2f m" % [model, car.global_position.distance_to(stood)])

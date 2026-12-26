@@ -5,7 +5,7 @@ extends Node3D
 ## Seconds an indicator is lit and dark.
 const BLINK := 0.36
 ## Light of both head lamps together, and metres it reaches.
-const POWER := 13.0
+const POWER := 17.0
 const REACH := 64.0
 ## The light stands this much above the glass: from the height of the lamps it would only graze the road.
 const RAISED := 0.75
@@ -34,8 +34,10 @@ func setup(car: CarBody) -> void:
 	_car = car
 	var s := car.kind.shape
 	_beam = _spot(Vector3(0.0, s.head_lamp.y + RAISED, s.head_lamp.z - 0.1), warm, POWER, REACH)
-	_beam.rotation.x = deg_to_rad(-6.0)
+	_beam.rotation.x = deg_to_rad(-3.5)
 	_beam.spot_angle = 38.0
+	# Most of it far ahead, little on the road right before the bumper and on the walls beside it.
+	_beam.spot_angle_attenuation = 0.6
 	_back = _spot(Vector3(0.0, s.tail_lamp.y + 0.5, s.tail_lamp.z + 0.1), white, BACK_POWER, BACK_REACH)
 	_back.rotation = Vector3(deg_to_rad(-14.0), PI, 0.0)
 	_back.spot_angle = 52.0
